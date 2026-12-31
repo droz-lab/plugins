@@ -485,6 +485,14 @@ void calquesEditions (Calques& c, const Editions& ed) noexcept
         c.doseFill[i] = ed.doseFill[i] == 0 ? 1.0 : juce::jlimit (0, 200, ed.doseFill[i] - 1) / 100.0;
     for (int i = 0; i < 4; ++i)
         c.doseVar[i] = ed.doseVar[i] == 0 ? 1.0 : juce::jlimit (0, 200, ed.doseVar[i] - 1) / 100.0;
+    for (int ab = 0; ab < 2; ++ab)
+        for (int v = 0; v < dds::maxPistes; ++v)
+        {
+            uint32_t m = 0;
+            for (int s = 0; s < dds::maxPas; ++s)
+                m |= ed.def[ab][v][s] == 2 ? 1u << s : 0u;
+            c.aLaMain[ab][v] = m;
+        }
 }
 
 double grooveVel (const Editions& ed, int s) noexcept
@@ -632,7 +640,7 @@ void PluginProcessor::appliquerVie (double vie, double vieFills, double vieCourb
         cq.varChangent = false;
 }
 
-/** « Base » : ce que devient ce reglage, -1 s'il ne bouge pas. */
+/** « Build » : ce que devient ce reglage, -1 s'il ne bouge pas. */
 static float valeurDeBase (int i) noexcept
 {
     using namespace dds;
@@ -655,6 +663,19 @@ float PluginProcessor::valeurJouee (int i) const noexcept
         return v;
     const auto& plage = paramVal[(size_t) i]->getNormalisableRange();
     return plage.snapToLegalValue (juce::jlimit (plage.start, plage.end, v + d));
+}
+
+float PluginProcessor::pousseVers (const juce::String& id) const
+{
+    if (integration == nullptr)
+        return -1.0f;
+    const auto* p = apvts.getParameter (id);
+    if (id == "vie")
+        return std::abs (vieJouee() - pVie->load()) < 0.5f || p == nullptr ? -1.0f : p->convertTo0to1 (vieJouee());
+    for (int i = 0; i < dds::nbValeurs; ++i)
+        if (p != nullptr && paramVal[(size_t) i] == p)
+            return std::abs (integration->decalage (i)) < 0.5f ? -1.0f : p->convertTo0to1 (valeurJouee (i));
+    return -1.0f;
 }
 
 float PluginProcessor::vieJouee() const noexcept
@@ -954,7 +975,7 @@ void PluginProcessor::ecrireCases (int partie, const std::vector<CasePas>& cases
     for (const auto& c : cases)
         if (c.v >= 0 && c.v < n && c.s >= 0 && c.s < dds::maxPas && ! editionsUI.verrou[c.v])
         {
-            editionsUI.def[partie][c.v][c.s] = 1;
+            editionsUI.def[partie][c.v][c.s] = marqueMain();
             editionsUI.pas[partie][c.v][c.s] = c.x;
         }
     publierEditions();
@@ -1393,9 +1414,19 @@ int PluginProcessor::premierePisteDuRole (int role) const
     return -1;
 }
 
+static void sansMarqueMain (dds::Editions& e) noexcept
+{
+    for (auto& partie : e.def)
+        for (auto& piste : partie)
+            for (auto& d : piste)
+                d = d == 2 ? 1 : d;
+}
+
 void PluginProcessor::publierEditions()
 {
     ++versionUI;
+    if (integration == nullptr) // un projet ou un pattern venu de la Drum Machine : ici, dessine ou ecrit, c'est pareil
+        sansMarqueMain (editionsUI);
     {
         const juce::SpinLock::ScopedLockType l (verrouPartage);
         editionsPartagees = editionsUI;
@@ -1408,8 +1439,13 @@ void PluginProcessor::pousserAnnulation()
 {
     annulations.push_back (instantane());
     if (annulations.size() > 100)
+    {
         annulations.erase (annulations.begin());
+        ++annulationsOubliees;
+    }
     retablissements.clear();
+    if (integration != nullptr && ! enPreparation.load()) // une preparation rend ensuite les deux listes telles quelles
+        integration->copiesOubliees();
 }
 
 void PluginProcessor::debutGeste() { pousserAnnulation(); }
@@ -1418,9 +1454,16 @@ void PluginProcessor::ecrirePas (int partie, int v, int s, const dds::Pas& x)
 {
     if (partie < 0 || partie > 1 || v < 0 || v >= dds::nbActives (&editionsUI) || s < 0 || s >= dds::maxPas)
         return;
-    editionsUI.def[partie][v][s] = 1;
+    editionsUI.def[partie][v][s] = marqueMain();
     editionsUI.pas[partie][v][s] = x;
     publierEditions();
+}
+
+/** Toute une piste reglee d'un coup : ses notes comptent comme dessinees, ses vides restent ouverts aux variations. */
+void PluginProcessor::marquer (int partie, int v, int s, bool note) noexcept
+{
+    auto& d = editionsUI.def[partie][v][s];
+    d = note || d == 2 ? marqueMain() : (uint8_t) 1;
 }
 
 void PluginProcessor::ecrirePiste (int v, const dds::Pas (&pas)[2][dds::maxPas], int n)
@@ -1431,7 +1474,7 @@ void PluginProcessor::ecrirePiste (int v, const dds::Pas (&pas)[2][dds::maxPas],
     for (int ab = 0; ab < 2; ++ab)
         for (int s = 0; s < std::min (n, dds::maxPas); ++s)
         {
-            editionsUI.def[ab][v][s] = 1;
+            marquer (ab, v, s, pas[ab][s].on);
             editionsUI.pas[ab][v][s] = pas[ab][s];
         }
     publierEditions();
@@ -1446,7 +1489,7 @@ void PluginProcessor::ecrirePartiePiste (int partie, int v, const dds::Pas* pas,
         pousserAnnulation();
     for (int s = 0; s < std::min (n, dds::maxPas); ++s)
     {
-        editionsUI.def[partie][v][s] = 1;
+        marquer (partie, v, s, pas[s].on);
         editionsUI.pas[partie][v][s] = pas[s];
     }
     publierEditions();
@@ -1796,10 +1839,38 @@ void PluginProcessor::copierPartie (int depuis)
         if (! editionsUI.verrou[v])
             for (int s = 0; s < dds::maxPas; ++s)
             {
-                editionsUI.def[dst][v][s] = 1;
-                editionsUI.pas[dst][v][s] = src.pistes[v].pas[s];
+                const int de = depuis == 0 ? 0 : 1;
+                const auto d = editionsUI.def[de][v][s];
+                editionsUI.def[dst][v][s] = d == 2 ? 2 : 1;
+                // un pas ecrit se copie tel quel : Complexite et Asymetrie le retoucheront la-bas comme ici, une fois
+                editionsUI.pas[dst][v][s] = integration != nullptr && d != 0 ? editionsUI.pas[de][v][s] : src.pistes[v].pas[s];
             }
     publierEditions();
+}
+
+bool PluginProcessor::dupliquerPiste (int de, int vers)
+{
+    const int n = dds::nbActives (&editionsUI);
+    if (integration == nullptr || de < 0 || vers < 0 || de >= n || vers >= n || de == vers || editionsUI.verrou[vers] || ! integration->copiePossible (de, vers))
+        return false;
+    pousserAnnulation();
+    static dds::Motif m[2];
+    dds::generer (reglages(), m[0], m[1], &editionsUI);
+    auto& e = editionsUI;
+    for (int ab = 0; ab < 2; ++ab)
+        for (int s = 0; s < dds::maxPas; ++s)
+        {
+            e.def[ab][vers][s] = e.def[ab][de][s] == 2 ? 2 : 1;
+            e.pas[ab][vers][s] = e.def[ab][de][s] != 0 ? e.pas[ab][de][s] : m[ab].pistes[de].pas[s]; // comme copierPartie
+        }
+    e.role[vers] = (uint8_t) roleEffectif (de); // elle se range a cote de son modele
+    e.longueur[vers] = e.longueur[de];
+    e.polyAuto[vers] = e.polyAuto[de];
+    e.evolue[vers] = e.evolue[de];
+    publierEditions();
+    memoireActive = -1;
+    integration->copier (de, vers, marqueAnnulation());
+    return true;
 }
 
 bool PluginProcessor::annuler()
@@ -1808,8 +1879,11 @@ bool PluginProcessor::annuler()
         return false;
     retablissements.push_back (instantane());
     const auto x = annulations.back();
+    const int marque = marqueAnnulation();
     annulations.pop_back();
     appliquer (x);
+    if (integration != nullptr)
+        integration->copieDefaite (marque);
     return true;
 }
 
@@ -1821,6 +1895,8 @@ bool PluginProcessor::retablir()
     const auto x = retablissements.back();
     retablissements.pop_back();
     appliquer (x);
+    if (integration != nullptr)
+        integration->copieRefaite (marqueAnnulation());
     return true;
 }
 
@@ -1835,13 +1911,17 @@ void PluginProcessor::muterRoles (uint32_t roles)
             m |= 1u << v;
     pousserAnnulation();
     const auto gardees = annulations; // une seule etape pour tout
+    const int oubliees = annulationsOubliees;
     if (m != 0)
         muter (0, m);
     for (int v = dds::nbPistes; v < nbPistesActives(); ++v) // pistes ajoutees du role : rejouees (autre graine)
         if (dedans (v))
             tirerPiste (v);
     if (integration != nullptr)
+    {
         annulations = gardees;
+        annulationsOubliees = oubliees;
+    }
 }
 
 bool PluginProcessor::roleMuet (int role) const
@@ -2583,8 +2663,10 @@ void PluginProcessor::changerALaBascule (const std::function<void()>& f)
         {
             pousserAnnulation();
             const auto gardees = annulations;
+            const int oubliees = annulationsOubliees;
             f();
             annulations = gardees;
+            annulationsOubliees = oubliees;
         }
         memoireEnAttente = -1;
         if (integration != nullptr)
@@ -2607,6 +2689,7 @@ void PluginProcessor::changerALaBascule (const std::function<void()>& f)
         }
         auto gardees = annulations; // une copie : pleine, la liste ne grandit plus et sa taille ne dit rien
         auto retablis = retablissements;
+        const int oubliees = annulationsOubliees;
         if (memoireEnAttente.load() == caseIdee)
             appliquer (x);
         if (f)
@@ -2615,6 +2698,7 @@ void PluginProcessor::changerALaBascule (const std::function<void()>& f)
         appliquer (depart);
         annulations = std::move (gardees); // l'etape d'annulation est celle de la bascule
         retablissements = std::move (retablis);
+        annulationsOubliees = oubliees;
     }
     if (integration != nullptr)
     {
@@ -3044,7 +3128,8 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
 {
     const auto& R = J.r;
     const auto& K = J.kit;
-    const bool fillsOn = fillsPermis && J.x.val[dds::vFills] > 0.5f;
+    // Un fill tenu a la main (Drum Machine) joue meme fills eteints ou en Build
+    const bool fillsOn = fillsPermis && (J.x.val[dds::vFills] > 0.5f || (J.leger && J.fillTenu));
     const int N = J.N;
     const double P = J.p; // duree d'un pas en noires (ternaire : un tiers)
     // swing des doubles-croches paires ; pas de swing en ternaire (le temps est deja divise en 3)
@@ -3078,13 +3163,18 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
     // 0.16 : on decide d'abord ce que joue chaque piste, puis les regles du pas (deux mains, kick + percus), puis on emet
     const uint32_t base = J.base;
     dds::Pas Xs[dds::maxPistes];
-    bool joueV[dds::maxPistes] {}, deFill[dds::maxPistes] {}, orneV[dds::maxPistes] {}, actifV[dds::maxPistes] {};
+    bool joueV[dds::maxPistes] {}, deFill[dds::maxPistes] {}, orneV[dds::maxPistes] {}, actifV[dds::maxPistes] {}, libreV[dds::maxPistes] {}, rouleV[dds::maxPistes] {};
     for (int v = 0; v < nbV; ++v)
     {
         const bool muet = v < dds::nbPistes ? J.x.val[dds::vMuet1 + v] > 0.5f : J.x.ed.muetLibre[v - dds::nbPistes] != 0;
-        if (muet || (soloActif && J.x.ed.solo[v] == 0) || (base != 0 && partieForcee < 0 && (base >> v & 1u) == 0))
+        if (muet || (soloActif && J.x.ed.solo[v] == 0))
             continue;
-        actifV[v] = true;
+        libreV[v] = true;
+        // « Build » ecarte cette piste : elle ne joue plus que dans un fill tenu, la montee d'un drop, et tout revient a l'impact
+        const bool ecartee = base != 0 && partieForcee < 0 && (base >> v & 1u) == 0 && ! (T != nullptr && T->impact);
+        if (ecartee && ! J.fillTenu && ! (T != nullptr && T->montee >= 0.0))
+            continue;
+        actifV[v] = ! ecartee;
         const bool libre = ! J.x.ed.verrou[v]; // piste verrouillee : ni variation ni fill
         dds::Pas x;
         if (partieForcee >= 0)
@@ -3099,6 +3189,10 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             x = cs.x;
             deFill[v] = cs.origine == dds::Origine::fill;
             orneV[v] = cs.origine != dds::Origine::base;
+            if (ecartee && ! deFill[v])
+                x = dds::Pas {};
+            else if (ecartee)
+                actifV[v] = true;
         }
         bool joue = x.on;
         if (! joue && (T == nullptr || (T->montee < 0.0 && ! T->impact)))
@@ -3197,6 +3291,8 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         bool leadIci = false;
         for (int v = 0; v < std::min (nbV, (int) dds::nbPistes); ++v)
             leadIci = leadIci || (joueV[v] && roleLead[ro[v]]);
+        const int abIci = partieForcee >= 0 ? partieForcee : (dds::partieDe (R.forme, bc) == 'B' ? 1 : 0);
+        const auto dessine = [&] (int v) { return J.x.ed.def[abIci][v][m % dds::longueurPiste (R, v)] == 2; };
         int premiere[dds::roles::nbRoles];
         std::fill (std::begin (premiere), std::end (premiere), -1);
         for (int v = 0; v < std::min (nbV, (int) dds::nbPistes); ++v)
@@ -3216,13 +3312,15 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             dds::Pas x = joueV[v] ? Xs[v] : dds::Pas {};
             x = dds::inter::appliquer (stR, x, base, orneV[v] && libre, v, ro[v], s, N, bt, bar, static_cast<uint32_t> (R.graine), masque,
                                        leadIci && ! roleLead[ro[v]], premiere[ro[v]] == v);
+            if (dessine (v) && ! deFill[v] && x.on != joueV[v])
+                continue; // un pas dessine a la main joue comme la grille le montre
             Xs[v] = x;
             joueV[v] = x.on;
         }
         // pads de jeu : densite des hats (pistes 5 a 8) et des percus (9 a 12), rolls tenus sur le premier hat
         for (int v = 4; v < std::min (nbV, (int) dds::nbPistes); ++v)
         {
-            if (! actifV[v])
+            if (! actifV[v] || dessine (v))
                 continue;
             const int dens = v < 8 ? J.st.densHats : J.st.densPercs;
             if (dens != 50)
@@ -3231,14 +3329,27 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
                 joueV[v] = Xs[v].on;
             }
         }
-        if (T != nullptr && J.rollX >= 0.0f && nbV > 4 && actifV[4])
+        int aTour = -1; // a tour de role : une piste par temps
+        if (J.rollTourne)
         {
+            int nb = 0, k = 0;
+            for (int v = 0; v < nbV; ++v)
+                nb += libreV[v] && (J.rollPistes >> v & 1u) != 0;
+            const int64_t tour = n / std::max (1, dds::pasParTemps (N));
+            for (int v = 0; v < nbV && nb > 0; ++v)
+                if (libreV[v] && (J.rollPistes >> v & 1u) != 0 && k++ == (int) (tour % nb))
+                    aTour = v;
+        }
+        for (int v = 0; T != nullptr && J.rollX >= 0.0f && v < nbV; ++v)
+        {
+            if (! libreV[v] || (J.rollPistes >> v & 1u) == 0 || (J.rollTourne && v != aTour))
+                continue;
             const double f = s / static_cast<double> (std::max (1, N - 1));
             const double rampe = J.rollY >= 0.5f ? f : 1.0 - f;
             dds::Pas x = dds::note (55 + 65 * (0.3 + 0.7 * rampe * std::abs (J.rollY * 2.0f - 1.0f)));
             x.roll = static_cast<uint8_t> (2 + juce::roundToInt (J.rollX * 4.0f));
-            Xs[4] = x;
-            joueV[4] = true;
+            Xs[v] = x;
+            joueV[v] = rouleV[v] = true;
         }
     }
     if ((R.regles & (dds::regles::deuxMains | dds::regles::pasKickPercus)) != 0 && (T == nullptr || T->montee < 0.0))
@@ -3249,7 +3360,7 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         for (int v = 0; v < nbV; ++v)
         {
             rolls[v] = static_cast<uint8_t> (std::max<int> (1, Xs[v].roll));
-            garde[v] = v < dds::nbPistes && J.x.ed.def[dds::partieDe (R.forme, bc) == 'B' ? 1 : 0][v][s] != 0 && ! deFill[v];
+            garde[v] = (J.leger && rouleV[v]) || (v < dds::nbPistes && J.x.ed.def[dds::partieDe (R.forme, bc) == 'B' ? 1 : 0][v][s] != 0 && ! deFill[v]);
         }
         dds::regles::filtrerPas (R.regles, joueV, rolls, garde, std::min (nbV, (int) dds::nbPistes));
     }
@@ -3667,6 +3778,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (forcage && synchroFaite.exchange (false, std::memory_order_acquire))
         forcage = false;
     // 0.12 : le freeze est aussi un cadenas general, rien de nouveau n'entre tant qu'il tient
+    if (! enPreparation.load (std::memory_order_acquire) && (integration != nullptr || (! forcage && ! gelActif))) // Drum Machine : meme sous Freeze
+        for (auto& j : jeux)
+        {
+            j.rollX = padRollX.load (std::memory_order_relaxed);
+            j.rollY = padRollY.load (std::memory_order_relaxed);
+            j.rollPistes = rollPistes.load (std::memory_order_relaxed);
+            j.rollTourne = rollTourne.load (std::memory_order_relaxed);
+            j.base = baseMasque.load (std::memory_order_relaxed); // une etape de Build peut changer les pistes sans changer les reglages
+        }
     if (! forcage && ! gelActif && ! enPreparation.load (std::memory_order_acquire))
     {
         const float vies[4] = { vieJouee(), pVieFills->load(), pVieCourbes->load(), pRetour->load() };
@@ -3684,11 +3804,6 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             std::memcpy (vieVue, vies, sizeof (vies));
             aGenerer = true;
-        }
-        for (auto& j : jeux)
-        {
-            j.rollX = padRollX.load (std::memory_order_relaxed);
-            j.rollY = padRollY.load (std::memory_order_relaxed);
         }
         if (const bool ft = fillTenu.load (std::memory_order_relaxed); ft != jeu->fillTenu)
         {
@@ -4017,6 +4132,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             else if (drop.fin > 0 && n0 >= drop.fin && n0 < drop.fin + N)
                 ph = 3;
+            if (ph == 3 && dropPhase.load (std::memory_order_relaxed) != 3)
+                baseMasque.store (0); // l'impact d'un drop ouvre tout : Build s'eteint
             dropPhase.store (ph);
         }
         dropProgression.store (! drop.actif ? -1.0f
@@ -4708,6 +4825,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (mb.fromBase64Encoding (m.getProperty ("contenu").toString())
             && dds::lireInstantane (mb.getData(), mb.getSize(), *memoires[(size_t) i].contenu))
         {
+            if (integration == nullptr)
+                sansMarqueMain (memoires[(size_t) i].contenu->ed);
             memoires[(size_t) i].pleine = true;
             memoires[(size_t) i].nom = m.getProperty ("nom", "").toString();
             memoires[(size_t) i].couleur = juce::jlimit (0, nbCouleursMemoire - 1, static_cast<int> (m.getProperty ("couleur", i % nbCouleursMemoire)));
@@ -4722,6 +4841,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         banquesVisibles = nb;
     }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
+    annulationsOubliees += (int) annulations.size() + 1; // les marques d'avant ne servent plus jamais
     annulations.clear();
     retablissements.clear();
     memoireActive = -1;

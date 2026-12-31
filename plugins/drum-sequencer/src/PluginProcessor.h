@@ -98,6 +98,13 @@ struct Integration
     virtual void changerGroupe (int g, const droz::kit::Groupe& groupe) = 0;
     virtual void ajouterPiste() = 0;
     virtual void retirerPiste (int v) = 0;
+    /** Une piste recopiee sur une autre : son son suit. marque : l'etape d'annulation du sequenceur, pour defaire les deux. */
+    virtual bool copiePossible (int de, int vers) const = 0;
+    virtual void copier (int de, int vers, int marque) = 0;
+    virtual void copieDefaite (int marque) = 0;
+    virtual void copieRefaite (int marque) = 0;
+    /** Une nouvelle action : ce qui etait defait ne se refera plus. */
+    virtual void copiesOubliees() = 0;
 };
 } // namespace dds
 
@@ -106,6 +113,8 @@ struct Integration
 class PluginProcessor final : public juce::AudioProcessor
 {
 public:
+    /** Drum Machine : ou une macro de Live pousse ce reglage, de 0 a 1 ; -1 si rien ne le pousse. */
+    float pousseVers (const juce::String& id) const;
     PluginProcessor();
     ~PluginProcessor() override
     {
@@ -305,7 +314,7 @@ public:
     bool desarmer();
     /** Applique tout de suite ce qui attend (le sequenceur s'est arrete avant la bascule). */
     void tomberMaintenant();
-    /** « Base » : seules ces pistes jouent (un bit chacune), partie A, sans fill, variation, evolution ni arc. 0 : tout
+    /** « Build » (Drum Machine) : seules ces pistes jouent (un bit chacune), partie A, sans fill, variation, evolution ni arc. 0 : tout
         revient, rien n'a ete ecrit dans le pattern. */
     std::atomic<uint32_t> baseMasque { 0 };
     int memoireArmee() const noexcept { return memoireEnAttente.load(); } // rappelee, pas encore tombee (-1 : aucune)
@@ -380,6 +389,8 @@ public:
     void debutGeste();
     /** Ecrit (ou efface, x.on == false) un pas de la partie 0 = A, 1 = B. */
     void ecrirePas (int partie, int v, int s, const dds::Pas& x);
+    /** Drum Machine : recopie une piste (pas, longueur, role, son) sur une autre. Faux : l'autre est au cadenas. */
+    bool dupliquerPiste (int de, int vers);
     /** Toute une piste d'un coup (parties A et B), en une seule annulation. */
     void ecrirePiste (int v, const dds::Pas (&pas)[2][dds::maxPas], int n);
     /** Une partie d'une piste (glisser le nom) ; annuler = nouvelle etape d'annulation. */
@@ -615,6 +626,9 @@ private:
     std::array<std::atomic<uint64_t>, 32> instancesVues {};
 public:
     std::atomic<float> padRollX { -1.0f }, padRollY { 0.5f }; // 0.22 : pad Rolls (fil de l'interface -> audio)
+    /** Les pistes que les rolls font rouler (Drum Machine) ; tourne : une seule a la fois, a tour de role a chaque temps. */
+    std::atomic<uint32_t> rollPistes { 1u << 4 };
+    std::atomic<bool> rollTourne { false };
     std::atomic<bool> fillTenu { false }; // 0.39 : tant qu'il est vrai, la mesure joue son fill entier (page Live de la Drum Machine)
 private: // autres plugins Droz entendus (presence), pour « Joue avec »
     std::atomic<uint32_t> versionEditions { 1 };
@@ -655,9 +669,10 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         dds::Structure st;  // 0.22 : structure dessinee et interactions (copie de l'interface)
         const MasqueLien* liens = nullptr; // 0.22 : attaques des pistes liees (lecture seulement, pas l'export)
         float rollX = -1.0f, rollY = 0.5f;  // 0.22 : pad Rolls tenu (x = vitesse, y = montee de velocite), -1 = relache
-        bool fillTenu = false;
+        uint32_t rollPistes = 1u << 4;
+        bool rollTourne = false, fillTenu = false;
         bool leger = false;  // dans la Drum Machine : crashs rares, drops plus legers
-        uint32_t base = 0; // « Base » : les pistes gardees (0 : tout joue)
+        uint32_t base = 0; // « Build » : les pistes gardees (0 : tout joue)
         int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
         int N = 16;        // pas par mesure
         double p = 0.25;   // duree d'un pas en noires
@@ -823,6 +838,10 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
     void annulerAnnonces (double depuisPos) noexcept;
     void envoyerAnnonce (int v, int note, int vel, bool fin, float place, double pos) noexcept;
     dds::Integration* integration = nullptr;
+    uint8_t marqueMain() const noexcept { return integration != nullptr ? 2 : 1; } // Editions::def
+    void marquer (int partie, int v, int s, bool note) noexcept;
+    int annulationsOubliees = 0;
+    int marqueAnnulation() const noexcept { return (int) annulations.size() + annulationsOubliees; }
     bool isole = false;
     bool meneurVivant (uint64_t ms) const noexcept { return ! isole && boson.meneurVivant (ms); }
     void appliquerBascule(); // fil de l'interface : le pattern tombe cote audio devient celui qu'on edite

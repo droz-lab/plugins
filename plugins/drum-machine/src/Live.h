@@ -71,11 +71,10 @@ struct Macro
 };
 
 inline constexpr Macro macros[] = {
-    { "energie", "Énergie", "Le batteur appuie : plus de coups, plus fort, plus claquant. À gauche il se calme.", true,
+    { "energie", "Frappe", "Le batteur appuie : plus de coups, plus fort, plus claquant. À gauche il se calme.", true,
       { { jDensite, 30, -35 }, { jEnergie, 45, -45 }, { kPunch, 0.3f, -0.3f }, { kClipper, 0.25f, 0 } } },
     { "densite", "Densité", "Plus ou moins de coups. Le kick et la snare de fond restent.", true, { { jDensite, 50, -50 } } },
-    { "complexite", "Complexité", "Des rythmes plus simples ou plus tordus. Tout à droite, le motif se dérègle.", true,
-      { { jComplexite, 60, -40 }, { jSymetrie, -25, 15 }, { jVariation, 50, 0, tous, 0.6f }, { jVie, 45, 0, tous, 0.6f }, { jHumain, 6, 0, tous, 0.6f } } },
+    { "complexite", "Complexité", "À quel point le rythme est imprévisible : tout droit à gauche, très tordu à droite. Le 1 du kick et la snare de fond ne bougent pas.", true, { { jComplexite, 60, -40 } } },
     { "vie", "Vie", "Plus de variations et de fills, ou un motif qui se fixe.", true, { { jVie, 50, -50 }, { jVariation, 30, -30 } } },
     { "swing", "Swing", "Le groove penche.", false, { { jSwing, 16, 0 } } },
     { "main", "Main", "Moins machine : placements plus humains, sons un peu différents.", false, { { jHumain, 14, 0 }, { jEvolution, 40, 0 } } },
@@ -115,13 +114,40 @@ inline constexpr Macro macros[] = {
       { { jVie, 60, -50 }, { jVariation, 45, -40 }, { jHumain, 20, -20 }, { jEvolution, 60, -60 }, { sVivant, 1.0f, 0 } } },
     { "balance", "Balance", "À gauche, les hats et les percussions seuls. À droite, le kick et la snare seuls.", true,
       { { sNiveau, 2, -45, K | S }, { sNiveau, -45, 2, H | C | P } } },
+    { "claque", "Claque", "Nerf et Sec ensemble : pointu, court, sans pièce. À gauche, rond et long.", true,
+      { { kPunch, 0.7f, -0.7f }, { kCourt, 0.7f, 0 }, { sClarte, 0.12f, -0.1f }, { sReverb, -0.6f, 0.12f }, { sLongueur, -0.05f, 0.45f }, { kTaille, -0.3f, 0.15f } } },
+    { "asymetrie", "Asymétrie", "À gauche, la seconde moitié de la mesure répète la première. À droite, elle s'en éloigne.", true, { { jSymetrie, -60, 40 } } },
 };
 constexpr int nbLive = (int) std::size (macros);
+
+/** 0.9 : un meme nom, un meme bouton. Ces macros SONT un reglage d'une autre page : leur potard le montre et le tourne
+    (PluginProcessor::accorderRaccourcis). Leurs cibles ne servent plus qu'a la poussee du drop et des fills. */
+struct Raccourci
+{
+    const char* id;
+    const char* reglage;
+    bool sequences;             // un reglage de Sequences, sinon de Synthese
+    bool envers;                // « Asymetrie » a l'ecran, « symetrie » dans le reglage
+    float bas, depart, haut;    // comme on les lit a l'ecran
+};
+inline constexpr Raccourci raccourcis[] = {
+    { "densite", "densite", true, false, 0, 50, 100 }, { "complexite", "complexite", true, false, 0, 40, 100 }, { "asymetrie", "symetrie", true, true, 0, 40, 100 },
+    { "swing", "swing", true, false, 50, 50, 75 }, { "largeur", "kit_largeur", false, false, 0, 100, 200 },
+};
+constexpr int nbRaccourcis = (int) std::size (raccourcis);
+/** La valeur lue a l'ecran pour une position du potard (-100 a 100, 0 = depart), et l'inverse. */
+constexpr float lu (const Raccourci& r, float v) noexcept { return r.depart + v * 0.01f * (v < 0.0f ? r.depart - r.bas : r.haut - r.depart); }
+constexpr float position (const Raccourci& r, float x) noexcept
+{
+    const float d = x - r.depart, e = d < 0.0f ? r.depart - r.bas : r.haut - r.depart;
+    return e > 0.0f ? 100.0f * d / e : 0.0f;
+}
+constexpr float versReglage (const Raccourci& r, float x) noexcept { return r.envers ? r.bas + r.haut - x : x; }
 
 /** Un pad = deux macros. « Rolls » est a part : tant qu'on le tient, il joue des rolls. Un pad nouveau s'ajoute a la fin. */
 struct PadLive { const char* nom; const char* x; const char* y; };
 inline constexpr PadLive padsLive[] = {
-    { "Énergie", "ouverture", "energie" }, { "Forme", "complexite", "densite" }, { "Matière", "salete", "poids" }, { "Air", "echo", "espace" },
+    { "Frappe", "ouverture", "energie" }, { "Forme", "complexite", "densite" }, { "Matière", "salete", "poids" }, { "Air", "echo", "espace" },
     { "Impact", "nerf", "ecrase" }, { "Montée", "vide", "tension" }, { "Bande", "queues", "hauteur" }, { "Devant", "kick", "snare" },
     { "Dessus", "hats", "percs" }, { "Lumière", "largeur", "clarte" }, { "Groove", "swing", "main" }, { "Dérapage", "radio", "chaos" },
     { "Fond", "noye", "dub" }, { "Terre", "tribal", "vie" }, { "Chute", "sec", "plongee" }, { "Acier", "poussee", "metal" },
@@ -144,18 +170,19 @@ struct Retrait { const char* id; const char* vers; };
 inline constexpr Retrait retraits[] = {
     { "vie", "vivant" }, { "main", "vivant" }, { "echo", "dub" }, { "queues", "sec" }, { "clarte", "ouverture" }, { "noye", "ouverture" },
     { "chaos", "complexite" }, { "poussee", "energie" }, { "kick", "balance" }, { "snare", "balance" }, { "hats", "balance" }, { "percs", "balance" },
+    { "vide", "tension" }, // 0.9 : Build retire et ajoute les pistes mieux qu'elle
 };
 /** Le pad de remplacement, son propre rang s'il est toujours la. */
-inline constexpr int8_t padActuel[] = { 0, 1, 2, 17, 4, 5, 21, 19, 19, 19, 18, 20, 17, 21, 14, 20, 16, 17, 18, 19, 20, 21 };
+inline constexpr int8_t padActuel[] = { 0, 1, 2, 17, 4, 21, 21, 19, 19, 19, 18, 20, 17, 21, 14, 20, 16, 17, 18, 19, 20, 21 };
 static_assert (std::size (padActuel) == (size_t) nbPadsLive);
 
 /** La bibliotheque de macros : par famille, dans l'ordre du menu. */
-struct Rayon { const char* nom; const char* ids[7]; };
+struct Rayon { const char* nom; const char* ids[8]; };
 inline constexpr Rayon rayons[] = {
-    { "Jeu", { "energie", "densite", "complexite", "vivant", "swing" } },
-    { "Son", { "poids", "salete", "ecrase", "ouverture", "nerf", "sec", "largeur" } },
-    { "Espace", { "espace", "dub", "hauteur" } },
-    { "Moments", { "tension", "vide", "plongee", "radio", "tribal", "metal" } },
+    { "Jeu", { "energie", "densite", "complexite", "asymetrie", "vivant", "swing" } },
+    { "Son", { "poids", "salete", "ecrase", "ouverture", "claque", "nerf", "sec" } },
+    { "Espace", { "espace", "dub", "largeur", "hauteur" } },
+    { "Moments", { "tension", "plongee", "radio", "tribal", "metal" } },
     { "Mix", { "balance" } },
 };
 
@@ -170,6 +197,13 @@ constexpr int rangMacro (const char* id) noexcept
         if (memeTexte (macros[i].id, id))
             return i;
     return -1;
+}
+constexpr const Raccourci* raccourci (int rang) noexcept
+{
+    for (const auto& r : raccourcis)
+        if (rang >= 0 && rang < nbLive && memeTexte (r.id, macros[rang].id))
+            return &r;
+    return nullptr;
 }
 /** La macro a montrer a la place de celle-ci : elle-meme, ou celle qui remplace un doublon retire. */
 constexpr int macroActuelle (int rang) noexcept
@@ -266,11 +300,11 @@ struct Montre
 {
     static constexpr int nbM = 8, nbP = 4;
     std::array<int8_t, nbM> m {};
-    std::array<int8_t, nbP> p { 0, 1, 2, 5 };
+    std::array<int8_t, nbP> p { 0, 1, 2, 17 };
     bool ressort = false; // un pad lache revient au neutre
     Montre() noexcept
     {
-        constexpr const char* depart[nbM] = { "energie", "vivant", "poids", "ouverture", "sec", "salete", "dub", "tension" };
+        constexpr const char* depart[nbM] = { "energie", "vivant", "hauteur", "ouverture", "claque", "salete", "dub", "tension" };
         for (int i = 0; i < nbM; ++i)
             m[(size_t) i] = (int8_t) rangMacro (depart[i]);
     }

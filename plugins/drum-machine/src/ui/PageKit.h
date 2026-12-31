@@ -80,6 +80,7 @@ private:
     struct Macro { const char* id; const char* nom; const char* aide; };
     static const std::array<Macro, 10>& macros();
     std::array<std::unique_ptr<droz::ui::Knob>, 10> knobs;
+    std::array<float, 10> pousses = [] { std::array<float, 10> t; t.fill (-1.0f); return t; }(); // place du point sur la course, -1 : aucun
     std::vector<std::unique_ptr<AttacheSlider>> liens;
     droz::ui::PointInfo infoMacros;
 };

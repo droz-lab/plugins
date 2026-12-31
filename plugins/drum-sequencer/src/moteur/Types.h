@@ -175,7 +175,9 @@ struct Editions07
 
 /** Ce que la personne a ecrit a la main, et les pistes verrouillees.
     def = 1 : le pas a ete ecrit (pas[..].on == false : efface a la main). Le generateur respecte ces pas
-    (comme "edits" et "locked" dans le prototype) ; une piste verrouillee garde sa copie figee. */
+    (comme "edits" et "locked" dans le prototype) ; une piste verrouillee garde sa copie figee.
+    def = 2 : pose par la main dans la Drum Machine. Ni les macros, ni les variations, ni l'evolution n'y touchent
+    (un fill passe toujours par-dessus). Varier ou un nouveau pattern reecrivent 1. */
 struct Editions
 {
     uint8_t def[2][maxPistes][maxPas] {};

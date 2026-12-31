@@ -17,15 +17,21 @@ La boîte à rythme complète du live de Zomban : le séquenceur génératif du 
 - Entrée : MIDI (une note par piste). Entrée audio latérale facultative « Basse » : affichée derrière le kick, jamais entendue.
 - Séquenceur (`seq_actif`, allumé dans une instance neuve) : le Drum Sequencer entier, ses fichiers et non une copie. Tout ce qu'il fait est décrit dans `plugins/drum-sequencer/FICHE.md`. Il joue les sons à l'échantillon près, connaît le kit (pistes, noms, groupes, muets, solos) et annonce ses coups de fond : la présnare ne devine plus rien. Ses courbes bougent directement les réglages d'un son (macro, filtre, longueur, volume, panoramique, reverb). Éteint : la Drum Machine d'avant, jouée par des notes.
 - Trois pages. Séquences : la façade du séquenceur. Synthèse : les pages Kit, Son, Mix et Bibliothèque, la même colonne de pistes au même endroit que la grille, et les pas de la piste choisie, modifiables sans changer de page. Live : rien à régler, tout à jouer. La piste choisie est la même partout.
-- Page Live : « À pousser » (Drop, Freeze, Fill, Roll, Base), chacun avec sa longueur ou son choix, par les flèches ou une liste ; les mémoires, avec Varier, Bibliothèque, Développer, Contraster, Dépouiller et Avant ; huit macros et quatre pads XY choisis dans une bibliothèque qui explique chacun ; les seize pistes, et au-dessus quatre pads de groupe (Kick, Snares, Hats, Percs). Toucher coupe, tenir met en solo.
-- Base : kick, snare et hat (ou avec le hat ouvert, ou la clave), la mesure A seule, ni fill ni variation. Un second appui rend exactement ce qu'il y avait. Macros et pads ne bougent pas.
+- Page Live : « À pousser » (Drop, Freeze, Fill, Roll, Build), chacun avec sa longueur ou son choix, par les flèches ou une liste ; les mémoires, avec Varier, Bibliothèque, Développer, Contraster, Dépouiller et Avant ; huit macros et quatre pads XY choisis dans une bibliothèque qui explique chacun ; les seize pistes, et au-dessus quatre pads de groupe (Kick, Snares, Hats, Percs). Toucher coupe, tenir met en solo.
+- Build : les éléments entrent un par un, avec deux choix, le chemin et l'étape. Cinq chemins de cinq étapes (Classique, Tribal, Techno, Clave, Kick en dernier). « + hat » est la première piste, en partant du haut, qui joue parmi hat fermé, pédale, shaker et ride ; « + tous les hats » ajoute les autres. Tant que Build est allumé, même à l'étape 5 : mesure A seule, ni fill, ni variation, ni arc, ni crash. L'éteindre rend la séquence complète. Fill, Roll et Drop tenus ou lancés à la main jouent quand même ; l'impact d'un Drop éteint Build.
+- Roll : sur le hat, la snare, le kick ou les percussions, au choix.
+- Complexité : à quel point le rythme est imprévisible, du tout droit (0) au très tordu (100 : rolls, triolets, pistes de longueurs différentes). Asymétrie : à 0 la seconde moitié de la mesure répète la première, au milieu elle répond, à 100 elle s'en éloigne. Au départ (40 et 40) le motif est celui du style. Le 1 du kick, la snare de fond, les claves, les crashs et ce qu'on a dessiné ne bougent jamais.
+- Dessin dans la grille : ce qu'on pose ou retire à la main s'affiche et joue toujours, quelles que soient les macros, les variations et l'évolution. Seul un fill passe par-dessus. Varier repart de là. Ctrl + D recopie une piste (pas et son) sur celle du dessous.
 - « Agit sur » (tout, pattern ou sons) et « Tombe à » (temps, mesure, séquence, Cosmogony) valent pour les mémoires, Varier, les gestes et la bibliothèque. Les gestes sur les sons restent légers.
 - Interrupteurs : chaque onglet Séquences et Synthèse porte le sien. Synthèse éteinte, le séquenceur continue en MIDI, sans aucun son.
+- Exclusions, page Son des hats et cymbales : qui coupe ce son, et qui il coupe.
+- Page Son du kick : zoom, grille en temps ou en millisecondes, point d'entrée de la hauteur réglable seul, kick complet au-dessus du fantôme.
 - Bibliothèque (page Séquences ou Live) : une carte par pattern, avec son dessin, son énergie et son nom, rangées par style ; les kits de la même façon. Favoris, derniers joués, dossiers (glisser une carte), noms, masqués (rien n'est perdu), « Ranger le pattern joué ». Ce qu'on charge arrive à la bascule. On peut ne prendre que certains rôles.
 - Rôles : une icône chacun, blanche ; la couleur dit toujours le son. L'onglet Rôles règle par rôle le swing, le placement, et qui joue avec qui.
 - Crashs rares : rock, drum & bass, breakbeat et industriel, sinon un drop à 5. Le drop à 1 est presque rien, à 5 il est entier.
+- Un même nom, un même bouton : Densité, Complexité, Asymétrie, Swing et Largeur, dans Live, sont les réglages de Séquences et de Synthèse (↔). Le mot « macro » n'existe plus que dans Live. Un repère cyan, sur les pads de Séquences et les effets du kit, montre où une macro pousse un réglage. Trois couleurs : le jeu (cyan), le son (orange), l'espace (vert d'eau). Les huit macros, les quatre pads et le ressort se gardent en « layouts », communs à tous les projets.
 - Macros de la page Live (`live_<nom>`) : chacune bouge ensemble le jeu et le son. Elles s'ajoutent aux réglages sans les changer : au neutre, le son est exactement celui d'avant. Un drop pousse la macro de son choix pendant sa montée, chaque fill la sienne, un peu autrement à chaque fois.
-- Mémoires : prise dans Live, elle garde le pattern et le kit ; prise dans Séquences, le pattern seul. De petites icônes disent ce qu'elle contient. Le changement tombe au temps choisi, le son et le motif ensemble.
+- Mémoires : prise dans Live, elle garde le pattern, le kit et la position des macros (on choisit si elles reviennent) ; prise dans Séquences, le pattern seul. De petites icônes disent ce qu'elle contient. Le changement tombe au temps choisi, le son et le motif ensemble.
 - Une couleur par piste, celle de son groupe de sons.
 - Export (en-tête) : clips MIDI à glisser, sortie des notes en direct, ou WAV 24 bits de 4, 8 ou 16 mesures, en un fichier ou un par groupe. L'export est rejoué hors ligne par une copie : la musique continue.
 - Note -> piste : la note exacte, sinon le même son, sinon une piste du même groupe. Une batterie GM joue donc toujours.
@@ -64,7 +70,7 @@ Les macros du kit, communes à toutes les pistes. Derrière, par piste : douze m
 | `kit_punch` | Punch | -100 à 100 % | 0 | attaques adoucies, ou plus pointues |
 | `kit_grave` | Grave | -100 à 100 % | 0 | le bas s'allège ou s'épaissit |
 | `kit_court` | Court | 0 à 100 % | 0 | tous les sons raccourcissent, le kit devient sec |
-| `kit_sale` | Sale | 0 à 100 % | 0 | grain numérique, comme un vieux sampler |
+| `kit_sale` | Grain | 0 à 100 % | 0 | grain numérique, comme un vieux sampler |
 | `kit_loin` | Loin | 0 à 100 % | 0 | le kit recule dans la reverb |
 
 ## Autres pages de reglages
@@ -82,9 +88,9 @@ Les macros du kit, communes à toutes les pistes. Derrière, par piste : douze m
 
 | `seq_actif` | Séquenceur | éteint, allumé | allumé | le plugin joue tout seul, ou attend des notes |
 | `son_actif` | Synthèse | éteint, allumé | allumé | le plugin sonne, ou n'envoie que du MIDI |
-| `live_drop_macro` | Macro du drop | aucune, 22 macros | Tension | ce que la montée pousse |
+| `live_drop_macro` | Macro du drop | aucune, 23 macros | Tension | ce que la montée pousse |
 | `live_drop_dose` | Dose du drop | -100 à 100 % | 45 | de combien |
-| `live_fill_macro` | Macro des fills | aucune, 22 macros | Espace | ce que chaque fill pousse |
+| `live_fill_macro` | Macro des fills | aucune, 23 macros | Espace | ce que chaque fill pousse |
 | `live_fill_dose` | Dose des fills | -100 à 100 % | 25 | de combien |
 
 Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`). Depuis la 0.7, la tablette commande aussi la page Live : macros et pads montrés, fill et roll tenus (lâchés seuls après 2,5 s sans nouvelle), sans kick, sans hats, varier, avant, neutre, ressort, portées des mémoires. Depuis la 0.8.3, elle suit la page Live de la 0.8 : Base et ce qu'elle garde, Développer, Contraster, Dépouiller, un seul « Agit sur », sans snares, sans percussions, et la couleur de chaque piste. Un fichier avec cette seule page : `Droz Drum Machine.tosc`.
@@ -125,7 +131,8 @@ Moteur de snare de YoY (dès que son plugin est publié). Effets par groupe, mé
 
 - SUPPOSE : Avant ne ramène pas le curseur Énergie que Développer ou Dépouiller a bougé d'un cran.
 - SUPPOSE : pages Séquences et Synthèse ont chacune leur Annuler. Sur la page Live, Avant défait le dernier Varier.
-- SUPPOSE : les macros de la page Live ne sont pas gardées dans les mémoires : elles se jouent par-dessus.
+- SUPPOSE : la disposition de la page Live (quelles macros sont montrées) n'est pas rappelée par une mémoire, seulement leurs positions.
+- SUPPOSE : Neutre remet les raccourcis à leur valeur de départ, sauf le Swing, qui vient du style.
 - SUPPOSE : tout sort par défaut dans la sortie principale, un bouton répartit les groupes sur trois bus (kick et snare, hats et cymbales, percussions).
 - SUPPOSE : un décalage de couche négatif retarde les autres couches du kick au lieu d'ajouter de la latence.
 - SUPPOSE : l'élan automatique ne part que devant les coups francs (force 45 % et plus), jamais si un autre coup de la piste tombe pendant sa montée.

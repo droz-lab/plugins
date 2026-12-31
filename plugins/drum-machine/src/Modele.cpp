@@ -95,7 +95,45 @@ float reel (const juce::XmlElement& x, const char* cle, float defaut, float a, f
 int entier (const juce::XmlElement& x, const char* cle, int defaut, int a, int b) { return juce::jlimit (a, b, x.getIntAttribute (cle, defaut)); }
 
 const char* cleCouche[nbCouches] = { "sub", "corps", "click", "matiere" };
+
+/** Un hat ouvert : ferme par le hat ferme et le hat pedale du kit, en plus des pistes dites. */
+void fermerHatOuvert (Reglages& r, size_t piste, uint32_t aussi)
+{
+    auto& p = r.pistes[piste];
+    for (size_t j = 0; j < nbPistes; ++j)
+        if (j != piste && r.pistes[j].active != 0 && p.son == droz::kit::Son::hatOuvert
+            && (r.pistes[j].son == droz::kit::Son::hatFerme || r.pistes[j].son == droz::kit::Son::hatPedale))
+            aussi |= 1u << j;
+    p.coupePistes = (uint16_t) (aussi & ~(1u << piste));
+}
 } // namespace
+
+uint8_t noteLibre (const Reglages& r, int piste, int note) noexcept
+{
+    const auto prise = [&] (int n) {
+        for (int j = 0; j < nbPistes; ++j)
+            if (j != piste && r.pistes[(size_t) j].active != 0 && r.pistes[(size_t) j].note == n)
+                return true;
+        return false;
+    };
+    for (int essai = 60; prise (note) && essai < 100; ++essai)
+        note = essai;
+    return (uint8_t) note;
+}
+
+void accorderHats (Reglages& r, int piste, droz::kit::Son avant) noexcept
+{
+    using droz::kit::Son;
+    const auto coupe = [] (Son s) { return s == Son::hatFerme || s == Son::hatPedale; };
+    const auto i = (size_t) piste;
+    const auto son = r.pistes[i].son;
+    if (son == Son::hatOuvert && avant != Son::hatOuvert)
+        fermerHatOuvert (r, i, r.pistes[i].coupePistes);
+    if (coupe (son) != coupe (avant))
+        for (size_t j = 0; j < nbPistes; ++j)
+            if (j != i && r.pistes[j].active != 0 && r.pistes[j].son == Son::hatOuvert)
+                r.pistes[j].coupePistes = (uint16_t) (coupe (son) ? r.pistes[j].coupePistes | (1u << i) : r.pistes[j].coupePistes & ~(1u << i));
+}
 
 float poidsSon (const Piste& p, const Macros& m, const juce::String& cle, const Piste* mere, const Macros* mMere)
 {
@@ -181,7 +219,7 @@ KitPret preparerKit (const usine::Kit& k)
     lier (3, 2, Machine::snareFantome);
     lier (12, 2, Machine::snareFantome);
     if (q.r.pistes[6].active != 0 && q.r.pistes[4].active != 0)
-        q.r.pistes[6].coupePar = 4;
+        fermerHatOuvert (q.r, 6, 1u << 4);
     for (int i = 0; i < nbPistes; ++i)
     {
         auto& p = q.r.pistes[(size_t) i];
@@ -212,7 +250,7 @@ std::unique_ptr<juce::XmlElement> Modele::pisteVersXml (const Piste& p, const Ex
     x->setAttribute ("role", (int) p.role);
     x->setAttribute ("note", (int) p.note);
     x->setAttribute ("de", (int) p.varianteDe);
-    x->setAttribute ("coupee_par", (int) p.coupePar);
+    x->setAttribute ("coupee_par_pistes", (int) p.coupePistes);
     x->setAttribute ("sortie", (int) p.sortie);
     x->setAttribute ("poids", nombre (p.trimDb));
     x->setAttribute ("usine", e.son);
@@ -285,7 +323,9 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
         p.role = (droz::kit::Role) entier (x, "role", 0, 0, 6);
         p.note = (uint8_t) entier (x, "note", 36, 0, 127);
         p.varianteDe = (int8_t) entier (x, "de", -1, -1, nbPistes - 1);
-        p.coupePar = (int8_t) entier (x, "coupee_par", -1, -1, nbPistes - 1);
+        p.coupePistes = (uint16_t) entier (x, "coupee_par_pistes", 0, 0, 0xffff);
+        if (const int seule = entier (x, "coupee_par", -1, -1, nbPistes - 1); seule >= 0 && ! x.hasAttribute ("coupee_par_pistes")) // avant la 0.9 : une seule
+            p.coupePistes = (uint16_t) (1u << seule);
         p.sortie = (uint8_t) entier (x, "sortie", 0, 0, nbSortiesSeparees);
     }
     p.trimDb = reel (x, "poids", 0.0f, -40.0f, 30.0f);
@@ -592,6 +632,9 @@ void Modele::depuisXml (const juce::XmlElement& x)
         m.extra[i].cadenas = e->getBoolAttribute ("cadenas");
         m.places[i] = (int8_t) entier (*e, "place", -1, -1, nbPistes - 1);
     }
+    for (const auto* e : x.getChildWithTagNameIterator ("PISTE")) // avant la 0.9, la pedale fermait aussi le hat ouvert sans le dire
+        if (const auto i = (size_t) entier (*e, "numero", 0, 0, nbPistes - 1); ! e->hasAttribute ("coupee_par_pistes") && m.r.pistes[i].coupePistes != 0)
+            fermerHatOuvert (m.r, i, m.r.pistes[i].coupePistes);
     for (auto& p : m.r.pistes) // une piste a toujours un groupe qui existe
         if (p.active != 0 && m.r.groupes[p.groupe].actif == 0)
         {

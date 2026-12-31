@@ -58,6 +58,10 @@ const KitPret& kitDeDepartPret();
 /** Envois de depart d'un son (0 a 1), pour une piece et un delai de cette force. */
 float envoiReverb (droz::kit::Son s, float force) noexcept;
 float envoiDelai (droz::kit::Son s, float force) noexcept;
+/** Une note qu'aucune autre piste ne joue : celle-ci si elle est libre. */
+uint8_t noteLibre (const Reglages& r, int piste, int note) noexcept;
+/** Un hat qui arrive dans le kit : le ferme et la pedale coupent l'ouvert. avant : ce que la piste jouait. */
+void accorderHats (Reglages& r, int piste, droz::kit::Son avant) noexcept;
 /** Pese un son d'usine, en gardant le resultat (la mesure rend un coup complet). */
 float poidsSon (const Piste& p, const Macros& m, const juce::String& cle, const Piste* mere, const Macros* mMere);
 

@@ -200,12 +200,105 @@ void Grille::calculer()
     aCalculer = false;
 }
 
-int Grille::mesureVue() const
+int Grille::barVue() const
 {
-    const bool joue = processor.hostPlaying.load();
     const int mj = processor.mesureJouee.load();
-    const int bar = (suivre && joue && mj >= 0) ? mj : mesureAffichee;
-    return ((bar % 4) + 4) % 4;
+    return suivre && processor.hostPlaying.load() && mj >= 0 ? mj : mesureAffichee;
+}
+
+int Grille::mesureVue() const { return ((barVue() % 4) + 4) % 4; }
+
+Grille::Vue Grille::vueDe (int v, int s, int bar, const dds::Motif& A, const dds::Motif& B, const dds::Calques& cq, bool fillsOn) const
+{
+    // calques (variations, fills) : sur les pistes a la longueur de la mesure ; les autres montrent leur motif
+    const auto& r = vu;
+    const auto& ed = processor.editions();
+    const bool verrou = pourLesSons != nullptr ? pourLesSons->cadenas (v) : ed.verrou[v];
+    const bool aMesure = longueur (v) == r.pas;
+    const int partie = dds::partieDe (r.forme, bar) == 'B' ? 1 : 0;
+    Vue q;
+    q.dessous = (partie == 1 ? B : A).pistes[v].pas[s];
+    q.x = { q.dessous, dds::Origine::base };
+    if (! aMesure)
+        return q;
+    auto& cs = q.x;
+    cs = dds::caseJouee (r, kit, cq, A, B, bar, s, v, ! verrou, fillsOn && ! verrou);
+    q.calque = cs.origine != dds::Origine::base
+               && ((cs.origine == dds::Origine::variation && voirVariations) || (cs.origine == dds::Origine::fill && voirFills));
+    q.couleur = cs.origine == dds::Origine::fill ? pal::fill : pal::variation;
+    if (v >= 4 && v < dds::nbPistes && ! verrou)
+    {
+        // 0.23 (Zomban) : ce que font les pads de jeu se voit dans la grille (densite des hats et percus,
+        // rolls tenus sur le premier hat), en pointilles orange, comme a la lecture
+        const auto& stj = processor.structure();
+        const int dens = v < 8 ? stj.densHats : stj.densPercs;
+        dds::Pas gx = cs.x;
+        if (dens != 50 && ed.def[partie][v][s] != 2)
+            gx = dds::densifier (gx, dens, v, s, dds::pasParTemps (r.pas), bar, static_cast<uint32_t> (r.graine), v == 4 || v == 8);
+        const float rx = processor.padRollX.load();
+        if (v == 4 && rx >= 0.0f && processor.sons() == nullptr)
+        {
+            gx = dds::note (100);
+            gx.roll = static_cast<uint8_t> (2 + juce::roundToInt (rx * 4.0f));
+        }
+        if (gx.on != cs.x.on || gx.roll != cs.x.roll)
+        {
+            cs.x = gx;
+            q.calque = true;
+            q.couleur = colours::accent;
+        }
+    }
+    // Drum Machine : le roll tenu va sur les pistes choisies, ou sur une a la fois, temps par temps (PluginProcessor::coupsDuPas)
+    if (const float rx = processor.padRollX.load(); rx >= 0.0f && processor.sons() != nullptr)
+    {
+        const uint32_t choix = processor.rollPistes.load();
+        const auto prend = [&] (int k) { return (choix >> k & 1u) != 0 && ! processor.piste_muette (k); };
+        bool roule = prend (v);
+        if (roule && processor.rollTourne.load())
+        {
+            int nb = 0, rang = 0;
+            for (int k = 0; k < nbV; ++k)
+                if (prend (k))
+                {
+                    rang += k < v ? 1 : 0;
+                    ++nb;
+                }
+            roule = (bar * r.pas + s) / std::max (1, dds::pasParTemps (r.pas)) % nb == rang;
+        }
+        if (roule)
+        {
+            cs.x = dds::note (100);
+            cs.x.roll = static_cast<uint8_t> (2 + juce::roundToInt (rx * 4.0f));
+            q.calque = true;
+            q.couleur = colours::accent;
+        }
+    }
+    return q;
+}
+
+Grille::Vue Grille::vueIci (int v, int s)
+{
+    const auto cq = processor.calques();
+    const dds::Motif *A = &a, *B = &b;
+    if (cq.arc > 0)
+        cacheArc.motifs (vu, &processor.editions(), dds::arcQ (cq, barVue()), a, b, A, B);
+    return vueDe (v, s, barVue(), *A, *B, cq, processor.apvts.getRawParameterValue ("fills")->load() > 0.5f);
+}
+
+dds::Pas Grille::pasTouche (int partie, int v, int s)
+{
+    if (processor.sons() == nullptr || partie != partieVue())
+        return base (partie, v, s);
+    const auto q = vueIci (v, s);
+    if (q.calque && q.x.origine == dds::Origine::fill)
+    {
+        voirFills = false;
+        if (surFillsCaches)
+            surFillsCaches();
+    }
+    auto x = q.calque ? q.x.x : q.dessous;
+    x.ajout = x.deplace = false;
+    return x;
 }
 
 int Grille::partieVue() const
@@ -875,6 +968,8 @@ void Grille::mouseDown (const juce::MouseEvent& e)
     {
         if (surPiste)
             surPiste (pisteTiree);
+        if (surDupliquer)
+            selection = {}; // le clavier parle de cette piste
         calculer();
         partiePiste = partieVue();
         modePiste = e.mods.isShiftDown() ? ModeGlisser::prob : e.mods.isAltDown() ? ModeGlisser::ecart : mode;
@@ -934,7 +1029,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
     processor.debutGeste();
 
     auto nouvelle = [this] { return dds::note (memVel, static_cast<uint8_t> (memProb)); };
-    const dds::Pas cur = base (partieGeste, v, s);
+    const dds::Pas cur = pasTouche (partieGeste, v, s);
     if (outil != 0 && ! e.mods.isPopupMenu())
     {
         // 0.22 : crayon (B) = poser en glissant ; gomme (E) = effacer en glissant
@@ -995,6 +1090,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         geste = Geste::peindre;
     }
     calculer();
+    pasTouche (partieGeste, v, s); // un fill peut taire ce qu'on vient de poser : il quitte l'affichage
     repaint();
 }
 
@@ -1109,7 +1205,7 @@ void Grille::mouseDrag (const juce::MouseEvent& e)
         else if (bouge || std::abs (dy) >= 3)
         {
             bouge = true;
-            dds::Pas x = base (partieGeste, gv, gs);
+            dds::Pas x = pasTouche (partieGeste, gv, gs);
             switch (modeGeste)
             {
                 case ModeGlisser::prob:
@@ -1145,12 +1241,13 @@ void Grille::mouseDrag (const juce::MouseEvent& e)
     if (geste == Geste::peindre && s >= 0 && ! visite[s])
     {
         visite[s] = true;
-        const dds::Pas cur = base (partieGeste, gv, s);
+        const dds::Pas cur = pasTouche (partieGeste, gv, s);
         if (ajout && ! cur.on)
             processor.ecrirePas (partieGeste, gv, s, dds::note (memVel, static_cast<uint8_t> (memProb)));
         else if (! ajout && cur.on)
             processor.ecrirePas (partieGeste, gv, s, dds::Pas {});
         calculer();
+        pasTouche (partieGeste, gv, s);
         repaint();
     }
 }
@@ -1178,7 +1275,7 @@ void Grille::mouseUp (const juce::MouseEvent&)
     }
     if (geste == Geste::ajuster && ! bouge && (modeGeste == ModeGlisser::pitch || modeGeste == ModeGlisser::glisse))
     {
-        dds::Pas x = base (partieGeste, gv, gs); // mode Pitch : un simple clic remet la hauteur a 0
+        dds::Pas x = pasTouche (partieGeste, gv, gs); // mode Pitch : un simple clic remet la hauteur a 0
         x.pt = 0;
         x.gl = 0;
         x.aPt = false;
@@ -1204,7 +1301,7 @@ void Grille::copierSelection()
     pressePapier.clear();
     for (int row = selection.vMin(); row <= selection.vMax(); ++row)
         for (int s = selection.sMin(); s <= selection.sMax(); ++s)
-            pressePapier.push_back ({ row - selection.vMin(), s - selection.sMin(), base (partie, ordre[row], s) });
+            pressePapier.push_back ({ row - selection.vMin(), s - selection.sMin(), pasTouche (partie, ordre[row], s) });
     presseH = selection.vMax() - selection.vMin() + 1;
     presseW = selection.sMax() - selection.sMin() + 1;
 }
@@ -1218,7 +1315,10 @@ void Grille::effacerSelection()
     {
         const int v = ordre[row];
         for (int s = selection.sMin(); s <= std::min (selection.sMax(), longueur (v) - 1); ++s)
+        {
+            pasTouche (partieVue(), v, s);
             cases.push_back ({ v, s, dds::Pas {} });
+        }
     }
     processor.ecrireCases (partieVue(), cases);
     calculer();
@@ -1246,6 +1346,8 @@ void Grille::collerA (int v0, int s0)
     // la selection devient le bloc colle (Ctrl+D enchaine)
     selection = { v0, s0, std::min (nbV - 1, v0 + presseH - 1), s0 + presseW - 1 };
     calculer();
+    for (const auto& q : cases)
+        pasTouche (partieVue(), q.v, q.s);
     repaint();
 }
 
@@ -1273,6 +1375,15 @@ bool Grille::commandeClavier (const juce::KeyPress& k)
             collerA (selection.vMin(), selection.sMin());
         else if (survolV >= 0)
             collerA (survolV >= 0 ? rangLigne[survolV] : -1, survolS);
+        return true;
+    }
+    if (cmd && lettre ('D') && ! selection.active() && surDupliquer && pisteChoisie >= 0 && pisteChoisie < nbV)
+    {
+        calculer();
+        if (const int vers = pisteDuDessous (pisteChoisie); vers >= 0)
+            surDupliquer (pisteChoisie, vers);
+        calculer();
+        repaint();
         return true;
     }
     if (! selection.active())
@@ -1529,38 +1640,12 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             g.setColour (survole ? pal::survol : (s >= N ? pal::bouton : pal::cellLine));
             g.drawRoundedRectangle (c.reduced (0.5f), 4.0f, 1.0f);
 
-            // calques (variations, fills) : sur les pistes a la longueur de la mesure ; les autres montrent leur motif
             const bool aMesure = lenP == N;
-            const int partie = dds::partieDe (r.forme, ((bar % 4) + 4) % 4) == 'B' ? 1 : 0;
-            const auto& b0 = (partie == 1 ? *B : *A).pistes[v].pas[s];
-            dds::Case cs { b0, dds::Origine::base };
-            if (aMesure)
-                cs = dds::caseJouee (r, kit, cq, *A, *B, bar, s, v, ! verrou, fillsOn && ! verrou);
-            bool calque = cs.origine != dds::Origine::base
-                          && ((cs.origine == dds::Origine::variation && voirVariations) || (cs.origine == dds::Origine::fill && voirFills));
-            auto colCalque = cs.origine == dds::Origine::fill ? pal::fill : pal::variation;
-            if (aMesure && v >= 4 && v < dds::nbPistes && ! verrou)
-            {
-                // 0.23 (Zomban) : ce que font les pads de jeu se voit dans la grille (densite des hats et percus,
-                // rolls tenus sur le premier hat), en pointilles orange, comme a la lecture
-                const auto& stj = processor.structure();
-                const int dens = v < 8 ? stj.densHats : stj.densPercs;
-                dds::Pas gx = cs.x;
-                if (dens != 50)
-                    gx = dds::densifier (gx, dens, v, s, bt, bar, static_cast<uint32_t> (r.graine), v == 4 || v == 8);
-                const float rx = processor.padRollX.load();
-                if (v == 4 && rx >= 0.0f)
-                {
-                    gx = dds::note (100);
-                    gx.roll = static_cast<uint8_t> (2 + juce::roundToInt (rx * 4.0f));
-                }
-                if (gx.on != cs.x.on || gx.roll != cs.x.roll)
-                {
-                    cs.x = gx;
-                    calque = true;
-                    colCalque = colours::accent;
-                }
-            }
+            const auto vue = vueDe (v, s, bar, *A, *B, cq, fillsOn);
+            const auto& b0 = vue.dessous;
+            const auto& cs = vue.x;
+            const bool calque = vue.calque;
+            const auto colCalque = vue.couleur;
             const bool tete = aMesure ? (memeMesure && s == pj)
                                       : (joue && mj >= 0 && pj >= 0 && s == static_cast<int> ((static_cast<int64_t> (mj) * N + pj) % lenP));
 
@@ -1990,6 +2075,15 @@ void PadsMemoire::paint (juce::Graphics& g)
             if (kitDe && kitDe (m))
                 droz::reperes::dessinerRepere (g, ic.removeFromRight (12.0f).withSizeKeepingCentre (12.0f, 12.0f), droz::reperes::Repere::sons, colours::dim.brighter (0.4f));
             ic.removeFromRight (4.0f);
+            if (macrosDe && macrosDe (m))
+            {
+                // un petit potard
+                const auto q = ic.removeFromRight (12.0f).withSizeKeepingCentre (10.0f, 10.0f);
+                ic.removeFromRight (4.0f);
+                g.setColour (colours::dim.brighter (0.4f));
+                g.drawEllipse (q, 1.4f);
+                g.drawLine (q.getCentreX(), q.getCentreY(), q.getCentreX() + 2.6f, q.getY() + 1.6f, 1.4f);
+            }
             droz::reperes::dessinerRepere (g, ic.removeFromRight (12.0f).withSizeKeepingCentre (12.0f, 12.0f), droz::reperes::Repere::pattern, colours::dim.brighter (0.4f));
             if (const auto zv = txt.withTrimmedTop (17.0f).withTrimmedBottom (15.0f).withTrimmedRight (8.0f); zv.getHeight() >= 12.0f)
                 vignette (m).dessiner (g, zv.withHeight (juce::jmin (30.0f, zv.getHeight())), zv.getHeight() >= 20.0f);
@@ -4115,7 +4209,9 @@ void TuilesRoles::paint (juce::Graphics& g)
             const bool lie = st.lien[i] != 0;
             g.setColour (lie ? (processor.lienEntendu (ro) ? colours::accent : colours::accent.withAlpha (0.55f)) : (rl.contains (souris.toFloat()) ? colours::text : colours::dim.withAlpha (0.6f)));
             if (ici)
-                droz::reperes::dessinerRepere (g, rl.withSizeKeepingCentre (15.0f, 15.0f), droz::reperes::Repere::lien, lie || rl.contains (souris.toFloat()) ? colours::text.withAlpha (1.0f) : colours::dim);
+                droz::reperes::dessinerRepere (g, rl.withSizeKeepingCentre (15.0f, 15.0f), droz::reperes::Repere::lien,
+                                               lie || processor.swingGroupe (i) != 0 || processor.placeGroupe (i) != 0 ? colours::accent // un lien, un swing ou un placement a lui
+                                               : rl.contains (souris.toFloat()) ? colours::text.withAlpha (1.0f) : colours::dim);
             else
                 g.drawText (lie ? fr ("↔ ") + juce::String::fromUTF8 (st.lienNom[i]) : fr ("↔ lier"), rl, juce::Justification::centredRight, true);
         }
@@ -4332,17 +4428,18 @@ void PadJeu::paint (juce::Graphics& g)
     float x = 0.5f, y = 0.5f;
     lire (x, y);
     const auto texte = z.reduced (7.0f, 4.0f);
-    const auto axe = [&g, texte] (const juce::String& nom, float v, juce::Justification j) {
+    const auto axe = [&g, texte] (const juce::String& nom, float v, juce::Justification j, float bas = 0.0f, float haut = 100.0f) {
         juce::AttributedString as;
         as.append (nom + "  ", droz::ui::caps (9.0f), colours::dim);
-        as.append (juce::String (juce::roundToInt (v * 100.0f)), droz::ui::body (12.0f), colours::text);
+        as.append (juce::String (juce::roundToInt (bas + v * (haut - bas))), droz::ui::body (12.0f), colours::text);
         as.setWordWrap (juce::AttributedString::none);
         as.setJustification (j);
         as.draw (g, texte);
     };
     const bool repos = m == 2 && processor.padRollX.load() < 0.0f;
     axe (fr ("↑ ") + fr (axesPads[m][1]), y, juce::Justification::topLeft);
-    axe (fr (axesPads[m][0]) + fr (" →"), repos ? 0.0f : x, juce::Justification::bottomRight);
+    const bool swing = m == 4 && processor.sons() != nullptr; // comme sur Live
+    axe (fr (axesPads[m][0]) + fr (" →"), repos ? 0.0f : x, juce::Justification::bottomRight, swing ? 50.0f : 0.0f, swing ? 75.0f : 100.0f);
     if (repos)
     {
         g.setColour (colours::dim);
@@ -4351,6 +4448,20 @@ void PadJeu::paint (juce::Graphics& g)
         return;
     }
     const auto r = z.reduced (9.0f);
+    if (m == 0 || m == 1 || m == 4) // Drum Machine : ou les macros de Live poussent ces deux reglages en ce moment
+    {
+        static const char* const ids[][2] = { { "complexite", "symetrie" }, { "densite", "energie" }, {}, {}, { "swing", "humain" } };
+        const float a = processor.pousseVers (ids[m][0]), b = processor.pousseVers (ids[m][1]);
+        if (a >= 0.0f || b >= 0.0f)
+        {
+            const auto place = [&r] (float u, float v) { return juce::Point<float> (r.getX() + u * r.getWidth(), r.getBottom() - v * r.getHeight()); };
+            const auto la = place (a < 0.0f ? x : a, b < 0.0f ? y : m == 0 ? 1.0f - b : b);
+            g.setColour (colours::variation.withAlpha (0.6f));
+            g.drawLine ({ place (x, y), la }, 1.2f);
+            g.setColour (colours::variation);
+            g.drawEllipse (juce::Rectangle<float> (9.0f, 9.0f).withCentre (la), 1.8f);
+        }
+    }
     droz::ui::dessinerPoint (g, { r.getX() + x * r.getWidth(), r.getBottom() - y * r.getHeight() }, colours::accent, isEnabled() ? 1.0f : 0.35f,
                              tire || isMouseOver(), 14.0f);
 }
@@ -4419,6 +4530,10 @@ juce::String PadJeu::getTooltip()
         "Groove : swing (à droite) et humain (en haut).",
         "Son : decay (à droite) et hauteur (en haut) de tous les coups, par Boson ou en MIDI comme les fills.",
         "Clave : influence de la clave (à droite) et part des ornements (en haut)." };
+    if (processor.sons() != nullptr && mode() == 0)
+        return fr ("Complexité, vers la droite : à quel point le rythme est imprévisible, du tout droit au très tordu. Asymétrie, vers le haut : la seconde moitié de la mesure répète la première, puis lui répond, puis s'en éloigne. Un rond cyan montre où une macro de Live les pousse. Double-clic : départ.");
+    if (processor.sons() != nullptr && mode() == 2)
+        return fr ("Rolls : tiens le doigt, les pistes choisies dans Live roulent (vitesse à droite, monte en haut ou descend en bas). Lâche : ça s'arrête.");
     return fr (aides[mode()]);
 }
 
@@ -5222,6 +5337,19 @@ Contenu::Contenu (PluginProcessor& p)
                                      droz::ui::dessinerRoll, droz::ui::dessinerCondition, droz::ui::dessinerSelection };
         m.dessin = dessins[i];
         m.touche = juce::String (touche);
+        if (integree() && i == 0)
+        {
+            // 29/12 (Zomban) : plus d'outil Crayon ; la velocite pose, enleve et regle, elle prend son dessin et sa touche
+            m.dessin = droz::ui::dessinerCrayon;
+            m.touche = "2";
+            m.setTooltip (fr ("Écrire (2 ou B) : clic pour poser ou enlever une note, glisser ↕ pour sa vélocité, glisser de côté pour en poser plusieurs."));
+        }
+        if (integree() && i == 1)
+            m.dessin = [] (juce::Graphics& g, juce::Rectangle<float> z, juce::Colour coul) {
+                g.setColour (coul);
+                g.setFont (droz::ui::caps (z.getHeight() * 0.95f));
+                g.drawText ("%", z.expanded (6.0f, 3.0f), juce::Justification::centred, false);
+            };
         m.setClickingTogglesState (true);
         m.setRadioGroupId (41);
         m.onClick = [this, i] {
@@ -5298,6 +5426,7 @@ Contenu::Contenu (PluginProcessor& p)
     addAndMakeVisible (voyants);
 
     addAndMakeVisible (grille);
+    grille.surFillsCaches = [this] { calqueFill.setToggleState (false, juce::dontSendNotification); };
     grille.surEdition = [this] {
         suivreB.setToggleState (false, juce::dontSendNotification);
         repaint (zoneSequence);
@@ -5443,7 +5572,8 @@ Contenu::Contenu (PluginProcessor& p)
     };
 
     // gestes
-    forme.setTooltip (fr ("Forme : vers la droite plus complexe (rolls, décalages, ghosts), vers le haut plus asymétrique. En bas à gauche : basique ; en haut à droite : le plus complexe et asymétrique. Double-clic : défaut."));
+    forme.setTooltip (fr (integree() ? "Complexité, vers la droite : à quel point le rythme est imprévisible, du tout droit au très tordu. Asymétrie, vers le haut : la seconde moitié de la mesure répète la première, puis lui répond, puis s'en éloigne. Un rond cyan montre où une macro de Live les pousse. Double-clic : départ."
+                                     : "Forme : vers la droite plus complexe (rolls, décalages, ghosts), vers le haut plus asymétrique. En bas à gauche : basique ; en haut à droite : le plus complexe et asymétrique. Double-clic : défaut."));
     forme.inverserY = true;
     montee.setTooltip (fr ("Énergie : vers la droite plus dense, vers le haut plus d'énergie (vélocités, open hats, accents). Double-clic : défaut."));
     montee.montrerArc = true;
@@ -5707,8 +5837,9 @@ Contenu::Contenu (PluginProcessor& p)
         for (int k = 0; k < nbPagesUI; ++k)
         {
             const bool duRole = integree() && pageDeOnglet (k) == 2;
-            noms.add (fr (duRole ? "Rôles" : n[k]));
-            aides.add (fr (duRole ? "Pour chaque rôle : son swing, son placement, avec qui il joue dans le live, ce qu'il fait en fin de phrase." : a[k]));
+            const bool duPattern = integree() && k == 0; // 0.9 : « Live » n'est plus que la grande page
+            noms.add (fr (duPattern ? "Forme" : duRole ? "Rôles" : n[k]));
+            aides.add (fr (duPattern ? "La forme du pattern : quatre pads (complexité, densité, groove…) et les mémoires." : duRole ? "Pour chaque rôle : son swing, son placement, avec qui il joue dans le live, ce qu'il fait en fin de phrase." : a[k]));
         }
         for (auto* en : { &enteteBas, &enteteDroite })
         {
@@ -5903,7 +6034,7 @@ bool Contenu::keyPressed (const juce::KeyPress& k)
     {
         case Rc::outil:
             if (n == 0) modes[5].triggerClick();
-            else if (n == 1) crayonB.triggerClick();
+            else if (n == 1) (integree() ? (juce::Button&) modes[0] : (juce::Button&) crayonB).triggerClick();
             else if (n == 2) gommeB.triggerClick();
             else if (n <= 7) modes[(size_t) (n - 3)].triggerClick();
             else return false;
@@ -6836,18 +6967,23 @@ void Contenu::resized()
                                 (juce::Component*) &pitchB, (juce::Component*) &gammeBox, (juce::Component*) &copierB, (juce::Component*) &effacerB,
                                 (juce::Component*) &voyants, (juce::Component*) &infos[4] })
         c->setVisible (editionVue);
+    if (integree())
+    {
+        crayonB.setVisible (false);
+        ajouterPisteB.setVisible (false); // Ctrl + D recopie une piste sur la suivante
+    }
     {
         // 24/12 : des icones (comme Biocycles) au lieu des mots, raccourci dans le coin
         // 24/12 (gestes communs) : l'ordre des touches : Selection, Crayon, Gomme, puis les modes du DS
         constexpr int bi = 36;
         int x = gaucheX + 74;
-        for (auto* b : { &modes[5], &crayonB, &gommeB })
+        for (juce::Component* b : { (juce::Component*) &modes[5], integree() ? (juce::Component*) &modes[0] : (juce::Component*) &crayonB, (juce::Component*) &gommeB })
         {
             b->setBounds (x, barreY, bi, metrics::row);
             x += bi + 3;
         }
         x += 10;
-        for (int i = 0; i < 5; ++i)
+        for (int i = integree() ? 1 : 0; i < 5; ++i)
         {
             modes[(size_t) i].setBounds (x, barreY, bi, metrics::row);
             x += bi + 3;

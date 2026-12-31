@@ -14,6 +14,13 @@ juce::String fr (const char* t) { return juce::String::fromUTF8 (t); }
 constexpr int valeurDuJeu[] = { dds::vDensite, dds::vComplexite, dds::vSymetrie, dds::vEnergie, dds::vVariation, dds::vSwing, dds::vHumain, dds::vEvolution, dds::nbValeurs };
 static_assert (std::size (valeurDuJeu) == (size_t) live::nbJeu);
 
+constexpr auto estRaccourci = [] {
+    std::array<bool, (size_t) live::nbLive> t {};
+    for (int i = 0; i < live::nbLive; ++i)
+        t[(size_t) i] = live::raccourci (i) != nullptr;
+    return t;
+}();
+
 /** Reglages du sequenceur sans objet ici : ils ne sont pas montres a l'hote. */
 bool inutileIci (const juce::String& id) { return id == "canal" || id == "canal_commandes" || id == "ecoute" || id == "volume_ecoute" || id == "dialogue"; }
 } // namespace
@@ -36,6 +43,9 @@ void PluginProcessor::creerSequenceur()
     seq = std::make_unique<SeqProcessor>();
     seq->integrer (pont.get());
     pDropIntensite = seq->apvts.getRawParameterValue ("drop_intensite");
+    for (int k = 0; k < live::nbRaccourcis; ++k)
+        pRaccourci[(size_t) k] = (live::raccourcis[k].sequences ? seq->apvts : apvts).getRawParameterValue (live::raccourcis[k].reglage);
+    accorderRaccourcis();
     if (horsLigne)
         seq->isoler();
     seq->veiller (horsLigne);
@@ -70,9 +80,13 @@ void PluginProcessor::accorder()
         }
         muetsAttendus = (uint64_t) solos << 32 | muets;
     }
-    if (baseActive() && ++tourDeBase % 6 == 0) // le kit ou le pattern a pu changer
-        if (const auto b = masqueDeBase(); b != seq->baseMasque.load())
-            seq->baseMasque = b;
+    if (++tourDuBuild % 6 == 0) // le kit ou le pattern a pu changer
+    {
+        if (auto vu = seq->baseMasque.load(); vu != 0)
+            if (const auto b = masqueDuBuild(); b != vu)
+                seq->baseMasque.compare_exchange_strong (vu, b); // un drop a pu l'eteindre entre-temps
+        accorderRolls();
+    }
     seq->veiller (horsLigne || ! seqActif());
     if (auto* q = seq->apvts.getParameter ("canal_commandes"); q != nullptr && juce::roundToInt (q->convertFrom0to1 (q->getValue())) != canalCommandes.load())
         q->setValueNotifyingHost (q->convertTo0to1 ((float) canalCommandes.load()));
@@ -108,6 +122,56 @@ void PluginProcessor::accorder()
         }
     muetConnu = true;
     muetsPoses.store (vue, std::memory_order_release);
+    accorderRaccourcis();
+}
+
+juce::RangedAudioParameter* PluginProcessor::reglageDuRaccourci (int k)
+{
+    const auto& r = live::raccourcis[k];
+    return (r.sequences ? seq->apvts : apvts).getParameter (r.reglage);
+}
+
+void PluginProcessor::accorderRaccourcis()
+{
+    const auto poser = [] (juce::RangedAudioParameter* q, float v) {
+        if (const float n = q->convertTo0to1 (v); std::abs (n - q->getValue()) > 1.0e-4f)
+            q->setValueNotifyingHost (n);
+    };
+    for (int k = 0; k < live::nbRaccourcis; ++k)
+    {
+        const auto& r = live::raccourcis[k];
+        const int m = live::rangMacro (r.id);
+        auto *ici = apvts.getParameter (idLive (m)), *la = reglageDuRaccourci (k);
+        const auto lire = [] (juce::RangedAudioParameter* q) { return q->convertFrom0to1 (q->getValue()); };
+        const float v = lire (ici), x = lire (la);
+        if (! raccourcisConnus || std::abs (x - reglageVu[(size_t) k]) > 0.01f) // projet qui s'ouvre, ou tourne sur sa page
+            poser (ici, live::position (r, live::versReglage (r, x)));
+        else if (std::abs (v - liveVu[(size_t) k]) > 0.01f)
+            poser (la, live::versReglage (r, live::lu (r, v)));
+        liveVu[(size_t) k] = lire (ici);
+        reglageVu[(size_t) k] = lire (la);
+    }
+    raccourcisConnus = true;
+}
+
+/** La cible d'un raccourci : le reglage qu'il montre, et combien vaut son unite dans ce reglage. */
+static constexpr struct { live::But but; float unite; } visee[] = { { live::jDensite, 1.0f }, { live::jComplexite, 1.0f }, { live::jSymetrie, 1.0f }, { live::jSwing, 1.0f }, { live::kLargeur, 100.0f } };
+static_assert (std::size (visee) == (size_t) live::nbRaccourcis);
+
+void PluginProcessor::convertirRaccourcis()
+{
+    for (int k = 0; k < live::nbRaccourcis; ++k)
+    {
+        const int m = live::rangMacro (live::raccourcis[k].id);
+        const float v = pLive[(size_t) m]->load() * 0.01f;
+        for (const auto& c : live::macros[m].cibles)
+            if (c.but == visee[k].but && std::abs (v) > 0.001f)
+            {
+                auto* q = reglageDuRaccourci (k);
+                const float x = pRaccourci[(size_t) k]->load() + std::abs (v) * (v > 0.0f ? c.plus : c.moins) * visee[k].unite;
+                q->setValueNotifyingHost (q->convertTo0to1 (juce::jlimit (q->getNormalisableRange().start, q->getNormalisableRange().end, x)));
+            }
+    }
 }
 
 /** Le texte d'un kit et de ses macros, sans y toucher : la photo d'ici avec celles-la. */
@@ -245,18 +309,60 @@ bool PluginProcessor::transformer (Geste g, juce::int64 graine)
 }
 
 //==============================================================================
-bool PluginProcessor::baseActive() const noexcept { return seq->baseMasque.load() != 0; }
-
-void PluginProcessor::basculerBase()
+// Build : cinq chemins, cinq etapes. Une etape garde toujours ce que la precedente jouait ; la derniere joue tout, sauf les crashs.
+namespace
 {
-    seq->baseMasque = baseActive() ? 0u : masqueDeBase();
+enum Element : uint8_t { eKick = 1, eSnare = 2, eHat = 4, eHats = 8, ePercs = 16, eClave = 32, eTout = 64 };
+struct Chemin
+{
+    const char* nom;
+    struct { const char* nom; uint8_t quoi; } etapes[PluginProcessor::nbEtapes];
+};
+constexpr Chemin chemins[PluginProcessor::nbChemins] = {
+    { "Classique", { { "Kick snare", eKick | eSnare }, { "+ hat", eKick | eSnare | eHat }, { "+ tous les hats", eKick | eSnare | eHat | eHats },
+                     { "+ percus", eKick | eSnare | eHat | eHats | ePercs }, { "Tout", eTout } } },
+    { "Tribal", { { "Kick percus", eKick | ePercs }, { "+ hat", eKick | ePercs | eHat }, { "+ snare clave", eKick | ePercs | eHat | eSnare | eClave },
+                  { "+ tous les hats", eKick | ePercs | eHat | eSnare | eClave | eHats }, { "Tout", eTout } } },
+    { "Techno", { { "Kick", eKick }, { "+ hat", eKick | eHat }, { "+ tous les hats", eKick | eHat | eHats }, { "+ snare", eKick | eHat | eHats | eSnare }, { "Tout", eTout } } },
+    { "Clave", { { "Kick clave", eKick | eClave }, { "+ hat", eKick | eClave | eHat }, { "+ percus", eKick | eClave | eHat | ePercs },
+                 { "+ snare", eKick | eClave | eHat | ePercs | eSnare }, { "Tout", eTout } } },
+    { "Kick en dernier", { { "Hat", eHat }, { "+ percus", eHat | ePercs }, { "+ tous les hats", eHat | ePercs | eHats }, { "+ snare", eHat | ePercs | eHats | eSnare }, { "Tout", eTout } } },
+};
+} // namespace
+
+const char* PluginProcessor::nomChemin (int c) noexcept { return chemins[juce::jlimit (0, nbChemins - 1, c)].nom; }
+const char* PluginProcessor::nomEtape (int c, int e) noexcept { return chemins[juce::jlimit (0, nbChemins - 1, c)].etapes[juce::jlimit (0, nbEtapes - 1, e)].nom; }
+
+bool PluginProcessor::buildActif() const noexcept { return seq->baseMasque.load() != 0; }
+
+void PluginProcessor::basculerBuild()
+{
+    seq->baseMasque = buildActif() ? 0u : masqueDuBuild();
 }
 
-/** Les pistes de « Base » : un kick, ce qui tient le contretemps (snare, sinon clap ou rim), un hat ferme ; au choix le hat
-    ouvert, la clave. Une piste qui ne joue rien ne prend pas la place d'une autre. */
-uint32_t PluginProcessor::masqueDeBase() const
+void PluginProcessor::reglerBuild (int chemin, int etape)
+{
+    cheminBuild = juce::jlimit (0, nbChemins - 1, chemin);
+    etapeBuild = juce::jlimit (0, nbEtapes - 1, etape);
+    // Un drop peut l'eteindre au meme moment (fil audio) : on ne remplace que ce qu'on a lu
+    if (auto vu = seq->baseMasque.load(); vu != 0)
+        seq->baseMasque.compare_exchange_strong (vu, masqueDuBuild());
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+}
+
+void PluginProcessor::reglerRouleur (int r)
+{
+    rouleur = juce::jlimit (0, (int) nbRouleurs - 1, r);
+    accorderRolls();
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+}
+
+/** Snare : la premiere piste qui joue parmi snare, clap et rim. Hat : pareil parmi hat ferme, pedale, shaker et ride, du haut
+    vers le bas de la liste. Une piste qui ne joue rien ne prend pas la place d'une autre. */
+PluginProcessor::Elements PluginProcessor::elements() const
 {
     using S = droz::kit::Son;
+    using namespace droz::kit;
     const auto m = modele();
     const auto ph = seq->phraseActuelle (0xffffu);
     auto joue = [&] (int v) { for (int s = 0; s < ph.pas; ++s) if (ph.a[v][s].on) return true; return false; };
@@ -268,13 +374,45 @@ uint32_t PluginProcessor::masqueDeBase() const
                         return 1u << v;
         return 0u;
     };
-    uint32_t b = premiere ({ S::kick }) | premiere ({ S::snare, S::clap, S::rim }) | premiere ({ S::hatFerme, S::hatPedale, S::shaker, S::ride });
-    const int choix = choixBase.load();
-    if (choix == baseHatOuvert)
-        b |= premiere ({ S::hatOuvert });
-    if (choix == baseClave)
-        b |= seq->pistesDuRole (dds::roles::clave) & 0xffffu;
-    return b != 0 ? b : 1u;
+    Elements e {};
+    for (int v = 0; v < nbPistes; ++v)
+        if (const auto& q = m.r.pistes[(size_t) v]; q.active != 0 && q.son != S::crash)
+        {
+            const uint32_t b = 1u << v;
+            e.tout |= b;
+            if (q.groupe == gHats || q.groupe == gCymbales)
+                e.hats |= b;
+            else if (q.groupe != gKick && q.groupe != gSnare)
+                e.percs |= b;
+        }
+    e.kick = premiere ({ S::kick });
+    e.snare = premiere ({ S::snare, S::clap, S::rim });
+    e.hat = premiere ({ S::hatFerme, S::hatPedale, S::shaker, S::ride });
+    e.clave = seq->pistesDuRole (dds::roles::clave) & e.tout;
+    if ((e.percs & ~e.clave) != 0) // la clave a sa propre entree, sauf si elle est la seule percussion
+        e.percs &= ~e.clave;
+    return e;
+}
+
+uint32_t PluginProcessor::masqueDuBuild() const
+{
+    const auto e = elements();
+    const int quoi = chemins[juce::jlimit (0, nbChemins - 1, cheminBuild.load())].etapes[juce::jlimit (0, nbEtapes - 1, etapeBuild.load())].quoi;
+    uint32_t b = 0;
+    for (auto [bit, pistes] : { std::pair { eKick, e.kick }, { eSnare, e.snare }, { eHat, e.hat }, { eHats, e.hats }, { ePercs, e.percs }, { eClave, e.clave }, { eTout, e.tout } })
+        if ((quoi & bit) != 0)
+            b |= pistes;
+    return b != 0 ? b : e.tout != 0 ? e.tout : 1u;
+}
+
+void PluginProcessor::accorderRolls()
+{
+    const auto e = elements();
+    const int r = rouleur.load();
+    uint32_t b = r == rSnare ? e.snare : r == rKick ? e.kick : r == rPercs ? (e.percs != 0 ? e.percs : e.clave) : r == rSnareHat ? e.snare | e.hat
+               : r == rTourne ? e.snare | e.hat | e.percs : e.hat;
+    seq->rollTourne = r == rPercs || r == rTourne;
+    seq->rollPistes = b != 0 ? b : e.hat;
 }
 
 PluginProcessor::PatternGarde PluginProcessor::patternGarde() const
@@ -358,7 +496,8 @@ bool PluginProcessor::avantLive()
 void PluginProcessor::neutreLive()
 {
     for (int i = 0; i < live::nbLive; ++i)
-        if (auto* q = apvts.getParameter (idLive (i)); q != nullptr && ! juce::exactlyEqual (q->getValue(), q->getDefaultValue()))
+        if (auto* q = apvts.getParameter (idLive (i)); q != nullptr && i != live::rangMacro ("swing") && // le swing vient du style
+            ! juce::exactlyEqual (q->getValue(), q->getDefaultValue()))
         {
             q->beginChangeGesture();
             q->setValueNotifyingHost (q->getDefaultValue());
@@ -387,6 +526,14 @@ void PluginProcessor::ecrireFusion (juce::XmlElement& etat)
             e->setAttribute ("rang", i);
             e->addChildElement (k.release());
         }
+    for (const auto& [i, v] : memoiresMacros)
+    {
+        auto* e = m->createNewChildElement ("MACROS");
+        e->setAttribute ("rang", i);
+        for (int k = 0; k < live::nbLive; ++k)
+            if (std::abs (v[(size_t) k]) > 0.001f)
+                e->setAttribute (live::macros[k].id, juce::String (v[(size_t) k], 2));
+    }
     juce::StringArray t;
     for (const int i : vueLive.m)
         t.add (i >= 0 ? live::macros[i].id : "-");
@@ -396,7 +543,8 @@ void PluginProcessor::ecrireFusion (juce::XmlElement& etat)
         t.add (juce::String (i));
     etat.setAttribute ("live_pads", t.joinIntoString (" "));
     etat.setAttribute ("live_ressort", vueLive.ressort);
-    etat.setAttribute ("live_base", choixBase.load());
+    etat.setAttribute ("live_build", juce::String (cheminBuild.load()) + " " + juce::String (etapeBuild.load()));
+    etat.setAttribute ("live_roll", rouleur.load());
     etat.setAttribute ("swing_par_role", true); // depuis la 0.8
     etat.setAttribute ("pattern_cle", garde.cle);
     etat.setAttribute ("pattern_nom", garde.nom);
@@ -424,6 +572,15 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
             if (const auto* k = e->getChildByName ("KIT"); k != nullptr)
                 if (const int i = e->getIntAttribute ("rang", -1); i >= 0 && i < SeqProcessor::nbMemoires)
                     lues[i] = k->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+    std::map<int, MacrosLive> macrosLues;
+    if (const auto* m = etat.getChildByName ("MEMOIRES_SONS"))
+        for (const auto* e : m->getChildWithTagNameIterator ("MACROS"))
+            if (const int i = e->getIntAttribute ("rang", -1); i >= 0 && i < SeqProcessor::nbMemoires)
+                for (int k = 0; k < live::nbLive; ++k)
+                {
+                    const auto x = (float) e->getDoubleAttribute (live::macros[k].id, 0.0);
+                    macrosLues[i][(size_t) k] = std::isfinite (x) ? juce::jlimit (-100.0f, 100.0f, x) : 0.0f;
+                }
     {
         const juce::ScopedLock l (verrou);
         gardes.clear();
@@ -445,12 +602,17 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
     {
         const juce::ScopedLock l (verrou);
         memoiresSons = std::move (lues);
+        memoiresMacros = std::move (macrosLues);
         vueLive = v;
     }
-    choixBase = juce::jlimit (0, (int) nbBases - 1, etat.getIntAttribute ("live_base", 0));
+    const auto build = juce::StringArray::fromTokens (etat.getStringAttribute ("live_build"), " ", "");
+    cheminBuild = juce::jlimit (0, nbChemins - 1, build[0].getIntValue());
+    etapeBuild = juce::jlimit (0, nbEtapes - 1, build[1].getIntValue());
+    rouleur = juce::jlimit (0, (int) nbRouleurs - 1, etat.getIntAttribute ("live_roll", 0));
     seq->baseMasque = 0;
     sortieMidi = etat.getBoolAttribute ("sortie_midi", false);
     porteeMemoire = juce::jlimit (0, 2, etat.getIntAttribute ("portee_memoire", 0));
+    rappelMacros = etat.getBoolAttribute ("rappel_macros", true);
     porteeVarier = porteeMemoire.load(); // depuis la 0.8, un seul « Agit sur » a l'ecran
     etat.deleteAllChildElementsWithTagName ("SEQUENCEUR");
     etat.deleteAllChildElementsWithTagName ("MEMOIRES_SONS");
@@ -464,7 +626,7 @@ void PluginProcessor::calculerLive (double ppq, int n, bool joue) noexcept
 {
     std::array<float, (size_t) live::nbLive> v;
     for (size_t i = 0; i < v.size(); ++i)
-        v[i] = pLive[i]->load() * 0.01f;
+        v[i] = estRaccourci[i] ? 0.0f : (macrosForcees ? macrosMemoire[i] : pLive[i]->load()) * 0.01f; // un raccourci agit par son reglage
     const bool sequence = seqActif() && joue;
     // Le drop pousse sa macro pendant la montee, la lache a l'impact ; chaque fill dose la sienne un peu autrement
     const int phase = sequence ? seq->dropPhase.load() : 0;
@@ -493,10 +655,31 @@ void PluginProcessor::calculerLive (double ppq, int n, bool joue) noexcept
     if (const int m = juce::roundToInt (pFillMacro->load()) - 1; m >= 0 && niveauFill > 0.0f)
         v[(size_t) juce::jmin (m, live::nbLive - 1)] += niveauFill * pFillDose->load() * 0.01f;
     effets = live::calculer (v);
+    // Un raccourci automatise, avant que le fil de l'interface l'ait pose sur son reglage (export hors ligne, surtout)
+    for (size_t k = 0; k < pRaccourci.size() && ! macrosForcees; ++k)
+    {
+        static constexpr auto rangs = [] {
+            std::array<size_t, (size_t) live::nbRaccourcis> t {};
+            for (size_t i = 0; i < t.size(); ++i)
+                t[i] = (size_t) live::rangMacro (live::raccourcis[i].id);
+            return t;
+        }();
+        const float x = pLive[rangs[k]]->load();
+        if (std::abs (x - liveVu[k].load()) <= 0.01f)
+            continue;
+        const auto& r = live::raccourcis[k];
+        const float ecart = live::versReglage (r, live::lu (r, x)) - pRaccourci[k]->load();
+        if (visee[k].but < live::nbJeu)
+            effets.jeu[(size_t) visee[k].but] += ecart;
+        else
+            effets.piece[(size_t) (visee[k].but - live::nbJeu)] += ecart / visee[k].unite;
+    }
     for (size_t i = 0; i < v.size(); ++i)
         valeursLive[i].store (juce::jlimit (-1.0f, 1.0f, v[i]), std::memory_order_relaxed);
     for (size_t i = 0; i < effets.jeu.size(); ++i) // par crans : le sequenceur ne refait son motif que quand il change
         decalagesJeu[i].store (std::round (effets.jeu[i]), std::memory_order_relaxed);
+    for (size_t i = 0; i < effets.piece.size(); ++i)
+        decalagesPiece[i].store (effets.piece[i], std::memory_order_relaxed);
 }
 
 void PluginProcessor::lireParametres() noexcept
@@ -685,14 +868,19 @@ void PluginProcessor::Pont::memoireRangee (int i, bool avecSons)
     if (! avecSons)
         return;
     const auto t = p.texteDuKit();
+    MacrosLive v {};
+    for (size_t k = 0; k < v.size(); ++k)
+        v[k] = p.pLive[k]->load();
     const juce::ScopedLock l (p.verrou);
     p.memoiresSons[i] = t;
+    p.memoiresMacros[i] = v;
 }
 
 void PluginProcessor::Pont::memoireVidee (int i)
 {
     const juce::ScopedLock l (p.verrou);
     p.memoiresSons.erase (i);
+    p.memoiresMacros.erase (i);
 }
 
 void PluginProcessor::Pont::banqueRetiree (int banque, int)
@@ -703,6 +891,11 @@ void PluginProcessor::Pont::banqueRetiree (int banque, int)
         if (i / 16 != banque)
             m[i / 16 > banque ? i - 16 : i] = std::move (t);
     p.memoiresSons = std::move (m);
+    std::map<int, MacrosLive> n;
+    for (const auto& [i, v] : p.memoiresMacros)
+        if (i / 16 != banque)
+            n[i / 16 > banque ? i - 16 : i] = v;
+    p.memoiresMacros = std::move (n);
 }
 
 /** Le kit prepare s'en va : ses samples restent en vie jusqu'a ce que l'audio soit passe a un kit envoye apres. Verrou pris. */
@@ -731,8 +924,17 @@ bool PluginProcessor::Pont::memoirePrete (int i)
             texte = it->second;
     }
     auto x = texte.isNotEmpty() ? juce::parseXML (texte) : nullptr;
-    p.memoirePreparee = -1;
+    p.memoirePreparee = p.macrosPreparees = -1;
     Prets q;
+    if (! idee && p.rappelMacros.load())
+    {
+        const juce::ScopedLock l (p.verrou);
+        if (const auto it = p.memoiresMacros.find (i); it != p.memoiresMacros.end())
+        {
+            q.macrosLive = p.macrosPretes = it->second;
+            q.memoireLive = p.macrosPreparees = i;
+        }
+    }
     if (x != nullptr)
     {
         // Tout est lu et charge maintenant ; l'audio n'aura qu'a changer de kit au bon echantillon
@@ -780,6 +982,19 @@ void PluginProcessor::Pont::memoireAppliquee (int i)
 {
     const auto numero = p.numeroBascule.load();
     p.kitPropose.clear();
+    if (p.macrosPreparees == i && i >= 0)
+    {
+        for (int k = 0; k < live::nbLive; ++k)
+            if (const auto* r = live::raccourci (k); r != nullptr && r->sequences)
+                continue; // il fait partie du pattern : la memoire du sequenceur s'en occupe
+            else if (auto* q = p.apvts.getParameter (idLive (k)))
+                if (const float v = q->convertTo0to1 (p.macrosPretes[(size_t) k]); ! juce::exactlyEqual (v, q->getValue()))
+                    q->setValueNotifyingHost (v);
+        p.macrosPreparees = -1;
+        const juce::SpinLock::ScopedLockType l (p.verrouAudio); // appliquees a l'arret : l'audio ne doit pas les rejouer plus tard
+        p.prets.memoireLive = -1;
+        ++p.versionPrets;
+    }
     if (p.memoirePreparee != i || p.modelePret == nullptr)
     {
         p.sonsPoses.store (numero, std::memory_order_release);
@@ -824,7 +1039,9 @@ void PluginProcessor::Pont::choisirSon (int v, int son)
         return p.ajouterPiste (v, s, droz::kit::groupeParDefaut (s), depart);
     p.modifier ([&] (Modele& m) {
         auto& q = m.r.pistes[(size_t) v];
+        const auto avant = q.son;
         q.son = s;
+        accorderHats (m.r, v, avant);
         q.note = droz::kit::info (s).note;
         q.groupe = droz::kit::groupeParDefaut (s);
         auto& g = m.r.groupes[q.groupe];
@@ -874,4 +1091,83 @@ void PluginProcessor::Pont::retirerPiste (int v)
 {
     if (p.modele().nbActives() > 1)
         p.retirerPiste (v);
+}
+
+static const char* const reglagesCopies[] = { "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10", "m11", "m12", "niveau", "pan", "delai", "reverb" };
+
+bool PluginProcessor::Pont::copiePossible (int de, int vers) const
+{
+    const juce::ScopedLock l (p.verrou);
+    return de >= 0 && de < nbPistes && vers >= 0 && vers < nbPistes && p.kit.r.pistes[(size_t) de].active != 0 && ! p.kit.extra[(size_t) vers].cadenas;
+}
+
+void PluginProcessor::Pont::copierSon (int de, int vers)
+{
+    p.modifier ([=] (Modele& m) {
+        const auto ici = m.r.pistes[(size_t) vers];
+        auto& q = m.r.pistes[(size_t) vers];
+        q = m.r.pistes[(size_t) de];
+        q.sortie = ici.sortie;
+        if (ici.active != 0)
+            q.note = ici.note; // deux pistes ne partagent pas une note
+        else
+            q.note = noteLibre (m.r, vers, q.note);
+        for (int j = 0; j < nbPistes; ++j) // elle coupe ce que son modele coupe
+            if (auto& c = m.r.pistes[(size_t) j].coupePistes; j != vers)
+                c = (uint16_t) (j != de && (c >> de & 1) != 0 ? c | (1u << vers) : c & ~(1u << vers));
+        q.coupePistes = (uint16_t) (q.coupePistes & ~(1u << vers));
+        if (q.varianteDe == vers)
+            q.varianteDe = -1;
+        m.extra[(size_t) vers] = m.extra[(size_t) de];
+        m.extra[(size_t) vers].cadenas = false;
+        m.relierVariantes();
+    });
+    for (const char* s : reglagesCopies)
+        if (auto *a = p.parametre (de, s), *b = p.parametre (vers, s); a != nullptr && b != nullptr)
+            b->setValueNotifyingHost (a->getValue());
+}
+
+void PluginProcessor::Pont::copier (int de, int vers, int marque)
+{
+    static_assert (std::size (reglagesCopies) == (size_t) nbReglages);
+    std::erase_if (copies, [marque] (const Copie& c) { return c.marque >= marque; });
+    if (copies.size() >= 16)
+        copies.erase (copies.begin());
+    Copie c { marque, de, p.garder (vers), {}, 0, false };
+    const auto m = p.modele();
+    for (int j = 0; j < nbPistes; ++j)
+        c.coupees |= (m.r.pistes[(size_t) j].coupePistes >> vers & 1u) << j;
+    for (size_t i = 0; i < c.reglages.size(); ++i)
+        if (auto* q = p.parametre (vers, reglagesCopies[i]))
+            c.reglages[i] = q->getValue();
+    copies.push_back (std::move (c));
+    copierSon (de, vers);
+}
+
+void PluginProcessor::Pont::copieDefaite (int marque)
+{
+    for (auto& c : copies)
+        if (c.marque == marque && ! c.defaite)
+        {
+            c.defaite = true;
+            p.rendre (c.avant);
+            p.modifier ([&c] (Modele& m) {
+                for (int j = 0; j < nbPistes; ++j)
+                    if (auto& x = m.r.pistes[(size_t) j].coupePistes; j != c.avant.piste)
+                        x = (uint16_t) ((c.coupees >> j & 1) != 0 ? x | (1u << c.avant.piste) : x & ~(1u << c.avant.piste));
+            });
+            for (size_t i = 0; i < c.reglages.size(); ++i)
+                if (auto* q = p.parametre (c.avant.piste, reglagesCopies[i]))
+                    q->setValueNotifyingHost (c.reglages[i]);
+        }
+}
+
+void PluginProcessor::Pont::copieRefaite (int marque)
+{
+    for (auto& c : copies)
+        if (c.marque == marque && c.defaite)
+        {
+            c.defaite = false;
+            copierSon (c.de, c.avant.piste);
+        }
 }

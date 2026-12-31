@@ -41,6 +41,7 @@ constexpr Mot table[] = {
     { "oriental", "Doum-tek" }, { "asie", "Doum-tek" }, { "arab", "Doum-tek" }, { "arabic", "Doum-tek" }, { "middle east", "Doum-tek" }, { "darbuka", "Doum-tek" },
     { "balkan", "Aksak (boiteux)" }, { "balkans", "Aksak (boiteux)" },
     { "ternaire", "Ternaire" },
+    { "tribal", "Tribal" }, { "percussions", "Tribal" }, { "taiko", "Tribal" }, { "djembe", "Tribal" }, { "samba", "Tribal" }, { "batucada", "Tribal" }, { "chamanique", "Tribal" },
     { "afro", "Syncopes" }, { "amapiano", "Syncopes" }, { "latin", "Syncopes" }, { "dancehall", "Syncopes" }, { "reggaeton", "Syncopes" }, { "dembow", "Syncopes" },
 };
 } // namespace

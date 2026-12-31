@@ -45,6 +45,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     seqVue.lesMemoires().avecSons = false; // ici, une memoire rappelle le pattern seul
     seqVue.lesMemoires().kitDe = [this] (int i) { return processor.memoireAvecSons (i); };
     seqVue.laGrille().surPiste = [this] (int i) { c.choisir (i); };
+    seqVue.laGrille().surDupliquer = [this] (int de, int vers) { dupliquerPiste (de, vers); };
 
     // La meme colonne de pistes que la grille, au meme endroit : ici elle parle des sons
     contenu.addChildComponent (colonne);
@@ -59,7 +60,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     pistes.pourLesSons->menu = [this] (int i) { c.choisir (i); ddm::ui::menuPiste (c, i, &colonne, pistes.engrenage (i)); };
 
     static constexpr const char* noms[] = { "Kit", "Son", "Mix", "Bibliothèque" };
-    static constexpr const char* aides[] = { "Les seize pistes et les macros du kit (touche 1)", "Tout le détail du son de la piste choisie (touche 2)", "Niveaux, envois et sorties (touche 3)", "Choisir un kit ou un son (touche 4)" };
+    static constexpr const char* aides[] = { "Les seize pistes et les effets du kit (touche 1)", "Tout le détail du son de la piste choisie (touche 2)", "Niveaux, envois et sorties (touche 3)", "Choisir un kit ou un son (touche 4)" };
     for (int i = 0; i < nbOnglets; ++i)
     {
         auto& b = onglets[(size_t) i];
@@ -158,7 +159,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         b.setClickingTogglesState (true);
         b.setRadioGroupId (32);
         b.onClick = [this, i] { ouvrir (i); };
-        b.setBounds (x, 8, b.moteur != nullptr ? 146 : 100, 28);
+        b.setBounds (x, 8, 146, 28);
         x = b.getRight() + 4;
         entete.addAndMakeVisible (b);
     }
@@ -381,6 +382,17 @@ void PluginEditor::revenir (bool enAvant)
     c.dire (fr (fait ? (enAvant ? "Rétabli." : "Annulé.") : (enAvant ? "Rien à rétablir." : "Rien à annuler.")));
 }
 
+void PluginEditor::dupliquerPiste (int de, int vers)
+{
+    if (vers < 0)
+        return c.dire (fr ("C'est la dernière piste : rien dessous à remplacer."));
+    const auto avant = processor.modele();
+    if (! processor.seq->dupliquerPiste (de, vers))
+        return c.dire (fr ("La piste du dessous est au cadenas : rien n'a changé."));
+    c.dire (avant.nom (de) + fr (" recopiée à la place de ") + avant.nom (vers) + fr (". Ctrl + Z sur la page Séquences la rend."));
+    c.choisir (vers);
+}
+
 void PluginEditor::menuExport()
 {
     juce::PopupMenu m;
@@ -440,6 +452,11 @@ bool PluginEditor::keyPressed (const juce::KeyPress& k)
         return false;
     if (page == synthese && onglet == bibliotheque && pageBiblio.touche (k))
         return true;
+    if (const auto m = k.getModifiers(); page == synthese && (m.isCommandDown() || m.isCtrlDown()) && (k.getKeyCode() == 'D' || k.getKeyCode() == 'd'))
+    {
+        dupliquerPiste (c.piste, pistes.pisteDuDessous (c.piste));
+        return true;
+    }
     int numero = 0;
     using R = droz::ui::Raccourci;
     const auto r = droz::ui::lireTouche (k, numero);
@@ -463,9 +480,10 @@ void PluginEditor::montrerAide()
                        "Bibliothèque > Sons > Carte : promène-toi d'un son à l'autre pendant que le motif tourne. Molette : zoom. Glisser le vide : se déplacer. Proches : ceux qui ressemblent au son de la piste.\n\n"
                        "Derniers sons (sous la carte) : tout ce que tu as essayé, en temporaire. Flèches gauche et droite : le son d'avant, d'après. E : l'épingler. F, ou l'étoile : favori, gardé pour de bon.\n\n"
                        "Glisser un son sur une piste du bas le pose dessus. Sur la page Kit, glisser le nom d'une piste l'échange avec une autre.\n\n"
-                       "Macros : la page Son montre les douze de chaque son et deux pads XY. Sur la page Kit, un clic sur le nom d'une macro la remplace par une autre.\n\n"
+                       "Son : la page Son montre les douze réglages de chaque son et deux pads XY. Sur la page Kit, un clic sur le nom d'un réglage le remplace par un autre.\n\nMacros : elles sont toutes sur la page Live. Celles marquées d'une double flèche sont le même bouton que sur Séquences ou Synthèse. Un point cyan sur ces pages montre où une macro pousse un réglage.\n\n"
                        "Ajouter un dossier (même page) : tes samples prennent place sur la carte. Clic sur un dossier : le montrer ou le cacher. Ctrl + clic : lui seul.\n\n"
                        "Son > Présnare, Prékick ou Préperc : ce qui monte juste avant le coup.\n\n"
+                       "Ctrl + D recopie la piste choisie (pas et son) sur celle du dessous. Ce que tu dessines dans la grille s'affiche et joue toujours tel quel, quelles que soient les macros et les variations. Varier repart de là.\n\n"
                        "Touches : F1 à F3 pages, 1 à 4 onglets, Ctrl + Z annuler, Ctrl + Maj + Z rétablir, ? aide.\n\n"
                        )
                    + (processor.canalCommandes.load() == 0 ? fr ("Notes de commande : éteintes. L'engrenage leur donne un canal :") : fr ("Notes de commande (canal ") + juce::String (processor.canalCommandes.load()) + fr (", réglable avec l'engrenage) :"))
@@ -557,15 +575,9 @@ void PluginEditor::OngletPage::paintButton (juce::Graphics& g, bool survol, bool
         g.strokePath (p, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         r.removeFromLeft (8);
     }
-    g.setColour (c.withMultipliedAlpha (allume() ? 1.0f : 0.45f));
+    g.setColour (c.withMultipliedAlpha (allume() ? 1.0f : 0.4f)); // eteint : grise, pas barre
     g.setFont (lf.getTextButtonFont (*this, getHeight()));
-    const auto texte = droz::ui::upper (getButtonText());
-    g.drawText (texte, r, juce::Justification::centred, false);
-    if (! allume())
-    {
-        const float l = juce::GlyphArrangement::getStringWidth (lf.getTextButtonFont (*this, getHeight()), texte) + 6.0f;
-        g.fillRect (juce::Rectangle<float> (l, 1.2f).withCentre (r.toFloat().getCentre()));
-    }
+    g.drawText (droz::ui::upper (getButtonText()), r, juce::Justification::centred, false);
 }
 
 void PluginEditor::OngletPage::mouseUp (const juce::MouseEvent& e)
