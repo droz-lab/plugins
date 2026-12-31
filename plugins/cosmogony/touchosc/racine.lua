@@ -10,7 +10,6 @@
 -- et les pads de la page Live. MACROS et PADS : le tableau de Live.h, ecrit ici par generer.py.
 --@LIVE@
 local TEINTES = { [0] = "5A2412", "1F3560", "34502A", "55502A", "5A2D42", "4A3424", "4A463C", "39424A" } -- couleur d'une piste, sombre
-local BASES = { [0] = "Kick snare hat", "+ hat ouvert", "+ clave" }
 local NOMBRE = { ds = 4, dm = 2, orb = 12, bio = 8 }
 local TITRES = { ds = "Drum Sequencer", dm = "Drum Machine", orb = "Orbiter", bio = "Biocycles" }
 local PHASES = { [0] = "DROP", "MONTÉE", "RESPIRATION", "IMPACT" }
@@ -170,7 +169,7 @@ function FN.pad(e) -- ax : 1 son nom, 2 l'axe vers la droite, 3 l'axe vers le ha
     ecrire(e, m == nil and "" or q == 2 and m[2] .. " →" or "↑ " .. m[2])
   end
 end
-function FN.choix_live(e) -- n : 1 ressort, 2 « Agit sur », 4 Base
+function FN.choix_live(e) -- n : 1 ressort, 2 « Agit sur », 4 Build
   local k, v = 0, nil
   for x in etiquette(158):gmatch("%d+") do k = k + 1; if k == tonumber(e.t.n) then v = x end end
   if v == e.t.v then teindre(e, "FF5C1F", "FFFFFF") else teindre(e, "2A2E34", "D5D8DC") end
@@ -183,7 +182,12 @@ function FN.coupe(e) -- une piste de la page Live
   elseif nombre("/droz/dm" .. choix.dm .. "/p" .. jeton(s) .. "_coupe") > 0.5 then teindre(e, "E0443E", "FFFFFF")
   else teindre(e, teinte(tonumber(jeton(s)) - 1) or "17352C", "FFFFFF") end
 end
-function FN.base(e) ecrire(e, BASES[tonumber(etiquette(158):match("(%d+)$")) or -1] or "") end
+local function build() -- son chemin et son etape, de 1 a 5
+  local c, n = etiquette(158):match("(%d+),(%d+)$")
+  return CHEMINS[(tonumber(c) or -1) + 1], (tonumber(n) or 0) + 1
+end
+function FN.chemin(e) local c = build(); ecrire(e, c and c[1] or "") end
+function FN.etape(e) local c, n = build(); ecrire(e, c and c[n + 1] and n .. " · " .. c[n + 1] or "") end
 function FN.piste(e) -- nom et role d'une ligne du panneau Pistes
   local a = V["/droz/piste/" .. e.t.n]
   local la = a and a[1] == 1
@@ -274,7 +278,7 @@ end
 local LIT = {
   drop = { "/cosmo/etat/drop", "/droz/live/drop/arme" }, partie = { "/cosmo/etat/partie", "/droz/live/partie/armee" },
   rec = { "/droz/live/looper" }, longueur = { "/droz/live/looper" }, nom_partie = { "/cosmo/etat/partie", "/droz/live/partie/armee" },
-  choix_live = { "/droz/{dm}/etiquette/158" }, base = { "/droz/{dm}/etiquette/158" },
+  choix_live = { "/droz/{dm}/etiquette/158" }, chemin = { "/droz/{dm}/etiquette/158" }, etape = { "/droz/{dm}/etiquette/158" },
   grille = { "/droz/live/grilles" }, galaxie = { "/droz/live/galaxie" }, mesure = { "/droz/live/mesure" },
 }
 local function lectures(e)

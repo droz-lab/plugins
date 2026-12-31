@@ -244,3 +244,8 @@
   sur la page de Cosmogony quand elle sera refaite.
 - Pour assembler : chaque page porte ses places dans son tag (`vue`), les noms des controles sont uniques d'un fichier a l'autre
   (page + rang) et le script de la racine est le meme partout. Une page copiee doit garder ces trois choses.
+
+## 2026-12-31 : tablette, la page de la Drum Machine 0.9
+- `Droz Drum Machine.tosc` suit la 0.9 : Build a la place de Base, son chemin (254, 255) et son etape (250, 251), les macros et les
+  pads de la 0.9. Les noms des chemins et des etapes sont lus dans `drum-machine/src/Fusion.cpp` par `generer.py`, comme ceux des macros.
+- Pas sur la tablette : la piste que Roll fait rouler (aucune commande pour elle dans la Drum Machine).

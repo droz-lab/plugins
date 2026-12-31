@@ -93,7 +93,7 @@ Les macros du kit, communes à toutes les pistes. Derrière, par piste : douze m
 | `live_fill_macro` | Macro des fills | aucune, 23 macros | Espace | ce que chaque fill pousse |
 | `live_fill_dose` | Dose des fills | -100 à 100 % | 25 | de combien |
 
-Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`). Depuis la 0.7, la tablette commande aussi la page Live : macros et pads montrés, fill et roll tenus (lâchés seuls après 2,5 s sans nouvelle), sans kick, sans hats, varier, avant, neutre, ressort, portées des mémoires. Depuis la 0.8.3, elle suit la page Live de la 0.8 : Base et ce qu'elle garde, Développer, Contraster, Dépouiller, un seul « Agit sur », sans snares, sans percussions, et la couleur de chaque piste. Un fichier avec cette seule page : `Droz Drum Machine.tosc`.
+Telecommande : tous les reglages se pilotent aussi depuis TouchOSC, par Cosmogony (`plugins/cosmogony/touchosc/`). Depuis la 0.7, la tablette commande aussi la page Live : macros et pads montrés, fill et roll tenus (lâchés seuls après 2,5 s sans nouvelle), sans kick, sans hats, varier, avant, neutre, ressort, portées des mémoires. Depuis la 0.8.3, elle suit la page Live de la 0.8 : Base et ce qu'elle garde, Développer, Contraster, Dépouiller, un seul « Agit sur », sans snares, sans percussions, et la couleur de chaque piste. Depuis la 0.9, Build, son chemin et son étape y remplacent Base. Un fichier avec cette seule page : `Droz Drum Machine.tosc`.
 
 ## Cas limites
 
