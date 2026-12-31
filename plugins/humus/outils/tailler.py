@@ -296,11 +296,11 @@ def separer(x):
     from demucs.pretrained import get_model
     from scipy.signal import resample_poly
     torch.set_num_threads(max(1, (os.cpu_count() or 2) // 2))
-    modele = get_model("htdemucs")
+    modele = get_model("htdemucs").eval()
     y = torch.tensor(resample_poly(x, 147, 160, axis=1).astype(np.float32))
     moyenne, force = y.mean(), y.std() + 1e-9
     with torch.no_grad():
-        s = apply_model(modele, ((y - moyenne) / force)[None], device="cpu", shifts=2, overlap=0.5, split=True)[0] * force + moyenne
+        s = apply_model(modele, ((y - moyenne) / force)[None], device="cpu", shifts=1, overlap=0.25, split=True)[0] * force + moyenne
     return {n: resample_poly(p.numpy(), 160, 147, axis=1)[:, :x.shape[1]].astype(np.float32) for n, p in zip(modele.sources, s)}
 
 
