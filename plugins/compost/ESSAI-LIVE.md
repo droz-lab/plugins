@@ -8,7 +8,8 @@ et en fait l'etape CB de `paliers/CHAINE-8.md`.
 
 1. Live ferme. Droz Software Center > Compost > Installer (ou la Release `compost-v0.1.44`, `Compost-Setup.exe`).
 2. Rien a copier : l'installeur pose le device `Compost.amxd` et le Set `Compost 8 voix.als` dans la User Library de Live
-   (`Presets\MIDI Effects\Max MIDI Effect\` et `Templates\`). Installer aussi Humus.
+   (`Presets\MIDI Effects\Max MIDI Effect\` et `Templates\`). Absents (compte Windows sans droits, disque reseau) : les
+   copier la depuis `plugins/compost/m4l`. Installer aussi Humus.
 3. Live > Preferences > Plug-ins > Rescanner. La version se lit dans le titre des Preferences de Compost (roue en haut a
    droite) : "Preferences · v0.1.44".
 
