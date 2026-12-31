@@ -3,6 +3,7 @@
 //  - flocon : Freeze (geler ce qui joue).
 //  - engrenage : reglages du plugin (taille de la fenetre, preferences).
 //  - bibliotheque : tout bouton qui ouvre un choix parmi des apercus (patterns, phrases, grilles, presets).
+//  - samples : tout bouton qui ouvre une bibliotheque de samples (la forme d'onde d'un whoosh).
 //    24/12 (Zomban) : de, bibliotheque et flocon sont les trois reperes de tous les plugins Droz (Cosmogony, Orbiter,
 //    Drum Sequencer, Biocycles et les suivants) : « Random », « Generer », « Choisir », « Geler »… portent ces dessins.
 // Dessins seuls (dessinerDe, dessinerFlocon, dessinerEngrenage) et un bouton qui les porte (BoutonIcone), avec ou
@@ -317,6 +318,22 @@ inline void dessinerSortieMidi (juce::Graphics& g, juce::Rectangle<float> r, juc
     }
 }
 
+/** Les samples : la forme d'onde d'un whoosh, qui monte puis redescend (31/12, demande de yoy). */
+inline void dessinerSamples (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour c)
+{
+    const float t = juce::jmin (r.getWidth(), r.getHeight());
+    const auto q = r.withSizeKeepingCentre (t, t);
+    constexpr float hauteurs[] = { 0.12f, 0.26f, 0.46f, 0.72f, 1.0f, 0.58f, 0.24f };
+    constexpr int n = 7;
+    const float pas = q.getWidth() / static_cast<float> (n), l = juce::jmax (1.2f, pas * 0.6f);
+    g.setColour (c);
+    for (int k = 0; k < n; ++k)
+    {
+        const float h = juce::jmax (l, hauteurs[k] * q.getHeight());
+        g.fillRoundedRectangle (juce::Rectangle<float> (l, h).withCentre ({ q.getX() + (static_cast<float> (k) + 0.5f) * pas, q.getCentreY() }), l * 0.5f);
+    }
+}
+
 // ---------------------------------------------------------------------------------------------------------------------
 // 24/12 (Zomban : « des animations des menus comme dans Biocycles ») : un petit dessin par page des fenetres a onglets,
 // anime avec t (secondes ; t = 0 : le dessin au repos). Pour droz::ui::EnteteOnglets::dessinerIcone.
@@ -452,7 +469,8 @@ class BoutonIcone : public juce::TextButton
 public:
     enum class Icone { de, flocon, engrenage, bibliotheque, selection, crayon, gomme, velocite, probabilite, ecart, roll, condition,
                        pitch, copier, coller, effacer, annuler, retablir,
-                       aide, journal, live, pistes, sortieMidi }; // 24/12 : icones des menus (a la fin)
+                       aide, journal, live, pistes, sortieMidi, // 24/12 : icones des menus (a la fin)
+                       samples };                              // 31/12 : bibliotheque de samples
 
     explicit BoutonIcone (Icone i = Icone::de, const juce::String& texte = {}) : juce::TextButton (texte), icone (i) {}
 
@@ -484,7 +502,7 @@ public:
             g.drawFittedText (texte, juce::Rectangle<float> (place.getRight() + 5.0f, zone.getY(), zone.getRight() - place.getRight() - 5.0f, zone.getHeight()).toNearestInt(),
                               juce::Justification::centredLeft, 1);
         }
-        const auto couleurIcone = (survol && actif && (icone == Icone::de || icone == Icone::bibliotheque)) ? colours::accent : couleurTexte;
+        const auto couleurIcone = (survol && actif && (icone == Icone::de || icone == Icone::bibliotheque || icone == Icone::samples)) ? colours::accent : couleurTexte;
         switch (icone)
         {
             case Icone::de: dessinerDe (g, place, couleurIcone); break;
@@ -510,6 +528,7 @@ public:
             case Icone::live: dessinerLive (g, place, couleurIcone); break;
             case Icone::pistes: dessinerPistes (g, place, couleurIcone); break;
             case Icone::sortieMidi: dessinerSortieMidi (g, place, couleurIcone); break;
+            case Icone::samples: dessinerSamples (g, place, couleurIcone); break;
         }
         if (touche.isNotEmpty())
         {
