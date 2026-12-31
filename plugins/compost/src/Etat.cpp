@@ -120,6 +120,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         }
         state.appendChild (tous, nullptr);
     }
+    state.setProperty ("role_fenetre", roleFenetre.load(), nullptr); // 0.10.0 : absent ou -1 = le role vient de l'hote
     state.setProperty ("largeur", editorWidth.load(), nullptr);
     state.setProperty ("hauteur", editorHeight.load(), nullptr);
     state.setProperty ("filtre_style", filtreStyle.load(), nullptr);
@@ -549,6 +550,14 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     nappeVue = choix (pNappe, 1); // etape AN
     contrechantVu = choix (pContrechant, 1); // etape AO
     fxVu = choix (pFx, 1); // etape CF
+    // 0.10.0 : un role choisi dans la fenetre vaut s'il est encore celui de l'etat.
+    {
+        const auto lu = static_cast<double> (state.getProperty ("role_fenetre", -1));
+        roleFenetre = std::isfinite (lu) && juce::roundToInt (lu) == roleDeLaPiste() ? roleDeLaPiste() : -1;
+        rappelEcarte = 0;
+        rappelAttendu = true;
+        dernierChargement = juce::Time::getMillisecondCounter();
+    }
     etatRelu = true;
     // Le choix de l'etat, pour les reglages relus (son contexte), une fois les parametres en place.
     {

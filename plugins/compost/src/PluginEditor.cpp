@@ -617,9 +617,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
            "Descente de 808 : une frappe sol#1 (44) sur le premier temps d'une partie plus forte, tenue une mesure, avec "
            "l'impact. La chute de hauteur est dans le pad. Défaut : Coupé.");
     crans (fxBalayage, "fx_balayage", "Balayage",
-           "Balayage : dans une partie de 16 mesures ou plus, une frappe la1 (45) tenue 8 mesures toutes les 8 mesures, hors "
-           "de la montée ; la courbe (le CC choisi sur sa ligne) monte 4 mesures puis redescend 4. Pas d'impact. Sans effet dans une "
-           "partie plus courte. Défaut : Coupé.");
+           "Balayage : quand une partie tourne en boucle (Enchaîner coupé), un FX discret revient toutes les 8 ou 16 mesures et "
+           "mène au tour suivant, sans impact : un bruit qui monte (mi1, 40) en Plein, un balayage (la1, 45) sinon. Dans une partie "
+           "de 16 mesures ou plus : un balayage de 8 mesures toutes les 8. Défaut : Coupé.",
+           { utf8 ("Coupé"), "8", "16" });
     crans (batterieRemplissage, "batterie_remplissage", "Remplissage",
            "Une mesure de remplissage (fill) en fin de phrase : toutes les 4 mesures, toutes les 8, ou à la fin du cycle ; crash "
            "et kick au temps qui suit. Les patrons jazz et shuffle n'en ont pas. Défaut : Aucun.",

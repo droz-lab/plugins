@@ -167,6 +167,7 @@ const char* const PluginProcessor::proprietesInstance[] = { "largeur", "hauteur"
                                                             "morceau_replie", "filtre_style", "filtre_famille", "preset_nom",
                                                             "osc_actif", "osc_adresse", "zoom_partition_h", "zoom_partition_v",
                                                             "cadenas", // etape CD : les cadenas des roles
+                                                            "role_fenetre", // 0.10.0 : le role de la piste, comme "partie" et les autres
                                                             nullptr }; // etape BG : + l'OSC ; etape CB : + le zoom
 const char* const PluginProcessor::reglagesInstance[] = { "mode", "role", "partie", "batterie", "nappe", "contrechant", "fx",
                                                           "micro_sortie", // etape BH : la sortie suit le synthe de la piste

@@ -567,15 +567,17 @@ void testerLEquilibre()
     }
     verifier (bornes && utile && std::abs (humus::equilibreDuSon ({})) <= 0.0f, "equilibre : la table tient dans la course du reglage");
     const auto deLaTable = [] (int preset, humus::Role role) { return humus::equilibreDuSon (humus::sonsDUsine()[(size_t) humus::rangDuSon (preset, role)]); };
-    // Chaque colonne va a sa voix : le signe attendu ne tient que la, pas dans la colonne d'a cote. Les valeurs, elles, se remesurent.
-    struct Attendu { const char* preset; humus::Role role; int signe; };
+    // Chaque colonne va a sa voix : dans ces presets la premiere voix est nettement au-dessus de sa voisine de colonne.
+    // Un ecart entre deux voix, pas un signe : depuis la 0.11.1 les huit voix jouent partout, plus aucune colonne n'est a zero.
+    struct Attendu { const char* preset; humus::Role forte, faible; };
     bool range = true;
-    for (const auto& a : { Attendu { "dub", humus::Role::basse, 1 }, { "dub", humus::Role::accords, 0 }, { "hitech", humus::Role::arpege, -1 }, { "hitech", humus::Role::accords, 0 },
-                           { "dub", humus::Role::melodie, -1 }, { "tribe", humus::Role::nappe, -1 }, { "tribe", humus::Role::contrechant, 0 }, { "psy-groovy", humus::Role::contrechant, -1 },
-                           { "psy-groovy", humus::Role::nappe, 0 }, { "ska", humus::Role::batterie, 1 }, { "ska", humus::Role::fx, 0 }, { "acidcore", humus::Role::fx, 1 } })
+    for (const auto& a : { Attendu { "dub", humus::Role::basse, humus::Role::accords }, { "hitech", humus::Role::accords, humus::Role::arpege },
+                           { "dub", humus::Role::arpege, humus::Role::melodie }, { "tribe", humus::Role::melodie, humus::Role::nappe },
+                           { "dub", humus::Role::nappe, humus::Role::contrechant }, { "ska", humus::Role::batterie, humus::Role::contrechant },
+                           { "acidcore", humus::Role::fx, humus::Role::batterie } })
     {
-        const float e = deLaTable (humus::numeroDuPreset (a.preset), a.role);
-        range = range && (e > 0.05f ? 1 : e < -0.05f ? -1 : 0) == a.signe;
+        const int preset = humus::numeroDuPreset (a.preset);
+        range = range && deLaTable (preset, a.forte) >= deLaTable (preset, a.faible) + 0.9f;
     }
     verifier (range, "equilibre : chaque colonne va a sa voix");
 

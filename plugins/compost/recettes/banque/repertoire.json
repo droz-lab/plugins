@@ -197,7 +197,7 @@
    "niveau": "I"
   },
   "fx-3112": {
-   "ref": "Fx, message du 30/12/2026 : les presets electro tournent en boucle sur un accord, les progressions vont aux chansons et aux morceaux",
+   "ref": "Fx, message du 30/12/2026 : les presets electro tournent en boucle sur un accord, les progressions vont aux chansons et aux morceaux ; choix du 31/12/2026 : les huit voix jouent par defaut dans chaque preset, l'utilisateur coupe lui-meme ; FX en boucle : montee ou balayage discret",
    "niveau": "I"
   }
  },
@@ -252,14 +252,11 @@
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-blues-douze-huit",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "patron de blues lent en 12/8",
@@ -282,9 +279,14 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -320,13 +322,11 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-jazz",
     "ternaire": "Ternaires",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "arpege",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "I vi7 ii7 V7 (turnaround) : rang 3 du catalogue jazz (13,1 %, releve CE1)",
@@ -344,9 +344,14 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -378,13 +383,11 @@
     "contrechant_jeu": "Réponse",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-six-huit",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "arpege",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "patron 6/8",
@@ -402,9 +405,14 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -431,20 +439,16 @@
     "motif": "motif-arpege-montant",
     "basse_jeu": "Tenue",
     "arpege_ordre": "Montant",
-    "arpege_vitesse": "1/16",
+    "arpege_vitesse": "1/8",
     "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
-    "nappe_motif": "Tenue",
+    "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-rock-simple",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "batterie",
-    "nappe",
-    "arpege",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "accords arpeges en montant (jeu de clavier)",
@@ -457,9 +461,24 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : batterie, nappe, arpege, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "arpege_vitesse : 1/8, pour laisser de la place aux voix rallumees ; avant : 1/16",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "nappe_motif : Par mesure, tenue, elle s'eteignait ; avant : Tenue",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -491,11 +510,10 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock-simple",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "arpege"
-   ],
+   "muets": [],
    "fx": "impact a chaque partie",
    "liens": [
     {
@@ -507,6 +525,16 @@
      "quoi": "FX en Discret (champ fx : impact a chaque partie)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : arpege",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -537,14 +565,11 @@
     "melodie_densite": "Rondes",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Par mesure",
-    "batterie_patron": "batterie-house-simple",
+    "batterie_patron": "batterie-boom-bap-simple",
     "fx_jeu": "Transitions",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "batterie",
-    "accords"
-   ],
+   "muets": [],
    "fx": "balayages lents",
    "liens": [
     {
@@ -558,7 +583,7 @@
      "source": "downtempo"
     },
     {
-     "quoi": "fa lydien, nappe par mesure, sans batterie",
+     "quoi": "fa lydien, nappe par mesure",
      "niveau": "I",
      "source": "claude-ce2"
     },
@@ -568,9 +593,19 @@
      "source": "claude-cf"
     },
     {
-     "quoi": "FX : balayage allume (cycle de 16 mesures : frappe 45 et courbe en aller-retour toutes les 8 mesures)",
+     "quoi": "les huit voix jouent ; avant, coupees : batterie, accords",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "batterie_patron : batterie-boom-bap-simple, pour laisser de la place aux voix rallumees ; avant : batterie-house-simple",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -602,7 +637,8 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock-simple",
-    "fx_jeu": "Transitions"
+    "fx_jeu": "Transitions",
+    "fx_balayage": "8 mesures"
    },
    "muets": [],
    "fx": "montee avant le refrain",
@@ -626,6 +662,11 @@
      "quoi": "FX en Transitions (champ fx : montee avant le refrain)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -652,7 +693,7 @@
     "gamme": "eolien",
     "sons": "Quatre sons",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-blanches",
     "basse_jeu": "Hip-hop",
     "arpege_ordre": "Montant-descendant",
     "arpege_vitesse": "1/8",
@@ -661,12 +702,10 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-cloud",
     "fx_jeu": "Discret",
-    "fx_echo": "Allumé"
+    "fx_echo": "Allumé",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "accords",
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "echos longs",
    "liens": [
     {
@@ -678,6 +717,21 @@
      "quoi": "grille i7 VI7, do# eolien",
      "niveau": "I",
      "source": "claude-styles"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "motif : motif-blanches, plaque, l'accord s'eteignait ; avant : motif-plaque",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -710,15 +764,13 @@
     "arpege_vitesse": "1/8",
     "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
-    "nappe_motif": "Tenue",
+    "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-one-drop",
     "fx_jeu": "Discret",
-    "fx_echo": "Allumé"
+    "fx_echo": "Allumé",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe"
-   ],
+   "muets": [],
    "fx": "idee pour CF : echo (delai) sur le dernier skank de chaque partie",
    "liens": [
     {
@@ -745,6 +797,21 @@
      "quoi": "FX : echo allume (frappe 42 sur le dernier temps fort de chaque partie), FX rendus en Discret",
      "niveau": "I",
      "source": "claude-db"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "nappe_motif : Par mesure, tenue, elle s'eteignait ; avant : Tenue",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -780,14 +847,11 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-boom-bap",
     "groove": "MPC 66 %",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "arpege",
-    "contrechant",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "hip-hop 70-100",
@@ -800,9 +864,14 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, contrechant, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -838,12 +907,10 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-steppers",
     "fx_jeu": "Discret",
-    "fx_echo": "Allumé"
+    "fx_echo": "Allumé",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "arpege",
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "idee pour CF : envois de delai et de reverb en coupures (le dub est une table de mixage)",
    "liens": [
     {
@@ -865,6 +932,16 @@
      "quoi": "FX : echo allume (frappe 42 a la fin de chaque cycle : l'envoi de delai), FX rendus en Discret ; les coupures de table de mixage restent a faire a la main (la coupure du plugin ne vient qu'avant une partie plus forte, la Boucle n'en a pas)",
      "niveau": "I",
      "source": "claude-db"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, contrechant",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -900,11 +977,9 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-boom-bap-simple",
     "fx_jeu": "Transitions",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "accords"
-   ],
+   "muets": [],
    "fx": "balayages lents",
    "liens": [
     {
@@ -918,9 +993,14 @@
      "source": "claude-styles"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 4 : allonger les accords a 4 mesures pour l'entendre)",
+     "quoi": "les huit voix jouent ; avant, coupees : accords",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -954,12 +1034,10 @@
     "batterie_patron": "batterie-boom-bap-simple",
     "groove": "MPC 62 %",
     "fx_jeu": "Discret",
-    "fx_echo": "Allumé"
+    "fx_echo": "Allumé",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "arpege",
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "echos sur la caisse claire",
    "liens": [
     {
@@ -981,6 +1059,16 @@
      "quoi": "FX : echo allume (frappe 42 sur le 3e temps de la derniere mesure, celui de la caisse claire), FX rendus en Discret",
      "niveau": "I",
      "source": "claude-db"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, contrechant",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1013,14 +1101,11 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-shuffle",
     "ternaire": "Ternaires",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "I7 IV : rang 2 du catalogue blues en mixolydien (I7 IV I7 IV, 16,2 %, score blues 6,5)",
@@ -1048,9 +1133,14 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1083,16 +1173,14 @@
     "arpege_vitesse": "1/8",
     "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
-    "nappe_motif": "Tenue",
+    "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-boom-bap-simple",
     "groove": "MPC 62 %",
     "fx_jeu": "Discret",
-    "fx_coupure": "Allumé"
+    "fx_coupure": "Allumé",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "arpege",
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "idee pour CF : coupure de tout sauf la batterie une mesure avant le refrain (drop de la basse)",
    "liens": [
     {
@@ -1119,6 +1207,21 @@
      "quoi": "FX : coupure allumee (tout sauf la batterie se tait une mesure avant le refrain, frappe 43), FX rendus en Discret",
      "niveau": "I",
      "source": "claude-db"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, contrechant",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "nappe_motif : Par mesure, tenue, elle s'eteignait ; avant : Tenue",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1142,7 +1245,7 @@
     "gamme": "dorien",
     "sons": "Quatre sons",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-charleston",
     "basse_jeu": "Dub",
     "arpege_ordre": "Montant-descendant",
     "arpege_vitesse": "1/8",
@@ -1152,11 +1255,9 @@
     "batterie_patron": "batterie-boom-bap-simple",
     "groove": "MPC 58 %",
     "fx_jeu": "Transitions",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "accords"
-   ],
+   "muets": [],
    "fx": "idee pour CF : balayage de bruit lent toutes les 8 mesures, pas d'impact",
    "liens": [
     {
@@ -1180,9 +1281,19 @@
      "source": "claude-cf"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 8 : allonger les accords a 4 mesures pour l'entendre)",
+     "quoi": "accords repetes (deux coups par mesure, sur 1 et sur le et de 2) : un accord plaque sur un accord en boucle s'eteignait apres son attaque ; avant : motif-plaque",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1218,11 +1329,10 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock",
     "fx_jeu": "Discret",
-    "fx_echo": "Allumé"
+    "fx_echo": "Allumé",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "arpege"
-   ],
+   "muets": [],
    "fx": "echo de bande",
    "liens": [
     {
@@ -1239,6 +1349,16 @@
      "quoi": "basse fondamentale, quinte, octave ; theme et solos",
      "niveau": "I",
      "source": "claude-styles"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : arpege",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1268,13 +1388,12 @@
     "arpege_vitesse": "1/16",
     "melodie_densite": "Croches",
     "contrechant_jeu": "Complémentaire",
-    "nappe_motif": "Tenue",
+    "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-dembow",
-    "fx_jeu": "Transitions"
+    "fx_jeu": "Transitions",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "montee avant le refrain",
    "liens": [
     {
@@ -1291,6 +1410,21 @@
      "quoi": "FX en Transitions (champ fx : montee avant le refrain)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "nappe_motif : Par mesure, tenue, elle s'eteignait ; avant : Tenue",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1322,15 +1456,11 @@
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock-simple",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "batterie",
-    "nappe",
-    "arpege",
-    "fx"
-   ],
-   "fx": "aucun (pas de transitions de production dans ce repertoire)",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "grille i iv i V : rang 3 du catalogue classique (6,2 %), le rang 1 est i V i V (56,6 %)",
@@ -1353,14 +1483,19 @@
      "source": "usine"
     },
     {
-     "quoi": "100 a la noire, batterie, nappe et arpege coupes (l'Alberti est deja aux accords)",
+     "quoi": "100 a la noire (l'Alberti est aux accords)",
      "niveau": "I",
      "source": "claude-ce1"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : batterie, nappe, arpege, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1395,14 +1530,11 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock-simple",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "nappe",
-    "arpege",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "grille I IV I V : rang 1 du catalogue folk (30,5 %)",
@@ -1425,9 +1557,14 @@
      "source": "orphiq"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : nappe, arpege, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1459,11 +1596,10 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-six-huit-roulee",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "arpege"
-   ],
+   "muets": [],
    "fx": "impact au refrain",
    "liens": [
     {
@@ -1480,6 +1616,16 @@
      "quoi": "FX en Discret (champ fx : impact au refrain)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : arpege",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1515,13 +1661,11 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-funk",
     "groove": "MPC 58 %",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "grille i7 IV7 (vamp dorien) : rang 1 du catalogue soul et funk en dorien (25,9 %)",
@@ -1544,9 +1688,14 @@
      "source": "usine"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1573,7 +1722,7 @@
     "gamme": "dorien",
     "sons": "Quatre sons",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-blanches",
     "basse_jeu": "Dub",
     "arpege_ordre": "Montant-descendant",
     "arpege_vitesse": "1/16",
@@ -1582,12 +1731,9 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-psytrance",
     "fx_jeu": "Transitions",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "accords",
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "balayages lents",
    "liens": [
     {
@@ -1611,9 +1757,19 @@
      "source": "claude-styles"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 4 : allonger les accords a 4 mesures pour l'entendre)",
+     "quoi": "accords repetes (un coup sur 1 et sur 3) : un accord plaque sur un accord en boucle s'eteignait apres son attaque ; avant : motif-plaque",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1648,12 +1804,10 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-synthwave",
-    "fx_jeu": "Transitions"
+    "fx_jeu": "Transitions",
+    "fx_balayage": "8 mesures"
    },
-   "muets": [
-    "accords",
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "montee avant le refrain",
    "liens": [
     {
@@ -1670,6 +1824,16 @@
      "quoi": "couplet-refrain, melodie en blanches, arpege en doubles",
      "niveau": "I",
      "source": "claude-styles"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 8 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1702,16 +1866,13 @@
     "arpege_vitesse": "1/8",
     "melodie_densite": "Croches",
     "contrechant_jeu": "Réponse",
-    "nappe_motif": "Tenue",
+    "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-rock-simple",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "boom-chicka a la guitare, basse fondamentale-quinte",
@@ -1729,9 +1890,19 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "nappe_motif : Par mesure, tenue, elle s'eteignait ; avant : Tenue",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1766,11 +1937,10 @@
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock-simple",
-    "fx_jeu": "Transitions"
+    "fx_jeu": "Transitions",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege"
-   ],
+   "muets": [],
    "fx": "idee pour CF : une montee de bruit sur la derniere mesure avant le refrain, un impact au premier temps du refrain",
    "liens": [
     {
@@ -1797,6 +1967,16 @@
      "quoi": "FX en Transitions (champ fx : idee pour CF : une montee de bruit sur la derniere mesure avant le ref)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : arpege",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1821,18 +2001,17 @@
     "sons": "Quatre sons",
     "duree_accord": "1 mesure",
     "motif": "motif-arpege-montant",
-    "basse_jeu": "Pédale",
+    "basse_jeu": "Croches",
     "arpege_ordre": "Montant",
     "arpege_vitesse": "1/16",
     "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock",
-    "fx_jeu": "Transitions"
+    "fx_jeu": "Transitions",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege"
-   ],
+   "muets": [],
    "fx": "longue montee",
    "liens": [
     {
@@ -1849,6 +2028,21 @@
      "quoi": "la majeur, I et IV, forme strophique",
      "niveau": "I",
      "source": "claude-styles"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : arpege",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "basse_jeu : Croches, en pedale, elle s'eteignait ; avant : Pédale",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1881,17 +2075,14 @@
     "arpege_vitesse": "1/8",
     "melodie_densite": "Croches",
     "contrechant_jeu": "Réponse",
-    "nappe_motif": "Tenue",
+    "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-funk",
     "groove": "MPC 58 %",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "basse afrobeat",
@@ -1909,9 +2100,19 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "nappe_motif : Par mesure, tenue, elle s'eteignait ; avant : Tenue",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -1946,12 +2147,11 @@
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-disco",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "115 BPM, basse a l'octave entre les temps, mi mineur, sol, la",
@@ -1967,6 +2167,16 @@
      "quoi": "un accord par mesure, guitare funk en doubles",
      "niveau": "I",
      "source": "claude-styles"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : arpege",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2001,7 +2211,8 @@
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock",
-    "fx_jeu": "Transitions"
+    "fx_jeu": "Transitions",
+    "fx_balayage": "16 mesures"
    },
    "muets": [],
    "fx": "montee et impact au refrain",
@@ -2025,6 +2236,11 @@
      "quoi": "FX en Transitions (champ fx : montee et impact au refrain)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2057,16 +2273,13 @@
     "arpege_vitesse": "1/8",
     "melodie_densite": "Croches",
     "contrechant_jeu": "Réponse",
-    "nappe_motif": "Tenue",
+    "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-rock-simple",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "nappe",
-    "arpege",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "motif train (country)",
@@ -2094,9 +2307,19 @@
      "source": "claude-ce1"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : nappe, arpege, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "nappe_motif : Par mesure, tenue, elle s'eteignait ; avant : Tenue",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2129,16 +2352,13 @@
     "arpege_vitesse": "1/8",
     "melodie_densite": "Croches",
     "contrechant_jeu": "Réponse",
-    "nappe_motif": "Tenue",
+    "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-rock",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "rock 80-160",
@@ -2156,9 +2376,19 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "nappe_motif : Par mesure, tenue, elle s'eteignait ; avant : Tenue",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2185,7 +2415,7 @@
     "gamme": "dorien",
     "sons": "Quatre sons",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-charleston",
     "basse_jeu": "Psytrance",
     "arpege_ordre": "Montant-descendant",
     "arpege_vitesse": "1/8",
@@ -2194,12 +2424,9 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-simple",
     "fx_jeu": "Transitions",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "accords",
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "balayages lents",
    "liens": [
     {
@@ -2223,9 +2450,19 @@
      "source": "claude-styles"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 4 : allonger les accords a 4 mesures pour l'entendre)",
+     "quoi": "accords repetes (deux coups par mesure, sur 1 et sur le et de 2) : un accord plaque sur un accord en boucle s'eteignait apres son attaque ; avant : motif-plaque",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2258,14 +2495,12 @@
     "arpege_vitesse": "1/16",
     "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
-    "nappe_motif": "Tenue",
+    "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-house",
-    "fx_jeu": "Transitions"
+    "fx_jeu": "Transitions",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "contrechant",
-    "arpege"
-   ],
+   "muets": [],
    "fx": "montee avant chaque drop",
    "liens": [
     {
@@ -2292,6 +2527,21 @@
      "quoi": "FX en Transitions (champ fx : montee avant chaque drop)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, arpege",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "nappe_motif : Par mesure, tenue, elle s'eteignait ; avant : Tenue",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2319,21 +2569,18 @@
     "sons": "Quatre sons",
     "duree_accord": "1 mesure",
     "motif": "motif-ghost",
-    "basse_jeu": "Pédale",
+    "basse_jeu": "Pulsée",
     "arpege_ordre": "Montant",
     "arpege_vitesse": "1/16",
-    "melodie_densite": "Noires",
+    "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-simple",
     "fx_jeu": "Discret",
-    "fx_echo": "Allumé"
+    "fx_echo": "Allumé",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "melodie",
-    "contrechant",
-    "arpege"
-   ],
+   "muets": [],
    "fx": "echos d'accords",
    "liens": [
     {
@@ -2350,6 +2597,26 @@
      "quoi": "FX : echo allume (frappe 42 a la fin de chaque cycle, a envoyer dans le delai des accords), FX rendus en Discret",
      "niveau": "I",
      "source": "claude-db"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : melodie, contrechant, arpege",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "melodie_densite : Blanches, pour laisser de la place aux voix rallumees ; avant : Noires",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "basse_jeu : Pulsée, en pedale, elle s'eteignait ; avant : Pédale",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2384,11 +2651,10 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-house-simple",
-    "fx_jeu": "Plein"
+    "fx_jeu": "Plein",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "montee (bruit blanc qui s'ouvre, 8 ou 16 mesures) avant chaque drop, impact au premier temps du drop, balayage descendant au break",
    "liens": [
     {
@@ -2420,6 +2686,16 @@
      "quoi": "FX en Plein (champ fx : montee (bruit blanc qui s'ouvre, 8 ou 16 mesures) avant chaque drop, i)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : montee discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2449,16 +2725,13 @@
     "arpege_vitesse": "1/8",
     "melodie_densite": "Croches",
     "contrechant_jeu": "Complémentaire",
-    "nappe_motif": "Tenue",
+    "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-bossa",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "guitare bossa aux accords",
@@ -2486,9 +2759,19 @@
      "source": "claude-ce1"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "nappe_motif : Par mesure, tenue, elle s'eteignait ; avant : Tenue",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2519,17 +2802,14 @@
     "basse_jeu": "Roulante",
     "arpege_ordre": "Montant",
     "arpege_vitesse": "1/16",
-    "melodie_densite": "Croches",
+    "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-simple",
     "fx_jeu": "Plein",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "melodie",
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "montee et impact comme en house, plus courts ; balayage de filtre sur l'arpege",
    "liens": [
     {
@@ -2558,9 +2838,19 @@
      "source": "claude-cf"
     },
     {
-     "quoi": "FX : balayage allume (la courbe, a relier au filtre de l'arpege) ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 8)",
+     "quoi": "les huit voix jouent ; avant, coupees : melodie, contrechant",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "melodie_densite : Blanches, pour laisser de la place aux voix rallumees ; avant : Croches",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : montee discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2591,18 +2881,14 @@
     "basse_jeu": "Roulante",
     "arpege_ordre": "Pivot grave",
     "arpege_vitesse": "1/16",
-    "melodie_densite": "Croches",
+    "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-roulante",
     "fx_jeu": "Transitions",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "melodie",
-    "contrechant",
-    "accords"
-   ],
+   "muets": [],
    "fx": "balayage de filtre continu, aucun impact",
    "liens": [
     {
@@ -2631,9 +2917,19 @@
      "source": "claude-cf"
     },
     {
-     "quoi": "FX : balayage allume (cycle de 16 mesures : frappe 45 et courbe en aller-retour toutes les 8 mesures)",
+     "quoi": "les huit voix jouent ; avant, coupees : melodie, contrechant, accords",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "melodie_densite : Blanches, pour laisser de la place aux voix rallumees ; avant : Croches",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2660,7 +2956,7 @@
     "gamme": "fx-mineur-plus",
     "sons": "Triades",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-tresillo",
     "basse_jeu": "Roulante",
     "arpege_ordre": "Montant-descendant",
     "arpege_vitesse": "1/16",
@@ -2669,11 +2965,9 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-simple",
     "fx_jeu": "Plein",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "accords"
-   ],
+   "muets": [],
    "fx": "montee longue avant le retour du kick apres le break du milieu ; balayages dans les deux sens",
    "liens": [
     {
@@ -2707,9 +3001,19 @@
      "source": "claude-cf"
     },
     {
-     "quoi": "FX : balayage allume (aller-retour, \"dans les deux sens\") ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 8)",
+     "quoi": "accords repetes (3 + 3 + 2 croches) : un accord plaque sur un accord en boucle s'eteignait apres son attaque ; avant : motif-plaque",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : montee discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2736,7 +3040,7 @@
     "gamme": "fx-mineur-plus",
     "sons": "Triades",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-charleston",
     "basse_jeu": "Psytrance",
     "arpege_ordre": "Pivot grave",
     "arpege_vitesse": "1/16",
@@ -2745,12 +3049,9 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-psytrance",
     "fx_jeu": "Transitions",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "accords",
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "montees longues et retenues",
    "liens": [
     {
@@ -2784,9 +3085,19 @@
      "source": "claude-styles"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 4 : allonger les accords a 4 mesures pour l'entendre)",
+     "quoi": "accords repetes (deux coups par mesure, sur 1 et sur le et de 2) : un accord plaque sur un accord en boucle s'eteignait apres son attaque ; avant : motif-plaque",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2813,7 +3124,7 @@
     "gamme": "fx-mineur-plus",
     "sons": "Triades",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-blanches",
     "basse_jeu": "Contretemps",
     "arpege_ordre": "Convergent",
     "arpege_vitesse": "1/16",
@@ -2822,13 +3133,10 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-psytrance",
     "fx_jeu": "Plein",
-    "fx_balayage": "Allumé",
+    "fx_balayage": "16 mesures",
     "fx_coupure": "Allumé"
    },
-   "muets": [
-    "accords",
-    "nappe"
-   ],
+   "muets": [],
    "fx": "coupures et impacts courts",
    "liens": [
     {
@@ -2857,14 +3165,24 @@
      "source": "claude-styles"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 4 : allonger les accords a 4 mesures pour l'entendre)",
+     "quoi": "FX : coupure allumee (champ fx : coupures et impacts courts)",
      "niveau": "I",
      "source": "claude-db"
     },
     {
-     "quoi": "FX : coupure allumee (champ fx : coupures et impacts courts)",
+     "quoi": "accords repetes (un coup sur 1 et sur 3) : un accord plaque sur un accord en boucle s'eteignait apres son attaque ; avant : motif-plaque",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : nappe, accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : montee discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2896,11 +3214,10 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege"
-   ],
+   "muets": [],
    "fx": "idee pour CF : impact sur le premier temps de chaque partie",
    "liens": [
     {
@@ -2922,6 +3239,16 @@
      "quoi": "FX en Discret (champ fx : idee pour CF : impact sur le premier temps de chaque partie)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : arpege",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -2958,14 +3285,11 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-jazz",
     "ternaire": "Ternaires",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "grille I vi7 ii7 V7 (turnaround) : rang 3 du catalogue jazz (13,1 %, score jazz 8,6)",
@@ -2993,9 +3317,14 @@
      "source": "patrons"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3022,7 +3351,7 @@
     "gamme": "eolien",
     "sons": "Quatre sons",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-blanches",
     "basse_jeu": "Hip-hop",
     "arpege_ordre": "Montant",
     "arpege_vitesse": "1/16t",
@@ -3031,11 +3360,10 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-trap-simple",
     "fx_jeu": "Transitions",
-    "fx_descente": "Allumé"
+    "fx_descente": "Allumé",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "idee pour CF : roulement de charleys et descente de 808 avant le refrain",
    "liens": [
     {
@@ -3067,6 +3395,21 @@
      "quoi": "FX : descente de 808 allumee (frappe 44 a l'entree du refrain, pas avant lui)",
      "niveau": "I",
      "source": "claude-db"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "motif : motif-blanches, plaque, l'accord s'eteignait ; avant : motif-plaque",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3096,16 +3439,13 @@
     "arpege_vitesse": "1/8",
     "melodie_densite": "Croches",
     "contrechant_jeu": "Réponse",
-    "nappe_motif": "Tenue",
+    "nappe_motif": "Par mesure",
     "batterie_patron": "batterie-rock-simple",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "skank ska aux accords (contretemps a chaque croche)",
@@ -3118,9 +3458,19 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "nappe_motif : Par mesure, tenue, elle s'eteignait ; avant : Tenue",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3147,7 +3497,7 @@
     "gamme": "fx-mineur-plus",
     "sons": "Triades",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-tresillo",
     "basse_jeu": "Psytrance",
     "arpege_ordre": "Montant-descendant répété",
     "arpege_vitesse": "1/16",
@@ -3156,11 +3506,9 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-psytrance",
     "fx_jeu": "Plein",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "accords"
-   ],
+   "muets": [],
    "fx": "montee et impact au retour du kick",
    "liens": [
     {
@@ -3189,9 +3537,19 @@
      "source": "claude-styles"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 4 : allonger les accords a 4 mesures pour l'entendre)",
+     "quoi": "accords repetes (3 + 3 + 2 croches) : un accord plaque sur un accord en boucle s'eteignait apres son attaque ; avant : motif-plaque",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : montee discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3218,7 +3576,7 @@
     "gamme": "fx-mineur-plus",
     "sons": "Triades",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-tresillo",
     "basse_jeu": "Psytrance",
     "arpege_ordre": "Montant",
     "arpege_vitesse": "1/16",
@@ -3227,12 +3585,9 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-psytrance",
     "fx_jeu": "Plein",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "accords",
-    "contrechant"
-   ],
+   "muets": [],
    "fx": "montee et impact au retour du kick, balayage de bruit toutes les 8 mesures (les couches changent toutes les 8 mesures)",
    "liens": [
     {
@@ -3261,11 +3616,6 @@
      "source": "raveform"
     },
     {
-     "quoi": "accords et contrechant coupes",
-     "niveau": "I",
-     "source": "claude-ce1"
-    },
-    {
      "quoi": "ton mineur+ de Fx (reponse 4 b du 09/12)",
      "niveau": "I",
      "source": "claude-ce2"
@@ -3276,14 +3626,24 @@
      "source": "claude-cf"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 8 : allonger les accords a 4 mesures pour l'entendre)",
-     "niveau": "I",
-     "source": "claude-db"
-    },
-    {
      "quoi": "batterie : charley ouvert entre les kicks, caisse claire et clap sur 2 et 4",
      "niveau": "C",
      "source": "bonedo"
+    },
+    {
+     "quoi": "accords repetes (3 + 3 + 2 croches) : un accord plaque sur un accord en boucle s'eteignait apres son attaque ; avant : motif-plaque",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : montee discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3319,14 +3679,11 @@
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-valse",
     "ternaire": "Ternaires",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "valse jazz (Bluesette) aux accords",
@@ -3349,9 +3706,14 @@
      "source": "claude-ce1"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3378,23 +3740,18 @@
     "gamme": "fx-mineur-plus",
     "sons": "Triades",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-charleston",
     "basse_jeu": "Psytrance",
     "arpege_ordre": "Pivot aigu",
     "arpege_vitesse": "1/16",
-    "melodie_densite": "Croches",
+    "melodie_densite": "Noires",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-psytrance",
     "fx_jeu": "Transitions",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "accords",
-    "contrechant",
-    "nappe",
-    "melodie"
-   ],
+   "muets": [],
    "fx": "balayage de bruit toutes les 8 mesures",
    "liens": [
     {
@@ -3428,14 +3785,29 @@
      "source": "claude-cf"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 8 : allonger les accords a 4 mesures pour l'entendre)",
-     "niveau": "I",
-     "source": "claude-db"
-    },
-    {
      "quoi": "batterie : charley ouvert entre les kicks, caisse claire et clap sur 2 et 4",
      "niveau": "C",
      "source": "bonedo"
+    },
+    {
+     "quoi": "accords repetes (deux coups par mesure, sur 1 et sur le et de 2) : un accord plaque sur un accord en boucle s'eteignait apres son attaque ; avant : motif-plaque",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, nappe, melodie, accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "melodie_densite : Noires, pour laisser de la place aux voix rallumees ; avant : Croches",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3462,22 +3834,18 @@
     "gamme": "fx-mineur-plus",
     "sons": "Triades",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-charleston",
     "basse_jeu": "Psytrance",
     "arpege_ordre": "Mélange",
     "arpege_vitesse": "1/16",
-    "melodie_densite": "Noires",
+    "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-psytrance",
     "fx_jeu": "Transitions",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "accords",
-    "contrechant",
-    "melodie"
-   ],
+   "muets": [],
    "fx": "souffles et balayages, pas de break",
    "liens": [
     {
@@ -3501,14 +3869,29 @@
      "source": "claude-styles"
     },
     {
-     "quoi": "arpege melange, melodie coupee",
+     "quoi": "arpege melange",
      "niveau": "I",
      "source": "claude-styles"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 4 : allonger les accords a 4 mesures pour l'entendre)",
+     "quoi": "accords repetes (deux coups par mesure, sur 1 et sur le et de 2) : un accord plaque sur un accord en boucle s'eteignait apres son attaque ; avant : motif-plaque",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, melodie, accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "melodie_densite : Blanches, pour laisser de la place aux voix rallumees ; avant : Noires",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3540,15 +3923,11 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-valse",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "batterie",
-    "arpege",
-    "nappe",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "valse aux accords (basse sur le temps, accord sur 2 et 3)",
@@ -3566,9 +3945,14 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : batterie, arpege, nappe, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3599,18 +3983,14 @@
     "basse_jeu": "Contretemps",
     "arpege_ordre": "Pivot grave",
     "arpege_vitesse": "1/16",
-    "melodie_densite": "Croches",
+    "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-roulante",
     "fx_jeu": "Transitions",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "accords",
-    "contrechant",
-    "melodie"
-   ],
+   "muets": [],
    "fx": "montees longues",
    "liens": [
     {
@@ -3629,9 +4009,19 @@
      "source": "claude-styles"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 4 : allonger les accords a 4 mesures pour l'entendre)",
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, melodie, accords",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "melodie_densite : Blanches, pour laisser de la place aux voix rallumees ; avant : Croches",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3662,19 +4052,14 @@
     "basse_jeu": "Contretemps",
     "arpege_ordre": "Mélange",
     "arpege_vitesse": "1/16",
-    "melodie_densite": "Croches",
+    "melodie_densite": "Blanches",
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-techno-simple",
     "fx_jeu": "Transitions",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "accords",
-    "contrechant",
-    "melodie",
-    "nappe"
-   ],
+   "muets": [],
    "fx": "filtre qui s'ouvre sur la ligne acid",
    "liens": [
     {
@@ -3688,9 +4073,19 @@
      "source": "claude-styles"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 4 : allonger les accords a 4 mesures pour l'entendre)",
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, melodie, nappe, accords",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "melodie_densite : Blanches, pour laisser de la place aux voix rallumees ; avant : Croches",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3727,13 +4122,9 @@
     "batterie_patron": "batterie-techno-simple",
     "fx_jeu": "Plein",
     "fx_echo": "Allumé",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "accords",
-    "contrechant",
-    "melodie"
-   ],
+   "muets": [],
    "fx": "montee longue, impact au retour du kick",
    "liens": [
     {
@@ -3752,9 +4143,14 @@
      "source": "claude-styles"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 4 : allonger les accords a 4 mesures pour l'entendre)",
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, melodie, accords",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : montee discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3786,12 +4182,10 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-dnb",
-    "fx_jeu": "Plein"
+    "fx_jeu": "Plein",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "contrechant",
-    "arpege"
-   ],
+   "muets": [],
    "fx": "montee et impact au drop",
    "liens": [
     {
@@ -3823,6 +4217,16 @@
      "quoi": "FX en Plein (champ fx : montee et impact au drop)",
      "niveau": "I",
      "source": "claude-cf"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, arpege",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : montee discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3857,15 +4261,11 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "contrechant",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "grille I V I IV : rang 1 du catalogue punk (Chordonomicon, 16,7 %)",
@@ -3883,14 +4283,19 @@
      "source": "orphiq"
     },
     {
-     "quoi": "forme couplet-refrain, roles coupes (arpege, nappe, contrechant)",
+     "quoi": "forme couplet-refrain",
      "niveau": "I",
      "source": "claude-ce1"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, contrechant, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3925,14 +4330,11 @@
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "punk 160-200",
@@ -3945,9 +4347,14 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -3979,14 +4386,11 @@
     "contrechant_jeu": "Complémentaire",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-bossa",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "grille i7 v7 : rang 2 du catalogue latin en eolien (17,0 %, score latin 6,4)",
@@ -4009,9 +4413,14 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ],
    "note": "Batterie : le patron bossa en attendant un patron de salsa (choix de Fx, 09/12)."
@@ -4039,7 +4448,7 @@
     "gamme": "fx-mineur-plus",
     "sons": "Triades",
     "duree_accord": "1 mesure",
-    "motif": "motif-plaque",
+    "motif": "motif-tresillo",
     "basse_jeu": "Psytrance",
     "arpege_ordre": "Divergent",
     "arpege_vitesse": "1/16",
@@ -4049,13 +4458,9 @@
     "batterie_patron": "batterie-techno-simple",
     "fx_jeu": "Plein",
     "fx_coupure": "Allumé",
-    "fx_balayage": "Allumé"
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "accords",
-    "contrechant",
-    "nappe"
-   ],
+   "muets": [],
    "fx": "coupures nettes, impacts",
    "liens": [
     {
@@ -4064,7 +4469,7 @@
      "source": "psyguide"
     },
     {
-     "quoi": "batterie allegee a ce tempo, arpege divergent, sans nappe",
+     "quoi": "batterie allegee a ce tempo, arpege divergent",
      "niveau": "I",
      "source": "claude-styles"
     },
@@ -4079,9 +4484,19 @@
      "source": "claude-styles"
     },
     {
-     "quoi": "FX : balayage allume ; il ne joue qu'a partir d'un cycle de 16 mesures (ici 4 : allonger les accords a 4 mesures pour l'entendre)",
+     "quoi": "accords repetes (3 + 3 + 2 croches) : un accord plaque sur un accord en boucle s'eteignait apres son attaque ; avant : motif-plaque",
      "niveau": "I",
-     "source": "claude-db"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "les huit voix jouent ; avant, coupees : contrechant, nappe, accords",
+     "niveau": "I",
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : montee discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   },
@@ -4116,15 +4531,11 @@
     "contrechant_jeu": "Notes longues",
     "nappe_motif": "Tenue",
     "batterie_patron": "batterie-rock",
-    "fx_jeu": "Discret"
+    "fx_jeu": "Discret",
+    "fx_balayage": "16 mesures"
    },
-   "muets": [
-    "arpege",
-    "nappe",
-    "contrechant",
-    "fx"
-   ],
-   "fx": "aucun",
+   "muets": [],
+   "fx": "balayage discret en boucle",
    "liens": [
     {
      "quoi": "punk 160-200",
@@ -4137,9 +4548,14 @@
      "source": "claude-ce2"
     },
     {
-     "quoi": "FX muets : rien a faire ici",
+     "quoi": "les huit voix jouent ; avant, coupees : arpege, nappe, contrechant, fx",
      "niveau": "I",
-     "source": "claude-cf"
+     "source": "fx-3112"
+    },
+    {
+     "quoi": "FX : balayage discret toutes les 16 mesures quand la partie tourne en boucle",
+     "niveau": "I",
+     "source": "fx-3112"
     }
    ]
   }

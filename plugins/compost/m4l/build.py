@@ -3,7 +3,7 @@
 # python3 build.py ecrit Compost.amxd et Compost.maxpat a cote.
 # Pose du .amxd : User Library/Presets/MIDI Effects/Max MIDI Effect/.
 # Face : Mode (Chef, Pupitre), Role (Basse, Accords, Arpege, Melodie, Batterie, Nappe, Contrechant, FX), bouton Ouvrir (fenetre de Compost).
-# Les menus du device font foi : un changement fait dans la fenetre de Compost n'y remonte pas.
+# Les menus du device font foi au chargement, sauf un role choisi dans la fenetre de Compost (il n'y remonte pas).
 # vst~ : parametre n (compte a partir de 1) regle par la liste "n valeur", valeur normalisee 0..1.
 # Ordre des parametres de Compost (PluginProcessor.cpp) : 1 mode, 2 role (ancien, Basse ou Accords), ..., 33 partie
 # (etape N, quatre roles). Un choix a n valeurs : index k = valeur normalisee k / (n - 1) (Mode : 0 ou 1 ; Role :
@@ -129,6 +129,23 @@ obj("tbb", "t b b", [600, 50, 40, 22], 1, 2, ["bang", "bang"])
 line("init", 0, "tbb", 0)
 line("tbb", 0, "role", 0)
 line("tbb", 1, "mode", 0)
+# 0.10.0 : le role est renvoye une seconde fois, le Set charge. Constat dans Live (31/12) : a l'ouverture, l'etat garde par
+# vst~ se pose apres le premier envoi et efface le role du menu ; un etat enregistre sans role Nappe ou Contrechant
+# faisait jouer la Basse a ces pistes, a chaque ouverture. Les objets change sont d'abord vides (set -1) : les quatre
+# oui / non repartent tous. Un role choisi dans la fenetre de Compost est garde : Compost ecarte ce rappel
+# (PluginProcessor::synchroniserPartie). Le Mode n'est pas renvoye.
+obj("attente", "delay 1000", [720, 50, 70, 22], 2, 1, ["bang"])
+obj("apres", "deferlow", [720, 78, 60, 22], 1, 1, [""])
+obj("tbb2", "t b b", [720, 106, 40, 22], 1, 2, ["bang", "bang"])
+boxes.append({"box": {"id": "vider", "maxclass": "message", "text": "set -1", "patching_rect": [740, 134, 50, 22],
+                      "numinlets": 2, "numoutlets": 1, "outlettype": [""]}})
+line("init", 0, "attente", 0)
+line("attente", 0, "apres", 0)
+line("apres", 0, "tbb2", 0)
+line("tbb2", 1, "vider", 0)
+for c in ("chg", "chgn", "chgc", "chgf"):
+    line("vider", 0, c, 0)
+line("tbb2", 0, "role", 0)
 obj("msgopen", "t open", [440, 120, 50, 22], 1, 1, [""])
 line("ouvrir", 0, "msgopen", 0)
 line("msgopen", 0, "vst", 0)

@@ -421,6 +421,9 @@ struct Reglages
     int fxCourbe = courbeFxDefaut; // aucune, CC 74, 1, 11, 7, 71
     // Etape DB (regles fx-echo, fx-coupure, fx-descente, fx-balayage) : quatre options, 0 coupe (defaut), 1 allume.
     int fxEcho = 0, fxCoupure = 0, fxDescente = 0, fxBalayage = 0;
+    // 0.10.0 : fxBalayage vaut 0 (coupe), 1 (toutes les 8 mesures) ou 2 (toutes les 16) ; fxEnBoucle : la partie tourne sur
+    // elle-meme (Enchainer coupe), un FX discret revient alors a cette periode, sans impact (relanceFx).
+    bool fxEnBoucle = false;
     int partiePrecedente = -1, partieSuivante = -1;
     // Lien avec Humus : le numero du jeu de sons de chaque role (20 + numero du preset principal ; 0 : aucun). Ne
     // change aucune note : la table le transporte jusqu'aux pupitres.
@@ -618,6 +621,11 @@ struct Table
     int nbRampesFx = 0;
     RampeTable rampesFx[rampesFxMax] {};
     int ccFx = 0;
+    // 0.10.0 : la relance des FX d'une partie en boucle. Sa frappe est dans "fx" (hauteur relanceFxNote, la seule de cette
+    // hauteur), mais ne joue qu'au dernier de chaque groupe de relanceFxTours tours du cycle ; sa courbe est a part. 0 : aucune.
+    int relanceFxTours = 0, relanceFxNote = 0;
+    int nbRampesRelance = 0;
+    RampeTable rampesRelance[2] {};
     std::array<std::uint8_t, nbRoles> jeuxSons {}; // lien avec Humus, voir Reglages::jeuxSons
     // Etape DB (regle fx-coupure) : la mesure coupee du cycle, en cases comme les lignes (fin <= debut : aucune). Les
     // lignes des roles tons sont deja coupees dans la table (couperTable) ; les accords, que le motif rythme a la lecture,
@@ -677,6 +685,17 @@ inline MotifVu motifDeCase (const Table& t, int k) noexcept
 }
 // La ligne d'une partie (partieBasse, partieArpege, partieMelodie, partieBatterie) et son nombre de notes (borne a notesLigneMax) ;
 // nullptr et 0 pour les accords.
+// 0.10.0 : la relance des FX joue-t-elle au tour "tour" du cycle (compte depuis l'origine des cases) ? Au dernier de chaque groupe.
+inline bool tourDeRelanceFx (int tours, std::int64_t tour) noexcept
+{
+    return tours > 0 && ((tour % tours) + tours) % tours == tours - 1;
+}
+// Une frappe de la ligne des FX qui se tait a ce tour.
+inline bool relanceFxMuette (const Table& t, int hauteur, std::int64_t tour) noexcept
+{
+    return t.relanceFxTours > 0 && hauteur == t.relanceFxNote && ! tourDeRelanceFx (t.relanceFxTours, tour);
+}
+
 inline const NoteLigne* ligneDe (const Table& t, int partie, int& n) noexcept
 {
     const NoteLigne* l = partie == partieBasse ? t.basse
