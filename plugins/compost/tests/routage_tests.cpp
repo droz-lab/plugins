@@ -11102,8 +11102,8 @@ void etapeBA3()
         const auto ton = zone (editeur->menuTonique()), mode = zone (editeur->menuGamme()), prog = zone (editeur->boutonProgression()),
                    pre = zone (editeur->curseurPresets()), de = zone (editeur->boutonDe()), forme = zone (editeur->menuForme()),
                    parts = zone (editeur->bandeParties()), ench = zone (editeur->boutonEnchainer());
-        bool ok = ton.getY() == mode.getY() && ton.getY() == prog.getY() && ton.getY() == pre.getY() && ton.getRight() < mode.getX()
-                  && mode.getRight() < prog.getX() && prog.getRight() < pre.getX() && pre.getRight() < de.getX()
+        bool ok = ton.getY() == mode.getY() && ton.getY() == prog.getY() && pre.getBottom() <= ton.getY() && ton.getRight() < mode.getX()
+                  && mode.getRight() < prog.getX() && prog.getRight() < de.getX() && pre.getCentreX() == PluginEditor::largeurBase / 2 // etape EB : sous le titre
                   && ton.getBottom() < forme.getY() && forme.getY() == parts.getY() && forme.getRight() < parts.getX()
                   && parts.getRight() < ench.getX() && forme.getBottom() < zone (cycle).getY()
                   && editeur->bandeParties().largeurVoulue() <= parts.getWidth()
@@ -12228,11 +12228,11 @@ void etapeBF()
         verifier (e->boutonTitre().isVisible() && e->boutonTitre().getButtonText() == "Compost", "etapes BF et DG : les presets dans le menu du titre");
         const auto compter = [&]
         {
-            std::array<int, 3> n {}; // actions, banque, les miens
-            const auto menu = e->menuTitre();
-            for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
-                if (const int id = it.getItem().itemID; id != 0)
-                    ++n[id >= 2000 ? 2 : id >= 1000 ? 1 : 0];
+            // Etape EB : le panneau des presets (actions, banque, les miens).
+            const auto l = e->listePresets();
+            std::array<int, 3> n { l.avecMiens ? 3 : 0, 0, static_cast<int> (l.miens.size()) };
+            for (const auto& g : l.groupes)
+                n[1] += static_cast<int> (g.articles.size());
             return n;
         };
         const auto n0 = compter();
@@ -13437,22 +13437,17 @@ void etapeCE2()
     }
     editeur->adapter();
     {
-        auto menu = editeur->menuTitre();
-        int articles = 0, entetes = 0, suites = 0, colonnes = 0;
-        for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
-        {
-            const auto& item = it.getItem();
-            articles += item.itemID >= 1000 && item.itemID < 2000 ? 1 : 0;
-            entetes += item.isSectionHeader && ! item.text.contains ("(suite)") ? 1 : 0; // une famille longue prend deux colonnes
-            suites += item.isSectionHeader && item.text.contains ("(suite)") ? 1 : 0;
-            colonnes += item.shouldBreakAfter ? 1 : 0;
-        }
+        const auto l = editeur->listePresets();
+        int articles = 0;
+        for (const auto& g : l.groupes)
+            articles += static_cast<int> (g.articles.size());
+        const int entetes = static_cast<int> (l.groupes.size());
         editeur->releverPresets();
-        bool ok = articles == n && entetes == 6 && colonnes == 5 + suites && editeur->boutonTitre().getButtonText() == "Compost"
+        bool ok = articles == n && entetes == 5 && l.avecMiens && editeur->boutonTitre().getButtonText() == "Compost"
                   && editeur->textePresets().startsWith (juce::String::fromUTF8 ("– / "))
                   && juce::roundToInt (editeur->curseurPresets().getMaximum()) == n;
         verifier (ok, "etape CE2 : grand menu (5 familles en colonnes puis les miens, un article par preset), curseur a un cran par preset",
-                  juce::String (articles) + " articles, " + juce::String (entetes) + " familles, " + juce::String (colonnes) + " sauts");
+                  juce::String (articles) + " articles, " + juce::String (entetes) + " familles");
         editeur->curseurPresets().setValue (12.0, juce::sendNotificationSync);
         editeur->releverPresets();
         ok = p.principalCourant() == b[11].id && editeur->boutonTitre().getButtonText() == b[11].nom
@@ -13462,9 +13457,9 @@ void etapeCE2()
         const int kPsy = PluginProcessor::indicePrincipal ("banque-psytrance");
         ok = ok && juce::roundToInt (editeur->curseurPresets().getValue()) == kPsy + 1 && editeur->boutonTitre().getButtonText() == "Psytrance";
         bool coche = false;
-        auto menu2 = editeur->menuTitre();
-        for (juce::PopupMenu::MenuItemIterator it (menu2); it.next();)
-            coche = coche || (it.getItem().isTicked && it.getItem().itemID == 1000 + kPsy);
+        for (const auto& g : editeur->listePresets().groupes)
+            for (const auto& a : g.articles)
+                coche = coche || (a.coche && a.id == 1000 + kPsy);
         verifier (ok && coche, "etape CE2 : le curseur pose le preset du cran ; le titre et le menu nomment le preset pose",
                   editeur->textePresets());
         // Le titre tient au centre de l'en-tete, sans toucher le menu Preset ni Changements.
@@ -13487,12 +13482,9 @@ void etapeCE2()
     editeur->adapter();
     if (capture.isNotEmpty())
     {
-        // Le grand menu : sa fenetre est un composant du bureau, capturee a part.
+        editeur->boutonTitre().onClick(); // etape EB : un panneau de la page
+        ecrire (*ed, "compost-presets.png", 1.7f);
         editeur->boutonTitre().onClick();
-        for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
-            if (auto* c = juce::Desktop::getInstance().getComponent (i); c != nullptr && c != ed.get() && c->isShowing())
-                ecrire (*c, "compost-ce2-grand-menu.png", 2.0f);
-        juce::PopupMenu::dismissAllActiveMenus();
     }
     // MP3 : le meme passage (la premiere partie de la forme) sur plusieurs crans, au tempo conseille de chacun.
     if (capture.isNotEmpty())
@@ -13526,10 +13518,7 @@ void etapeCE2()
     if (auto* e = dynamic_cast<PluginEditor*> (edP.get()))
     {
         e->releverPresets();
-        int banqueVue = 0;
-        const auto menuP = e->menuTitre();
-        for (juce::PopupMenu::MenuItemIterator it (menuP, true); it.next();)
-            banqueVue += it.getItem().itemID >= 1000 && it.getItem().itemID < 2000 ? 1 : 0;
+        const auto banqueVue = e->listePresets().groupes.size();
         verifier (e->boutonTitre().isEnabled() && e->boutonTitre().getButtonText() == "Compost" && banqueVue == 0,
                   "etape DG : sur un pupitre, le menu du titre porte les presets de l'utilisateur, sans la banque");
         for (const float k : { 0.75f, 1.0f, 1.5f })
@@ -14725,13 +14714,12 @@ void lienHumus()
         {
             editeur->adapter();
             auto& boite = editeur->presetDuRole (partieBasse); // etape DG : son propre bouton, sur la ligne de la voix
-            const auto menu = editeur->menuPresetVoix (partieBasse);
             int presets = 0, coches = 0;
-            for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
-                if (const auto& a = it.getItem(); a.itemID > 0)
+            for (const auto& g : editeur->listePresets (partieBasse).groupes)
+                for (const auto& a : g.articles)
                 {
                     ++presets;
-                    coches += a.isTicked && a.itemID == 1 + vise ? 1 : 0;
+                    coches += a.coche && a.id == 1000 + vise ? 1 : 0;
                 }
             const int goa = PluginProcessor::indicePrincipal ("banque-goa");
             editeur->choisirPresetVoix (partieBasse, goa);
@@ -15987,6 +15975,194 @@ void etapeEA()
     p.editorBeingDeleted (ed.get());
 }
 
+// Etape EB (demandes de Fx du 31/12/2026, 15 h 15) : la banque des presets autour du titre et son panneau symetrique, les
+// reglages aux fleches du clavier, la vue Reglages (tous les reglages des huit voix, une ligne chacune).
+void etapeEB()
+{
+    std::printf ("etape EB : presets autour du titre, clavier, vue Reglages\n");
+    Banc b;
+    auto& p = *b.plugin;
+    p.chef().attendre (20000);
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+    if (editeur == nullptr)
+    {
+        verifier (false, "etape EB : editeur");
+        return;
+    }
+    editeur->choisirEchelle (1.0f);
+    editeur->adapter();
+    const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
+    const auto ecrire = [&] (const char* nom)
+    {
+        if (capture.isEmpty())
+            return;
+        juce::File f = juce::File (capture).getChildFile (nom);
+        f.deleteFile();
+        juce::FileOutputStream out (f);
+        juce::PNGImageFormat().writeImageToStream (ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.7f), out);
+    };
+    const auto& banque = PluginProcessor::banquePrincipale();
+    const int n = static_cast<int> (banque.size());
+    const auto pose = [&] { return PluginProcessor::indicePrincipal (p.principalCourant()); };
+
+    // Precedent et suivant : ils bouclent ; sans preset, on entre dans la banque la ou est le curseur.
+    editeur->presetVoisin (1);
+    bool ok = pose() == 0;
+    editeur->presetVoisin (-1);
+    ok = ok && pose() == n - 1 && juce::roundToInt (editeur->curseurPresets().getValue()) == n;
+    editeur->presetVoisin (1);
+    editeur->presetVoisin (1);
+    verifier (ok && pose() == 1 && editeur->boutonTitre().getButtonText() == banque[1].nom && editeur->textePresets().startsWith ("2 / "),
+              "etape EB : preset precedent et suivant", juce::String (pose()));
+
+    // Le panneau : chaque preset une fois, les familles en miroir autour du centre, rien ne deborde.
+    editeur->ouvrirBanquePresets (true);
+    auto& panneau = editeur->panneauDesPresets();
+    ok = panneau.isVisible() && panneau.getBounds().getCentreX() == PluginEditor::largeurBase / 2 && panneau.getBottom() <= PluginEditor::hauteurBase && panneau.getX() >= 0;
+    juce::Rectangle<int> tout;
+    for (int k = 0; k < static_cast<int> (panneau.liste().groupes.size()); ++k)
+    {
+        const auto z = panneau.zoneDuGroupe (k);
+        tout = k == 0 ? z : tout.getUnion (z);
+        bool miroir = false;
+        for (int j = 0; j < static_cast<int> (panneau.liste().groupes.size()); ++j)
+            miroir = miroir || (panneau.zoneDuGroupe (j).getX() == panneau.getWidth() - z.getRight() && panneau.zoneDuGroupe (j).getWidth() == z.getWidth());
+        ok = ok && miroir;
+    }
+    for (int k = 0; k < n; ++k)
+        ok = ok && tout.contains (panneau.zoneDe (1000 + k));
+    verifier (ok, "etape EB : panneau des presets centre, familles en miroir, aucun preset oublie", panneau.getBounds().toString());
+    ecrire ("compost-presets.png");
+    panneau.choisir (1000 + 20);
+    ok = panneau.isVisible() && pose() == 20;
+    bool coche = false;
+    for (const auto& g : panneau.liste().groupes)
+        for (const auto& a : g.articles)
+            coche = coche || (a.coche && a.id == 1020);
+    ok = ok && coche && panneau.keyPressed (juce::KeyPress (juce::KeyPress::downKey)) && panneau.keyPressed (juce::KeyPress (juce::KeyPress::downKey))
+         && panneau.keyPressed (juce::KeyPress (juce::KeyPress::returnKey)) && pose() != 20 && panneau.isVisible();
+    ok = ok && panneau.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)) && ! panneau.isVisible();
+    verifier (ok, "etape EB : un preset se pose panneau ouvert, au clic comme au clavier ; Echap ferme", juce::String (pose()));
+    const int avantVoix = pose();
+    editeur->ouvrirBanquePresets (true, compost_plugin::partieBasse);
+    panneau.choisir (1000 + 3);
+    verifier (p.principalDeVoix (compost_plugin::partieBasse) == 3 && pose() == avantVoix && ! panneau.liste().avecMiens, "etape EB : le meme panneau pour le preset d'une voix");
+    ecrire ("compost-presets-voix.png");
+    editeur->ouvrirBanquePresets (false);
+
+    // Clavier : le reglage choisi bouge d'un cran ; sans reglage, ou une autre touche : elle va a l'hote.
+    const juce::KeyPress droite (juce::KeyPress::rightKey), gauche (juce::KeyPress::leftKey), haut (juce::KeyPress::upKey), espace (juce::KeyPress::spaceKey),
+        majDroite (juce::KeyPress::rightKey, juce::ModifierKeys::shiftModifier, 0), ctrlDroite (juce::KeyPress::rightKey, juce::ModifierKeys::ctrlModifier, 0);
+    editeur->choisirReglage (nullptr);
+    ok = ! editeur->touche (droite);
+    auto& tonique = editeur->menuTonique();
+    editeur->choisirReglage (tonique.getChildComponent (0)); // un clic tombe sur le texte du menu
+    const int t0 = tonique.getSelectedItemIndex();
+    ok = ok && editeur->reglageAuClavier() == &tonique && ! tonique.getWantsKeyboardFocus() && editeur->touche (t0 > 0 ? gauche : droite)
+         && std::abs (tonique.getSelectedItemIndex() - t0) == 1 && ! editeur->touche (espace) && ! editeur->touche (ctrlDroite);
+    auto& crans = editeur->cransRedemarrage();
+    editeur->choisirReglage (&crans.curseur);
+    crans.choisir (0);
+    ok = ok && editeur->reglageAuClavier() == &crans && editeur->touche (droite) && crans.choisie() == 1 && editeur->touche (gauche) && editeur->touche (gauche) && crans.choisie() == 0;
+    verifier (ok, "etape EB : fleches sur un menu et sur des cases");
+    p.afficherRole (compost_plugin::partieAccords);
+    editeur->adapter();
+    juce::Slider* curseur = nullptr;
+    for (auto* x : editeur->bandeauDeLaVoix().getChildren())
+        if (auto* s = dynamic_cast<juce::Slider*> (x); s != nullptr && s->isVisible() && curseur == nullptr)
+            curseur = s;
+    ok = curseur != nullptr;
+    if (ok)
+    {
+        const double course = curseur->getMaximum() - curseur->getMinimum();
+        curseur->setValue (curseur->getMinimum() + course * 0.5, juce::sendNotificationSync);
+        const double v = curseur->getValue();
+        editeur->choisirReglage (curseur);
+        ok = editeur->touche (haut) && std::abs (curseur->getValue() - v - course * 0.01) < course * 0.006 && editeur->touche (majDroite)
+             && std::abs (curseur->getValue() - v - course * 0.11) < course * 0.02 && editeur->touche (juce::KeyPress (juce::KeyPress::escapeKey))
+             && editeur->reglageAuClavier() == nullptr;
+    }
+    verifier (ok, "etape EB : fleches sur un curseur, un centieme, dix avec Maj ; Echap le lache", curseur != nullptr ? juce::String (curseur->getValue()) : juce::String ("aucun"));
+
+    // La vue Reglages : chaque controle dans la page, sans en toucher un autre ; retour aux portees a l'identique.
+    const auto places = [&]
+    {
+        juce::String t;
+        for (auto* x : editeur->bandeauDeLaVoix().getChildren())
+            if (x->isVisible())
+                t << x->getBounds().toString() << ";";
+        return t;
+    };
+    const auto avant = places();
+    editeur->montrerReglages (true);
+    auto& table = editeur->tableDesReglages();
+    int vus = 0;
+    juce::String heurts;
+    std::set<std::pair<int, int>> colonnes; // debut et largeur : les memes colonnes pour toutes les voix, en miroir
+    for (auto* x : table.getChildren())
+        if (x->isVisible())
+        {
+            ++vus;
+            colonnes.insert ({ x->getX(), x->getWidth() });
+            if (! table.getLocalBounds().contains (x->getBounds()) || x->getWidth() < 34)
+                heurts << "hors " << x->getBounds().toString() << " ; ";
+            for (auto* y : table.getChildren())
+                if (y > x && y->isVisible() && y->getBounds().intersects (x->getBounds()))
+                    heurts << x->getBounds().toString() << " / " << y->getBounds().toString() << " ; ";
+        }
+    bool miroir = colonnes.size() == 13;
+    for (const auto& [x, l] : colonnes)
+    {
+        bool trouve = false;
+        for (const auto& [x2, l2] : colonnes)
+            trouve = trouve || (std::abs (x + l + x2 - table.getWidth()) <= 2 && std::abs (l - l2) <= 1);
+        miroir = miroir && trouve;
+    }
+    verifier (miroir, "etape EB : treize colonnes communes aux huit voix, en miroir", juce::String (static_cast<int> (colonnes.size())));
+    verifier (vus > 50 && heurts.isEmpty() && ! editeur->bandeauDeLaVoix().isVisible(), "etape EB : vue Reglages, tous les controles separes", juce::String (vus) + " " + heurts);
+    ecrire ("compost-reglages.png");
+    // Relecture : une voix seule n'y replie rien ; un panneau ouvert reste devant le bouton Reglages, meme replace.
+    editeur->cycleInterne().montrerSeule (compost_plugin::partieBasse);
+    editeur->ouvrirBanquePresets (true);
+    editeur->adapter();
+    auto& page = editeur->contenuInterne();
+    const auto devant = [&] (juce::Point<int> q)
+    {
+        auto* x = page.getComponentAt (q);
+        return x == &panneau || panneau.isParentOf (x);
+    };
+    ok = editeur->cycleInterne().voixSeule() < 0 && devant ({ panneau.getRight() - 20, panneau.getY() + 150 }) && editeur->touche (juce::KeyPress (juce::KeyPress::escapeKey))
+         && ! panneau.isVisible();
+    // Aller et retour par le pupitre : les reglages du cycle reviennent sous la partition.
+    const auto mode = [&] (float v) { p.apvts.getParameter ("mode")->setValueNotifyingHost (v); editeur->adapter(); };
+    mode (1.0f);
+    ok = ok && ! editeur->cycleInterne().sansPortees && table.getNumChildComponents() == 0;
+    mode (0.0f);
+    p.afficherRole (compost_plugin::partieAccords);
+    editeur->adapter();
+    verifier (ok && places() == avant, "etape EB : vue Reglages, voix seule, panneau devant, passage en pupitre");
+    editeur->montrerReglages (true);
+    // Une liste au texte hors liste : la fleche part de l'article qu'il nomme.
+    auto& forme = editeur->menuForme();
+    forme.setText (forme.getItemText (2) + juce::String::fromUTF8 (" (modifié)"), juce::dontSendNotification);
+    editeur->choisirReglage (&forme);
+    verifier (editeur->touche (droite) && forme.getSelectedItemIndex() == 3, "etape EB : fleche sur une forme modifiee", forme.getText());
+    editeur->choisirReglage (nullptr);
+    editeur->cycleInterne().retirer (compost_plugin::partieArpege);
+    editeur->adapter();
+    int apres = 0;
+    for (auto* x : table.getChildren())
+        apres += x->isVisible() ? 1 : 0;
+    editeur->cycleInterne().ajouter (compost_plugin::partieArpege);
+    editeur->montrerReglages (false);
+    p.afficherRole (compost_plugin::partieAccords);
+    editeur->adapter();
+    verifier (apres < vus && places() == avant && editeur->bandeauDeLaVoix().isVisible(), "etape EB : une voix retiree quitte la table ; les portees reviennent comme avant");
+    ecrire ("compost-portees.png");
+    p.editorBeingDeleted (ed.get());
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -16058,6 +16234,7 @@ int main()
     lancer ("etapeCF", etapeCF);
     lancer ("etapeDB", etapeDB);
     lancer ("etapeEA", etapeEA);
+    lancer ("etapeEB", etapeEB);
     lancer ("lienHumus", lienHumus);
     lancer ("macroDuree", macroDuree);
     lancer ("climaxEtElectro", climaxEtElectro);

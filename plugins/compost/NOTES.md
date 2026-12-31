@@ -15,7 +15,24 @@ Responsable : fx
 > retour C, preset Dub, "Queues seules", departs fermes : Humus a deja les memes effets voix par voix, une Canopee par piste les
 > doublerait, et un depart ouvert changerait l'equilibre mesure. Pompe a zero pour la meme raison. Le retour est fabrique par le
 > script (copie du retour B et d'un Humus, etat ecrit en clair dans `CANOPEE`), sur le modele du retour C du Set de test de Fx.
-> `set_live` dans `plugin.json` et `carte-set.jpg` font sa carte. Essaye dans Live 12.4.17 (Windows, 31/12) : s'ouvre par son chemin en nouveau Set sans titre, 8 voix sonnent, retour C muet departs fermes, queues presentes a -6 dB puis silence apres l'arret (niveaux mesures, pas ecoute).
+> Sorti en 0.13.0 avec le Set, moteur et fenetre inchanges. `set_live` dans `plugin.json` et `carte-set.jpg` font sa carte. Essaye dans Live 12.4.17 (Windows, 31/12) : s'ouvre par son chemin en nouveau Set sans titre, 8 voix sonnent, retour C muet departs fermes, queues presentes a -6 dB puis silence apres l'arret (niveaux mesures, pas ecoute).
+>
+> Etape EB (31/12, Compost 0.12.0, moteur inchange ; demandes de Fx du 31/12, 15 h 15 : curseur des presets pres du titre avec
+> precedent et suivant, menu des presets symetrique, reglages aux fleches du clavier, "tous les reglages de chaque voix sur sa
+> ligne"). Rien ne change au son, aucun identifiant ne bouge. Detail dans la fiche, section Interface.
+> Le menu des presets est un composant de la page (`BanquePresets`), plus un menu du systeme : il reste ouvert pendant qu'on essaie.
+> Clavier (`src/EditeurClavier.cpp`) : un seul chemin pour curseurs, listes et cases ; les listes ne prennent plus le clavier
+> pour elles, la page le recoit. Chaque appui est un geste complet pour l'hote.
+> Vue Reglages : les memes controles changent de parent (`montrerReglages`), aucun n'est double. Portees et reglages ensemble sur une
+> ligne : ecarte, la portee perdrait environ les deux tiers de sa largeur.
+> Fx (15 h 34) garde le bouton, le veut bien visible, et trouve bizarre un nombre de reglages different par voix : treize colonnes
+> communes (`colonnesDeVoix`), graines dans les cases vides. L'ordre des reglages y suit la largeur des colonnes.
+> Relecture par un second agent, douze points corriges : reglages perdus apres un passage en pupitre, bouton devant les panneaux,
+> voix seule dans la vue Reglages, fleches sur un nom "(modifie)", Echap, messages caches, defilement au clavier, coche d'une
+> voix, preset disparu, panneau ouvert au changement de mode, bouton "+" couvert, textes perimes. Les corrections et les
+> colonnes n'ont pas ete relues une seconde fois.
+> A essayer dans Live : les fleches arrivent-elles au plugin, et espace lance-t-il toujours la lecture quand un reglage est choisi.
+> Test `etapeEB`.
 >
 > Etape EA (31/12, Compost 0.11.0, moteur inchange ; demandes de Fx du 31/12 : "calquer le design sur notre DA biologique",
 > "l'etape compost comme etant anterieure au vegetal", "la plus grande largeur possible pour la portee", "ergonomique et

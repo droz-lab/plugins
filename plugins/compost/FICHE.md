@@ -390,7 +390,7 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.11.0 (etape EA ; maquette validee par Fx le 31/12/2026 : portee au centre, symetrique, imaginaire du sol).
+Etat 0.12.0 (etape EB, demandes de Fx du 31/12/2026, 15 h 15, sur la page de l'etape EA ; maquette validee par Fx le 31/12/2026 : portee au centre, symetrique, imaginaire du sol).
 Cette section fait foi ; plus bas, les details des etapes d'avant valent la ou ils ne la contredisent pas.
 
 - Page de 1600 x 820 (un peu moins haute que 16:9, pour la barre des taches de Windows), dessinee puis mise a l'echelle,
@@ -407,18 +407,31 @@ Cette section fait foi ; plus bas, les details des etapes d'avant valent la ou i
   d'accords (chef), l'etat. Pas de roue par voix, pas de "Plus", pas de "Regler".
 - Palette : une seule rangee. Une case ouverte : les emprunts passent dans leur menu "+N", a leur place les suggestions, puis
   duree, motif et saisie de cette case (un emprunt se pose alors par le menu ; pour le glisser, fermer la case).
-- En-tete : a gauche Instance et Joue ; au centre le titre, qui nomme le preset pose et ouvre le menu unique des presets
-  (la banque par famille, une famille de plus de 16 continue dans la colonne suivante ; Mes presets, Sauver, Renommer,
-  Ouvrir le dossier). Il n'y a plus de bouton Preset (doublon). Un pupitre y trouve les presets de l'utilisateur seulement.
+- En-tete : a gauche Instance et Joue ; au centre le titre, qui nomme le preset pose et ouvre le panneau des presets.
+  Sur un chef, une fleche de chaque cote pose le preset precedent ou suivant (dans l'ordre du tempo, en boucle), et le
+  curseur de la banque est dessous, entre son rang ("12 / 61") et le tempo conseille ; il se pose quand on le lache.
+- Panneau des presets (`src/BanquePresets.*`), centre sous le titre : une colonne par famille, la plus fournie au milieu sur deux
+  colonnes, les autres en miroir de part et d'autre ; dessous Mes presets, puis Sauver, Renommer, Dossier. Un clic pose le
+  preset et laisse le panneau ouvert, pour comparer en ecoutant ; double-clic, Echap ou un clic ailleurs le ferme. Les
+  fleches du clavier s'y deplacent, Entree pose. Le bouton de preset d'une voix ouvre le meme panneau, la banque seule.
+  Un pupitre n'y trouve que les presets de l'utilisateur.
   Les presets d'usine "Un par style" ne sont plus au menu. Sauver propose le nom affiche. A droite : Changements, Taille,
   Ecoute, Preferences (Assigner, Port MIDI, OSC, Chiffrage, Critique, Accordage, Sortie micro-tonale).
-- Ligne Morceau : Tonalite, Progression, Banque principale, de, Croches et Groove (sortis des Preferences), tonalite et
+- Ligne Morceau : Tonalite, Progression, de, Croches et Groove (sortis des Preferences), tonalite et
   passage de la partie.
 - Une ligne par voix, toujours visible, dans l'ordre FX, Melodie, Contrechant, Arpege, Accords, Nappe, Basse, Batterie.
   A gauche : le nom ; dessous M, S, le cadenas, et la croix sur la voix choisie. Au milieu sa portee, sur les deux tiers de la
   page. A droite : le preset de cette voix seule (chef) ; dessous la barre de motif (glisser : du plus simple au plus dense ; la
   fleche : le menu par categories, "Mes reglages"). Un clic sur la ligne choisit la voix : tous ses reglages (dont Courbe CC,
-  N° de CC, Ducking) sont sous la partition. Ceux des sept autres sont a un clic.
+  N° de CC, Ducking) sont sous la partition.
+- Portees | Reglages, en haut du bloc de droite (chef ; bouton garde par Fx le 31/12, "bien visible") : les portees laissent la
+  place aux reglages des huit voix, tous, chacun sur la ligne de sa voix. Treize colonnes, les memes pour toutes les voix, en
+  miroir autour du centre ; Courbe CC, N° de CC et Ducking toujours dans les trois de droite, une graine la ou il n'y a rien ; un
+  curseur y est une case remplie jusqu'a sa valeur. Une vue, pas gardee : la fenetre s'ouvre toujours sur les portees.
+- Clavier : le dernier reglage clique est encadre d'un filet, les fleches le font bouger d'un cran (un centieme de la course
+  pour un curseur continu), Maj + fleche de dix. Echap le lache. Toute autre touche va a l'hote (espace lance la lecture).
+  SUPPOSE : Live laisse passer les fleches a la fenetre du plugin (a verifier).
+- Annuler la note, Annuler la retouche ou Rendre les lignes : au pied de la page, de part et d'autre de l'etat.
 - Double-clic sur le nom d'une voix (chef) : elle seule, en grand ; de nouveau : toutes. Un clic sur une voix repliee y passe.
 - Zoom : la largeur des mesures seule ("-", "+", "Ajuster", Ctrl + molette, Maj + molette pour defiler), de 100 a 400 %. Les
   noms, les reglages et les huit voix restent a l'ecran. `zoom_partition_v` d'un etat d'avant est ignore.
@@ -441,7 +454,7 @@ Details par etape :
   ecrit en chiffrage classique dans le mode et impose dans la case ; les sons de l'accord qui sonnent au debut de la
   case deviennent des notes imposees (voix 1 a 3, les plus hautes), sinon la note haute seule, sinon aucune. Le message
   dit ce qui a ete fait, dans la rangee des chiffrages ("Retouche : Melodie : 66 notes du clip"). Bouton "Annuler la
-  retouche" en haut a gauche de la partition (revient a la piece d'avant : lignes, cases, notes imposees) ; plus tard il
+  retouche" au pied de la page (revient a la piece d'avant : lignes, cases, notes imposees) ; plus tard il
   devient "Rendre les lignes" (les roles retouches rejouent les lignes composees). Une ligne ne vaut que pour un cycle de
   la meme longueur (un autre la laisse dormir). Gardees dans l'etat et dans chaque emplacement. Pupitre : le message
   renvoie au chef. Ligne de commande : `compost <recette.json> --retouche <clip.mid> [--role <role>]` ; recette : champ
@@ -833,7 +846,7 @@ Details par etape :
   portent restent candidates ; memes regles et meme cout pour le reste), a chaque passage de la case. Impossible (la
   basse, pas un son de l'accord, hors tessiture, aucune disposition sans croisement) : rien ne change et un message dit
   pourquoi, sous les chiffrages. Une note imposee est cerclee d'orange ; double-clic dessus : elle se libere ; "Annuler
-  la note" (en haut a gauche de la partition) revient au changement d'avant (32 au plus, vide a un changement
+  la note" (au pied de la page) revient au changement d'avant (32 au plus, vide a un changement
   d'emplacement ou d'etat). Rangement par case avec l'accord sur lequel elle a ete posee (etat et emplacements, `n0` a
   `n7` et `ns0` a `ns7`) : un autre accord a cette case la laisse dormir (pas jouee, gardee), l'accord rendu la rend.
   Devenue impossible (un autre reglage), le chef compose sans les notes imposees et le pied le dit. Un pupitre n'impose

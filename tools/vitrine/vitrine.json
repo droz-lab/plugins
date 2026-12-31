@@ -1,6 +1,6 @@
 {
   "auteurs": ["Fx"],
-  "habillage": "vegetal",
+  "habillages": ["vegetal", "terre"],
   "plugins": {
     "canopee": {"haut": 0.112, "bas": 0.035, "palette": "feuillage"},
     "humus": {"haut": 0.084, "bas": 0.045, "palette": "feuillage"},

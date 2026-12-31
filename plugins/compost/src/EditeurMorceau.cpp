@@ -11,14 +11,12 @@
 // Etape BA3 (PALIER-5.md 8) ----------------------------------------------------------------------------------------
 juce::String PluginEditor::textePresets() const
 {
-    // Etape CE2 : le cran du preset principal pose et son nom ("12 / 61 Bossa nova") ; aucun : "– / 61".
-    if (messagePrincipal.isNotEmpty())
-        return messagePrincipal;
+    // Etape CE2 : le cran du preset principal pose ("12 / 61") ; aucun : "– / 61". Etape EB : le titre, juste a cote, le nomme.
     const auto& b = PluginProcessor::banquePrincipale();
     const int k = PluginProcessor::indicePrincipal (processor.principalCourant());
     if (k < 0)
         return utf8 ("– / ") + juce::String (static_cast<int> (b.size()));
-    return juce::String (k + 1) + " / " + juce::String (static_cast<int> (b.size())) + " " + b[static_cast<size_t> (k)].nom;
+    return juce::String (k + 1) + " / " + juce::String (static_cast<int> (b.size()));
 }
 
 bool PluginEditor::releverProgression()
@@ -74,11 +72,11 @@ void PluginEditor::releverPresets()
         presets.setValue (static_cast<double> (k + 1), juce::dontSendNotification);
         presetsDeLUtilisateur = false;
     }
-    const auto texte = textePresets();
+    const auto texte = textePresets() + messagePrincipal;
     if (texte != presetsVus)
     {
         presetsVus = texte;
-        contenu.repaint (zoneTextePresets);
+        contenu.repaint();
     }
 }
 
@@ -98,49 +96,20 @@ void PluginEditor::choisirPrincipal (int indice)
     if (messagePrincipal.isNotEmpty())
         processor.nommerPrincipal ({}); // un preset a moitie pose n'est pas nomme
     releverPresets();
+    if (banquePresets.isVisible()) // la coche suit
+        banquePresets.montrer (listePresets (cibleBanque));
     contenu.repaint();
 }
 
-juce::PopupMenu PluginEditor::menuBanque (int coche, int premierId) const
+void PluginEditor::presetVoisin (int pas)
 {
-    // Etape CE2 (R4) : le grand menu, une colonne par famille (l'ordre du cadrage), les presets du plus lent au plus
-    // rapide, avec leur tempo conseille ; le preset pose est coche. Identifiants : premierId + indice dans la banque. Aussi
-    // le menu du preset de chaque voix (etape DG).
-    juce::PopupMenu menu;
-    const auto& b = PluginProcessor::banquePrincipale();
-    bool premiere = true;
-    for (const auto& f : PluginProcessor::famillesPrincipales())
-    {
-        std::vector<size_t> rangs;
-        for (size_t k = 0; k < b.size(); ++k)
-            if (b[k].famille == f.id)
-                rangs.push_back (k);
-        if (rangs.empty())
-            continue;
-        if (! premiere)
-            menu.addColumnBreak();
-        premiere = false;
-        menu.addSectionHeader (f.nom);
-        size_t places = 0;
-        for (const auto k : rangs) // deja dans l'ordre des crans : tempo croissant
-        {
-            if (places++ == 16) // etape DG : une famille longue continue dans la colonne suivante
-            {
-                places = 1;
-                menu.addColumnBreak();
-                menu.addSectionHeader (f.nom + " (suite)");
-            }
-            const auto& x = b[k];
-            auto texte = x.nom + "   " + juce::String (x.tempo);
-            if (x.mesure != "4/4")
-                texte << " · " << x.mesure;
-            juce::PopupMenu::Item item (texte);
-            item.itemID = premierId + static_cast<int> (k);
-            item.isTicked = static_cast<int> (k) == coche;
-            menu.addItem (item);
-        }
-    }
-    return menu;
+    // Etape EB : sans preset de la banque pose (un des tiens, ou aucun), on revient dans la banque la ou est le curseur.
+    const int n = static_cast<int> (PluginProcessor::banquePrincipale().size());
+    if (n == 0 || valeur (processor, "mode") != 0)
+        return;
+    const int k = PluginProcessor::indicePrincipal (processor.principalCourant());
+    const int depart = k >= 0 ? k + pas : juce::roundToInt (presets.getValue()) - 1 + juce::jmin (0, pas);
+    choisirPrincipal ((depart % n + n) % n);
 }
 
 void PluginEditor::ouvrirBanque (bool ouvrir)
