@@ -106,7 +106,7 @@ def verifier():
     erreurs = []
     sources = r["sources"]
     familles = {f["id"] for f in r["familles"]}
-    vus, crans, esth = set(), [], set()
+    vus, crans, numeros, esth = set(), [], [], set()
     comptes = {"P": 0, "C": 0, "I": 0}
     for s in sources.values():
         if s.get("niveau") not in ("P", "C", "I"):
@@ -117,6 +117,7 @@ def verifier():
             erreurs.append(n + " : identifiant double ou sans 'banque-'")
         vus.add(n)
         crans.append(x["cran"])
+        numeros.append(x.get("numero", 0))
         esth.add(x["esthetique"])
         if x["famille"] not in familles:
             erreurs.append(n + " : famille inconnue " + x["famille"])
@@ -159,6 +160,9 @@ def verifier():
             comptes[l["niveau"]] += 1
     if sorted(crans) != list(range(1, len(crans) + 1)):
         erreurs.append("crans du curseur Morceau : pas de 1 a N sans trou")
+    # Le numero que Compost envoie a Humus (CC 119 = 20 + numero) : fige par identifiant, un preset ajoute prend le suivant.
+    if len(set(numeros)) != len(numeros) or not all(isinstance(k, int) and 1 <= k <= 107 for k in numeros):
+        erreurs.append("numero : un par preset, tous differents, de 1 a 107")
     for e in ESTHETIQUES:
         if e not in esth:
             erreurs.append("esthetique absente : " + e)

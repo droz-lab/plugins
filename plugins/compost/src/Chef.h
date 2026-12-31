@@ -422,7 +422,7 @@ struct Reglages
     // Etape DB (regles fx-echo, fx-coupure, fx-descente, fx-balayage) : quatre options, 0 coupe (defaut), 1 allume.
     int fxEcho = 0, fxCoupure = 0, fxDescente = 0, fxBalayage = 0;
     int partiePrecedente = -1, partieSuivante = -1;
-    // Lien avec Humus : le numero du jeu de sons de chaque role (esthetique du preset principal, 1 a 15 ; 0 : aucun). Ne
+    // Lien avec Humus : le numero du jeu de sons de chaque role (20 + numero du preset principal ; 0 : aucun). Ne
     // change aucune note : la table le transporte jusqu'aux pupitres.
     std::array<std::uint8_t, nbRoles> jeuxSons {};
     bool operator== (const Reglages&) const = default;
