@@ -34,7 +34,7 @@ Etat Plugin::etat() const
 {
     if (! installe)
         return Etat::absent;
-    if (! dansCatalogue)
+    if (! dansCatalogue || estUnSet()) // un Set se met a jour par la carte du plugin qui le pose
         return Etat::installe;
     const int ordre = comparerVersions (version, versionInstallee);
     // Un essai garde souvent le meme numero d'une compilation a l'autre : c'est le build qui les distingue.
@@ -347,7 +347,8 @@ void Moteur::relireInstalles()
             const auto* p = trouver (n);
             s.installe = s.installe && p != nullptr && p->installe;
         }
-        s.versionInstallee = s.installe ? s.version : juce::String();
+        const auto* porteur = trouver (s.contenu[0]);
+        s.versionInstallee = s.installe && porteur != nullptr ? porteur->versionInstallee : juce::String();
     }
 }
 
@@ -467,8 +468,8 @@ Resultat Moteur::installerSet (const Plugin& set)
     }
     const auto* pose = trouver (set.nom);
     if (pose == nullptr || ! pose->installe)
-        return { false, false, set.contenu.joinIntoString (", ") + fr (" : installés. Mais Ableton Live n'a pas été trouvé sur ce PC, donc pas de Set. Ouvre Live une fois, puis réessaie.") };
-    return { true, false, set.nom + fr (" est prêt. Dans Live, il est aussi dans Templates.") };
+        return { false, false, set.contenu.joinIntoString (", ") + fr (" : installés, mais le Set n'a pas pu être posé : Ableton Live introuvable, ou dossier refusé. Ouvre Live une fois, puis réessaie.") };
+    return { true, false, set.nom + fr (" est prêt, aussi dans les Templates de Live. Si Live était ouvert, relance-le d'abord.") };
 }
 
 Resultat Moteur::ouvrirSet (const juce::String& nom)
