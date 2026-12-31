@@ -11,6 +11,12 @@ Responsable : fx
 > depart change. Essaye dans Live 12.4.17 sur Backup (31/12) : s'ouvre sans titre, device retrouve sans chemin absolu, roles justes, les
 > huit voix sonnent, silence a l'arret. Pas essaye : le glisser dans un Set ouvert. LIMITES : Live 12.4 et plus ; desinstaller Compost par le Software Center laisse le device et le Set.
 >
+> Canopee dans le Set, et sa carte dans le Software Center (31/12, demande de Fx : "on y greffera aussi canopee"). Canopee est en
+> retour C, preset Dub, "Queues seules", departs fermes : Humus a deja les memes effets voix par voix, une Canopee par piste les
+> doublerait, et un depart ouvert changerait l'equilibre mesure. Pompe a zero pour la meme raison. Le retour est fabrique par le
+> script (copie du retour B et d'un Humus, etat ecrit en clair dans `CANOPEE`), sur le modele du retour C du Set de test de Fx.
+> `set_live` dans `plugin.json` et `carte-set.jpg` font sa carte. PAS essaye dans Live : la version avec Canopee.
+>
 > Compost 0.10.0 (31/12, moteur inchange ; demandes de Fx du 31/12 : "accords et fx ne semblent pas jouer", "toutes les 8 voix
 > jouent toujours par defaut, c'est moi qui les coupe", "pour fx, montee/balayage discret").
 > 1. Aucun preset ne coupe plus de voix (`muets` vide partout ; le champ reste lu). Rallumer ne suffisait pas : un accord plaque

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Fabrique "Compost 8 voix.als", le Set Live pret a jouer : huit pistes, Compost.amxd puis Humus, un preset pose.
+"""Fabrique "Compost 8 voix.als", le Set Live pret a jouer : huit pistes, Compost.amxd puis Humus, un preset pose,
+et Canopee en retour ("Queues seules").
 
     python3 tools/banc/construire.py                                    les deux plugins, compiles pour node (une minute)
     python3 plugins/compost/m4l/fabriquer_set.py                        refait le Set (preset Psytrance)
@@ -13,6 +14,7 @@ le routage ou ajouter une piste, l'ouvrir dans Live, l'enregistrer, le remettre 
 """
 import argparse
 import base64
+import copy
 import gzip
 import json
 import re
@@ -26,7 +28,9 @@ RACINE = ICI.parents[2]
 SET = ICI / "Compost 8 voix.als"
 DEVICE = "Presets/MIDI Effects/Max MIDI Effect/Compost.amxd"  # dans la User Library
 NOTE = ("Compost 8 voix : chaque piste porte Compost (device Max) et Humus. La piste Batterie est le chef : bouton Ouvrir, "
-        "choisir un preset, les huit voix et leurs sons suivent. Il faut Max for Live (Live Suite), Compost et Humus.")
+        "choisir un preset, les huit voix et leurs sons suivent. Retour C : Canopée, délai et réverbe "
+        "seuls, fermé au départ ; monter le départ C d'une piste pour l'envoyer dedans. Il faut Max for Live (Live Suite), "
+        "Compost, Humus et Canopée.")
 
 # Piste, voix du banc, rang dans le menu Role du device (build.py), rang du role dans Humus, couleur de Live la plus
 # proche de droz::ui::colours::role.
@@ -41,6 +45,23 @@ PISTES = [
     ("FX", "fx", 7, 8, 41),
 ]
 PARTIES = {"basse": 0, "accords": 1, "arpege": 2, "melodie": 3}
+
+# Le retour C, « Queues Canopee » : l'echo du preset Dub de Canopee, sans le son direct. Humus a deja ses propres effets,
+# voix par voix : ce retour sert a jeter une piste dans un delai a la main. Pas de pompe : celle de Humus suffit.
+# (identifiant, nom, valeur dans l'etat, valeur de 0 a 1 montree par Live), dans l'ordre du plugin (Canopee 0.1.0).
+RETOUR, RETOUR_COULEUR = "Queues Canopée", 20
+CANOPEE = [
+    ("role", "Rôle", 8, 1), ("chene_dose", "Chêne", 0, 0), ("chene_couleur", "Chêne couleur", 50, 0.5),
+    ("chene_type", "Chêne écorce", 0, 0), ("tremble_dose", "Tremble", 0, 0),
+    ("tremble_vitesse", "Tremble vitesse", 0.6, 0.468999207), ("tremble_pas", "Tremble durée", 6, 0.6),
+    ("tremble_type", "Tremble sorte", 0, 0), ("saule_dose", "Saule", 28, 0.28), ("saule_pas", "Saule temps", 4, 0.4),
+    ("saule_retours", "Saule retours", 60, 0.6), ("saule_couleur", "Saule couleur", 35, 0.35),
+    ("saule_type", "Saule sorte", 2, 1), ("sequoia_dose", "Séquoia", 18, 0.18), ("sequoia_taille", "Séquoia taille", 35, 0.35),
+    ("sequoia_couleur", "Séquoia couleur", 40, 0.4), ("sequoia_recul", "Séquoia recul", 0, 0), ("pompe_dose", "Pompe", 0, 0),
+    ("pompe_retour", "Pompe retour", 0.5, 0.5), ("pompe_sur", "Pompe suit", 0, 0), ("pompe_cible", "Pompe baisse", 0, 0),
+    ("m_espace", "Espace", 50, 0.5), ("sortie", "Sortie", 1, 1), ("volume", "Volume", 0, 0.9090909362),
+]
+FERME = "0.0003162277571"  # un depart a -inf
 A_PLAT = {"Volume": "1", "Pan": "0", "Speaker": "true"}  # 0 dB, centre, piste active ; tranche Main comprise
 A_PART = ("batterie", "nappe", "contrechant", "fx")  # un oui / non chacun, pas une valeur de "partie"
 
@@ -113,6 +134,87 @@ def parametre(xml: bytes, cle: str) -> float:
     return float(re.search(rb'<PARAM id="%s" value="([^"]*)"' % cle.encode(), xml).group(1))
 
 
+def xml_canopee() -> bytes:
+    return ('<?xml version="1.0" encoding="UTF-8"?> <ETAT version_etat="1" largeur="928" hauteur="619" role_fixe="1" preset="dub">'
+            + "".join(f'<PARAM id="{i}" value="{float(v)}"/>' for i, _, v, _ in sorted(CANOPEE)) + "</ETAT>").encode()
+
+
+def numero_vst3(ident: str) -> int:
+    """Le numero que JUCE donne a un parametre dans un VST3 : juce::String::hashCode, sans le signe."""
+    n = 0
+    for c in ident:
+        n = (n * 31 + ord(c)) & 0xFFFFFFFF
+    return n & 0x7FFFFFFF
+
+
+def est_cible(e) -> bool:
+    """Ce qu'une automation peut viser : un numero unique dans tout le Set, sous NextPointeeId."""
+    return e.get("Id") is not None and (e.tag == "Pointee" or e.tag.endswith("Target") or e.tag.startswith("ControllerTargets."))
+
+
+def renumeroter(ls, *morceaux) -> None:
+    """Des morceaux copies dans le Set : leurs cibles d'automation prennent des numeros neufs."""
+    suivant = ls.find("NextPointeeId")
+    n = int(suivant.get("Value"))
+    for m in morceaux:
+        for e in m.iter():
+            if est_cible(e):
+                e.set("Id", str(n))
+                n += 1
+    suivant.set("Value", str(n))
+
+
+def poser_canopee(ls) -> None:
+    """Ajoute le retour C s'il manque (copie du retour B et d'un Humus, qui ont la meme forme), puis regle Canopee."""
+    pistes = ls.find("Tracks")
+    retours = [t for t in pistes if t.tag == "ReturnTrack"]
+    if len(retours) == 2:
+        retour = copy.deepcopy(retours[1])
+        retour.set("Id", str(max(int(t.get("Id")) for t in pistes) + 1))
+        devices = retour.find("DeviceChain/DeviceChain/Devices")
+        for d in list(devices):
+            devices.remove(d)
+        devices.append(copy.deepcopy(pistes_de(ls)[1].find(".//PluginDevice")))
+        devices[0].set("Id", "0")
+        renumeroter(ls, retour)
+        pistes.insert(list(pistes).index(retours[1]) + 1, retour)
+        for liste in ls.iter("Sends"):
+            if len(liste):
+                envoi = copy.deepcopy(liste[1])
+                envoi.set("Id", "2")
+                envoi.find("Send/Manual").set("Value", FERME)
+                renumeroter(ls, envoi)
+                liste.append(envoi)
+        avant = copy.deepcopy(ls.find("SendsPre")[1])
+        avant.set("Id", "2")
+        ls.find("SendsPre").append(avant)
+    retour = [t for t in pistes if t.tag == "ReturnTrack"][2]
+    retour.find("Name/EffectiveName").set("Value", "C-" + RETOUR)
+    retour.find("Name/UserName").set("Value", RETOUR)
+    retour.find("Color").set("Value", str(RETOUR_COULEUR))
+    d = retour.find(".//PluginDevice")
+    for n in ("LastSelectedTimeableIndex", "LastSelectedClipEnvelopeIndex"):
+        d.find(n).set("Value", "0")
+    d.find(".//BrowserContentPath").set("Value", "query:Plugins#VST3:Droz:Canopee")
+    d.find(".//BranchDeviceId").set("Value", "device:vst3:audiofx:abcdef01-9182-faeb-4472-6f7a43616e31")
+    info = d.find("PluginDesc/Vst3PluginInfo")
+    info.find("Name").set("Value", "Canopee")
+    info.find("NumAudioInputs").set("Value", "1")
+    for e in info.iter("DeviceType"):
+        e.set("Value", "2")  # un effet
+    for e in info.iter("Fields.3"):
+        e.set("Value", str(int.from_bytes(b"Can1", "big")))
+    info.find(".//ProcessorState").text = hexa(vc2(xml_canopee()) + PRIVE)
+    for i, p in enumerate(d.find("ParameterList")):
+        ident, nom, _, valeur = CANOPEE[i] if i < len(CANOPEE) else (None, "", 0, 0.1234567687)  # emplacement libre de Live
+        p.find("ParameterName").set("Value", nom)
+        p.find("ParameterId").set("Value", str(numero_vst3(ident) if ident else -1))
+        p.find("VisualIndex").set("Value", str(i if ident else 1073741823))
+        p.find("ParameterValue/Manual").set("Value", str(valeur))
+        for borne, v in (("First", "0"), ("Last", "1")):
+            p.find(f"LastUserRange/{borne}").set("Value", v if ident else "Invalid")
+
+
 def pistes_de(ls):
     return [t for t in ls.find("Tracks") if t.tag == "MidiTrack"]
 
@@ -159,7 +261,8 @@ def fabriquer(racine, etats: dict) -> None:
         for cle, valeur in A_PLAT.items():
             m.find(f"{cle}/Manual").set("Value", valeur)
 
-    # Deux retours (A Reverb, B Delay) : pas d'envoi en trop.
+    # Trois retours (A Reverb, B Delay, C Canopee) : pas d'envoi en trop.
+    poser_canopee(ls)
     retours = sum(t.tag == "ReturnTrack" for t in ls.find("Tracks"))
     for liste in [*ls.iter("Sends"), ls.find("SendsPre")]:
         for envoi in list(liste)[retours:]:
@@ -205,7 +308,22 @@ def verifier(racine) -> list[str]:
     for m in ls.iter("Mixer"):
         fautes += [f"console : {k} a {m.find(f'{k}/Manual').get('Value')}, attendu {v}" for k, v in A_PLAT.items()
                    if m.find(f"{k}/Manual").get("Value") != v]
-    ids = [e.get("Id") for e in racine.iter() if e.tag in ("AutomationTarget", "ModulationTarget", "Pointee")]
+    retours = [t for t in ls.find("Tracks") if t.tag == "ReturnTrack"]
+    if [t.find("Name/UserName").get("Value") for t in retours][2:] != [RETOUR]:
+        fautes.append(f"retour C absent ou mal nomme : {RETOUR}")
+    else:
+        canopee = xml_de(bytes.fromhex(re.sub(r"\s", "", retours[2].findtext(".//ProcessorState"))))
+        fautes += [f"{RETOUR} : {i} vaut {parametre(canopee, i)}, attendu {float(v)}" for i, _, v, _ in CANOPEE
+                   if parametre(canopee, i) != v]
+    for t in [*pistes, *retours]:
+        departs = t.findall(".//Sends/TrackSendHolder")
+        if [d.get("Id") for d in departs] != [str(i) for i in range(len(retours))]:
+            fautes.append(f"{t.find('Name/EffectiveName').get('Value')} : {len(departs)} departs pour {len(retours)} retours")
+        elif departs[-1].find("Send/Manual").get("Value") != FERME:
+            fautes.append(f"{t.find('Name/EffectiveName').get('Value')} : depart C ouvert")
+    if len(ls.find("SendsPre")) != len(retours):
+        fautes.append("SendsPre ne suit pas le nombre de retours")
+    ids = [e.get("Id") for e in racine.iter() if est_cible(e)]
     if len(ids) != len(set(ids)) or max(map(int, ids)) >= int(ls.find("NextPointeeId").get("Value")):
         fautes.append("identifiants de Live en double ou hors borne")
     texte = ET.tostring(racine, encoding="unicode")
@@ -228,7 +346,7 @@ def main() -> None:
     if not o.verifier:
         xml = b'<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(racine, encoding="utf-8") + b"\n"
         SET.write_bytes(gzip.compress(xml, 9, mtime=0))
-    print(f"{SET.name} : {len(PISTES)} pistes, rien a redire ({SET.stat().st_size // 1024} Ko)")
+    print(f"{SET.name} : {len(PISTES)} pistes, trois retours, rien a redire ({SET.stat().st_size // 1024} Ko)")
 
 
 if __name__ == "__main__":

@@ -1041,7 +1041,7 @@ une voix repliee qui ne se referme pas), defaut des listes, nom propose par Sauv
 
 Set pret a jouer (demande de Fx du 31/12/2026) : installer Compost pose aussi, dans la User Library de Live, le device
 `Compost.amxd` et le Template `Compost 8 voix` : huit pistes, une par role, device puis Humus, preset Psytrance pose, 145 BPM.
-La piste Batterie est le chef. Sans Humus, sans Max for Live ou avant Live 12.4, ce Set ne joue pas ; le plugin, lui, marche.
+La piste Batterie est le chef. Retour C « Queues Canopée » : délai et réverbe seuls, départs fermés. Sans Humus, sans Max for Live ou avant Live 12.4, ce Set ne joue pas ; le plugin, lui, marche.
 
 ## Hors perimetre
 

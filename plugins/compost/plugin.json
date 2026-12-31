@@ -6,5 +6,10 @@
   "version": "0.10.0",
   "auteur": "fx",
   "habillage": "vegetal",
-  "description": "Essai de routage MIDI dans Live : un chef et des pupitres jouent une progression fixe, chacun son rôle, calés au tempo"
+  "description": "Essai de routage MIDI dans Live : un chef et des pupitres jouent une progression fixe, chacun son rôle, calés au tempo",
+  "set_live": {
+    "nom": "Compost 8 voix",
+    "description": "Huit pistes déjà câblées dans Ableton Live : Compost joue, Humus sonne, Canopée fait l'écho sur un retour. Live 12.4 ou plus, avec Max for Live.",
+    "avec": ["Humus", "Canopee"]
+  }
 }
