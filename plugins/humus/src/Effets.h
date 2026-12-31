@@ -46,7 +46,7 @@ inline canopee::Reglages effetsDuPreset (std::string_view style, Role role)
     if (basse || batterie)
     {
         if (est ({ "mentalcore", "acidcore", "tribe" }))
-            basse ? d.chene (0.28f, 0.5f, C::dure) : d.chene (0.15f, 0.5f, C::dure);
+            basse ? d.chene (0.2f, 0.5f, C::dure) : d.chene (0.15f, 0.5f, C::dure);
         else if (est ({ "acid" }) && basse)
             d.chene (0.3f);
         else if (est ({ "techno", "techno-roulante", "trip-hop", "rock-psyche", "dub", "reggae" }) && basse)
@@ -94,7 +94,7 @@ inline canopee::Reglages effetsDuPreset (std::string_view style, Role role)
         else if (fx)
             d.chene (0.2f, 0.5f, C::dure).saule (S::pingPong, pCrochePointee, 0.25f, 0.5f, 0.45f).sequoia (0.25f, 0.65f, 0.4f);
         else
-            d.chene (est ({ "tribe" }) ? 0.25f : 0.38f, 0.5f, C::dure).saule (S::pingPong, pCrochePointee, 0.18f * derriere, 0.38f, 0.45f)
+            d.chene (role == Role::contrechant ? 0.12f : 0.22f, 0.5f, C::dure) /* ces sons saturent deja beaucoup */.saule (S::pingPong, pCrochePointee, 0.18f * derriere, 0.38f, 0.45f)
                 .sequoia (0.1f, 0.45f, 0.4f).pompe (0.5f, 0.5f, true);
     }
     else if (est ({ "acid" }))
@@ -135,7 +135,7 @@ inline canopee::Reglages effetsDuPreset (std::string_view style, Role role)
         d.sequoia (est ({ "soul-ballade" }) ? 0.16f : 0.09f, 0.4f, 0.5f);
     // 5. Trip-hop, hip-hop, cloud
     else if (est ({ "trip-hop" }))
-        d.chene (nappe || fx ? 0.0f : accords || role == Role::melodie ? 0.12f : 0.06f, 0.35f).saule (S::bande, pNoire, nappe ? 0.0f : 0.18f * derriere, 0.42f, 0.35f).sequoia (0.22f, 0.6f, 0.4f);
+        d.chene (nappe || fx ? 0.0f : accords || role == Role::melodie ? 0.12f : 0.05f, 0.35f).saule (S::bande, pNoire, nappe ? 0.0f : 0.18f * derriere, 0.42f, 0.35f).sequoia (0.22f, 0.6f, 0.4f);
     else if (est ({ "lofi" }))
         d.chene (fx ? 0.0f : 0.2f, 0.3f).tremble (T::choeur, 0.3f, 0.4f).sequoia (0.12f, 0.4f, 0.35f);
     else if (est ({ "cloud" }))
@@ -148,8 +148,8 @@ inline canopee::Reglages effetsDuPreset (std::string_view style, Role role)
     else if (est ({ "post-rock" }))
     {
         if (! nappe)
-            d.saule (S::stereo, solo ? pCrochePointee : pNoire, 0.26f, 0.48f, 0.45f);
-        d.sequoia (0.35f, 0.8f, 0.45f, 50.0f);
+            d.saule (S::stereo, solo ? pCrochePointee : pNoire, solo ? 0.2f : 0.14f, 0.45f, 0.45f);
+        d.sequoia (nappe ? 0.32f : solo ? 0.26f : 0.2f, 0.8f, 0.45f, 50.0f);
     }
     else if (est ({ "rock-psyche" }))
     {
