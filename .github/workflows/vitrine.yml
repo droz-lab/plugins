@@ -1,0 +1,53 @@
+name: Vitrine
+
+# Page publique pour telephone, avec l'interface de chaque plugin publie : https://droz-lab.github.io/plugins/
+# Refaite apres chaque sortie, a partir des captures des Releases (tools/vitrine/construire.py).
+# Tant que GitHub Pages n'est pas active (Settings > Pages > Source : GitHub Actions), la page est construite pour
+# verification mais rien n'est mis en ligne.
+
+on:
+  push:
+    branches: [main]
+    paths: ["tools/vitrine/**", ".github/workflows/vitrine.yml"]
+  workflow_run:
+    workflows: [Sortie]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: vitrine
+
+jobs:
+  vitrine:
+    name: Vitrine des plugins
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Construire
+        run: |
+          pip install --quiet pillow==12.0.0
+          python3 tools/vitrine/construire.py vitrine | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: GitHub Pages est active ?
+        id: pages
+        run: |
+          active=$(gh api "repos/$GITHUB_REPOSITORY" --jq .has_pages)
+          echo "active=$active" >> "$GITHUB_OUTPUT"
+          [ "$active" = true ] || echo "GitHub Pages pas active : page construite, pas mise en ligne." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.pages.outputs.active == 'true'
+        with:
+          path: vitrine
+      - uses: actions/deploy-pages@v4
+        if: steps.pages.outputs.active == 'true'
