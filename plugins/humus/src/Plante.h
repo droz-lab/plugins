@@ -9,14 +9,12 @@
 /** La plante d'un role : une vraie planche d'herbier, preparee une fois pour toutes (NOTES.md, « La plante »).
     L'image porte trois mesures par point : rouge = clarte de la planche, bleu = forme (opacite), vert = partie de la
     plante. Folioles de gauche 0 a 104, de droite 120 a 224 (huit par paire, de haut en bas), tige 240, rhizome 244,
-    graine 248. Une autre plante se branche en ajoutant son image et sa ligne dans planteDuRole. */
+    graine 248. Chaque role a la sienne (planteDuRole) ; Libre n'a
+    que la graine. */
 struct ImageDePlante
 {
     const void* png;
     int octets;
-    int paires;       // nombre de paires de folioles, donc de bandes de frequence
-    const char* nom;  // UTF-8
-    const char* source;
 };
 const ImageDePlante& planteDuRole (humus::Role) noexcept;
 
@@ -34,7 +32,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override { largeurFaite = 0; }
 
-    static constexpr int pairesMax = 14;
+    static constexpr int paires = 14; // les bandes de frequence, de chaque cote
 
 private:
     void ecouter();
@@ -55,7 +53,7 @@ private:
     juce::dsp::FFT fft { ordre };
     juce::dsp::WindowingFunction<float> fenetre { (size_t) taille, juce::dsp::WindowingFunction<float>::hann };
     std::array<float, 2 * taille> calcul {};
-    std::array<std::array<float, pairesMax>, 2> niveaux {};
+    std::array<std::array<float, paires>, 2> niveaux {};
     float graine = 0.0f;
     std::uint32_t notesVues = 0, teteVue = 0;
     int ticsSansSon = 1000; // depuis combien de tics l'hote n'a rien envoye

@@ -9,8 +9,8 @@ Une ligne "A REMPLIR" encore presente = fiche incomplete. Ce que l'assistant a d
 ## Intention
 
 Un synthé qui tient chaque rôle de Compost (basse, accords, arpège, mélodie, nappe, contrechant, batterie, FX), aussi complet que les grands mais léger, et dont chaque réglage porte un nom qui dit ce qu'on va entendre.
-Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. La version 0.8.0 change
-l'écran, pas le son : une vraie fougère au centre, les réglages en miroir autour d'elle, l'habillage végétal commun avec Compost. La 0.7.0
+Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. La version 0.9.0 change
+l'écran, pas le son : une vraie plante au centre, différente pour chaque rôle, les réglages en miroir autour d'elle, l'habillage végétal commun avec Compost. La 0.7.0
 a donné à Humus les huit voix de Compost, à la demande de Fx (30/12/2026) : un Humus par piste, et tout le morceau sonne.
 Les presets sont ceux de Compost : ses 45 presets principaux, mêmes noms, même rangement, et Acid en plus.
 Chacun a huit sons, un par voix. La batterie joue les kits de la Droz Drum Machine de Zomban, les FX sont fabriqués ici. Quand Compost change de preset, pour tout le morceau ou pour une seule
@@ -152,10 +152,24 @@ lit de haut en bas, dans le sens du signal :
 Les potards sont en miroir d'un côté à l'autre. Les rangées de boutons gardent le même ordre des deux côtés, pour ne
 pas avoir à relire. Un choix allumé est vert ; l'orange ne montre que ce qui sonne en ce moment.
 
-La plante est l'analyseur : une vraie fougère (le polypode commun), prise sur une planche d'herbier. Chaque paire de
-folioles est une bande de fréquence, le grave près des racines, l'aigu à la pointe ; le côté gauche écoute la voie
-gauche, le droit la voie droite. Une foliole s'éclaire quand sa bande sonne. La graine, en bas, passe à l'orange à
-chaque note. Une fougère n'a pas de graine : c'est une licence voulue.
+La plante est l'analyseur : une vraie plante, prise sur une planche d'herbier. Le grave est en bas du feuillage, l'aigu à
+la pointe (quatorze bandes ; sur la fougère, une par paire de folioles) ; le côté gauche écoute la voie gauche, le droit
+la voie droite. Une feuille s'éclaire quand sa bande sonne. La graine, en bas, passe à l'orange à chaque note. Une
+fougère n'a pas de graine : c'est une licence voulue.
+
+Chaque rôle a sa plante, qui dit ce qu'il fait :
+
+| Rôle | Plante | Pourquoi |
+|---|---|---|
+| Basse | Polypode commun | une fougère de sous-bois, ancrée au sol |
+| Accords | Trèfle des prés | trois folioles par feuille, comme une triade |
+| Arpège | Grande prêle | un étage de rameaux après l'autre |
+| Mélodie | Sceau de Salomon | une seule tige qui dessine une courbe |
+| Nappe | Capillaire | un feuillage fin qui remplit l'espace |
+| Contrechant | Vesce à épis | une grimpante : elle s'appuie sur une autre |
+| Batterie | Rhinanthe | ses graines mûres sonnent dans leur capsule |
+| FX | Pissenlit | ses graines partent au vent |
+| Libre | La graine seule, qui germe | rien n'a encore poussé : pas d'analyseur |
 
 En Batterie et en FX, le même écran : les huit pièces prennent la place des couches et des filtres, quatre de chaque
 côté. Le nom de la pièce est un bouton : un clic la fait sonner, et son point passe à l'orange à chaque frappe.
@@ -424,8 +438,7 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 
 La suite du plan, dans l'ordre des paliers : effets et ducking interne (4), façade à thème et presets (5), atelier
 complet avec éditeur et import de tables, mouvement par note et enveloppes en plus (6), samples (7), moteur embarqué dans Compost (8). Pas de pédale, pas d'aftertouch par note, pas de MPE pour l'instant.
-Les mots restent techniques et simples : des noms à thème viendront au palier 5. Une plante par rôle vient
-après la 0.8.0. Sons d'usine : pas encore de dossier pour les sons de l'utilisateur (le projet de l'hôte
+Les mots restent techniques et simples : des noms à thème viendront au palier 5. Sons d'usine : pas encore de dossier pour les sons de l'utilisateur (le projet de l'hôte
 garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à charger, c'est la Drum Machine qui les a.
 
 ## Questions ouvertes
@@ -470,9 +483,7 @@ garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à cha
 - SUPPOSE : une mesure vaut quatre noires pour les Ondes, quelle que soit la signature du morceau.
 - Décidé par Fx le 31/12/2026, sur la maquette : la fougère au centre (« oui bien mieux »), avec la graine dont elle
   sort ; les mêmes couleurs par rôle que Compost et une interface ressemblante ; à terme, une plante différente par rôle.
-- SUPPOSE : les plantes des autres rôles, proposées à Fx sur planche : trèfle des prés (Accords), grande prêle
-  (Arpège), sceau de Salomon (Mélodie), capillaire (Nappe), vesce à épis (Contrechant), rhinanthe (Batterie),
-  pissenlit (FX), la graine seule (Libre). En attendant, la fougère pour tous.
+- Décidé par Fx le 31/12/2026, sur la planche des neuf plantes : « la DA me convient pour l'instant, on peut avancer ».
 - SUPPOSE : les Ondes et la Pression n'ont plus de couleur, un numéro suffit : les couleurs vives disent le rôle.
 - SUPPOSE : les anneaux et les numéros de source sont dessinés dans Humus. À monter dans `droz::ui` par une PR
   `commun:` quand un second plugin s'en servira.

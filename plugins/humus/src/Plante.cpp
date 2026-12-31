@@ -16,11 +16,25 @@ const Teinte feuilleSombre = de (0x1e2a1e), feuilleVive = de (0x688e52), feuille
 constexpr float repos = 0.20f; // l'eclairage d'une foliole dans le silence
 }
 
-const ImageDePlante& planteDuRole (humus::Role) noexcept
+const ImageDePlante& planteDuRole (humus::Role role) noexcept
 {
-    // Une seule plante pour l'instant. Celles des autres roles sont proposees a Fx (FICHE.md, « Questions ouvertes »).
-    static const ImageDePlante polypode { HumusPlantes::polypode_png, HumusPlantes::polypode_pngSize, 14, "Polypode commun", "herbier du Smithsonian" };
-    return polypode;
+#define PLANTE(fichier) HumusPlantes::fichier##_png, HumusPlantes::fichier##_pngSize
+    static const ImageDePlante polypode { PLANTE (polypode) }, trefle { PLANTE (trefle) }, prele { PLANTE (prele) }, sceau { PLANTE (sceau) },
+        capillaire { PLANTE (capillaire) }, vesce { PLANTE (vesce) }, rhinanthe { PLANTE (rhinanthe) }, pissenlit { PLANTE (pissenlit) }, graine { PLANTE (graine) };
+#undef PLANTE
+    switch (role)
+    {
+        case humus::Role::basse: return polypode;        // une fougere de sous-bois, ancree au sol
+        case humus::Role::accords: return trefle;        // trois folioles par feuille, comme une triade
+        case humus::Role::arpege: return prele;          // un etage de rameaux apres l'autre
+        case humus::Role::melodie: return sceau;         // une seule tige qui dessine une courbe
+        case humus::Role::nappe: return capillaire;      // un feuillage fin qui remplit l'espace
+        case humus::Role::contrechant: return vesce;     // une grimpante : elle s'appuie sur une autre
+        case humus::Role::batterie: return rhinanthe;    // ses graines mures sonnent dans leur capsule
+        case humus::Role::fx: return pissenlit;          // ses graines partent au vent
+        case humus::Role::libre: break;
+    }
+    return graine; // rien n'a encore pousse
 }
 
 Plante::Plante (PluginProcessor& p)
@@ -39,7 +53,6 @@ Plante::~Plante() { --processor.ecoutes; }
 void Plante::ecouter()
 {
     const double sr = juce::jmax (8000.0, processor.getSampleRate());
-    const int paires = juce::jlimit (1, pairesMax, plante->paires);
     const auto tete = processor.teteEcoute.load (std::memory_order_acquire);
     // L'hote peut cesser d'appeler le plugin (arret, plugin coupe) : l'anneau garde alors son dernier son, qui ne sonne plus.
     ticsSansSon = tete == teteVue ? ticsSansSon + 1 : 0;
@@ -148,7 +161,7 @@ void Plante::colorer (juce::Rectangle<int> zone)
         {
             const auto& cote = niveaux[partie >= 120 ? 1 : 0];
             const float rang = (float) (partie % 120) / 8.0f;
-            const int i = juce::jlimit (0, plante->paires - 1, (int) rang), j = juce::jmin (plante->paires - 1, i + 1);
+            const int i = juce::jlimit (0, paires - 1, (int) rang), j = juce::jmin (paires - 1, i + 1);
             e = cote[(size_t) i] + (cote[(size_t) j] - cote[(size_t) i]) * juce::jlimit (0.0f, 1.0f, rang - (float) i);
         }
         for (int c = 0; c < clartes; ++c)

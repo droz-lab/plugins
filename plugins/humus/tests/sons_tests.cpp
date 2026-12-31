@@ -585,10 +585,11 @@ void testerLaGrille (const juce::String& image)
         fermer->onClick();
 
     // Les huit roles sont a un clic, et chacun montre ses reglages.
-    for (const auto& [libelle, role] : { std::pair { "Accords", humus::Role::accords }, { "Contrechant", humus::Role::contrechant },
-                                         { "Batterie", humus::Role::batterie }, { "FX", humus::Role::fx }, { "Basse", humus::Role::basse } })
+    for (const auto& [libelle, role] : { std::pair { "Accords", humus::Role::accords }, { "Arpège", humus::Role::arpege }, { "Mélodie", humus::Role::melodie },
+                                         { "Nappe", humus::Role::nappe }, { "Contrechant", humus::Role::contrechant }, { "Batterie", humus::Role::batterie },
+                                         { "FX", humus::Role::fx }, { "Basse", humus::Role::basse } })
     {
-        auto* b = trouver (*fenetre, libelle);
+        auto* b = trouver (*fenetre, juce::String::fromUTF8 (libelle));
         verifier (b != nullptr && b->isShowing() == fenetre->isShowing(), std::string ("bouton de role ") + libelle);
         if (b == nullptr)
             continue;
@@ -609,7 +610,7 @@ void testerLaGrille (const juce::String& image)
         for (const auto& v : p.ecoute[0])
             crete = juce::jmax (crete, std::abs (v.load()));
         verifier (p.notesJouees.load() >= notes + (frappes ? 1u : 6u) && crete > 0.001f, std::string ("... la plante entend ses notes : ") + libelle);
-        photo ("-" + juce::String (libelle).toLowerCase());
+        photo ("-" + juce::String ((int) role));
         const auto fin = juce::MidiMessage::allNotesOff (1);
         bloc (p, &fin);
         for (int note = 0; note < 128; ++note)
@@ -617,6 +618,12 @@ void testerLaGrille (const juce::String& image)
             const auto m = juce::MidiMessage::noteOff (1, note);
             bloc (p, &m);
         }
+    }
+    if (auto* b = trouver (*fenetre, "Libre"); b != nullptr && image.isNotEmpty())
+    {
+        b->onClick();
+        attendre (p, 100);
+        photo ("-libre");
     }
     fenetre.reset();
     const auto tete = p.teteEcoute.load();
