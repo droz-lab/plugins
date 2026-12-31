@@ -586,7 +586,8 @@ void testerLesEffets()
     verifier (bornes && basseSeche && chacun, "effets des presets : dans leur course, la basse sans queue, chaque preset a son espace");
 
     // Un projet de la 0.8.0, pose sur un preset : ses effets restent a zero et son son ne change pas d'un bit.
-    PluginProcessor p;
+    const auto tasP = std::make_unique<PluginProcessor>(); // un Humus pese 240 Ko : la pile de Windows (1 Mo) n'en tient pas six
+    auto& p = *tasP;
     p.prepareToPlay (48000.0, 512);
     regler (p, "role", 3.0f);
     p.poserSon (humus::rangDuSon (psy, humus::Role::nappe));
@@ -594,7 +595,8 @@ void testerLesEffets()
     juce::MemoryBlock etat;
     p.getStateInformation (etat);
     {
-        PluginProcessor q;
+        const auto tasQ = std::make_unique<PluginProcessor>();
+        auto& q = *tasQ;
         q.prepareToPlay (48000.0, 512);
         q.setStateInformation (etat.getData(), (int) etat.getSize());
         verifier (std::abs (total (q) - total (p)) < 0.01f && ! q.sonModifie(), "le projet garde ses effets");
@@ -612,7 +614,8 @@ void testerLesEffets()
             xml->removeChildElement (e, true);
         juce::MemoryBlock ancien;
         juce::AudioProcessor::copyXmlToBinary (*xml, ancien);
-        PluginProcessor v;
+        const auto tasV = std::make_unique<PluginProcessor>();
+        auto& v = *tasV;
         v.prepareToPlay (48000.0, 512);
         v.poserSon (humus::rangDuSon (techno, humus::Role::melodie)); // un autre son, avec d'autres effets, etait la
         v.setStateInformation (ancien.getData(), (int) ancien.getSize());
@@ -632,7 +635,10 @@ void testerLesEffets()
         lien.envoyer (e);
     };
     Hote hote;
-    PluginProcessor nappe, batterie;
+    const auto tasNappe = std::make_unique<PluginProcessor>();
+    auto& nappe = *tasNappe;
+    const auto tasBatterie = std::make_unique<PluginProcessor>();
+    auto& batterie = *tasBatterie;
     for (auto* q : { &nappe, &batterie })
     {
         q->setPlayHead (&hote);
@@ -668,7 +674,8 @@ void testerLesEffets()
     jouer (800, false); // plus de huit secondes sans Compost
     coup (droz::boson::Source::drumSequencer, hote.noires);
     verifier (jouer (40, false) < 0.4f && nappe.sourceDuKick.load() == 2, "pompe : sans Compost, le kick du Drum Sequencer compte");
-    PluginProcessor seule;
+    const auto tasSeule = std::make_unique<PluginProcessor>();
+    auto& seule = *tasSeule;
     seule.setPlayHead (&hote);
     seule.prepareToPlay (48000.0, 512);
     regler (seule, "role", 7.0f);
@@ -684,7 +691,8 @@ void testerLesEffets()
         constexpr std::uint64_t instance = 77;
         Hote h;
         h.noires = 14.0;
-        PluginProcessor q;
+        const auto tasQ = std::make_unique<PluginProcessor>();
+        auto& q = *tasQ;
         q.setPlayHead (&h);
         q.prepareToPlay (48000.0, 512);
         regler (q, "role", 3.0f);
