@@ -3,6 +3,19 @@
 Responsable : fx
 
 
+> Etape EC (31/12, Compost 0.12.1, moteur inchange ; retours de Fx sur la 0.12.0) :
+> - Curseur des presets : titre, rang et tempo suivent le glisser (`presetMontre`). Le preset se pose apres 250 ms d'arret sur un
+>   cran, ou au lacher (`suivreCurseurPresets`) ; pas a chaque cran traverse, qui rechargerait huit voix.
+> - Spores restees allumees ou eteintes apres un M ou un S : `Spores::paint` notait la lumiere des huit spores alors que la page
+>   n'en redessinait qu'un morceau ; la minuterie les croyait a jour. Seul `relever()` la note, et il redessine toute la colonne.
+> - Vue Reglages : la partition gardait sa largeur mais prenait la place du bandeau, toutes les voix bougeaient. Elle garde sa
+>   taille ; a la place du bandeau, la portee de la voix choisie (`Apercu`, `Cycle::dessinerPortee`).
+> - Tests `etape EC` dans `etapeEA` et `etapeEB`. Pas essaye dans Live.
+> - Relecture par un second agent : portee illisible en Papier, ligne du morceau pas replacee apres un preset, portee rognee avec
+>   peu de voix, pose apres un passage en pupitre ; corriges, pas relus une seconde fois.
+> - Vu une fois sur huit passages : `etapeV` "memes frappes en blocs de 32 et de 512" rouge, machine chargee (quatre groupes en
+>   parallele), verte les six fois suivantes, seule. Cause pas cherchee ; ce code n'est pas touche ici.
+>
 > Etape EB (31/12, Compost 0.12.0, moteur inchange ; demandes de Fx du 31/12, 15 h 15 : curseur des presets pres du titre avec
 > precedent et suivant, menu des presets symetrique, reglages aux fleches du clavier, "tous les reglages de chaque voix sur sa
 > ligne"). Rien ne change au son, aucun identifiant ne bouge. Detail dans la fiche, section Interface.

@@ -1095,7 +1095,7 @@ void PluginEditor::construirePanneaux()
         presets.setTooltip (utf8 ("Banque principale : un cran par preset principal, du tempo le plus lent (à gauche) au plus "
                                   "rapide. Chaque cran change de style : il pose d'un coup le motif de chaque voix, les voix coupées, "
                                   "la tonalité, la forme et la grille, qui vont ensemble. Le tempo est conseillé (l'hôte garde le "
-                                  "sien). Clic sur le titre, juste au-dessus : tous les presets, classés par familles. "
+                                  "sien). En glissant, le titre suit ; s'arrêter un instant sur un cran, ou lâcher, pose le preset. Clic sur le titre, juste au-dessus : tous les presets, classés par familles. "
                                   "Double-clic : le premier."));
         presets.setDoubleClickReturnValue (true, 1.0); // double-clic : le premier cran
         presets.setScrollWheelEnabled (false); // relecture CE2 : un tour de molette ne pose pas un preset entier
@@ -1103,13 +1103,19 @@ void PluginEditor::construirePanneaux()
         presets.onDragEnd = [this]
         {
             presetsDeLUtilisateur = false;
+            presetViseDepuis = 0.0;
             choisirPreset();
         };
         presets.onValueChange = [this]
         {
-            if (! presetsDeLUtilisateur)
+            if (presetsDeLUtilisateur)
+            {
+                presetViseDepuis = juce::Time::getMillisecondCounterHiRes();
+                releverPresets(); // le titre
+            }
+            else
                 choisirPreset();
-            contenu.repaint (zoneTextePresets);
+            contenu.repaint (zoneTextePresets.getUnion (zoneTempoPreset));
         };
         ici.addAndMakeVisible (presets);
         for (auto* b : { &presetAvant, &presetApres })
@@ -1452,6 +1458,7 @@ void PluginEditor::timerCallback()
         placer();
         contenu.repaint();
     }
+    suivreCurseurPresets (juce::Time::getMillisecondCounterHiRes());
     releverPresets();
     if (processor.morceauReplie.load())
         if (const auto r = resumeMorceau(); r != resumeVu)

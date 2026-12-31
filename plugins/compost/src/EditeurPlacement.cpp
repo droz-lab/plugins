@@ -245,16 +245,15 @@ void PluginEditor::placer()
     cycle.boutonRetouche().setBounds (modeAssigner ? juce::Rectangle<int>() : juce::Rectangle<int> (bordD - 130, hauteurBase - 25, 130, 20));
     vueReglages.setVisible (chef);
     vueReglages.setBounds (cycle.getX() + cycle.xDroite() + Cycle::largeurBloc - 136, cycle.getY() + 2, 136, 26);
+    // Etape EC (retour de Fx sur la 0.12.0) : d'une vue a l'autre rien ne bouge, seules les portees changent de contenu.
+    filets.push_back (656);
     if (cycle.sansPortees)
     {
-        cycle.setBounds (area.withBottom (740)); // les reglages sont sur les lignes : elles prennent la place du bandeau
         placerTable();
+        apercu.setBounds (area.withY (659).withHeight (82));
     }
     else
-    {
-        filets.push_back (656);
         placerBandeau ({ centreX - 595, 659, 1190, 82 });
-    }
     if (chef)
     {
         filets.push_back (746);
