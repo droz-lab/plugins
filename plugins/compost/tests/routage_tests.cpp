@@ -195,12 +195,17 @@ struct Banc
             if (i > 0)
                 juce::Thread::sleep (1);
             midi.clear();
+            sonde::active = true;
             plugin->processBlock (audio, midi);
+            sonde::active = false;
             ramasser(); // l'annonce de l'accordage (RPN) peut partir des l'arret
         }
         tete.lecture = true;
+        if (plugin->vuNumeroTable.load() != plugin->tableVue().numero)
+            verifier (false, "banc : le fil audio n'a pas recu la table avant le depart");
     }
     bool jouait = false;
+    bool departDirect = false; // vrai : part sans attendre la table, comme un hote (test "depart direct")
 
     /** En lecture : des blocs jusqu'a ce que le fil audio ait la table que le chef vient de publier (meme raison). */
     void recevoirLaTable()
@@ -228,7 +233,7 @@ struct Banc
 
     void bloc()
     {
-        if (tete.lecture && ! jouait)
+        if (tete.lecture && ! jouait && ! departDirect)
             prendreLaTable();
         jouait = tete.lecture;
         juce::AudioBuffer<float> audio (2, tailleBloc);
@@ -15579,6 +15584,20 @@ void climaxEtElectro()
 void muetsHuitPistes()
 {
     using namespace compost_plugin;
+    // Depart direct (un preset pose juste avant Play, un export) : la lecture part sans table, puis joue des qu'elle arrive,
+    // sans attendre la mesure suivante (le banc est en redemarrage Mesure).
+    {
+        Banc d;
+        d.departDirect = true;
+        d.bloc();
+        const bool sansTable = d.plugin->vuNumeroTable.load() == 0 && d.evenements.empty();
+        d.plugin->chef().attendre (20000);
+        d.recevoirLaTable();
+        const double temps = static_cast<double> (d.position) / d.frequence * d.tete.bpm / 60.0;
+        verifier (sansTable && d.plugin->vuNumeroTable.load() > 0 && ! d.evenements.empty() && temps < 3.9,
+                  "depart direct : parti sans table, joue des que la table arrive", juce::String (temps, 2) + " noires");
+    }
+
     // Un Set a huit pistes, une par role : le chef (batterie) change de preset en lecture ; les pupitres des voix coupees se taisent.
     for (int ordre = 0; ordre < 3; ++ordre)
     {
@@ -15619,9 +15638,12 @@ void muetsHuitPistes()
             }
         };
         juce::String e;
-        ch.plugin->poserPrincipal (PluginProcessor::indicePrincipal ("banque-ambient"), e);
+        verifier (ch.plugin->poserPrincipal (PluginProcessor::indicePrincipal ("banque-ambient"), e), "huit pistes : preset de depart pose", e);
+        ch.tete.lecture = false;
+        ch.bloc(); // le chef se declare (a l'arret : rien ne sort)
+        ch.tete.lecture = true;
         ch.plugin->chef().attendre (20000);
-        attendreDiffusion (n0);
+        verifier (attendreDiffusion (n0), "huit pistes : le chef diffuse sa table");
         synchro();
         jouer (ordre == 2 ? 0.01 : 6.0);
         if (ordre == 1)
@@ -15629,7 +15651,8 @@ void muetsHuitPistes()
         jouer (2.0);
         for (const char* id : { "banque-psytrance", "banque-acidcore" })
         {
-            ch.plugin->poserPrincipal (PluginProcessor::indicePrincipal (id), e);
+            const int rang = PluginProcessor::indicePrincipal (id);
+            const bool pose = ch.plugin->poserPrincipal (rang, e);
             if (ordre == 2)
                 for (auto& b : pistes) b->tete.lecture = false; // le preset se pose a l'arret
             jouer (0.2);
@@ -15644,6 +15667,11 @@ void muetsHuitPistes()
                 avant.push_back (b->evenements.size());
             jouer (10.0);
             juce::String fautes;
+            int muets = 0;
+            for (int r = 0; r < nbRoles; ++r)
+                muets |= ch.plugin->muet (r) ? 1 << r : 0;
+            if (! pose || muets == 0 || muets != PluginProcessor::banquePrincipale()[static_cast<size_t> (rang)].muets)
+                fautes << "preset mal pose, ";
             for (int r = 0; r < nbRoles; ++r)
             {
                 const auto& b = *pistes[static_cast<size_t> (r)];
