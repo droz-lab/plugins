@@ -20,6 +20,8 @@ def main():
         if noms in faits:
             continue
         ns = [n for s in noms.split(",") for n in styles.get(s, []) if os.path.exists(f"{npz}/{n}.npz") and os.path.exists(f"{pistes}/{n}-drums.flac")]
+        if not ns:
+            continue
         taches = []
         for n in ns:
             bpm = 60 / np.median(np.diff(np.load(f"{npz}/{n}.npz")["t16"][::4]))
