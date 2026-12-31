@@ -2,7 +2,8 @@
 //   droz_ui_planche docs/habillage.png [--echelle 2]
 //   droz_ui_planche docs/habillage-serie.png --serie      (les controles communs de la serie du live)
 //   droz_ui_planche docs/habillage-fond.png --fond --echelle 1.5  (fond tire des tableaux, sable, papier)
-//   droz_ui_planche_vegetal docs/habillage-vegetal.png  (la meme planche dans l'habillage vegetal, Humus et Compost)
+//   droz_ui_planche_vegetal docs/habillage-vegetal.png  (la meme planche dans l'habillage vegetal, Humus)
+//   droz_ui_planche_terre docs/habillage-terre.png  (et dans l'habillage terre, Compost)
 // Sert a regler l'habillage et a le montrer. Aucun plugin n'en depend.
 
 #include <droz/boutons.h>
