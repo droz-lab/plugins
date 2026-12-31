@@ -24,6 +24,12 @@ La page est un artifact prive, un par personne : son lien est dans la memoire du
 
 Une remarque donne la version et le commit, le preset, la voix, l'identifiant du son, les mots choisis, le texte, et chaque reglage bouge avec sa valeur avant et apres. Une fois traitee, y ecrire `reponse` : la personne la voit sous sa remarque.
 
+## Mesurer l'equilibre des presets
+
+`node tools/banc/mesurer.js build/banc/page/versions/main --presets psytrance,dub > mesures.json` : niveau percu, cretes et
+grave de chaque voix et du melange, sans navigateur. `--part 0/4` decoupe les 61 presets en quatre taches a lancer en
+parallele (3 a 4 minutes en tout). `--gains fichier.json` essaie une correction de niveau par voix sans recompiler.
+
 ## Ce que le banc ne dit pas
 
 Tempo suivi par le DAW, automation, charge du processeur, reouverture d'un Set, fenetre du plugin : dans Live. L'accordage (micro-tonal) non plus : il passe par le MPE, que le banc ne suit pas. Un limiteur protege la sortie de la page ; il n'agit qu'au-dessus de -2 dB.
