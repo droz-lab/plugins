@@ -6,6 +6,7 @@
 
 #include "Moteur.h"
 #include "Systeme.h"
+#include "Vignettes.h"
 
 #include <droz/ui.h>
 #if DROZ_CENTRE_FOND
@@ -35,12 +36,13 @@ inline juce::Image fond()
 constexpr float voileFond = 0.45f, voileBande = 0.82f, voileCarte = 0.86f;
 
 //==============================================================================
-/** Une carte par plugin, tout centre : auteur, nom, fiche, etat, bouton. */
+/** Une carte par plugin, tout centre : auteur, nom, fiche, etat, bouton. Un plugin qui a son illustration
+    (plugins/<dossier>/carte.jpg) la montre en haut, et la carte prend la couleur du bas de l'image. */
 class Carte final : public juce::Component,
                     public juce::SettableTooltipClient
 {
 public:
-    static constexpr int hauteur = 200, largeurMin = 288;
+    static constexpr int hauteur = 200, hauteurImage = 136, largeurMin = 288;
 
     std::function<void (const juce::String& nom, bool installer)> surAction;
 
@@ -89,25 +91,40 @@ public:
         repaint();
     }
 
+    /** L'illustration du plugin. Pas encore lue : sa place reste vide. Introuvable : la carte redevient une carte simple. */
+    void illustrer (const juce::Image& image, bool introuvable)
+    {
+        illustration = image;
+        illustree = plugin.carte.isNotEmpty() && ! introuvable;
+        prete = {};
+        teinte = image.isValid() ? couleurDuBas (image) : ui::colours::panel;
+        repaint();
+    }
+
+    bool estIllustree() const { return illustree; }
+
     void paint (juce::Graphics& g) override
     {
         const auto zone = getLocalBounds();
         const auto etat = plugin.etat();
-        g.setColour (ui::colours::panel.withAlpha (fond().isValid() ? voileCarte : 1.0f));
+        const bool peinte = illustree && illustration.isValid();
+        g.setColour (peinte ? teinte : ui::colours::panel.withAlpha (fond().isValid() ? voileCarte : 1.0f));
         g.fillRoundedRectangle (zone.toFloat(), ui::metrics::corner);
+        if (peinte)
+            peindreIllustration (g, zone.withHeight (hauteurImage + fondu));
+        if (peinte || isMouseOver (true)) // sans filet, une carte sombre se perdrait dans le noir du tableau
+        {
+            g.setColour (isMouseOver (true) ? ui::colours::dim : ui::colours::line);
+            g.drawRoundedRectangle (zone.toFloat().reduced (0.5f), ui::metrics::corner, 1.0f);
+        }
         // Un filet en haut dit l'etat de loin : vert en place, orange s'il y a quelque chose a faire.
         if (etat != Etat::absent || enCours)
         {
             g.setColour (enCours || etat == Etat::miseAJour ? ui::colours::accent : ui::colours::ok);
             g.fillRect (zone.withHeight (juce::roundToInt (ui::metrics::stroke)).reduced (juce::roundToInt (ui::metrics::corner), 0));
         }
-        if (isMouseOver (true))
-        {
-            g.setColour (ui::colours::dim);
-            g.drawRoundedRectangle (zone.toFloat().reduced (0.5f), ui::metrics::corner, 1.0f);
-        }
         const auto dedans = zone.reduced (ui::metrics::margin);
-        int y = dedans.getY();
+        int y = dedans.getY() + (illustree ? hauteurImage : 0);
         const auto ligne = [&] (int h) { const auto r = dedans.withY (y).withHeight (h); y += h; return r; };
 
         // Qui, et l'etiquette des chantiers.
@@ -221,6 +238,49 @@ public:
     }
 
 private:
+    // Le bas de l'image, deja fondu dans la couleur de la carte, passe sous les premieres lignes de texte.
+    static constexpr int fondu = 24;
+
+    /** La couleur de la derniere ligne de l'image. Assombrie au besoin : le texte clair doit s'y lire. */
+    static juce::Colour couleurDuBas (const juce::Image& image)
+    {
+        float r = 0, v = 0, b = 0;
+        const int l = image.getWidth();
+        for (int x = 0; x < l; ++x)
+        {
+            const auto c = image.getPixelAt (x, image.getHeight() - 1);
+            r += c.getFloatRed();
+            v += c.getFloatGreen();
+            b += c.getFloatBlue();
+        }
+        const auto c = juce::Colour::fromFloatRGBA (r / (float) l, v / (float) l, b / (float) l, 1.0f);
+        const float clarte = c.getPerceivedBrightness(), limite = ui::colours::panel.getPerceivedBrightness();
+        return clarte > limite ? c.withMultipliedBrightness (limite / clarte) : c;
+    }
+
+    /** Remplit la zone sans deformer, centre en largeur, cale en bas : c'est le bas qui rejoint la couleur de la carte. */
+    void peindreIllustration (juce::Graphics& g, juce::Rectangle<int> zone)
+    {
+        // Mise a la taille des points de l'ecran une seule fois : ni scintillement ni travail au defilement.
+        const float echelle = juce::jlimit (1.0f, 4.0f, g.getInternalContext().getPhysicalPixelScaleFactor());
+        const int l = juce::roundToInt ((float) zone.getWidth() * echelle), h = juce::roundToInt ((float) zone.getHeight() * echelle);
+        if (prete.getWidth() != l || prete.getHeight() != h)
+        {
+            const double k = juce::jmax ((double) l / illustration.getWidth(), (double) h / illustration.getHeight());
+            const int li = juce::jmax (l, juce::roundToInt (illustration.getWidth() * k)), hi = juce::jmax (h, juce::roundToInt (illustration.getHeight() * k));
+            auto taille = vignettes::reduire (illustration, li);
+            if (taille.getWidth() != li)
+                taille = taille.rescaled (li, hi, juce::Graphics::highResamplingQuality);
+            prete = juce::Image (juce::Image::ARGB, l, h, true);
+            juce::Graphics f (prete);
+            juce::Path cadre; // seuls les coins du haut sont arrondis, comme la carte
+            cadre.addRoundedRectangle (0.0f, 0.0f, (float) l, (float) h, ui::metrics::corner * echelle, ui::metrics::corner * echelle, true, true, false, false);
+            f.reduceClipRegion (cadre);
+            f.drawImageAt (taille, (l - li) / 2, h - taille.getHeight());
+        }
+        g.drawImage (prete, zone.toFloat());
+    }
+
     // L'action refait la grille, donc detruit cette carte : on la lance apres le clic, avec une copie du nom.
     void cliquer (bool installer)
     {
@@ -233,6 +293,9 @@ private:
 
     bool enCours = false, avecCatalogue = true;
     Resultat resultat;
+    juce::Image illustration, prete;
+    juce::Colour teinte;
+    bool illustree = false;
     juce::TextButton principal, retirer;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Carte)
 };
@@ -307,16 +370,26 @@ public:
         {
             s->zoneTitre = { 0, y, largeur, hauteurTitre };
             y += hauteurTitre;
-            // Une derniere rangee incomplete reste centree.
-            const int n = s->cartes.size();
-            for (int i = 0; i < n; ++i)
+            // Les cartes illustrees d'abord, plus hautes, sur leurs propres rangees ; puis les autres. Une rangee incomplete reste centree.
+            for (const bool illustrees : { true, false })
             {
-                const int rangee = i / colonnes, dansRangee = juce::jmin (colonnes, n - rangee * colonnes);
-                const int largeurRangee = dansRangee * largeurCarte + (dansRangee - 1) * gap;
-                const int x = (largeur - largeurRangee) / 2 + (i % colonnes) * (largeurCarte + gap);
-                s->cartes[i]->setBounds (x, y + rangee * (Carte::hauteur + gap), largeurCarte, Carte::hauteur);
+                juce::Array<Carte*> groupe;
+                for (auto* carte : s->cartes)
+                    if (carte->estIllustree() == illustrees)
+                        groupe.add (carte);
+                const int hauteurCarte = Carte::hauteur + (illustrees ? Carte::hauteurImage : 0);
+                for (int reste = groupe.size(), i = 0; reste > 0;)
+                {
+                    // Illustrees : pas de carte seule en bas, 4 cartes sur 3 colonnes font 2 et 2.
+                    const int dansRangee = illustrees && colonnes > 2 && reste == colonnes + 1 ? (reste + 1) / 2 : juce::jmin (colonnes, reste);
+                    int x = (largeur - (dansRangee * largeurCarte + (dansRangee - 1) * gap)) / 2;
+                    for (int k = 0; k < dansRangee; ++k, x += largeurCarte + gap)
+                        groupe[i++]->setBounds (x, y, largeurCarte, hauteurCarte);
+                    reste -= dansRangee;
+                    y += hauteurCarte + gap;
+                }
             }
-            y += ((n + colonnes - 1) / colonnes) * (Carte::hauteur + gap) + 4;
+            y += 4;
         }
         return juce::jmax (y, 160);
     }
@@ -404,6 +477,7 @@ public:
 
     ~Fenetre() override
     {
+        filImages.removeAllJobs (true, 15000);
         fil.removeAllJobs (true, 15000);
         setLookAndFeel (nullptr);
     }
@@ -624,8 +698,63 @@ private:
         {
             lecture = false;
             derniers.clear();
+            demanderImages();
             reconstruire();
         });
+    }
+
+    /** Les illustrations arrivent une par une, sur leur propre fil : ni le catalogue ni une installation ne les attendent. */
+    void demanderImages()
+    {
+        juce::StringArray adresses;
+        for (const auto& p : etat.plugins)
+            if (p.carte.isNotEmpty())
+                adresses.addIfNotAlreadyThere (p.carte);
+        if (! etat.horsLigne)
+            vignettes::menage (moteur.dossierDonnees, adresses);
+        for (const auto& adresse : adresses)
+        {
+            if (images.count (adresse) > 0 || imagesAttendues.contains (adresse))
+                continue;
+            imagesIntrouvables.removeString (adresse);
+            if (options.synchrone)
+            {
+                recevoir (adresse, vignettes::charger (moteur.source, adresse, moteur.dossierDonnees));
+                continue;
+            }
+            imagesAttendues.add (adresse);
+            filImages.addJob ([moi = juce::Component::SafePointer<Fenetre> (this), adresse, source = moteur.source, donnees = moteur.dossierDonnees]
+            {
+                const auto image = vignettes::charger (source, adresse, donnees);
+                juce::MessageManager::callAsync ([moi, adresse, image]
+                {
+                    if (moi != nullptr)
+                        moi->recevoir (adresse, image);
+                });
+            });
+        }
+    }
+
+    /** Une illustration est la, ou a rate : dans ce cas la prochaine lecture du catalogue la redemande. */
+    void recevoir (const juce::String& adresse, const juce::Image& image)
+    {
+        imagesAttendues.removeString (adresse);
+        if (image.isValid())
+            images[adresse] = image;
+        else
+            imagesIntrouvables.addIfNotAlreadyThere (adresse);
+        for (auto* s : grille.sections)
+            for (auto* carte : s->cartes)
+                if (carte->plugin.carte == adresse)
+                    illustrer (*carte);
+        if (! image.isValid())
+            resized(); // la carte perd la place de son image
+    }
+
+    void illustrer (Carte& carte) const
+    {
+        const auto trouvee = images.find (carte.plugin.carte);
+        carte.illustrer (trouvee != images.end() ? trouvee->second : juce::Image(), imagesIntrouvables.contains (carte.plugin.carte));
     }
 
     void agir (juce::String nom, bool installer) // par valeur : reconstruire() detruit les cartes
@@ -803,6 +932,7 @@ private:
                 const auto trouve = derniers.find (p.nom);
                 carte->regler (p, occupes.contains (p.nom), lecture || occupes.contains (p.nom),
                                trouve != derniers.end() ? trouve->second : Resultat(), catalogueLu);
+                illustrer (*carte);
                 carte->surAction = [moi = juce::Component::SafePointer<Fenetre> (this)] (const juce::String& nom, bool installer)
                 {
                     if (moi != nullptr)
@@ -821,7 +951,9 @@ private:
     Options options;
     std::unique_ptr<juce::PropertiesFile> reglages;
     Moteur moteur;            // touche seulement depuis `fil` (ou sur place en mode synchrone)
-    juce::ThreadPool fil { 1 };
+    juce::ThreadPool fil { 1 }, filImages { 1 };
+    std::map<juce::String, juce::Image> images; // par adresse
+    juce::StringArray imagesAttendues, imagesIntrouvables;
     Instantane etat;          // copie pour l'interface
     juce::File dossierAffiche;
     juce::StringArray occupes;
