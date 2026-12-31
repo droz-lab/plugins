@@ -103,6 +103,8 @@ struct Integration
     virtual void copier (int de, int vers, int marque) = 0;
     virtual void copieDefaite (int marque) = 0;
     virtual void copieRefaite (int marque) = 0;
+    /** Une nouvelle action : ce qui etait defait ne se refera plus. */
+    virtual void copiesOubliees() = 0;
 };
 } // namespace dds
 

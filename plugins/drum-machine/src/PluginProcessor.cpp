@@ -348,16 +348,8 @@ void PluginProcessor::ajouterPiste (int piste, droz::kit::Son son, int groupe, c
         p.active = 1;
         p.son = son;
         p.groupe = (uint8_t) juce::jlimit (0, droz::kit::maxGroupes - 1, groupe);
-        int note = droz::kit::info (son).note;
-        auto prise = [&] (int n) {
-            for (int j = 0; j < nbPistes; ++j)
-                if (j != piste && k.r.pistes[(size_t) j].active != 0 && k.r.pistes[(size_t) j].note == n)
-                    return true;
-            return false;
-        };
-        for (int essai = 60; prise (note) && essai < 100; ++essai)
-            note = essai;
-        p.note = (uint8_t) note;
+        p.note = noteLibre (k.r, piste, droz::kit::info (son).note);
+        accorderHats (k.r, piste, droz::kit::Son::kick);
         auto& g = k.r.groupes[p.groupe];
         if (g.actif == 0)
         {
@@ -1513,6 +1505,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         modifier ([k] (Modele& m) { m.depuisXml (*k); });
         xml->deleteAllChildElementsWithTagName ("KIT");
     }
+    const bool avant09 = ! xml->hasAttribute ("live_build");
     const bool avecSequenceur = lireFusion (*xml);
     // Une valeur illisible (nan, infini) : on retire la ligne, le parametre reprend son defaut.
     for (auto* e = xml->getFirstChildElement(); e != nullptr;)
@@ -1543,7 +1536,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     for (const char* s : { "live_drop_macro", "live_fill_macro" })
         if (const int m = juce::roundToInt (apvts.getRawParameterValue (s)->load()) - 1; m >= 0)
             poser (s, (float) (1 + live::macroActuelle (juce::jmin (m, live::nbLive - 1))));
+    if (avant09)
+        convertirRaccourcis();
     raccourcisConnus = false; // le reglage d'origine a raison
+    for (int k = 0; k < live::nbRaccourcis; ++k)
+        liveVu[(size_t) k] = pLive[(size_t) live::rangMacro (live::raccourcis[k].id)]->load();
     muetConnu = false;
     etatNeuf = true; // l'historique repart de ce projet
     revision.fetch_add (1);

@@ -187,7 +187,10 @@ private:
         for (int k = 0; k < q.nb && v < 0; ++k)
             if (q.sorte[k] == Sorte::snare && coups (k) > 0)
                 v = k;
-        if (v < 0)
+        bool caisse = false; // une grille vide, ou sans caisse, le reste
+        for (int k = 0; k < q.nb; ++k)
+            caisse = caisse || ((q.sorte[k] == Sorte::snare || q.sorte[k] == Sorte::fantome) && coups (k) > 0);
+        if (v < 0 || ! caisse)
             return;
         for (int s = 1, faits = 0; s < q.longueur[v] && faits < 3; ++s)
             if (entre (s) && ! on (v, s) && peut (v, s) && ! snareLa (s) && 0.1 + H (v, s, 9) * 3.2 < x)

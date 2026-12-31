@@ -361,7 +361,11 @@ private:
     std::array<bool, ddm::nbPistes> muetVu {}, soloVu {};
     bool muetConnu = false;
     bool raccourcisConnus = false;
-    std::array<float, (size_t) ddm::live::nbRaccourcis> liveVu {}, reglageVu {};
+    std::array<std::atomic<float>, (size_t) ddm::live::nbRaccourcis> liveVu {};
+    std::array<float, (size_t) ddm::live::nbRaccourcis> reglageVu {};
+    std::array<std::atomic<float>*, (size_t) ddm::live::nbRaccourcis> pRaccourci {}; // le reglage d'origine
+    /** Avant la 0.9, ces cinq macros s'ajoutaient au reglage : leur dose passe dedans, une fois, a l'ouverture. */
+    void convertirRaccourcis();
 
     // Fil audio
     struct NoteRecue { int quand; uint8_t o[3]; };

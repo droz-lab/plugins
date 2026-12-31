@@ -43,6 +43,8 @@ void PluginProcessor::creerSequenceur()
     seq = std::make_unique<SeqProcessor>();
     seq->integrer (pont.get());
     pDropIntensite = seq->apvts.getRawParameterValue ("drop_intensite");
+    for (int k = 0; k < live::nbRaccourcis; ++k)
+        pRaccourci[(size_t) k] = (live::raccourcis[k].sequences ? seq->apvts : apvts).getRawParameterValue (live::raccourcis[k].reglage);
     accorderRaccourcis();
     if (horsLigne)
         seq->isoler();
@@ -150,6 +152,26 @@ void PluginProcessor::accorderRaccourcis()
         reglageVu[(size_t) k] = lire (la);
     }
     raccourcisConnus = true;
+}
+
+/** La cible d'un raccourci : le reglage qu'il montre, et combien vaut son unite dans ce reglage. */
+static constexpr struct { live::But but; float unite; } visee[] = { { live::jDensite, 1.0f }, { live::jComplexite, 1.0f }, { live::jSymetrie, 1.0f }, { live::jSwing, 1.0f }, { live::kLargeur, 100.0f } };
+static_assert (std::size (visee) == (size_t) live::nbRaccourcis);
+
+void PluginProcessor::convertirRaccourcis()
+{
+    for (int k = 0; k < live::nbRaccourcis; ++k)
+    {
+        const int m = live::rangMacro (live::raccourcis[k].id);
+        const float v = pLive[(size_t) m]->load() * 0.01f;
+        for (const auto& c : live::macros[m].cibles)
+            if (c.but == visee[k].but && std::abs (v) > 0.001f)
+            {
+                auto* q = reglageDuRaccourci (k);
+                const float x = pRaccourci[(size_t) k]->load() + std::abs (v) * (v > 0.0f ? c.plus : c.moins) * visee[k].unite;
+                q->setValueNotifyingHost (q->convertTo0to1 (juce::jlimit (q->getNormalisableRange().start, q->getNormalisableRange().end, x)));
+            }
+    }
 }
 
 /** Le texte d'un kit et de ses macros, sans y toucher : la photo d'ici avec celles-la. */
@@ -633,6 +655,25 @@ void PluginProcessor::calculerLive (double ppq, int n, bool joue) noexcept
     if (const int m = juce::roundToInt (pFillMacro->load()) - 1; m >= 0 && niveauFill > 0.0f)
         v[(size_t) juce::jmin (m, live::nbLive - 1)] += niveauFill * pFillDose->load() * 0.01f;
     effets = live::calculer (v);
+    // Un raccourci automatise, avant que le fil de l'interface l'ait pose sur son reglage (export hors ligne, surtout)
+    for (size_t k = 0; k < pRaccourci.size() && ! macrosForcees; ++k)
+    {
+        static constexpr auto rangs = [] {
+            std::array<size_t, (size_t) live::nbRaccourcis> t {};
+            for (size_t i = 0; i < t.size(); ++i)
+                t[i] = (size_t) live::rangMacro (live::raccourcis[i].id);
+            return t;
+        }();
+        const float x = pLive[rangs[k]]->load();
+        if (std::abs (x - liveVu[k].load()) <= 0.01f)
+            continue;
+        const auto& r = live::raccourcis[k];
+        const float ecart = live::versReglage (r, live::lu (r, x)) - pRaccourci[k]->load();
+        if (visee[k].but < live::nbJeu)
+            effets.jeu[(size_t) visee[k].but] += ecart;
+        else
+            effets.piece[(size_t) (visee[k].but - live::nbJeu)] += ecart / visee[k].unite;
+    }
     for (size_t i = 0; i < v.size(); ++i)
         valeursLive[i].store (juce::jlimit (-1.0f, 1.0f, v[i]), std::memory_order_relaxed);
     for (size_t i = 0; i < effets.jeu.size(); ++i) // par crans : le sequenceur ne refait son motif que quand il change
@@ -998,7 +1039,9 @@ void PluginProcessor::Pont::choisirSon (int v, int son)
         return p.ajouterPiste (v, s, droz::kit::groupeParDefaut (s), depart);
     p.modifier ([&] (Modele& m) {
         auto& q = m.r.pistes[(size_t) v];
+        const auto avant = q.son;
         q.son = s;
+        accorderHats (m.r, v, avant);
         q.note = droz::kit::info (s).note;
         q.groupe = droz::kit::groupeParDefaut (s);
         auto& g = m.r.groupes[q.groupe];
@@ -1067,6 +1110,12 @@ void PluginProcessor::Pont::copierSon (int de, int vers)
         q.sortie = ici.sortie;
         if (ici.active != 0)
             q.note = ici.note; // deux pistes ne partagent pas une note
+        else
+            q.note = noteLibre (m.r, vers, q.note);
+        for (int j = 0; j < nbPistes; ++j) // elle coupe ce que son modele coupe
+            if (auto& c = m.r.pistes[(size_t) j].coupePar; j != vers)
+                c = (uint16_t) (j != de && (c >> de & 1) != 0 ? c | (1u << vers) : c & ~(1u << vers));
+        q.coupePar = (uint16_t) (q.coupePar & ~(1u << vers));
         if (q.varianteDe == vers)
             q.varianteDe = -1;
         m.extra[(size_t) vers] = m.extra[(size_t) de];
@@ -1084,7 +1133,10 @@ void PluginProcessor::Pont::copier (int de, int vers, int marque)
     std::erase_if (copies, [marque] (const Copie& c) { return c.marque >= marque; });
     if (copies.size() >= 16)
         copies.erase (copies.begin());
-    Copie c { marque, de, p.garder (vers), {}, false };
+    Copie c { marque, de, p.garder (vers), {}, 0, false };
+    const auto m = p.modele();
+    for (int j = 0; j < nbPistes; ++j)
+        c.coupees |= (m.r.pistes[(size_t) j].coupePar >> vers & 1u) << j;
     for (size_t i = 0; i < c.reglages.size(); ++i)
         if (auto* q = p.parametre (vers, reglagesCopies[i]))
             c.reglages[i] = q->getValue();
@@ -1099,6 +1151,11 @@ void PluginProcessor::Pont::copieDefaite (int marque)
         {
             c.defaite = true;
             p.rendre (c.avant);
+            p.modifier ([&c] (Modele& m) {
+                for (int j = 0; j < nbPistes; ++j)
+                    if (auto& x = m.r.pistes[(size_t) j].coupePar; j != c.avant.piste)
+                        x = (uint16_t) ((c.coupees >> j & 1) != 0 ? x | (1u << c.avant.piste) : x & ~(1u << c.avant.piste));
+            });
             for (size_t i = 0; i < c.reglages.size(); ++i)
                 if (auto* q = p.parametre (c.avant.piste, reglagesCopies[i]))
                     q->setValueNotifyingHost (c.reglages[i]);

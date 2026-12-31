@@ -1159,6 +1159,34 @@ void testRaccourcis()
     p.neutreLive();
     p.accorder();
     verifier (juce::exactlyEqual (lire (p.seq->apvts, "complexite"), 40.0f) && juce::exactlyEqual (lire (p.apvts, "kit_largeur"), 100.0f), "raccourcis : Neutre les ramene au depart");
+    // Un projet d'avant la 0.9 : la dose du raccourci s'ajoutait au reglage, elle passe dedans
+    regler (p.seq->apvts, "densite", 50.0f);
+    p.accorder();
+    p.getStateInformation (etat);
+    auto vieux = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize());
+    vieux->removeAttribute ("live_build");
+    for (auto* x : vieux->getChildIterator())
+        if (x->getStringAttribute ("id") == "live_densite")
+            x->setAttribute ("value", 40.0);
+    juce::AudioProcessor::copyXmlToBinary (*vieux, etat);
+    const auto tas_r = std::make_unique<PluginProcessor>();
+    tas_r->setStateInformation (etat.getData(), (int) etat.getSize());
+    tas_r->accorder();
+    verifier (std::abs (lire (tas_r->seq->apvts, "densite") - 70.0f) < 0.6f, "raccourcis : un projet d'avant garde sa densite (" + juce::String (lire (tas_r->seq->apvts, "densite")) + ")");
+    // Export hors ligne : l'automation du raccourci joue sans que l'interface tourne
+    {
+        Banc x (p);
+        x.avancer (0.1);
+        regler (p.apvts, "live_densite", 60.0f);
+        x.avancer (0.1, {}, false);
+        const auto jouee = [&p] { const float x = p.seq->pousseVers ("densite"); return x < 0.0f ? lire (p.seq->apvts, "densite") : 100.0f * x; };
+        const float seul = jouee(), brut = lire (p.seq->apvts, "densite");
+        x.avancer (0.1);
+        x.avancer (0.1);
+        verifier (std::abs (seul - 80.0f) < 0.6f && std::abs (brut - 50.0f) < 0.6f && std::abs (jouee() - 80.0f) < 0.6f, "raccourcis : l'automation joue sans l'interface, et pas deux fois");
+        regler (p.apvts, "live_densite", 0.0f);
+        p.accorder();
+    }
     // Une macro qui pousse un reglage se voit sur sa page
     regler (p.apvts, "live_energie", 80.0f);
     regler (p.apvts, "live_poids", 80.0f);
@@ -1328,6 +1356,53 @@ void testGrille()
               "Ctrl + D : une annulation rend la piste et son son");
     p.seq->retablir();
     verifier (p.modele().r.pistes[(size_t) vers].machine == kit.r.pistes[(size_t) de].machine && std::abs (lire (p.apvts, PluginProcessor::id (vers, "m2")) - 81.0f) < 0.1f, "Ctrl + D : retablir refait les deux");
+
+    // Les exclusions suivent : la copie du hat ferme coupe le hat ouvert, l'annulation rend celles d'avant
+    p.modifier ([] (Modele& m) {
+        for (auto& x : m.r.pistes)
+            x.coupePar = 0;
+        m.r.pistes[6].coupePar = 1u << 4;
+        m.r.pistes[7].coupePar = 1u << 9;
+    });
+    p.seq->dupliquerPiste (4, 9);
+    const auto exclus = [&p] (int v) { return (int) p.modele().r.pistes[(size_t) v].coupePar; };
+    const bool suivent = exclus (6) == ((1 << 4) | (1 << 9)) && exclus (7) == 0;
+    p.seq->annuler();
+    verifier (suivent && exclus (6) == 1 << 4 && exclus (7) == 1 << 9, "Ctrl + D : les exclusions suivent la copie, l'annulation les rend");
+    // Une nouvelle action, puis l'annuler et la refaire : la copie abandonnee ne revient pas
+    const auto son9 = p.modele().extra[9].son;
+    p.seq->tirerPiste (2);
+    p.seq->annuler();
+    p.seq->retablir();
+    verifier (p.modele().extra[9].son == son9, "Ctrl + D : une copie annulee puis abandonnee ne revient pas");
+    // Un projet relu entre la copie et une annulation
+    p.seq->dupliquerPiste (4, 9);
+    p.getStateInformation (etat);
+    p.setStateInformation (etat.getData(), (int) etat.getSize());
+    const auto relu = p.modele().extra[9].son;
+    for (int i = 0; i < 3; ++i)
+        p.seq->tirerPiste (2);
+    while (p.seq->annuler()) {}
+    verifier (p.modele().extra[9].son == relu, "Ctrl + D : apres un projet relu, annuler ne rend pas un ancien son");
+    // Une grille vide le reste, meme tres complexe ; un pas ecrit se copie sans etre retouche deux fois
+    regler (a, "complexite", 100.0f);
+    p.seq->grilleVide();
+    p.accorder();
+    int notes = 0;
+    g.voirFills = false;
+    for (int v = 0; v < 16; ++v)
+        for (int s = 0; s < 16; ++s)
+            notes += p.seq->phraseActuelle (0xffffu).a[v][s].on ? 1 : 0;
+    verifier (notes == 0, "grille : vide, elle le reste avec Complexite a fond (" + juce::String (notes) + ")");
+    // Le roll tenu se voit la ou il joue
+    p.seq->rollPistes = 1u << 1 | 1u << 9;
+    p.seq->rollTourne = false;
+    p.seq->padRollX = 0.5f;
+    const bool deux = g.pasMontre (1, 3).roll > 1 && g.pasMontre (9, 3).roll > 1 && ! g.pasMontre (4, 3).on;
+    p.seq->rollTourne = true;
+    const bool tour = g.pasMontre (1, 0).on != g.pasMontre (9, 0).on && g.pasMontre (1, 0).on != g.pasMontre (1, 4).on;
+    p.seq->padRollX = -1.0f;
+    verifier (deux && tour, "grille : le roll tenu se voit sur ses pistes");
 }
 
 /** Varier, developper... : a la prochaine mesure, et ce qu'on a choisi seulement. */

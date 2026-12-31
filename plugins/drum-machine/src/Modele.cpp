@@ -108,6 +108,33 @@ void fermerHatOuvert (Reglages& r, size_t piste, uint32_t aussi)
 }
 } // namespace
 
+uint8_t noteLibre (const Reglages& r, int piste, int note) noexcept
+{
+    const auto prise = [&] (int n) {
+        for (int j = 0; j < nbPistes; ++j)
+            if (j != piste && r.pistes[(size_t) j].active != 0 && r.pistes[(size_t) j].note == n)
+                return true;
+        return false;
+    };
+    for (int essai = 60; prise (note) && essai < 100; ++essai)
+        note = essai;
+    return (uint8_t) note;
+}
+
+void accorderHats (Reglages& r, int piste, droz::kit::Son avant) noexcept
+{
+    using droz::kit::Son;
+    const auto coupe = [] (Son s) { return s == Son::hatFerme || s == Son::hatPedale; };
+    const auto i = (size_t) piste;
+    const auto son = r.pistes[i].son;
+    if (son == Son::hatOuvert && avant != Son::hatOuvert)
+        fermerHatOuvert (r, i, r.pistes[i].coupePar);
+    if (coupe (son) != coupe (avant))
+        for (size_t j = 0; j < nbPistes; ++j)
+            if (j != i && r.pistes[j].active != 0 && r.pistes[j].son == Son::hatOuvert)
+                r.pistes[j].coupePar = (uint16_t) (coupe (son) ? r.pistes[j].coupePar | (1u << i) : r.pistes[j].coupePar & ~(1u << i));
+}
+
 float poidsSon (const Piste& p, const Macros& m, const juce::String& cle, const Piste* mere, const Macros* mMere)
 {
     static juce::CriticalSection verrou;

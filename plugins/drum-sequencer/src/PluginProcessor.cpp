@@ -1414,9 +1414,19 @@ int PluginProcessor::premierePisteDuRole (int role) const
     return -1;
 }
 
+static void sansMarqueMain (dds::Editions& e) noexcept
+{
+    for (auto& partie : e.def)
+        for (auto& piste : partie)
+            for (auto& d : piste)
+                d = d == 2 ? 1 : d;
+}
+
 void PluginProcessor::publierEditions()
 {
     ++versionUI;
+    if (integration == nullptr) // un projet ou un pattern venu de la Drum Machine : ici, dessine ou ecrit, c'est pareil
+        sansMarqueMain (editionsUI);
     {
         const juce::SpinLock::ScopedLockType l (verrouPartage);
         editionsPartagees = editionsUI;
@@ -1434,6 +1444,8 @@ void PluginProcessor::pousserAnnulation()
         ++annulationsOubliees;
     }
     retablissements.clear();
+    if (integration != nullptr && ! enPreparation.load()) // une preparation rend ensuite les deux listes telles quelles
+        integration->copiesOubliees();
 }
 
 void PluginProcessor::debutGeste() { pousserAnnulation(); }
@@ -1827,8 +1839,11 @@ void PluginProcessor::copierPartie (int depuis)
         if (! editionsUI.verrou[v])
             for (int s = 0; s < dds::maxPas; ++s)
             {
-                editionsUI.def[dst][v][s] = editionsUI.def[depuis == 0 ? 0 : 1][v][s] == 2 ? 2 : 1;
-                editionsUI.pas[dst][v][s] = src.pistes[v].pas[s];
+                const int de = depuis == 0 ? 0 : 1;
+                const auto d = editionsUI.def[de][v][s];
+                editionsUI.def[dst][v][s] = d == 2 ? 2 : 1;
+                // un pas ecrit se copie tel quel : Complexite et Asymetrie le retoucheront la-bas comme ici, une fois
+                editionsUI.pas[dst][v][s] = integration != nullptr && d != 0 ? editionsUI.pas[de][v][s] : src.pistes[v].pas[s];
             }
     publierEditions();
 }
@@ -1846,7 +1861,7 @@ bool PluginProcessor::dupliquerPiste (int de, int vers)
         for (int s = 0; s < dds::maxPas; ++s)
         {
             e.def[ab][vers][s] = e.def[ab][de][s] == 2 ? 2 : 1;
-            e.pas[ab][vers][s] = m[ab].pistes[de].pas[s];
+            e.pas[ab][vers][s] = e.def[ab][de][s] != 0 ? e.pas[ab][de][s] : m[ab].pistes[de].pas[s]; // comme copierPartie
         }
     e.role[vers] = (uint8_t) roleEffectif (de); // elle se range a cote de son modele
     e.longueur[vers] = e.longueur[de];
@@ -1896,13 +1911,17 @@ void PluginProcessor::muterRoles (uint32_t roles)
             m |= 1u << v;
     pousserAnnulation();
     const auto gardees = annulations; // une seule etape pour tout
+    const int oubliees = annulationsOubliees;
     if (m != 0)
         muter (0, m);
     for (int v = dds::nbPistes; v < nbPistesActives(); ++v) // pistes ajoutees du role : rejouees (autre graine)
         if (dedans (v))
             tirerPiste (v);
     if (integration != nullptr)
+    {
         annulations = gardees;
+        annulationsOubliees = oubliees;
+    }
 }
 
 bool PluginProcessor::roleMuet (int role) const
@@ -2644,8 +2663,10 @@ void PluginProcessor::changerALaBascule (const std::function<void()>& f)
         {
             pousserAnnulation();
             const auto gardees = annulations;
+            const int oubliees = annulationsOubliees;
             f();
             annulations = gardees;
+            annulationsOubliees = oubliees;
         }
         memoireEnAttente = -1;
         if (integration != nullptr)
@@ -2668,6 +2689,7 @@ void PluginProcessor::changerALaBascule (const std::function<void()>& f)
         }
         auto gardees = annulations; // une copie : pleine, la liste ne grandit plus et sa taille ne dit rien
         auto retablis = retablissements;
+        const int oubliees = annulationsOubliees;
         if (memoireEnAttente.load() == caseIdee)
             appliquer (x);
         if (f)
@@ -2676,6 +2698,7 @@ void PluginProcessor::changerALaBascule (const std::function<void()>& f)
         appliquer (depart);
         annulations = std::move (gardees); // l'etape d'annulation est celle de la bascule
         retablissements = std::move (retablis);
+        annulationsOubliees = oubliees;
     }
     if (integration != nullptr)
     {
@@ -3337,7 +3360,7 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         for (int v = 0; v < nbV; ++v)
         {
             rolls[v] = static_cast<uint8_t> (std::max<int> (1, Xs[v].roll));
-            garde[v] = rouleV[v] || (v < dds::nbPistes && J.x.ed.def[dds::partieDe (R.forme, bc) == 'B' ? 1 : 0][v][s] != 0 && ! deFill[v]);
+            garde[v] = (J.leger && rouleV[v]) || (v < dds::nbPistes && J.x.ed.def[dds::partieDe (R.forme, bc) == 'B' ? 1 : 0][v][s] != 0 && ! deFill[v]);
         }
         dds::regles::filtrerPas (R.regles, joueV, rolls, garde, std::min (nbV, (int) dds::nbPistes));
     }
@@ -3755,7 +3778,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (forcage && synchroFaite.exchange (false, std::memory_order_acquire))
         forcage = false;
     // 0.12 : le freeze est aussi un cadenas general, rien de nouveau n'entre tant qu'il tient
-    if (! enPreparation.load (std::memory_order_acquire)) // meme sous Freeze
+    if (! enPreparation.load (std::memory_order_acquire) && (integration != nullptr || (! forcage && ! gelActif))) // Drum Machine : meme sous Freeze
         for (auto& j : jeux)
         {
             j.rollX = padRollX.load (std::memory_order_relaxed);
@@ -4802,6 +4825,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (mb.fromBase64Encoding (m.getProperty ("contenu").toString())
             && dds::lireInstantane (mb.getData(), mb.getSize(), *memoires[(size_t) i].contenu))
         {
+            if (integration == nullptr)
+                sansMarqueMain (memoires[(size_t) i].contenu->ed);
             memoires[(size_t) i].pleine = true;
             memoires[(size_t) i].nom = m.getProperty ("nom", "").toString();
             memoires[(size_t) i].couleur = juce::jlimit (0, nbCouleursMemoire - 1, static_cast<int> (m.getProperty ("couleur", i % nbCouleursMemoire)));
@@ -4816,6 +4841,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         banquesVisibles = nb;
     }
     state.removeChild (state.getChildWithName ("MEMOIRES"), nullptr);
+    annulationsOubliees += (int) annulations.size() + 1; // les marques d'avant ne servent plus jamais
     annulations.clear();
     retablissements.clear();
     memoireActive = -1;

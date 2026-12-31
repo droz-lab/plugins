@@ -72,7 +72,7 @@ public:
     juce::Colour couleurDe (int v) const;
     /** Drum Machine : Ctrl + D sur la piste choisie, sans selection de pas. Recoit la piste et celle de la ligne du dessous. */
     std::function<void (int, int)> surDupliquer;
-    int pisteDuDessous (int v) const { const int k = rangLigne[v] + 1; return v >= 0 && k < nbV ? ordre[k] : -1; }
+    int pisteDuDessous (int v) const { const int k = v >= 0 ? rangLigne[v] + 1 : nbV; return k < nbV ? ordre[k] : -1; }
     std::function<void()> surFillsCaches; // on ecrit la ou un fill s'affiche : les fills quittent l'affichage
     std::function<void()> surEdition; // l'interface coupe "Suivre" des qu'on ecrit
     std::function<void (int)> surDeGroupe; // 0.16 : de d'un groupe (0 K+S, 1 hats, 2 percus), quantifie par l'interface

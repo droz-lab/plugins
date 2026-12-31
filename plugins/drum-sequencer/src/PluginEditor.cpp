@@ -236,7 +236,7 @@ Grille::Vue Grille::vueDe (int v, int s, int bar, const dds::Motif& A, const dds
         if (dens != 50 && ed.def[partie][v][s] != 2)
             gx = dds::densifier (gx, dens, v, s, dds::pasParTemps (r.pas), bar, static_cast<uint32_t> (r.graine), v == 4 || v == 8);
         const float rx = processor.padRollX.load();
-        if (v == 4 && rx >= 0.0f)
+        if (v == 4 && rx >= 0.0f && processor.sons() == nullptr)
         {
             gx = dds::note (100);
             gx.roll = static_cast<uint8_t> (2 + juce::roundToInt (rx * 4.0f));
@@ -244,6 +244,31 @@ Grille::Vue Grille::vueDe (int v, int s, int bar, const dds::Motif& A, const dds
         if (gx.on != cs.x.on || gx.roll != cs.x.roll)
         {
             cs.x = gx;
+            q.calque = true;
+            q.couleur = colours::accent;
+        }
+    }
+    // Drum Machine : le roll tenu va sur les pistes choisies, ou sur une a la fois, temps par temps (PluginProcessor::coupsDuPas)
+    if (const float rx = processor.padRollX.load(); rx >= 0.0f && processor.sons() != nullptr)
+    {
+        const uint32_t choix = processor.rollPistes.load();
+        const auto prend = [&] (int k) { return (choix >> k & 1u) != 0 && ! processor.piste_muette (k); };
+        bool roule = prend (v);
+        if (roule && processor.rollTourne.load())
+        {
+            int nb = 0, rang = 0;
+            for (int k = 0; k < nbV; ++k)
+                if (prend (k))
+                {
+                    rang += k < v ? 1 : 0;
+                    ++nb;
+                }
+            roule = (bar * r.pas + s) / std::max (1, dds::pasParTemps (r.pas)) % nb == rang;
+        }
+        if (roule)
+        {
+            cs.x = dds::note (100);
+            cs.x.roll = static_cast<uint8_t> (2 + juce::roundToInt (rx * 4.0f));
             q.calque = true;
             q.couleur = colours::accent;
         }
@@ -4507,6 +4532,8 @@ juce::String PadJeu::getTooltip()
         "Clave : influence de la clave (à droite) et part des ornements (en haut)." };
     if (processor.sons() != nullptr && mode() == 0)
         return fr ("Complexité, vers la droite : à quel point le rythme est imprévisible, du tout droit au très tordu. Asymétrie, vers le haut : la seconde moitié de la mesure répète la première, puis lui répond, puis s'en éloigne. Un rond cyan montre où une macro de Live les pousse. Double-clic : départ.");
+    if (processor.sons() != nullptr && mode() == 2)
+        return fr ("Rolls : tiens le doigt, les pistes choisies dans Live roulent (vitesse à droite, monte en haut ou descend en bas). Lâche : ça s'arrête.");
     return fr (aides[mode()]);
 }
 
