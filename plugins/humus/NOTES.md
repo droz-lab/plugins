@@ -359,6 +359,25 @@ suit en est l'application, à juger par Fx.
 - Relu par un second agent (31/12/2026) : tableaux alignés, projets et Acid saufs.
 - `outils/calibrer.py --presets a,b` : ne mesure que ces presets, les autres niveaux restent.
 
+## Tailler un son sur un morceau (31/12/2026)
+
+Demande de Fx : partir du sound design de ses morceaux préférés, style par style. `outils/tailler.py` fait le chemin, sur le PC où
+sont les morceaux : rien ne sort, et ni audio ni extrait n'entrent dans le dépôt (il est public). On garde des réglages, pas un échantillon.
+
+1. Construire le moteur au bout d'un tuyau : cible CMake `Humus_tailler` (ou, sans CMake, un seul fichier : `outils/tailler.cpp` avec
+   `-Iplugins/humus/src -Ilibs/droz_dsp/include -std=c++20 -O3`).
+2. `python outils/tailler.py "<morceau>" --role basse --a 3:20` ; sans `--a`, il cherche le passage où le son est le plus seul.
+3. Lire `fiche.json` (écart, sûreté des notes, mesures des deux sons) puis poser `reglages.txt` dans `Sons.h` ou `SonsVoix.h`.
+4. L'octave est celle de la note entendue : la recaler sur celle que Compost écrit pour ce rôle. Puis `calibrer.py --presets`,
+   `equilibrer.py` si l'équilibre bouge, et l'avis de Fx dans Live.
+
+- Ce qu'il compare : l'énergie par bande (72, de 20 Hz à 16 kHz) toutes les 10 ms, le spectre moyen et la largeur, en dB. Le niveau ne compte pas.
+  Un écart de 2 à 3 dB = même architecture et même caractère ; au-delà de 6, le résultat ne vaut que comme point de départ (repère à
+  affiner sur de vrais morceaux).
+- Limites : Demucs sépare bien la basse et la batterie, mal une mélodie posée sur une nappe (même piste « other »). Prendre un passage
+  où le son est seul. Batterie et FX ne sont pas couverts. Le mouvement lent (plus long que l'extrait) se règle à la main.
+- `outils/tailler_essai.py` : aller-retour sur des sons connus, à relancer si le moteur ou la recherche change.
+
 ## L'équilibre des huit voix (0.11.0, 31/12/2026)
 
 - Constat, au banc d'essai : chaque son était au niveau de son rôle, mais 16 presets sur 61 dépassaient 0 dB (+2,3 au plus) et

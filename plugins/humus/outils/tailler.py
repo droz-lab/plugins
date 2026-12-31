@@ -339,7 +339,7 @@ def notes_seules(x, grave):
     notes, defauts, faux = [], [], []
     for a, b in bouts:
         niveau = db[a:b].max() if b > a else -99
-        if niveau < -26:
+        if niveau < -18:  # un echo ou un reste de la separation
             continue
         sous = np.flatnonzero(db[a:b] < niveau - 14)
         sous = sous[sous > np.argmax(db[a:b])]
@@ -349,7 +349,15 @@ def notes_seules(x, grave):
             continue
         defauts.append(defaut)
         faux.append(h)
-        notes.append([a * pas / sr, max(0.03, (fin - a) * pas / sr), h, niveau])
+        # Une attaque douce est detectee en retard : la note part ou le niveau commence a monter.
+        tot = max(0, a - 16)
+        creux = tot + int(np.argmin(db[tot:a + 3]))
+        depart = creux + int(np.argmax(db[creux:a + 6] > db[creux] + 3)) if not grave and (db[creux:a + 6] > db[creux] + 3).any() else a
+        monte = db[a:min(b, a + 8)].max() - db[max(0, a - 8):a + 1].min()
+        if notes and monte < (3 if grave else 5) and abs(notes[-1][2] - h) < 0.5 and a * pas / sr - notes[-1][0] - notes[-1][1] < 0.03:
+            notes[-1][1] = fin * pas / sr - notes[-1][0]  # le meme son qui continue : pas une nouvelle note
+            continue
+        notes.append([depart * pas / sr, max(0.03, (fin - depart) * pas / sr), h, niveau])
     if not notes:
         return [], 0.0, 1.0
     # Le morceau n'est pas toujours accorde a 440 : l'ecart commun a toutes les notes est retire avant d'arrondir.
