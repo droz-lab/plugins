@@ -3,6 +3,7 @@
   "habillages": ["vegetal", "terre"],
   "plugins": {
     "canopee": {"haut": 0.112, "bas": 0.035, "palette": "feuillage"},
+    "roseau": {"haut": 0.072, "bas": 0.040, "palette": "feuillage"},
     "humus": {"haut": 0.084, "bas": 0.045, "palette": "feuillage"},
     "compost": {"haut": 0.054, "bas": 0.095, "palette": "litiere"}
   }
