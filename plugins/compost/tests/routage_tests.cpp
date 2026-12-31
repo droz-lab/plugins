@@ -183,14 +183,37 @@ struct Banc
     }
     bool quatreVoix = true; // voir regler ("sortie", 1)
 
-    void bloc()
+    /** Au depart, le fil audio a deja la derniere table. Il la lit avec un essai de verrou : si le fil du chef tient le
+        verrou a cet instant (machine lente), le premier bloc partait sans elle, ou avec l'ancienne, et le test echouait
+        au hasard. Des blocs a l'arret la lui donnent avant. */
+    void prendreLaTable()
     {
         juce::AudioBuffer<float> audio (2, tailleBloc);
-        midi.clear();
-        tete.ppq = static_cast<double> (position) / frequence * tete.bpm / 60.0 + decalagePpq;
-        sonde::active = true; // tout malloc / free d'ici a la ligne suivante vient du fil audio du plugin
-        plugin->processBlock (audio, midi);
-        sonde::active = false;
+        tete.lecture = false;
+        for (int i = 0; i < 500 && plugin->vuNumeroTable.load() != plugin->tableVue().numero; ++i)
+        {
+            if (i > 0)
+                juce::Thread::sleep (1);
+            midi.clear();
+            plugin->processBlock (audio, midi);
+            ramasser(); // l'annonce de l'accordage (RPN) peut partir des l'arret
+        }
+        tete.lecture = true;
+    }
+    bool jouait = false;
+
+    /** En lecture : des blocs jusqu'a ce que le fil audio ait la table que le chef vient de publier (meme raison). */
+    void recevoirLaTable()
+    {
+        for (int i = 0; i < 500 && plugin->vuNumeroTable.load() != plugin->tableVue().numero; ++i)
+        {
+            bloc();
+            juce::Thread::sleep (1);
+        }
+    }
+
+    void ramasser()
+    {
         for (const auto meta : midi)
         {
             const auto m = meta.getMessage();
@@ -201,6 +224,20 @@ struct Banc
             else if (m.isPitchWheel()) // etape AM : la molette, avec le nombre de notes deja sorties (l'ordre au meme echantillon)
                 molettes.push_back ({ total + meta.samplePosition, m.getChannel(), m.getPitchWheelValue(), static_cast<int> (evenements.size()) });
         }
+    }
+
+    void bloc()
+    {
+        if (tete.lecture && ! jouait)
+            prendreLaTable();
+        jouait = tete.lecture;
+        juce::AudioBuffer<float> audio (2, tailleBloc);
+        midi.clear();
+        tete.ppq = static_cast<double> (position) / frequence * tete.bpm / 60.0 + decalagePpq;
+        sonde::active = true; // tout malloc / free d'ici a la ligne suivante vient du fil audio du plugin
+        plugin->processBlock (audio, midi);
+        sonde::active = false;
+        ramasser();
         for (int c = 0; c < 2; ++c)
             for (int i = 0; i < tailleBloc; ++i)
                 crete = std::max (crete, std::abs (audio.getSample (c, i)));
@@ -517,7 +554,12 @@ void chef()
         verifier (! seul.lire (copie), "chef : le fil audio garde sa table apres un refus");
         gamme = 0;
         seul.attendre (20000);
-        const bool recue = seul.lire (copie);
+        bool recue = seul.lire (copie);
+        for (int i = 0; i < 500 && ! recue; ++i) // essai de verrou : le fil du chef peut le tenir a cet instant
+        {
+            juce::Thread::sleep (1);
+            recue = seul.lire (copie);
+        }
         verifier (seul.erreur().empty() && seul.derniere().numero == avant.numero + 1 && recue
                       && copie.numero == avant.numero + 1 && copie.chiffrages[0][0] == 'I',
                   "chef : apres un refus, la composition suivante repart", decrire (copie));
@@ -631,6 +673,7 @@ void chef()
             b.secondes (0.2); // 4 s en tout : plusieurs mesures, des notes partent et s'arretent
         }
         b.plugin->chef().attendre (20000);
+        b.recevoirLaTable();
         b.secondes (0.1);
         const long n = sonde::compte.load() - avant;
         verifier (premiere > 0 && b.plugin->vuNumeroTable.load() > premiere, "chef : le fil audio recoit les nouvelles tables",
@@ -12832,6 +12875,7 @@ void etapeBH()
         b->regler ("melodie_bend", 7.0f);
         b->regler ("melodie_densite", 2.0f); // noires
         b->plugin->chef().attendre (20000);
+        b->recevoirLaTable();
         b->secondes (8.0);
         const auto t = b->plugin->tableVue();
         int notes = 0, justes = 0;
