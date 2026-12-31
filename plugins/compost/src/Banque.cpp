@@ -200,13 +200,16 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
                     verrouilles.add (id);
                 }
         }
-    // La forme (numero stable de la base) d'abord : elle choisit la premiere partie (son emplacement). Puis les autres
+    // Le climax tourne en boucle (demande de Fx du 30/12) : Enchainer s'eteint, les autres parties se choisissent a la main.
+    if (auto* p = apvts.getParameter ("enchainer"))
+        geste (*p, 0.0f);
+    // La forme (numero stable de la base) d'abord : elle choisit sa partie la plus energique (son emplacement). Puis les autres
     // parties sont videes : chacune reprendra, a sa premiere visite, les reglages et la grille du preset (un preset
     // principal vaut pour tout le morceau).
     for (int n = 0; n <= formeMax; ++n)
         if (const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), n); f != nullptr && x.forme == juce::String (f->id))
         {
-            choisirForme (n);
+            choisirForme (n, true);
             break;
         }
     {
@@ -275,7 +278,7 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
                         references[static_cast<size_t> (e)][static_cast<size_t> (r)] = {};
             }
     }
-    nommerPresetCourant ({}); // le menu Preset ne nomme plus un preset d'avant
+    nommerPresetCourant ({}); // le titre ne nomme plus un preset d'avant
     erreur.clear();
     return true;
 }

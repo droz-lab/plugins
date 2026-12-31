@@ -32,7 +32,7 @@ static constexpr int mesures[][2] = { { 2, 4 }, { 3, 4 }, { 4, 4 }, { 5, 4 }, { 
 static constexpr int nbMesures = static_cast<int> (std::size (mesures));
 
 //==============================================================================
-/** La barre de transport, sous la fenetre du plugin. Dessinee a la largeur de la page (1100) puis mise a la meme
+/** La barre de transport, sous la fenetre du plugin. Dessinee a la largeur de la page (PluginEditor::largeurBase) puis mise a la meme
     echelle que l'editeur. */
 class Barre final : public juce::Component, private juce::Timer
 {
@@ -130,16 +130,16 @@ public:
         g.fillAll (c::background);
         g.setColour (c::line);
         g.fillRect (0, 0, getWidth(), 1);
-        g.setFont (droz::ui::caps (9.0f));
+        g.setFont (droz::ui::policeLibelle (9.0f));
         g.setColour (c::dim);
         for (auto& [texte, zone] : libelles)
-            g.drawText (droz::ui::upper (texte), zone.withY (8).withHeight (14).expanded (16, 0), juce::Justification::centred, false);
+            g.drawText (droz::ui::libelle (texte), zone.withY (8).withHeight (14).expanded (16, 0), juce::Justification::centred, false);
         // La position : mesure et temps, comme un DAW (1.1 au debut).
         const int num = transport.numerateur(), den = transport.denominateur();
         const double noiresParTemps = 4.0 / den, ppq = transport.positionNoires();
         const auto mesureCourante = static_cast<int> (std::floor (ppq / (noiresParTemps * num) + 1.0e-9));
         const auto temps = static_cast<int> (std::floor ((ppq - mesureCourante * noiresParTemps * num) / noiresParTemps + 1.0e-9));
-        g.drawText ("POSITION", zonePosition.withY (8).withHeight (14), juce::Justification::centred, false);
+        g.drawText ("Position", zonePosition.withY (8).withHeight (14), juce::Justification::centred, false);
         g.setColour (transport.enLecture() ? c::accent : c::text);
         g.setFont (droz::ui::body (15.0f));
         g.drawText (juce::String (mesureCourante + 1) + "." + juce::String (temps + 1), zonePosition, juce::Justification::centred, false);

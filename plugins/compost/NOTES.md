@@ -3,6 +3,29 @@
 Responsable : fx
 
 
+> Etape DG (31/12, chaine 9, tranche 2, Compost 0.9.0, moteur inchange) : la fenetre au format d'un ecran, d'apres la maquette
+> annotee par Fx. 1600 x 900, une ligne par voix avec ses reglages (plus de roue ni de "Plus"), bandeau fixe pour les autres
+> (`src/EditeurVoix.cpp`), palette au-dessus des suggestions, zoom en largeur seule, un seul menu de presets (le titre), Croches et
+> Groove sur la ligne Morceau, FX en haut. Habillage vegetal et couleurs de role communs avec Humus (`"habillage": "vegetal"`,
+> `c::role`). Rien ne change au son, aucun identifiant ne bouge.
+> Choix faits : double-clic sur un nom = voix seule (le simple clic choisit la voix) ; la barre de motif est remplie dans la
+> couleur du role, comme la maquette, alors que la charte la garde pour les traits (exception a verser un jour a `droz::ui`) ;
+> une taille d'avant garde son echelle a 85 % pres. `zoom_partition_v` et `plus_ouverts` d'un etat d'avant sont ignores.
+> Retires : champ Grille (G1 ; reste dans l'application et les recettes), presets d'usine "Un par style" du menu
+> (`presetsUsine()` ne sert plus qu'aux tests, a retirer avec eux).
+> Relecture par un second agent : double-clic entre les reglages d'une ligne ou sur une voix repliee, defaut des listes, titre
+> pris par le preset d'une seule voix, molette sur les barres, info-bulles, nom propose par Sauver : corriges et testes (les
+> corrections n'ont pas ete relues une seconde fois).
+> Laisse : en mode capture seulement (`COMPOST_CAPTURE`), le test de la liste "fx-mineur-plus" ne repere pas la case jouee
+> (-1) ; la CI ne passe pas par la, cause pas cherchee. A 200 %, un etat d'avant s'ouvre en 2720 x 1530.
+> Climax en boucle et electro sur un accord (31/12, Compost 0.9.0, moteur inchange ; demandes de Fx du 30/12) : `poserPrincipal` eteint
+> Enchainer et choisit la partie la plus energique (`choisirForme (n, true)`, `rangDuClimax`). B et C ecartes : le A d'un
+> AABA ou d'un rondo est la partie principale (SUPPOSE). La premiere partie reste vide tant qu'on ne la visite pas, comme
+> les autres : elle reprend le ton et les reglages du climax. Dix presets passent sur un accord, meme nombre de cases
+> (la longueur du cycle, donc des FX, ne bouge pas) ; l'ancienne grille est notee dans leurs `liens`. Synthwave garde sa
+> suite. Test `climaxEtElectro`. Laisse : les FX lisent toujours les voisines de la forme, donc un drop qui tourne rejoue
+> son impact a chaque tour ; a juger par Fx. Laisse aussi : le ton principal reste celui de la premiere partie, donc une
+> partie mise en ton voisin (Relatif...) ne suit pas une Tonique changee ensuite au climax. Relu par un second agent.
 > Styles prioritaires (30/12, Compost 0.1.56, moteur inchange ; demande de Fx, sans liste a valider ni pre-ecoute : il fait
 > ses retours dans Live) : seize presets, numeros 46 a 61, dans son ordre. Psychill, Psybient, Chillgressive, Psy
 > progressive, Psy groovy (offbeat), Full-on, Forest, Hitech, Mentalcore, Acidcore, Tribe, Disco, Synthwave, Cloud rap,
@@ -16,7 +39,6 @@ Responsable : fx
 > Relecture par un second agent (31/12), corrige : le balayage allume ne joue qu'en cycle de 16 mesures (dit dans les `liens`),
 > la coupure manquait a Psy groovy, ordre de Chillgressive et Deep house. Laisse : un Set de la 0.1.52 qui n'a garde que
 > l'esthetique, si on y choisit un preset de la meme esthetique, ne change pas le son de Humus (`memeChoix`).
-
 > Preset pour une seule voix (30/12, Compost 0.1.54, moteur inchange ; demande de Fx : "switch de presets par role") :
 > `poserPrincipalVoix`, sous-menu "Preset pour cette voix" du menu de chaque voix. Le preset d'une voix n'a pas d'etat a
 > lui : c'est le numero de `jeux_sons` (`principalDeVoix`), donc le son et la coche ne peuvent pas se contredire. Pose dans

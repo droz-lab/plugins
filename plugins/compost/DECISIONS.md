@@ -511,3 +511,12 @@ Mise en oeuvre : `paliers/CHAINE-9.md` (G1 a G9).
   visible au maximum sans sous-page, on doit trouver mieux" ; "mettre FX au dessus de melodie et pas en dessous de
   batterie" ; "commencer a adapter compost au projet de synthe Humus qui arrive et qui sera lie".
 
+## 30/12/2026 : maquette de la nouvelle fenetre, annotee par Fx
+
+- Disposition C (reglages sur la ligne de chaque voix, bandeau pour le reste), format 16:9, tableau de Clara tel quel en fond,
+  Croches et Groove sortis des Preferences vers la ligne Morceau. Avis sur les nouveaux FX : en attente (pas encore ecoutes).
+- "dans compost inverse la palette et les suggestions" : palette en haut.
+- "seule la partition doit zoom/dezoom, on doit toujours voir les 8 voix a la fois".
+- "[preset] et la section main presets centrale font doublon" : un seul menu, le titre.
+- "le code couleur soit le meme entre compost et humus, et que l'interface soit plutot ressemblante par souci de coherence" ;
+  direction visuelle commune validee "pour l'instant".

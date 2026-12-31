@@ -1,4 +1,4 @@
-// Interface de Compost : ligne Morceau (banque principale, progression, grille texte, banque des progressions), ligne
+// Interface de Compost : ligne Morceau (banque principale, progression, banque des progressions), ligne
 // Parties, panneau d'une case, styles, Joue (decoupe de PluginEditor.cpp, etape CA de la chaine 8).
 #include "EditeurCommun.h"
 #include "Savoir.h"
@@ -34,76 +34,6 @@ bool PluginEditor::releverProgression()
     return juce::jlimit (120, 260, avant) != juce::jlimit (120, 260, progression.largeurVoulue());
 }
 
-// Etape BB ------------------------------------------------------------------------------------------------------------
-void PluginEditor::ouvrirGrille (bool ouvrir)
-{
-    grilleOuverte = ouvrir && valeur (processor, "mode") == 0;
-    if (! grilleOuverte)
-    {
-        grilleMessage.clear();
-        grilleTexte.giveAwayKeyboardFocus();
-    }
-    placer();
-    if (grilleOuverte)
-    {
-        ouvrirBanque (false); // la banque couvrirait le message d'un refus
-        grilleCycleVue.clear(); // relu du cycle joue a l'ouverture
-        releverGrille();
-        grilleTexte.grabKeyboardFocus(); // Echap et Entree vont au champ
-        grilleTexte.moveCaretToEnd();
-    }
-    montrerRefusGrille();
-    contenu.repaint();
-}
-
-void PluginEditor::montrerRefusGrille()
-{
-    grilleRefus.setText (grilleMessage.isNotEmpty() ? utf8 ("Grille refusée : ") + grilleMessage : juce::String(), juce::dontSendNotification);
-    grilleRefus.setVisible (grilleOuverte && grilleMessage.isNotEmpty()); // etape CB : par-dessus l'aide du panneau
-    // Pas d'etat allume : l'orange est reserve a ce qui joue (PALIER-5.md 3.5) ; le texte dit l'etat.
-    boutonGrille.setButtonText (grilleOuverte ? utf8 ("Fermer") : utf8 ("Grille"));
-}
-
-void PluginEditor::releverGrille()
-{
-    if (! grilleTexte.isVisible())
-        return;
-    const auto texte = processor.grilleTexte();
-    if (texte == grilleCycleVue)
-        return;
-    grilleCycleVue = texte;
-    // Pendant la frappe, le texte tape reste : le cycle ne le remplace qu'une fois la grille posee ou abandonnee.
-    if (! grilleTexte.hasKeyboardFocus (true))
-        grilleTexte.setText (texte, juce::dontSendNotification);
-}
-
-void PluginEditor::poserGrilleTexte()
-{
-    // Entree sur la grille telle que le cycle la joue : rien a poser (les cases libres le restent, la duree aussi).
-    if (grilleTexte.getText().trim() == grilleCycleVue.trim())
-    {
-        grilleMessage.clear();
-        grilleTexte.giveAwayKeyboardFocus();
-        montrerRefusGrille();
-        return;
-    }
-    juce::String erreur;
-    int position = 0;
-    if (processor.appliquerGrille (grilleTexte.getText(), erreur, position))
-    {
-        grilleMessage.clear();
-        grilleCycleVue.clear(); // la minuterie reecrit la grille depuis le cycle recompose
-        grilleTexte.giveAwayKeyboardFocus();
-    }
-    else
-    {
-        grilleMessage = erreur;
-        if (position > 0)
-            grilleTexte.setCaretPosition (position - 1);
-    }
-    montrerRefusGrille();
-}
-
 void PluginEditor::releverPresets()
 {
     // Etape CE2 : le curseur suit le preset principal pose (rien pendant que l'utilisateur le tient) ; le titre le nomme.
@@ -116,14 +46,25 @@ void PluginEditor::releverPresets()
             messagePrincipal.clear();
     }
     const int k = PluginProcessor::indicePrincipal (id);
-    const auto nom = chef && k >= 0 ? PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].nom : juce::String ("Compost");
+    // Etape DG : le titre nomme aussi le preset de l'utilisateur (rappele ou sauve), chef comme pupitre ; sur un preset de la
+    // banque, celui d'un seul role ne prend pas sa place.
+    auto nom = processor.presetCourant();
+    if (const auto identite = processor.identitePresetCourant() + "|" + nom; identite != identiteVue)
+    {
+        identiteVue = identite; // le dossier n'est relu que quand le preset change
+        courantEntier = false;
+        for (const auto& x : processor.presetsUtilisateur())
+            if (x.fichier.getFullPathName() == processor.identitePresetCourant())
+                courantEntier = x.portee == PluginProcessor::presetTous;
+    }
+    if (nom.isEmpty() || (chef && k >= 0 && ! courantEntier))
+        nom = chef && k >= 0 ? PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].nom : juce::String ("Compost");
     if (titre.getButtonText() != nom)
     {
         titre.setButtonText (nom);
         placer();
         contenu.repaint (titre.getBounds().expanded (40, 20));
     }
-    titre.setEnabled (chef);
     if (presetsDeLUtilisateur || presets.isMouseButtonDown())
         return;
     presets.setEnabled (PluginProcessor::banquePrincipale().size() > 1);
@@ -160,16 +101,11 @@ void PluginEditor::choisirPrincipal (int indice)
     contenu.repaint();
 }
 
-juce::PopupMenu PluginEditor::menuBanquePrincipale() const
-{
-    return menuBanque (PluginProcessor::indicePrincipal (processor.principalCourant()), 1);
-}
-
 juce::PopupMenu PluginEditor::menuBanque (int coche, int premierId) const
 {
     // Etape CE2 (R4) : le grand menu, une colonne par famille (l'ordre du cadrage), les presets du plus lent au plus
     // rapide, avec leur tempo conseille ; le preset pose est coche. Identifiants : premierId + indice dans la banque. Aussi
-    // le sous-menu de chaque voix (un preset pour cette voix seule).
+    // le menu du preset de chaque voix (etape DG).
     juce::PopupMenu menu;
     const auto& b = PluginProcessor::banquePrincipale();
     bool premiere = true;
@@ -185,8 +121,15 @@ juce::PopupMenu PluginEditor::menuBanque (int coche, int premierId) const
             menu.addColumnBreak();
         premiere = false;
         menu.addSectionHeader (f.nom);
+        size_t places = 0;
         for (const auto k : rangs) // deja dans l'ordre des crans : tempo croissant
         {
+            if (places++ == 16) // etape DG : une famille longue continue dans la colonne suivante
+            {
+                places = 1;
+                menu.addColumnBreak();
+                menu.addSectionHeader (f.nom + " (suite)");
+            }
             const auto& x = b[k];
             auto texte = x.nom + "   " + juce::String (x.tempo);
             if (x.mesure != "4/4")
