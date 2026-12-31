@@ -28,7 +28,7 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[IDGems Stretch](plugins/stretch/FICHE.md)** | 0.1.0 | YoY | Gel de frame sonore a un rate, grain et texture | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Stretch-Setup.exe) |
 | **[Droz Transi](plugins/transi/FICHE.md)** | 0.5.0 | YoY | Fabrique des transitions | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Transi-Setup.exe) |
 | **[Droz Master](https://github.com/droz-lab/plugins/tree/yoy/commun-centre-captures/plugins/master)** | 0.1.0 essai | YoY | Chaine de mastering a modules reordonnables | bientot |
-| **[Droz Riff](https://github.com/droz-lab/plugins/tree/zomban/riff-premiere-version/plugins/riff)** | 0.1.0 essai | Zomban | Double synthé de riffs | bientot |
+| **[Droz Riff](https://github.com/droz-lab/plugins/tree/zomban/riff-premiere-version/plugins/riff)** | 0.1.0 essai | Zomban | Double synthé de riffs | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Riff-Setup.exe) |
 | **[Droz Vox](https://github.com/droz-lab/plugins/tree/claude/amazing-mccarthy-5y4xrp/plugins/drozvox)** | 0.1.0 essai | YoY | Chaine voix complete | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Vox-Setup.exe) |
 
 Windows signale un editeur inconnu : "Informations complementaires" puis "Executer quand meme".<br>
