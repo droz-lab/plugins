@@ -46,7 +46,7 @@ def regularite(B):
 def plier(tache):
     """Le temps moyen d'un morceau, en stereo, cale 5 ms avant l'attaque."""
     import librosa
-    f, dans = tache
+    f, dans, tempos = (*tache, (132, 215))[:3]
     x2, fe = librosa.load(str(f), sr=FE, mono=False, offset=20, duration=330)
     x2 = np.atleast_2d(x2)
     x = x2.mean(0)
@@ -55,7 +55,7 @@ def plier(tache):
     d = np.maximum(0, np.diff(e))
     d, cad = d - d.mean(), fe / 160
     ac = np.fft.irfft(np.abs(np.fft.rfft(d, 2 * len(d))) ** 2)[:int(cad * 16)]
-    essais, k = np.arange(132, 215, .02), np.arange(1, 17)
+    essais, k = np.arange(*tempos, .02), np.arange(1, 17)
     T = 60 * fe / essais[int(np.argmax([np.interp(60 * cad / b * k, np.arange(len(ac)), ac).mean() for b in essais]))]
     N, fort, petit = 32, np.sqrt((g ** 2).mean()), g[::10]
     mieux = (-1.0, 0.0, T)
@@ -197,7 +197,7 @@ def chercher(tache):
     return mieux
 
 
-def lire_cible(f):
+def lire_cible(f, court=False):
     from scipy.signal import resample_poly
     z = np.load(f)
     fe = int(z["fe"]) if "fe" in z else 44100
@@ -205,14 +205,16 @@ def lire_cible(f):
     if fe != FE:
         k = resample_poly(k, FE // 300, fe // 300)
     n, bpm = len(k), 60 * fe / float(z["T"])
-    fin = np.abs(np.fft.rfft(k[int(.3 * n):int(.95 * n)] * np.hanning(int(.95 * n) - int(.3 * n)), 65536))
+    if court:  # un kick de psytrance ou de house : passe le premier tiers du temps, la piste ne porte plus que des charleys et un reste de basse
+        k = k * np.clip((.42 - np.arange(n) / n) / .1, 0, 1)
+    fin = np.abs(np.fft.rfft(k[int((.06 if court else .3) * n):int((.4 if court else .95) * n)] * np.hanning(int((.4 if court else .95) * n) - int((.06 if court else .3) * n)), 65536))
     f0 = np.fft.rfftfreq(65536, 1 / FE)
     z0 = (f0 > 34) & (f0 < 76)
     return bpm, n, dessin(k), float(f0[z0][int(np.argmax(fin[z0]))])
 
 
-def regler(fichiers, moteur, coeurs, generations=140, departs=0):
-    lus = [lire_cible(f) for f in fichiers]
+def regler(fichiers, moteur, coeurs, generations=140, departs=0, court=False):
+    lus = [lire_cible(f, court) for f in fichiers]
     cibles = [x[:3] for x in lus]
     with Pool(coeurs, preparer, (moteur, cibles, [x[3] for x in lus])) as p:
         tours = p.map(chercher, [(i, generations // 2, 20, None) for i in range(departs or 2 * coeurs)], 1)
