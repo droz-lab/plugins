@@ -736,6 +736,7 @@ int main()
             if (! p.meneur.load())
                 std::this_thread::sleep_for (std::chrono::milliseconds (100));
         }
+        m.traiter(); // un vrai generateur bat 30 fois par seconde ; muet pendant toute cette attente (2 a 3 s), sa facade expirait a 3 s, au milieu du test
         p.suivreGenerateurs();
         const auto gs = p.generateurs();
         const auto it = std::find_if (gs.begin(), gs.end(), [&] (const auto& g) { return g.instance == m.instance(); });
