@@ -48,6 +48,15 @@ public:
         return f > 0.0f ? a + f * (ancien (r + 1) - a) : a;
     }
 
+    /** Les `n` derniers echantillons, du plus vieux au plus recent. D'un bloc : assez vite pour le fil audio. */
+    void copier (float* vers, int n) const noexcept
+    {
+        const int muets = std::max (0, n - ecrits), lus = n - muets, depart = (pos - lus) & masque, avant = std::min (lus, masque + 1 - depart);
+        std::fill (vers, vers + muets, 0.0f);
+        std::copy_n (tampon.data() + depart, avant, vers + muets);
+        std::copy_n (tampon.data(), lus - avant, vers + muets + avant);
+    }
+
 private:
     float ancien (int r) const noexcept { return r > ecrits || r < 1 ? 0.0f : tampon[static_cast<size_t> ((pos - r) & masque)]; }
 

@@ -13,13 +13,15 @@ constexpr float repos = 0.22f; // l'eclairage d'une feuille dans le silence
 
 Arbre::Arbre (PluginProcessor& p, int leRang)
     : processor (p),
-      rang (leRang)
+      rang (leRang),
+      decalage (leRang & 1)
 {
-    setInterceptsMouseClicks (false, false);
-    static const std::pair<const char*, int> images[] = { { CanopeeArbres::chene_png, CanopeeArbres::chene_pngSize },
-                                                          { CanopeeArbres::tremble_png, CanopeeArbres::tremble_pngSize },
-                                                          { CanopeeArbres::saule_png, CanopeeArbres::saule_pngSize },
-                                                          { CanopeeArbres::sequoia_png, CanopeeArbres::sequoia_pngSize } };
+    setMouseCursor (juce::MouseCursor::PointingHandCursor);
+#define CANOPEE_IMAGE(nom) { CanopeeArbres::nom##_png, CanopeeArbres::nom##_pngSize }
+    static const std::pair<const char*, int> images[] = { CANOPEE_IMAGE (chene), CANOPEE_IMAGE (erable), CANOPEE_IMAGE (hetre), CANOPEE_IMAGE (tremble),
+                                                          CANOPEE_IMAGE (bouleau), CANOPEE_IMAGE (ginkgo), CANOPEE_IMAGE (saule), CANOPEE_IMAGE (sequoia) };
+#undef CANOPEE_IMAGE
+    static_assert (std::size (images) == canopee::Prises::nombre);
     planche = juce::ImageCache::getFromMemory (images[rang].first, images[rang].second).convertedToFormat (juce::Image::ARGB);
     for (auto& cote : niveaux)
         cote.fill (repos);
@@ -65,7 +67,7 @@ void Arbre::ecouter()
                     but = repos + (1.0f - repos) * juce::jlimit (0.0f, 1.0f, (db + 66.0f) / 46.0f);
             }
             auto& n = niveaux[cote][(size_t) i];
-            const float suite = but > n ? n + (but - n) * 0.7f : juce::jmax (but, n + (but - n) * 0.22f);
+            const float suite = but > n ? n + (but - n) * 0.9f : juce::jmax (but, n + (but - n) * 0.39f);
             bouge = bouge || std::abs (suite - n) > 0.004f;
             n = suite;
         }
@@ -74,7 +76,8 @@ void Arbre::ecouter()
 
 void Arbre::rafraichir()
 {
-    ecouter();
+    if ((++tics & 1) == decalage) // huit arbres : quinze analyses par seconde chacun suffisent a l'oeil
+        ecouter();
     if (bouge && largeurFaite > 0)
         repaint();
 }

@@ -5,41 +5,16 @@
 //                                                          |-> saule ----+
 //                                                          +-> sequoia --+   (le saule nourrit aussi le sequoia)
 //
-// La pompe baisse les queues, ou tout le son, a chaque coup de kick.
+// Canopee en plugin seul greffe quatre arbres de plus (JeunesArbres.h) : erable et hetre avant le tremble, bouleau et
+// ginkgo apres. La pompe baisse les queues, ou tout le son, a chaque coup de kick.
 #pragma once
 
-#include "Arbres.h"
+#include "JeunesArbres.h"
 
 #include <cstdint>
 
 namespace canopee
 {
-/** Les huit voix de Compost, dans son ordre, puis Libre. Numeros stables : le futur plugin seul les gardera. */
-enum class Role : int { basse, accords, arpege, melodie, nappe, contrechant, batterie, fx, libre };
-
-/** Duree d'une repetition du saule, ou d'un tour du tremble en tremolo, en noires. Numeros stables. */
-constexpr int nombreDePas = 11;
-inline double noires (int pas) noexcept
-{
-    static constexpr double n[nombreDePas] = { 4.0, 2.0, 1.5, 1.0, 0.75, 2.0 / 3.0, 0.5, 0.375, 1.0 / 3.0, 0.25, 0.125 };
-    return n[std::clamp (pas, 0, nombreDePas - 1)];
-}
-
-/** En unites lisibles. Toutes les doses a zero : le son passe sans etre touche, au bit pres. */
-struct Reglages
-{
-    Role role = Role::libre;
-    float ouverture = 0.0f; // 0 a 1 : une montee (Cosmogony) ouvre les queues, jusqu'au double
-    bool direct = true; // faux sur une piste de retour : seules les queues sortent
-    float espace = 0.5f; // la macro Espace : 0 = pas de queue, 0,5 = les doses telles quelles, 1 = le double
-
-    struct { float dose = 0.0f, couleur = 0.5f; int sorte = Chene::chaude; } chene;
-    struct { float dose = 0.0f, hertz = 0.6f; int pas = 6, sorte = Tremble::choeur; } tremble;
-    struct { float dose = 0.0f, retours = 0.4f, couleur = 0.5f; int pas = 4, sorte = Saule::pingPong; } saule;
-    struct { float dose = 0.0f, taille = 0.5f, couleur = 0.5f, recul = 0.02f; } sequoia; // recul en secondes
-    struct { float dose = 0.0f, retour = 0.5f; bool chaqueTemps = false, tout = false; } pompe; // retour en noires
-};
-
 /** La pompe : baisse au coup de kick, puis remonte en (1 - t / L)^2, comme le ducking de Compost. */
 class Pompe
 {
@@ -87,16 +62,20 @@ private:
 };
 
 /** Ce que chaque arbre ajoute au son, pour un ecran : le chene et le tremble ce qu'ils changent, le saule et le sequoia
-    leur queue telle qu'elle sort. Quatre tampons stereo d'un bloc. */
+    leur queue telle qu'elle sort ; pour les greffes, voir JeunesArbres::vu... Un tampon stereo d'un bloc par arbre, dans
+    l'ordre du signal. */
 struct Prises
 {
-    static constexpr int nombre = 4;
+    enum Arbre : int { chene, erable, hetre, tremble, bouleau, ginkgo, saule, sequoia, nombre };
     Stereo* arbres[nombre] {};
 };
 
 class Canopee
 {
 public:
+    /** Avant `preparer`. Les greffes doivent vivre aussi longtemps que le moteur. */
+    void greffer (JeunesArbres& j) noexcept { jeunes = &j; }
+
     /** Hors du fil audio : reserve la memoire. */
     void preparer (double frequence)
     {
@@ -106,6 +85,8 @@ public:
         saule.preparer (sr);
         sequoia.preparer (sr);
         pompe.preparer (sr);
+        if (jeunes != nullptr)
+            jeunes->preparer (sr);
         Chene::niveauDe (0, 0.0f); // calcule la table ici, pas sur le fil audio
         ecorce::F (ecorce::chaude, 0.0);
         presence.preparer (sr);
@@ -149,6 +130,29 @@ public:
         garder (r.pompe.retour, cible.pompe.retour, 0.05f, 4.0f);
         cible.pompe.chaqueTemps = r.pompe.chaqueTemps;
         cible.pompe.tout = r.pompe.tout && r.role != Role::batterie; // le kick ne se pompe pas lui-meme
+        garder (r.erable.dose, cible.erable.dose, 0.0f, 1.0f);
+        garder (r.erable.finesse, cible.erable.finesse, 0.0f, 1.0f);
+        garder (r.erable.couleur, cible.erable.couleur, 0.0f, 1.0f);
+        cible.erable.sorte = r.erable.sorte;
+        garder (r.hetre.dose, cible.hetre.dose, -1.0f, 1.0f);
+        garder (r.hetre.resonance, cible.hetre.resonance, 0.0f, 1.0f);
+        garder (r.hetre.balayage, cible.hetre.balayage, 0.0f, 1.0f);
+        cible.hetre.pas = r.hetre.pas;
+        cible.hetre.sorte = r.hetre.sorte;
+        garder (r.bouleau.dose, cible.bouleau.dose, 0.0f, 1.0f);
+        garder (r.bouleau.longueur, cible.bouleau.longueur, 0.0f, 1.0f);
+        garder (r.bouleau.pente, cible.bouleau.pente, 0.0f, 1.0f);
+        cible.bouleau.pas = r.bouleau.pas;
+        cible.bouleau.sorte = r.bouleau.sorte;
+        cible.bouleau.motif = r.bouleau.motif;
+        garder (r.ginkgo.dose, cible.ginkgo.dose, 0.0f, 1.0f);
+        garder (r.ginkgo.chute, cible.ginkgo.chute, 0.0f, 1.0f);
+        cible.ginkgo.pas = r.ginkgo.pas;
+        cible.ginkgo.sorte = r.ginkgo.sorte;
+        cible.ginkgo.tenu = r.ginkgo.tenu;
+        cible.graveProtege = r.graveProtege;
+        cible.volumeCompense = r.volumeCompense;
+        cible.morceauEntier = r.morceauEntier;
         if (! regle)
             poser(); // les premiers reglages s'appliquent sans glisser
         regle = true;
@@ -166,6 +170,8 @@ public:
                 tremble.recommencer();
                 saule.recommencer();
                 sequoia.recommencer();
+                if (jeunes != nullptr)
+                    jeunes->recommencer();
             }
             // Saut, boucle, depart : un coup garde retomberait a chaque passage. Ceux du bloc arrivent juste apres.
             if (! joue || std::abs (positionNoires - position) > 0.02)
@@ -195,6 +201,8 @@ public:
             for (int a = 0; a < Prises::nombre; ++a)
                 for (int i = 0; prises != nullptr && i < n; ++i)
                     montrer (a, i, {});
+            for (int i = 0; jeunes != nullptr && i < n; ++i)
+                jeunes->ecouter ({ g[i], d[i] }); // le ginkgo rejoue ce qui a sonne AVANT qu'on l'appelle
             position += n * parEchantillon;
             grille = (grille + n) % tranche;
             return;
@@ -210,6 +218,8 @@ public:
             {
                 for (int a = 0; a < Prises::nombre; ++a)
                     montrer (a, i, {});
+                if (jeunes != nullptr)
+                    jeunes->ecouter ({});
                 g[i] = d[i] = 0.0f; // plus rien n'entre ni ne sonne : silence exact, sans calcul
                 position += parEchantillon;
                 continue;
@@ -218,10 +228,25 @@ public:
             {
                 chene.vider();
                 tremble.vider();
+                if (jeunes != nullptr)
+                    jeunes->vider();
             }
-            presence.avancer (enService, 0);
-            const auto sature = chene.traiter (x);
-            const auto direct = tremble.traiter (sature);
+            if (presence.avancer (enService, 0) && jeunes != nullptr)
+                jeunes->repartir();
+            Stereo entre = x, sature, filtre, bouge, direct;
+            if (jeunes == nullptr)
+            {
+                filtre = sature = chene.traiter (x);
+                direct = bouge = tremble.traiter (sature);
+            }
+            else
+            {
+                entre = jeunes->separer (x);
+                sature = chene.traiter (entre);
+                filtre = jeunes->milieu (sature);
+                bouge = tremble.traiter (filtre);
+                direct = jeunes->fin (bouge, position, x, presence.part);
+            }
             const auto e = saule.traiter (direct);
             const auto r = sequoia.traiter ({ direct.g + 0.5f * e.g, direct.d + 0.5f * e.d });
             const float p = pompe.traiter (position, 1.0f, static_cast<double> (cible.pompe.retour), cible.pompe.chaqueTemps && joue);
@@ -229,11 +254,31 @@ public:
             gainPompe = queues;
             position += parEchantillon;
             const float part = partDirecte.next(), son = tout * part;
-            montrer (0, i, { sature.g - x.g, sature.d - x.d });
-            montrer (1, i, { direct.g - sature.g, direct.d - sature.d });
-            montrer (2, i, { e.g * queues, e.d * queues });
-            montrer (3, i, { r.g * queues, r.d * queues });
-            const float sg = arrondir (direct.g * son + (e.g + r.g) * queues), sd = arrondir (direct.d * son + (e.d + r.d) * queues);
+            if (prises != nullptr)
+            {
+                montrer (Prises::chene, i, { sature.g - entre.g, sature.d - entre.d });
+                montrer (Prises::tremble, i, { bouge.g - filtre.g, bouge.d - filtre.d });
+                montrer (Prises::saule, i, { e.g * queues, e.d * queues });
+                montrer (Prises::sequoia, i, { r.g * queues, r.d * queues });
+                montrer (Prises::erable, i, jeunes != nullptr ? jeunes->vuErable (sature) : Stereo {});
+                montrer (Prises::hetre, i, jeunes != nullptr ? jeunes->vuHetre() : Stereo {});
+                montrer (Prises::bouleau, i, jeunes != nullptr ? jeunes->vuBouleau() : Stereo {});
+                montrer (Prises::ginkgo, i, jeunes != nullptr ? jeunes->vuGinkgo() : Stereo {});
+            }
+            float sg, sd;
+            if (jeunes == nullptr)
+            {
+                sg = arrondir (direct.g * son + (e.g + r.g) * queues, 0.8f, 0.2f);
+                sd = arrondir (direct.d * son + (e.d + r.d) * queues, 0.8f, 0.2f);
+            }
+            else
+            {
+                const auto pompe_ = jeunes->pomper (tout);
+                const Stereo total { pompe_.g * part + (e.g + r.g) * queues, pompe_.d * part + (e.d + r.d) * queues };
+                const float niveau = jeunes->compenser (x, total), seuil = jeunes->seuil();
+                sg = arrondir (total.g * niveau, seuil, 0.9999f - seuil);
+                sd = arrondir (total.d * niveau, seuil, 0.9999f - seuil);
+            }
             if (! std::isfinite (sg) || ! std::isfinite (sd))
             {
                 poser(); // tout repart a neuf, sur un silence
@@ -242,13 +287,16 @@ public:
             }
             g[i] = x.g + presence.part * (sg - x.g);
             d[i] = x.d + presence.part * (sd - x.d);
-            const bool sonne = entend || ! saule.dort() || ! sequoia.dort() || std::abs (g[i]) + std::abs (d[i]) > audible;
+            const bool sonne = entend || ! saule.dort() || ! sequoia.dort() || (jeunes != nullptr && jeunes->sonne()) || std::abs (g[i]) + std::abs (d[i]) > audible;
             calme = sonne ? 0 : calme + 1;
         }
     }
 
     /** Vrai quand rien ne change le son : doses a zero et queues finies. */
     bool dort() const noexcept { return ! veut() && presence.part <= 0.0f && saule.dort() && sequoia.dort(); }
+
+    /** Ou en est le morceau, en noires : pour l'ecran. */
+    double lieu() const noexcept { return position; }
 
     /** Ce que la pompe laisse des queues, de 0 a 1 : pour l'ecran. */
     float ouverturePompe() const noexcept { return gainPompe; }
@@ -257,7 +305,7 @@ private:
     bool veut() const noexcept
     {
         return ! cible.direct || cible.chene.dose > 0.0f || cible.tremble.dose > 0.0f || envoi (cible.saule.dose) > 0.0f || envoi (cible.sequoia.dose) > 0.0f
-               || (cible.pompe.dose > 0.0f && cible.pompe.tout);
+               || (cible.pompe.dose > 0.0f && cible.pompe.tout) || (jeunes != nullptr && JeunesArbres::veut (cible));
     }
     float envoi (float dose) const noexcept { return std::min (1.0f, dose * 2.0f * cible.espace * (1.0f + cible.ouverture)); }
 
@@ -286,16 +334,17 @@ private:
         tremble.regler (c.tremble.dose, c.tremble.sorte, c.tremble.hertz, joue, position, tour, bpm, place.tremble);
         saule.regler (envoi (c.saule.dose), c.saule.sorte, noires (c.saule.pas) * 60.0 / bpm, c.saule.retours, c.saule.couleur, place.saule);
         sequoia.regler (envoi (c.sequoia.dose), c.sequoia.taille, c.sequoia.couleur, c.sequoia.recul, place.sequoia);
+        if (jeunes != nullptr)
+            jeunes->regler (c, position, bpm, veut());
         pompe.viser (position + tranche * bpm / (60.0 * sr));
         partDirecte.setTarget (c.direct ? 1.0f : 0.0f);
         doseQueues.setTarget (c.pompe.dose);
         doseTout.setTarget (c.pompe.tout ? c.pompe.dose : 0.0f);
     }
 
-    /** Rien ne change jusqu'a -2 dB, puis les cretes s'arrondissent : la sortie ne depasse jamais 0 dB. */
-    static float arrondir (float x) noexcept
+    /** Rien ne change jusqu'au seuil (-2 dB), puis les cretes s'arrondissent : la sortie ne depasse jamais 0 dB. */
+    static float arrondir (float x, float seuil, float place) noexcept
     {
-        constexpr float seuil = 0.8f, place = 0.2f;
         const float a = std::abs (x);
         return a <= seuil ? x : std::copysign (seuil + place * std::tanh ((a - seuil) / place), x);
     }
@@ -309,6 +358,8 @@ private:
         partDirecte.snap (cible.direct ? 1.0f : 0.0f);
         doseQueues.snap (cible.pompe.dose);
         doseTout.snap (cible.pompe.tout ? cible.pompe.dose : 0.0f);
+        if (jeunes != nullptr)
+            jeunes->poser (cible, bpm);
         enService = veut();
         presence.poser (enService, 0);
     }
@@ -318,6 +369,7 @@ private:
     int grille = 0, calme = 0, calmeMax = 4800;
     float gainPompe = 1.0f;
     Reglages cible;
+    JeunesArbres* jeunes = nullptr;
     Chene chene;
     Tremble tremble;
     Saule saule;
