@@ -11,6 +11,24 @@ Responsable : fx
 > depart change. Essaye dans Live 12.4.17 sur Backup (31/12) : s'ouvre sans titre, device retrouve sans chemin absolu, roles justes, les
 > huit voix sonnent, silence a l'arret. Pas essaye : le glisser dans un Set ouvert. LIMITES : Live 12.4 et plus ; desinstaller Compost par le Software Center laisse le device et le Set.
 >
+> Etape EA (31/12, Compost 0.11.0, moteur inchange ; demandes de Fx du 31/12 : "calquer le design sur notre DA biologique",
+> "l'etape compost comme etant anterieure au vegetal", "la plus grande largeur possible pour la portee", "ergonomique et
+> symetrique", un peu moins haut que 16:9). Rien ne change au son, aucun identifiant ne bouge.
+> 1600 x 820. La portee au centre (1032 points au lieu de 648), le sol, les spores et les graines autour (`src/Sol.cpp`,
+> `images/`). Reglages de la voix choisie sur deux lignes sous la partition (`placerBandeau`) : ceux des autres voix ne sont
+> plus a l'ecran, c'est le prix de la largeur (dit a Fx, accepte sur la maquette). Habillage terre dans `droz::ui`.
+> Ecarte par Fx sur les maquettes : tableau de Clara en fond, fougere (trop vegetal), strates de sol derriere les portees.
+> Choix faits : les notes gardent les tetes de la police de musique (des tetes en forme de spore se confondaient avec elles) ;
+> la croix ne parait que sur la voix choisie ; les macros ne se replient plus (36 points de haut) ; Clip sort des portees.
+> Limite : les spores ont une place fixe. Une voix retiree, ou la ligne Morceau repliee, decale un peu les rangees de la partition
+> par rapport a elles ; la couleur fait le lien.
+> Relecture par un second agent, corrige : cases dessinees et visees sous le bloc de droite au zoom, spore d'une autre voix
+> pendant une voix seule, spores eteintes encore claires (la gaine portait les siennes), cinquieme suggestion cachee, noms coupes
+> dans une forme de douze parties (l'energie passe en liste), bouton Annuler ou Rendre des retouches. Corrections testees, pas
+> relues une seconde fois.
+> Test `etapeEA`. Plusieurs groupes de `compost_routage` lances en meme temps : donner un `TMPDIR` a chacun, `chef` y ecrit un
+> dossier au nom fixe.
+>
 > Compost 0.10.0 (31/12, moteur inchange ; demandes de Fx du 31/12 : "accords et fx ne semblent pas jouer", "toutes les 8 voix
 > jouent toujours par defaut, c'est moi qui les coupe", "pour fx, montee/balayage discret").
 > 1. Aucun preset ne coupe plus de voix (`muets` vide partout ; le champ reste lu). Rallumer ne suffisait pas : un accord plaque

@@ -60,6 +60,12 @@ juce_add_binary_data(${cible}_notation NAMESPACE CompostNotation HEADER_NAME Com
 set_target_properties(${cible}_notation PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
 target_link_libraries(${cible} PRIVATE ${cible}_notation)
 
+# Etape EA : le sol, la gaine aux huit spores et les graines (domaine public, sources dans images/LISEZMOI.md).
+juce_add_binary_data(${cible}_images NAMESPACE CompostImages HEADER_NAME CompostImages.h
+  SOURCES "${dir}/images/asque.png" "${dir}/images/spores.png" "${dir}/images/graines.png" "${dir}/images/sol.jpg")
+set_target_properties(${cible}_images PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
+target_link_libraries(${cible} PRIVATE ${cible}_images)
+
 # Etape CE2 (CHAINE-8.md, R4 ; reponse 5 a de Fx) : le repertoire de la banque principale reste dans recettes/banque/ et
 # s'embarque a part de la base (src/Banque.cpp le lit ; le chargeur de savoir/ n'en sait rien).
 juce_add_binary_data(${cible}_banque NAMESPACE CompostBanque HEADER_NAME CompostBanque.h

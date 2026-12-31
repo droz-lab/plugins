@@ -2665,7 +2665,7 @@ void retoursB()
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
         auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
         verifier (ed != nullptr && ed->getWidth() == PluginEditor::largeurDefaut && ed->getHeight() == PluginEditor::hauteurDefaut,
-                  "interface : taille par defaut 1360 x 765 (85 % d'une page 1600 x 900, etape DG)");
+                  "interface : taille par defaut 1360 x 697 (85 % d'une page 1600 x 820, etape EA)");
         if (editeur != nullptr)
         {
             juce::Component* cycle = nullptr;
@@ -2732,13 +2732,15 @@ void retoursB()
         const auto a015 = PluginEditor::tailleDepart (960, 720);
         verifier (ancienne == defaut && a015 == defaut,
                   "etat : une fenetre gardee avant 0.1.6 (800 x 560, 960 x 720) s'ouvre a la taille par defaut");
-        // Etape DG : la page passe de 1100 x 880 (et 1100 x 780 avant) a 1600 x 900 ; une taille gardee aux anciens rapports
+        // Etape DG : la page passe de 1100 x 880 (et 1100 x 780 avant) a 1600 x 900, puis 1600 x 820 (etape EA) ; une taille gardee aux anciens rapports
         // garde son echelle, 100 % valant la nouvelle taille par defaut (85 %) ; au nouveau rapport, elle est reprise.
         verifier (PluginEditor::tailleDepart (1100, 880) == defaut && PluginEditor::tailleDepart (1100, 780) == defaut
-                      && PluginEditor::tailleDepart (1375, 1100) == juce::Point<int> (1700, 956)
-                      && PluginEditor::tailleDepart (1600, 900) == juce::Point<int> (1600, 900)
-                      && PluginEditor::tailleDepart (800, 450) == juce::Point<int> (800, 450)
-                      && PluginEditor::tailleDepart (6400, 3600) == juce::Point<int> (3200, 1800),
+                      && PluginEditor::tailleDepart (1375, 1100) == juce::Point<int> (1700, 871)
+                      && PluginEditor::tailleDepart (1600, 900) == juce::Point<int> (1600, 820)
+                      && PluginEditor::tailleDepart (1360, 765) == defaut
+                      && PluginEditor::tailleDepart (1600, 820) == juce::Point<int> (1600, 820)
+                      && PluginEditor::tailleDepart (800, 410) == juce::Point<int> (800, 410)
+                      && PluginEditor::tailleDepart (6400, 3280) == juce::Point<int> (3200, 1640),
                   "etat : une taille au rapport de la page est reprise (bornee a 200 %), une taille d'avant garde son echelle",
                   PluginEditor::tailleDepart (1375, 1100).toString());
     }
@@ -4668,11 +4670,11 @@ void etapeR()
         if (editeur != nullptr)
         {
             editeur->choisirEchelle (1.5f);
-            ok = ed->getWidth() == 2400 && ed->getHeight() == 1350 && p.editorWidth.load() == 2400
+            ok = ed->getWidth() == 2400 && ed->getHeight() == 1230 && p.editorWidth.load() == 2400
                  && editeur->contenuInterne().getWidth() == PluginEditor::largeurBase && std::abs (editeur->echelle() - 1.5f) < 0.001f;
             ecrire (*ed, "compost-interface-150.png", 1.0f);
             editeur->choisirEchelle (1.25f);
-            ok = ok && ed->getWidth() == 2000 && p.editorHeight.load() == 1125;
+            ok = ok && ed->getWidth() == 2000 && p.editorHeight.load() == 1025;
             editeur->choisirEchelle (5.0f);
             ok = ok && ed->getWidth() == 3200;
         }
@@ -5449,7 +5451,8 @@ void etapeW()
             for (int i = 0; i < geo.n; ++i)
             {
                 const auto& r = geo.rangees[static_cast<size_t> (i)];
-                const bool b = r.role == Cycle::ordre[i] && cycle.boutonMuet (r.role).isVisible() && cycle.boutonRetirer (r.role).isVisible()
+                const bool b = r.role == Cycle::ordre[i] && cycle.boutonMuet (r.role).isVisible()
+                          && cycle.boutonRetirer (r.role).isVisible() == (r.role == p.roleAfficheVu()) // etape EA : x sur la voix choisie
                           && r.zone.toNearestInt().contains (cycle.boutonMuet (r.role).getBounds()) && r.zone.getHeight() > 22.0f; // etape AN : six portees (30 avant)
                 if (! b)
                     std::printf ("    W rangee %d : role %d, hauteur %.1f, muet %s dans %s\n", i, r.role, r.zone.getHeight(),
@@ -6244,7 +6247,7 @@ void etapeX()
         p.chef().attendre (20000);
         std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
         auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
-        bool ok = editeur != nullptr && ed->getHeight() == PluginEditor::hauteurDefaut && PluginEditor::hauteurBase == 900;
+        bool ok = editeur != nullptr && ed->getHeight() == PluginEditor::hauteurDefaut && PluginEditor::hauteurBase == 820;
         if (editeur != nullptr)
         {
             editeur->adapter();
@@ -6746,7 +6749,8 @@ void etapeXM()
             const auto zone = [&] (juce::Component& c) { return c.getBoundsInParent(); };
             ok = editeur->montre (bande) && zone (bande).getBottom() < zone (editeur->menuForme()).getY()
                  && zone (bande).getHeight() == BandeMacros::hauteur && editeur->montre (bande.potard (7))
-                 && bande.potard (7).getRight() <= bande.boutonDe().getX() && bande.menuPages().getNumItems() == Macros::nbPages + 1;
+                 && bande.potard (3).getRight() <= bande.boutonDe().getX() && bande.potard (4).getX() >= bande.boutonAnnuler().getRight() // etape EA : quatre de chaque cote
+                 && bande.menuPages().getNumItems() == Macros::nbPages + 1;
             for (int k = 0; k < Macros::nb; ++k)
                 ok = ok && bande.potard (k).getValue() == static_cast<double> (norme (p, Macros::ids[k]));
             verifier (ok, "etape XM : interface : bandeau des macros sous le bandeau superieur, 8 potards relies aux reglages, menu des pages");
@@ -7839,7 +7843,7 @@ void etapeAA()
                   "etapes AA et AB2 : un clic affiche une portee sans changer le role joue, sur un chef comme sur un pupitre");
     }
 
-    // Etape DG (a la place de "Plus", etape AB2) : tous les reglages d'une voix a l'ecran, sur sa ligne ou dans le bandeau ; menu "joue"
+    // Etape DG (a la place de "Plus", etape AB2) : tous les reglages de la voix choisie a l'ecran ; menu "joue"
     // dans l'en-tete (seul geste qui change le role joue ; un role sans portee y est grise sur un chef).
     {
         Banc b;
@@ -7856,40 +7860,43 @@ void etapeAA()
             p.chef().attendre (20000);
             p.rafraichirTableAffichee();
             editeur->adapter();
-            // Chaque voix : ses reglages principaux sur sa ligne (toujours visibles), les autres dans le bandeau quand elle est
-            // choisie ; rien ne deborde ni ne se chevauche.
+            // Etape EA : chaque voix, son preset et son motif au bout de sa portee ; tous ses reglages dans le bandeau quand elle
+            // est choisie ; rien ne deborde ni ne se chevauche, chef ou pupitre.
             bool lignes = true, bandeaux = true;
             auto& cycle = editeur->cycleInterne();
             const auto g = cycle.geometrie (p.tableVue());
+            const auto separes = [] (const std::vector<juce::Component*>& ici)
+            {
+                bool ok = true;
+                for (size_t i = 0; i < ici.size(); ++i)
+                    for (size_t j = i + 1; j < ici.size(); ++j)
+                        ok = ok && ! ici[i]->getBounds().intersects (ici[j]->getBounds());
+                return ok;
+            };
             for (int role = 0; role < nbRoles; ++role)
             {
                 editeur->choisirVoix (role);
                 const auto* rangee = g.rangeeDe (role);
-                const auto zone = rangee != nullptr ? rangee->zone.withWidth (Cycle::largeurNoms).getSmallestIntegerContainer() + cycle.getPosition() : juce::Rectangle<int>();
-                std::vector<juce::Component*> ici { &editeur->presetDuRole (role), &editeur->glisseDuRole (role), &editeur->menuDuRole (role) };
-                for (auto* x : editeur->controlesDeLigne (role))
-                    ici.push_back (x);
-                for (size_t i = 0; i < ici.size(); ++i)
-                {
-                    lignes = lignes && ici[i]->isVisible() && zone.contains (ici[i]->getBounds()) && ici[i]->getWidth() >= 20 && ici[i]->getHeight() >= 18;
-                    for (size_t j = i + 1; j < ici.size(); ++j)
-                        lignes = lignes && ! ici[i]->getBounds().intersects (ici[j]->getBounds());
-                }
+                const auto zone = rangee != nullptr ? rangee->zone.getSmallestIntegerContainer().withLeft (cycle.xDroite()).withRight (cycle.getWidth()) + cycle.getPosition() : juce::Rectangle<int>();
+                const std::vector<juce::Component*> ici { &editeur->presetDuRole (role), &editeur->glisseDuRole (role), &editeur->menuDuRole (role) };
+                for (auto* x : ici)
+                    lignes = lignes && x->isVisible() && zone.contains (x->getBounds()) && x->getWidth() >= 20 && x->getHeight() >= 18;
+                lignes = lignes && separes (ici);
                 auto& bandeau = editeur->bandeauDeLaVoix();
-                const auto autres = editeur->controlesDuBandeau (role);
+                auto tous = editeur->controlesDeLigne (role);
+                for (auto* x : editeur->controlesDuBandeau (role))
+                    tous.push_back (x);
                 int vus = 0;
                 for (auto* x : bandeau.getChildren())
                     vus += x->isVisible() ? 1 : 0;
-                bandeaux = bandeaux && bandeau.isVisible() && vus == static_cast<int> (autres.size());
-                for (size_t i = 0; i < autres.size(); ++i)
+                bandeaux = bandeaux && bandeau.isVisible() && vus == static_cast<int> (tous.size()) && separes (tous);
+                for (auto* x : tous)
                 {
-                    bandeaux = bandeaux && autres[i]->isVisible() && bandeau.getLocalBounds().contains (autres[i]->getBounds()) && autres[i]->getWidth() >= 40;
-                    for (size_t j = i + 1; j < autres.size(); ++j)
-                        bandeaux = bandeaux && ! autres[i]->getBounds().intersects (autres[j]->getBounds());
+                    const bool bon = x->isVisible() && bandeau.getLocalBounds().contains (x->getBounds()) && x->getWidth() >= 40;
+                    if (! bon)
+                        std::printf ("    EA role %d : %s dans %s, visible %d\n", role, x->getBounds().toString().toRawUTF8(), bandeau.getLocalBounds().toString().toRawUTF8(), (int) x->isVisible());
+                    bandeaux = bandeaux && bon;
                 }
-                if (! lignes)
-                    for (auto* x : ici)
-                        std::printf ("    DG role %d : %s dans %s, visible %d\n", role, x->getBounds().toString().toRawUTF8(), zone.toString().toRawUTF8(), (int) x->isVisible());
                 detail << role << ":" << static_cast<int> (lignes) << static_cast<int> (bandeaux) << " ";
             }
             // Les huit voix tiennent dans la partition.
@@ -7925,7 +7932,7 @@ void etapeAA()
             for (const bool x : { lignes, bandeaux, tolerant, suit, change, grise, reactive, dansLaPartition })
                 detail << static_cast<int> (x);
         }
-        verifier (ok, "etape DG : chaque reglage d'une voix a l'ecran (ligne ou bandeau, sans debord ni recouvrement), menu joue de l'en-tete", detail);
+        verifier (ok, "etape DG : chaque reglage de la voix choisie a l'ecran (sans debord ni recouvrement), menu joue de l'en-tete", detail);
         p.editorBeingDeleted (ed.get());
     }
 
@@ -10353,7 +10360,7 @@ void etapeAN()
             for (int k = 0; k < 4; ++k)
             {
                 auto& x = editeur->reglageNappe (k);
-                visibles = visibles && x.isVisible() && editeur->getLocalBounds().contains (x.getBoundsInParent()) && ! x.getBounds().isEmpty();
+                visibles = visibles && x.isVisible() && editeur->contenuInterne().getLocalBounds().contains (editeur->contenuInterne().getLocalArea (&x, x.getLocalBounds())) && ! x.getBounds().isEmpty();
             }
             const auto geo = editeur->cycleInterne().geometrie (p.tableAffichee());
             const bool portee = geo.rangeeDe (partieNappe) != nullptr && geo.rangeeDe (partieAccords) != nullptr
@@ -10575,7 +10582,7 @@ void etapeAO()
             for (int k = 0; k < 3; ++k)
             {
                 auto& x = editeur->reglageContrechant (k);
-                visibles = visibles && x.isVisible() && editeur->getLocalBounds().contains (x.getBoundsInParent()) && ! x.getBounds().isEmpty();
+                visibles = visibles && x.isVisible() && editeur->contenuInterne().getLocalBounds().contains (editeur->contenuInterne().getLocalArea (&x, x.getLocalBounds())) && ! x.getBounds().isEmpty();
             }
             const auto geo = editeur->cycleInterne().geometrie (p.tableAffichee());
             const bool portee = geo.rangeeDe (partieContrechant) != nullptr && geo.rangeeDe (partieMelodie) != nullptr
@@ -10699,24 +10706,18 @@ void etapeBA1()
         verifier (ok, "etape BA1 : Preferences en panneau flottant, sans rien pousser", juce::String (panneau.getNumChildComponents()));
     }
 
-    // Macros : une instance neuve est sur la page Libre ; 8 potards, "Macro 1" a "Macro 8" ; replier / deplier.
+    // Macros : une instance neuve est sur la page Libre ; 8 potards, "Macro 1" a "Macro 8".
     {
         auto& bande = editeur->bandeMacros();
         auto& m = p.lesMacros();
         m.choisirPage (Macros::pageLibre);
         bande.actualiser();
         bool ok = m.nomDe (0) == "Macro 1" && bande.potard (7).isVisible() && bande.boutonAnnuler().isVisible()
-                  && bande.boutonAnnuler().getX() > bande.boutonDe().getRight() && bande.potard (7).getRight() < bande.boutonDe().getX();
+                  && bande.boutonAnnuler().getX() > bande.boutonDe().getRight() && bande.potard (3).getRight() < bande.boutonDe().getX()
+                  && bande.potard (4).getX() > bande.boutonAnnuler().getRight(); // etape EA : quatre de chaque cote
         const auto sous = bande.macroSous (bande.potard (2).getBounds().getCentre().translated (36, 0)); // etape BA4 : a droite
         ok = ok && sous == 2;
-        bande.replier (true);
-        editeur->adapter();
-        ok = ok && bande.getHeight() == BandeMacros::hauteurRepliee && ! bande.potard (0).isVisible();
-        ecrire (*ed, "compost-ba1-macros-repliees.png", 2.0f);
-        bande.replier (false);
-        editeur->adapter();
-        ok = ok && bande.getHeight() == BandeMacros::hauteur && bande.potard (0).isVisible();
-        verifier (ok, "etape BA1 : macros (page Libre, Macro 1 a 8, nom sous le potard, fleche de retour, repli)");
+        verifier (ok, "etape BA1 : macros (page Libre, Macro 1 a 8, nom a cote du potard, fleche de retour)");
     }
 
     // Mode Assigner : page Libre, la Macro 1 apprend ; un geste sur un reglage la lui donne (elle prend son nom), la
@@ -10726,8 +10727,9 @@ void etapeBA1()
         m.choisirPage (0);
         editeur->assigner (true);
         bool ok = editeur->assignerActif() && m.page() == Macros::pageLibre && m.apprentissage() == 0
-                  && editeur->bandeMacros().getY() > haut + droz::ui::metrics::margin + 20;
-        for (int r = 0; r < nbRoles; ++r) // etape DG : le bandeau du mode prend de la hauteur, les huit lignes restent
+                  && editeur->bandeMacros().getY() < haut + 2 * droz::ui::metrics::margin // etape EA : la consigne est au pied de la page
+                  && editeur->boutonTermine().isVisible() && editeur->boutonTermine().getY() >= editeur->selecteurOuvert().getBottom();
+        for (int r = 0; r < nbRoles; ++r) // etape DG : les huit lignes restent
             ok = ok && editeur->glisseDuRole (r).isVisible();
         ecrire (*ed, "compost-ba1-assigner.png", 2.0f);
         auto* x = p.apvts.getParameter ("arpege_gate");
@@ -11149,7 +11151,7 @@ void etapeBA3()
         auto& s = editeur->selecteurOuvert();
         auto& panneau = s.panneauCase();
         bool ok = ! panneau.isVisible() && zone (cycle) == avant && zone (s) == sel && s.menuDuree().isVisible()
-                  && s.menuDuree().getParentComponent() == &s && s.nbDuMode() == 7 && Selecteur::hauteur == 98
+                  && s.menuDuree().getParentComponent() == &s && s.nbDuMode() == 7 && Selecteur::hauteur == 44
                   && (s.nbSuggestions() == 0 || s.boutonSuggestion (0)->getParentComponent() == &s);
         dessiner (*ed);
         ecrire (*ed, "compost-ba3-case.png", 2.0f);
@@ -13582,7 +13584,7 @@ void etapeCC()
     auto& sel = editeur->selecteurOuvert();
 
     // 1. Plus de bandeau des motifs : la partition descend jusqu'au selecteur ; chaque voix posee a son menu de motifs et
-    // sa roue sous son nom, dans la colonne des noms, sans rien chevaucher (M, S, x, l'autre voix).
+    // sa barre a droite de sa portee (etape EA), sans rien chevaucher (M, S, x, l'autre voix).
     {
         const auto zc = cycle.getBounds();
         int menus = 0, fautes = 0;
@@ -13596,11 +13598,11 @@ void etapeCC()
                 continue;
             ++menus;
             const auto b = menu.getBounds();
-            const bool dedans = zc.contains (b) && b.getRight() <= zc.getX() + juce::roundToInt (Cycle::largeurNoms) && roue.isVisible()
+            const bool dedans = zc.contains (b) && b.getX() >= zc.getX() + cycle.xDroite() && roue.getX() >= zc.getX() + cycle.xDroite() && roue.isVisible() // etape EA : a droite
                                 && zc.contains (roue.getBounds()) && ! roue.getBounds().intersects (b);
             const auto bm = cycle.boutonMuet (r).getBounds() + zc.getPosition();
             const auto bs = cycle.boutonSolo (r).getBounds() + zc.getPosition();
-            bool libre = ! b.intersects (bm) && ! b.intersects (bs) && b.getY() >= bm.getBottom();
+            bool libre = ! b.intersects (bm) && ! b.intersects (bs) && b.getY() >= editeur->presetDuRole (r).getBottom();
             for (const auto& v : vus)
                 libre = libre && ! v.intersects (b);
             vus.push_back (b);
@@ -13612,7 +13614,7 @@ void etapeCC()
         }
         const bool sansBandeau = editeur->bandeauDeLaVoix().getY() >= zc.getBottom() && sel.getY() >= editeur->bandeauDeLaVoix().getBottom();
         verifier (menus == nbRoles && fautes == 0 && sansBandeau, // etape CF : huit voix
-                  "etapes CC et DG : la barre et le menu de motifs sous le nom de chaque voix, le bandeau puis le selecteur sous la partition",
+                  "etapes CC et DG : la barre et le menu de motifs au bout de chaque portee, le bandeau puis le selecteur sous la partition",
                   juce::String (menus) + " menus, " + juce::String (fautes) + " fautes " + detail);
         std::printf ("  MESURE etape CC : partition %d points de haut a 100 %% (362 en 0.1.47), selecteur %d (52 + le panneau de la case "
                      "en 0.1.47), rangee d'une voix sur sept %.0f\n",
@@ -13638,9 +13640,9 @@ void etapeCC()
         editeur->choisirVoix (partieMelodie);
         const bool ok = p.roleAfficheVu() == partieMelodie && editeur->montre (editeur->reglageMelodie (3)) && editeur->montre (editeur->menuEtendue());
         editeur->choisirVoix (partieBatterie);
-        const bool passe = p.roleAfficheVu() == partieBatterie && ! editeur->montre (editeur->reglageMelodie (3)) && editeur->montre (editeur->menuEtendue());
+        const bool passe = p.roleAfficheVu() == partieBatterie && ! editeur->montre (editeur->reglageMelodie (3)) && ! editeur->montre (editeur->menuEtendue());
         verifier (ok && passe && cycle.getBounds() == partition && editeur->bandeauDeLaVoix().getBounds() == place,
-                  "etape DG : le bandeau suit la voix choisie, a la meme place ; les lignes restent", place.toString());
+                  "etape DG : le bandeau suit la voix choisie, a la meme place", place.toString());
     }
 
     // 4. R7 : une case ouverte ne pose rien sur la partition ; la tete du selecteur montre les suggestions selon la voix
@@ -15240,7 +15242,7 @@ void etapeDB()
                     vu = vu && c->isVisible();
                 visibles = visibles && vu;
                 detail << x.getWidth() << "x" << x.getHeight() << " ";
-                dedans = dedans && x.getParentComponent() == (k <= 4 ? &editeur->contenuInterne() : &editeur->bandeauDeLaVoix()) && x.getParentComponent()->getLocalBounds().contains (x.getBounds()); // 1 a 4 sur la ligne
+                dedans = dedans && x.getParentComponent() == &editeur->bandeauDeLaVoix() && x.getParentComponent()->getLocalBounds().contains (x.getBounds());
                 if (auto* cr = dynamic_cast<Crans*> (&x))
                 {
                     bulles = bulles && cr->getTooltip().length() > 40 && cr->curseur.getTooltip() == cr->getTooltip();
@@ -15905,6 +15907,86 @@ void fxEnBoucleEtRole()
     }
 }
 
+// Etape EA : la page symetrique et ses spores. Une spore de gauche choisit sa voix ou la remet ; celle de droite porte le Clip.
+void etapeEA()
+{
+    std::printf ("etape EA : la page symetrique, les spores\n");
+    Banc b;
+    auto& p = *b.plugin;
+    p.chef().attendre (20000);
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+    if (editeur == nullptr)
+    {
+        verifier (false, "etape EA : editeur");
+        return;
+    }
+    editeur->choisirEchelle (1.0f);
+    editeur->adapter();
+    const auto symetrique = [] (juce::Rectangle<int> r) { return std::abs (r.getX() + r.getRight() - PluginEditor::largeurBase) <= 1; };
+    verifier (symetrique (editeur->cycleInterne().getBounds()) && symetrique (editeur->bandeMacros().getBounds()) && symetrique (editeur->bandeauDeLaVoix().getBounds())
+                  && symetrique (editeur->selecteurOuvert().getBounds()) && editeur->selecteurOuvert().getBottom() <= PluginEditor::hauteurBase - 26,
+              "etape EA : partition, macros, reglages et palette centres dans la page");
+
+    auto& gauche = editeur->colonneDeSpores (false);
+    auto& droite = editeur->colonneDeSpores (true);
+    const auto cliquer = [&gauche] (int rangee)
+    {
+        const auto point = (Spores::zone (rangee, false, PluginEditor::largeurBase).getCentre() - gauche.getPosition()).toFloat();
+        const juce::MouseEvent e (juce::Desktop::getInstance().getMainMouseSource(), point, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &gauche, &gauche,
+                                  juce::Time::getCurrentTime(), point, juce::Time::getCurrentTime(), 1, false);
+        gauche.mouseUp (e);
+        return gauche.hitTest (juce::roundToInt (point.x), juce::roundToInt (point.y));
+    };
+    bool choisit = true, clips = true;
+    for (int i = 0; i < Spores::nb; ++i)
+    {
+        const int role = Cycle::ordre[i];
+        choisit = choisit && cliquer (i) && p.roleAfficheVu() == role && gauche.lumiere (i) > 0.7f;
+        const auto zone = Spores::zone (i, true, PluginEditor::largeurBase);
+        clips = clips && editeur->clipDuRole (role).isVisible() && editeur->clipDuRole (role).getBounds() == zone && ! zone.intersects (editeur->cycleInterne().getBounds())
+                && zone.getX() + zone.getRight() == 2 * PluginEditor::largeurBase - Spores::zone (i, false, PluginEditor::largeurBase).getX() - Spores::zone (i, false, PluginEditor::largeurBase).getRight();
+    }
+    verifier (choisit, "etape EA : un clic sur une spore de gauche choisit sa voix, qui s'eclaire");
+    verifier (clips && ! droite.hitTest (100, 260), "etape EA : le Clip de chaque voix sur sa spore de droite, en miroir de la gauche");
+
+    // Zoom : une case qui defile sous le preset et le motif des voix n'est ni dessinee ni visee la.
+    auto& cycle = editeur->cycleInterne();
+    p.zoomH = 3.0f;
+    const auto y = static_cast<float> (cycle.getHeight() / 2);
+    const bool coupee = cycle.caseSous ({ static_cast<float> (cycle.xDroite() + 10), y }) == -1 && cycle.caseSous ({ static_cast<float> (cycle.xDroite() - 60), y }) >= 0;
+    p.zoomH = 1.0f;
+    verifier (coupee, "etape EA : zoom, rien ne se pose sur une case cachee sous le bloc de droite");
+
+    // Une voix seule en grand : la spore d'une autre voix passe a celle-ci.
+    cycle.montrerSeule (compost_plugin::partieBasse);
+    cliquer (0);
+    const bool suit = cycle.voixSeule() == Cycle::ordre[0] && p.roleAfficheVu() == Cycle::ordre[0];
+    cycle.montrerSeule (Cycle::ordre[0]);
+    verifier (suit && cycle.voixSeule() < 0, "etape EA : voix seule, une autre spore y passe");
+
+    // Toutes les formes : le nom de chaque partie tient dans sa case.
+    juce::String courte;
+    for (int i = 0; i < editeur->menuForme().getNumItems(); ++i)
+    {
+        editeur->menuForme().setSelectedId (editeur->menuForme().getItemId (i), juce::sendNotificationSync);
+        editeur->adapter();
+        auto& parties = editeur->bandeParties();
+        if (parties.getWidth() < parties.largeurVoulue() || parties.getX() < 100 || editeur->boutonEnchainer().getRight() > PluginEditor::largeurBase - 100)
+            courte << editeur->menuForme().getItemText (i) << " " << parties.getWidth() << " / " << parties.largeurVoulue() << " ; ";
+    }
+    verifier (courte.isEmpty(), "etape EA : chaque forme, les noms des parties entiers", courte);
+
+    editeur->cycleInterne().retirer (compost_plugin::partieArpege);
+    int rangee = 0;
+    while (Cycle::ordre[rangee] != compost_plugin::partieArpege)
+        ++rangee;
+    const bool eteinte = gauche.lumiere (rangee) < 0.2f && (p.porteesAffichees() & (1 << compost_plugin::partieArpege)) == 0;
+    cliquer (rangee);
+    verifier (eteinte && (p.porteesAffichees() & (1 << compost_plugin::partieArpege)) != 0, "etape EA : une voix retiree eteint sa spore, un clic dessus la remet");
+    p.editorBeingDeleted (ed.get());
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -15975,6 +16057,7 @@ int main()
     lancer ("etapeCD", etapeCD);
     lancer ("etapeCF", etapeCF);
     lancer ("etapeDB", etapeDB);
+    lancer ("etapeEA", etapeEA);
     lancer ("lienHumus", lienHumus);
     lancer ("macroDuree", macroDuree);
     lancer ("climaxEtElectro", climaxEtElectro);

@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import posixpath
@@ -389,6 +390,7 @@ def ecarts_habillage() -> list[str]:
 
 DEPOT = "https://github.com/droz-lab/plugins"
 BLOB = f"{DEPOT}/blob/main"
+BRUT = "https://raw.githubusercontent.com/droz-lab/plugins/main"
 INSTALLEUR_CENTRE = "Droz-Software-Center-Setup.exe"
 AUTEURS = {"yoy": "YoY", "zomban": "Zomban", "fx": "Fx", "equipe": "equipe"}
 
@@ -682,6 +684,15 @@ def publies() -> list[tuple[str, dict]]:
     return out
 
 
+def carte_de(dossier: str) -> str:
+    """Adresse de l'illustration du plugin (plugins/<dossier>/carte.jpg), pour sa carte dans le Droz Software Center.
+    Vide sans illustration. L'empreinte dans l'adresse : une image changee est relue, une image inchangee ne l'est pas."""
+    image = chemin(dossier) / "carte.jpg"
+    if not image.exists():
+        return ""
+    return f"{BRUT}/{rel(dossier)}/carte.jpg?v={hashlib.sha256(image.read_bytes()).hexdigest()[:12]}"
+
+
 def cmd_catalogue(a) -> int:
     """catalogue.json, lu par le Droz Software Center : plugins publies, plugins a l'essai, etat de l'atelier.
     Ecrit sur la sortie standard. `centre.yml` le pose sur la page fixe "dernier"."""
@@ -695,7 +706,7 @@ def cmd_catalogue(a) -> int:
             "famille": _famille(m), "collections": _collections(m), "description_complete": _quoi_complet(m),
             **fiche_de(dossier), "version": str(m.get("version")), "build": "", "etat": "publie",
             "chantier": bool(m.get("chantier")),
-            "installeur": lien_installeur(str(m.get("nom"))),
+            "installeur": lien_installeur(str(m.get("nom"))), "carte": carte_de(dossier),
             "page": f"{BLOB}/{rel(dossier)}/{'FICHE.md' if (chemin(dossier) / 'FICHE.md').exists() else 'NOTES.md'}",
         })
     noms = {p["nom"] for p in plugins}
@@ -1057,6 +1068,7 @@ def cmd_depassees(a) -> int:
 
 def plugins_touches(diff: list[str]) -> list[str]:
     """Les plugins que ces fichiers changes obligent a recompiler."""
+    diff = [f for f in diff if not f.endswith("/carte.jpg")]  # l'illustration du Software Center n'entre dans aucun plugin
     plugins = metas()
     tous = sorted(plugins)
     if any(f.startswith(COMMUN) for f in diff):

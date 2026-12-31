@@ -12,32 +12,42 @@
 // Habillage vegetal (Fx, 30/12/2026, Humus et Compost) : meme charte, couleurs de feuille et de terre. Un plugin l'active
 // avec "habillage": "vegetal" dans son plugin.json (cmake/DrozPlugin.cmake pose alors cette definition). Sans elle, rien
 // ne change. Une definition par plugin, jamais dans un fichier : tout le plugin doit voir la meme valeur.
+// "habillage": "terre" (Fx, 31/12/2026, Compost) : les formes du vegetal, sur un brun de terre. Il pose les deux definitions.
+#ifndef DROZ_UI_TERRE
+ #define DROZ_UI_TERRE 0
+#endif
 #ifndef DROZ_UI_VEGETAL
- #define DROZ_UI_VEGETAL 0
+ #define DROZ_UI_VEGETAL DROZ_UI_TERRE
 #endif
 
 namespace droz::ui
 {
 inline constexpr bool vegetal = DROZ_UI_VEGETAL != 0;
+inline constexpr bool terre = DROZ_UI_TERRE != 0;
+static_assert (vegetal || ! terre, "DROZ_UI_TERRE demande DROZ_UI_VEGETAL : passer par \"habillage\" dans plugin.json");
 
 //==============================================================================
 // Couleurs. Aucune autre couleur dans un plugin : si un besoin revient, il s'ajoute ici.
 namespace colours
 {
-// Memes valeurs que le site drozrecordz.com.
-inline const juce::Colour background { vegetal ? 0xff0c110d : 0xff0e0f11 }; // fond du site
-inline const juce::Colour panel { vegetal ? 0xff151c15 : 0xff22262b };      // cadres, menus, fond du visuel
-inline const juce::Colour line { vegetal ? 0xff33402f : 0xff3a4047 };       // filets, pistes, etat eteint
-inline const juce::Colour text { vegetal ? 0xffe9eee0 : 0xffeceff1 };       // texte du site
-inline const juce::Colour dim { vegetal ? 0xff95a28b : 0xff8e979f };        // libelles, texte secondaire
+// Une couleur par habillage : base (site drozrecordz.com), vegetal, terre.
+constexpr juce::uint32 selon (juce::uint32 base, juce::uint32 feuille, juce::uint32 sol) { return terre ? sol : vegetal ? feuille : base; }
+
+inline const juce::Colour background { selon (0xff0e0f11, 0xff0c110d, 0xff0f0c09) }; // fond du site
+inline const juce::Colour panel { selon (0xff22262b, 0xff151c15, 0xff1b150f) };      // cadres, menus, fond du visuel
+inline const juce::Colour line { selon (0xff3a4047, 0xff33402f, 0xff5a4938) };       // filets, pistes, etat eteint
+inline const juce::Colour text { selon (0xffeceff1, 0xffe9eee0, 0xfff0e8da) };       // texte du site
+inline const juce::Colour dim { selon (0xff8e979f, 0xff95a28b, 0xffc4b6a2) };        // libelles, texte secondaire
 inline const juce::Colour accent { 0xffff5b1f };     // orange du site : la seule couleur vive
 inline const juce::Colour ok { 0xff9ccf63 };         // vert d'etat : "c'est en place" (installe, a jour). Un trait, un texte, jamais en fond
 
 // Ce qui est regle et ce qui est choisi. Dans l'habillage de base c'est l'orange ; dans l'habillage vegetal l'orange ne
 // reste que pour ce qui joue.
-inline const juce::Colour valeur { vegetal ? 0xffa9bd94 : 0xffff5b1f };    // arc d'un potard, course d'un curseur
-inline const juce::Colour choix { vegetal ? 0xff3c5433 : 0xffff5b1f };     // fond d'un bouton choisi, d'une case cochee
-inline const juce::Colour surChoix { vegetal ? 0xffe9eee0 : 0xff0e0f11 };  // texte pose sur `choix`
+inline const juce::Colour valeur { selon (0xffff5b1f, 0xffa9bd94, 0xffcfb083) };    // arc d'un potard, course d'un curseur
+inline const juce::Colour choix { selon (0xffff5b1f, 0xff3c5433, 0xff74542f) };     // fond d'un bouton choisi, d'une case cochee
+inline const juce::Colour surChoix { selon (0xff0e0f11, 0xffe9eee0, 0xfff0e8da) };  // texte pose sur `choix`
+// Le bord d'un bouton ou d'un menu. Dans la terre, un fil a peine visible : il les detache d'une image de sol.
+inline const juce::Colour contour { terre ? juce::Colour (0xfff0e8da).withAlpha (0.16f) : line };
 
 // La serie du live (24/12, Zomban : « ne met pas tout en orange, on a fait des changements de couleurs car c'etait
 // necessaire »). Chaque couleur a un sens, le meme dans tous les plugins : docs/HABILLAGE.md.
@@ -397,7 +407,8 @@ public:
     void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
                            float position, float startAngle, float endAngle, juce::Slider& slider) override
     {
-        const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (8.0f);
+        // Terre : une rangee de macros tient en 36 points, un petit potard prend alors toute sa place.
+        const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (terre && juce::jmin (width, height) < 48 ? 2.0f : 8.0f);
         const float radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
         const auto centre = bounds.getCentre();
         // JUCE ne borne pas la position : infinie, addCentredArc ajoute des points sans fin et l'hote tombe (docs/PIEGES.md).
@@ -503,12 +514,12 @@ public:
             return;
         }
         // Sans contour, l'eteint se detache du cadre par un fond un peu plus clair que `panel`.
-        const auto eteint = vegetal ? colours::panel.interpolatedWith (colours::line, 0.35f) : colours::panel;
+        const auto eteint = vegetal ? colours::panel.interpolatedWith (colours::line, terre ? 0.08f : 0.35f) : colours::panel;
         g.setColour (highlighted ? colours::line : eteint);
         g.fillRoundedRectangle (area, metrics::corner);
-        if constexpr (vegetal)
+        if constexpr (vegetal && ! terre)
             return; // a plat, sans contour
-        g.setColour ((highlighted ? colours::dim : colours::line).withMultipliedAlpha (alpha));
+        g.setColour ((highlighted ? colours::dim : colours::contour).withMultipliedAlpha (alpha));
         g.drawRoundedRectangle (area, metrics::corner, 1.0f);
     }
 
@@ -550,7 +561,7 @@ public:
         const auto area = juce::Rectangle<int> (width, height).toFloat().reduced (0.5f);
         g.setColour (colours::panel);
         g.fillRoundedRectangle (area, metrics::corner);
-        g.setColour (box.hasKeyboardFocus (true) || box.isPopupActive() ? colours::dim : colours::line);
+        g.setColour (box.hasKeyboardFocus (true) || box.isPopupActive() ? colours::dim : colours::contour);
         g.drawRoundedRectangle (area, metrics::corner, 1.0f);
 
         const float cx = (float) width - 14.0f, cy = (float) height * 0.5f;
