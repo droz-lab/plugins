@@ -930,10 +930,10 @@ juce::ValueTree laneVersArbre (const Lane& l)
     pose ("hauteur", l.hauteur);
     pose ("act", reglage (l.act).cle);
     pose ("verrous", bitsVersTexte (l.verrous, [] (int i) { return juce::String (reglage (i).cle); }));
-    if (l.accord[0].isNotEmpty())
+    if (l.accord.tire.isNotEmpty())
     {
-        pose ("accord", l.accord[0]);
-        pose ("tire", l.accord[1]);
+        pose ("tire", l.accord.tire);
+        pose ("tireCle", l.accord.cle);
     }
     if (l.verrousBouton.any())
         pose ("verrousBouton", bitsVersTexte (l.verrousBouton, [] (int i) { return juce::String (reglage (i).cle); }));
@@ -1004,7 +1004,7 @@ static Lane laneDepuisArbre (const juce::ValueTree& t, bool master)
     l.hauteur = juce::jlimit (hauteurMin, hauteurMax, (int) t.getProperty ("hauteur", hauteurNormale));
     if (const int a = idDepuisCle (t["act"].toString()); a != aucunId)
         l.act = a;
-    l.accord = { t["accord"].toString(), t["tire"].toString() };
+    l.accord = { t["tire"].toString(), juce::jlimit (-2, 11, (int) t.getProperty ("tireCle", -1)) };
     for (auto [cle, bits] : { std::pair { "verrous", &l.verrous }, { "verrousBouton", &l.verrousBouton } })
         for (const auto& s : juce::StringArray::fromTokens (t[cle].toString(), " ", {}))
             if (const int i = idDepuisCle (s); i != aucunId)

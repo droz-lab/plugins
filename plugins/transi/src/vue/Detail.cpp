@@ -128,8 +128,12 @@ PotardBloc::PotardBloc (Contexte& contexte, int u, int n, Quoi q) : ctx (context
         ctx.p.modifier ([this] (Etat& x)
         {
             auto* l = x.lane (uid);
-            if (l != nullptr && quoi == Quoi::pitch && compte == ctx.compte())
+            if (l != nullptr && quoi == Quoi::pitch)
+            {
+                if (l->blocs != rendu) // autre chose a bouge depuis : on repart d'ici
+                    avant = l->blocs;
                 l->blocs = avant;
+            }
             auto* s = l != nullptr ? blocDe (*l, num) : nullptr;
             if (s == nullptr)
                 return;
@@ -141,19 +145,12 @@ PotardBloc::PotardBloc (Contexte& contexte, int u, int n, Quoi q) : ctx (context
             auto x1 = *s;
             pitcherBloc (x1, (float) valeur.getValue());
             poserBloc (*l, x1, Bouge::rien, ctx.p.banque.durees(), ctx.p.bpm());
+            rendu = l->blocs;
         });
         if (quoi != Quoi::hz)
             ctx.suite(); // la waveform suit
     };
-    valeur.onDragStart = [this]
-    {
-        if (const auto* l = ctx.lane (uid))
-        {
-            avant = l->blocs;
-            compte = ctx.compte();
-        }
-    };
-    valeur.onDragEnd = [this] { compte = -1; ctx.fini(); };
+    valeur.onDragEnd = [this] { ctx.fini(); };
     addAndMakeVisible (valeur);
     synchroniser();
 }

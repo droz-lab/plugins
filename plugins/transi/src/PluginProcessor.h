@@ -51,6 +51,7 @@ public:
         if (absorber()) // l'hote vient de bouger un parametre : on part de sa valeur, on ne l'ecrase pas
             ++versionModele;
         const auto nom = courant.preset;
+        const bool verrouille = courant.verrouPitch;
         std::vector<int> avant;
         for (const auto& l : courant.lanes)
             avant.push_back (l.uid);
@@ -59,7 +60,7 @@ public:
             for (auto& l : courant.lanes)
                 if (std::find (avant.begin(), avant.end(), l.uid) == avant.end())
                     transi::verrouillerPitchs (l, true);
-        if (courant.preset == nom && nom.isNotEmpty() && ! nom.endsWithChar ('*'))
+        if (courant.verrouPitch == verrouille && courant.preset == nom && nom.isNotEmpty() && ! nom.endsWithChar ('*'))
             courant.preset << " *"; // retouche
         publier();
     }

@@ -721,16 +721,28 @@ void Contexte::parcourir (int uid, int d)
 
 void Contexte::auHasard (int uid)
 {
-    const auto tous = samples();
+    const auto* l = lane (uid);
+    if (l == nullptr)
+        return;
+    auto tous = samples();
     const auto id = sonDe (uid);
-    for (int essais = 0; essais < 200; ++essais)
-        if (const auto& s = tous[(size_t) (graine() % (juce::uint32) tous.size())]; s.id != id || id.isEmpty())
+    // pitchs verrouilles : la meme tonalite, ou aucune
+    const bool garde = e().verrouPitch && id.isNotEmpty();
+    const int cle = garde ? cleAGarder (*l, id, cles()) : -1;
+    std::erase_if (tous, [&] (const auto& s) { return (id.isNotEmpty() && s.id == id) || (garde && ! vaAvec (cle, p.banque.cleTirage (s))); });
+    for (int essais = 0; essais < 20 && ! tous.empty(); ++essais) // un fichier illisible se saute
+    {
+        const auto i = (std::ptrdiff_t) (graine() % (juce::uint32) tous.size());
+        if (remplacerSon (uid, tous[(size_t) i]))
         {
-            if (e().verrouPitch && id.isNotEmpty() && p.banque.cleTirage (s) != juce::jmax (-1, p.banque.cleTirage (id)))
-                continue; // pitchs verrouilles : la meme tonalite, un bruit reste un bruit
-            if (remplacerSon (uid, s))
-                return;
+            if (garde)
+                p.montrer ([&] (Etat& x) { if (auto* z = x.lane (uid)) z->accord = { sonDe (uid), cle }; });
+            return;
         }
+        tous.erase (tous.begin() + i);
+    }
+    if (tous.empty())
+        dire (fr ("Aucun autre sample possible."));
 }
 
 juce::PopupMenu Contexte::menuBloc (int uid, int num, double u)

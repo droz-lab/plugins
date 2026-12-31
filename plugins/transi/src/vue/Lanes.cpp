@@ -278,13 +278,12 @@ Rangee::Rangee (Contexte& contexte, ListeLanes& l0, int r) : rang (r), dessin (c
             {
                 if (ctx.dose() <= 0)
                     return ctx.annoncer (*q, fr ("La jauge du random est à 0 % : rien ne change."));
-                const int libres = nbLibres (ctx.e(), mi);
+                if (nbLibres (ctx.e(), mi) == 0)
+                    return ctx.annoncer (*q, fr ("Plus aucun réglage de libre : tous sont déjà liés, dessinés ou verrouillés. Rien n'a bougé. Délie quelques réglages (leur croix), ou ajoute une lane ou un effet."));
                 ctx.oublierPoints();
                 ctx.changer ([&] (Etat& x) { x = lierAuHasard (x, mi, (float) ctx.dose(), ctx.graine()); });
                 int n = 0;
                 ctx.e().chaque ([&] (const Lane& x) { for (const auto& k : x.liens) n += k.m == mi && k.hasard ? 1 : 0; });
-                if (libres == 0)
-                    return ctx.annoncer (*q, fr ("Plus aucun réglage de libre : tous sont déjà liés, dessinés ou verrouillés. Rien n'a bougé. Délie quelques réglages (leur croix), ou ajoute une lane ou un effet."));
                 if (n < nbLiensAuHasard ((float) ctx.dose()))
                     return ctx.annoncer (*q, fr (n > 1 ? "Il ne restait que " : "Il ne restait qu'") + juce::String (n) + fr (n > 1 ? " réglages de libres : ils suivent cette courbe." : " réglage de libre : il suit cette courbe."));
                 ctx.dire (juce::String (n) + fr (n > 1 ? " réglages liés au hasard." : " réglage lié au hasard."));

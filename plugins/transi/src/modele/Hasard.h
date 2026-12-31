@@ -41,6 +41,9 @@ using Cles = std::function<int (const juce::String& id)>;
 /** Un son peut-il en remplacer un autre sans changer la tonalite ? */
 constexpr bool vaAvec (int ancien, int neuf) noexcept { return neuf == -1 || (neuf >= 0 && neuf == ancien); }
 
+/** La tonalite a respecter quand "son" est remplace dans cette lane : celle du son de depart, meme si un bruit a ete tire depuis. */
+int cleAGarder (const Lane& l, const juce::String& son, const Cles& cle);
+
 /** Sources : chaque lane prend une autre table, un autre bruit ou un autre sample. Rien d'autre ne bouge, et rien du tout
     dans une lane audio : la, le sample est pose a la main. */
 Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray& sons, int uid = -1, const Cles& cle = {});

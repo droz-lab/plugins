@@ -123,7 +123,7 @@ struct Lane
     int graine = 1;
     bool on = true, solo = false, verrou = false, ouverte = false;
     std::bitset<nbIds> verrous;
-    std::array<juce::String, 2> accord; // tirages, pitchs verrouilles : le son de depart, qui donne la tonalite, et le dernier tire
+    struct Accord { juce::String tire; int cle = -1; } accord; // tirages, pitchs verrouilles : le dernier son tire, et la tonalite du son de depart
     std::bitset<nbIds> verrousBouton;   // ceux que "Verrouiller les pitchs" a fermes, et rouvrira
     std::bitset<nbVerrousChoix> verrousChoix;
     std::array<float, nbIds> v {};

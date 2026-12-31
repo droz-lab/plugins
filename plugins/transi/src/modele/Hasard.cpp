@@ -564,18 +564,17 @@ static const InfoModule& infoModule (Module m)
 bool moduleDe (Type t, Module m) noexcept { return infoModule (m).type == t; }
 bool moduleSonne (const Lane& l, Module m) noexcept { return infoModule (m).niveau < 0 || sert (l, infoModule (m).niveau); }
 
-/** Le son qui donne la tonalite. */
-static juce::String reference (const Lane& l) { return l.accord[0].isNotEmpty() && l.accord[1] == l.smp.id ? l.accord[0] : l.smp.id; }
+int cleAGarder (const Lane& l, const juce::String& son, const Cles& cle) { return l.accord.tire.isNotEmpty() && l.accord.tire == son ? l.accord.cle : cle (son); }
 /** Pitchs verrouilles : seulement des sons de la meme tonalite, ou qui n'en ont pas. */
 static juce::StringArray accordes (const Etat& e, const Lane& l, const juce::StringArray& sons, const Cles& cle)
 {
     if (! e.verrouPitch || cle == nullptr || l.type != Type::grain)
         return sons;
     // un bruit tire a la place d'un son accorde ne fait pas oublier la tonalite de depart
-    const auto ref = reference (l);
+    const int k = cleAGarder (l, l.smp.id, cle);
     juce::StringArray o;
     for (const auto& s : sons)
-        if (vaAvec (cle (ref), cle (s)))
+        if (vaAvec (k, cle (s)))
             o.add (s);
     return o;
 }
@@ -606,10 +605,11 @@ static void changerSon (Lane& l, Module m, const juce::StringArray& sons, Alea& 
 }
 static void tirerSon (const Etat& e, Lane& l, Module m, const juce::StringArray& sons, const Cles& cle, Alea& R)
 {
-    const auto ref = reference (l);
+    const bool garde = e.verrouPitch && cle != nullptr && l.type == Type::grain;
+    const int k = garde ? cleAGarder (l, l.smp.id, cle) : -1;
     changerSon (l, m, accordes (e, l, sons, cle), R);
-    if (e.verrouPitch && l.type == Type::grain)
-        l.accord = { ref, l.smp.id };
+    if (garde)
+        l.accord = { l.smp.id, k };
 }
 
 Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray& sons, int uid, const Cles& cle)

@@ -1668,7 +1668,7 @@ void audio()
         t.bande = false;
         e.verrouPitch = true;
         e.lanes[0].verrous.set (pan);
-        e.lanes[0].accord = { "voix-patafora", "synth-vent" };
+        e.lanes[0].accord = { "synth-vent", 5 };
         verrouillerPitchs (e, true);
         e.lanes[0].blocs.push_back (t);
         e.lanes[0].couleur = 3;
@@ -1876,6 +1876,19 @@ void audio()
             cles.insert (cle (e.lanes[0].smp.id));
         }
         verifie (cles == std::set<int> { -1, 0 }, "un bruit tire en route ne fait pas oublier la tonalite");
+        // projet rouvert : le son de depart, un fichier a soi, n'est plus la pour dire sa tonalite
+        e.lanes[0].smp.id = "perso-a";
+        const Cles avec = [&] (const juce::String& id) { return id == "perso-a" ? 0 : cle (id); }, sans = [&] (const juce::String& id) { return id == "perso-a" ? -2 : cle (id); };
+        for (juce::uint32 i = 1; i < 40 && (i == 1 || cle (e.lanes[0].smp.id) != -1); ++i)
+            e = varierSources (e, i, tous, -1, avec);
+        const bool bruit = cle (e.lanes[0].smp.id) == -1 && depuisArbre (versArbre (e), e);
+        cles.clear();
+        for (juce::uint32 i = 1; i < 60; ++i)
+        {
+            e = varierSources (e, i, tous, -1, sans);
+            cles.insert (cle (e.lanes[0].smp.id));
+        }
+        verifie (bruit && cles == std::set<int> { -1, 0 }, "projet rouvert : la tonalite de depart est toujours la");
     }
     { // lier au hasard quand il ne reste rien
         auto e = preset (0);
@@ -2257,6 +2270,15 @@ void gestesAudio()
             s.evt (c0, 0);
             e.actualiser();
             verifie (mange && lane (au).blocs.size() == 2 && std::abs (lane (au).blocs[0].fin - 1) < 1e-9 && std::abs (lane (au).blocs[1].depart) < 1e-9 && std::abs (lane (au).blocs[0].pitch) < 1e-5f, "pitcher vers le grave puis revenir : il s'arrete au voisin, puis retrouve sa fin (" + juce::String ((int) mange) + ", " + juce::String (lane (au).blocs[0].pitch, 3) + ", " + juce::String ((int) lane (au).blocs.size()) + ")");
+            s.temps += 1000;
+            s.evt (c0, M::leftButtonModifier);
+            for (float y : { 8.0f, 30.0f, 50.0f })
+                s.evt (c0 + juce::Point<float> (0, y), M::leftButtonModifier);
+            s.evt (c0 + juce::Point<float> (0, 50), 0);
+            const bool coupe = lane (au).blocs[0].fin < .999;
+            bg[0]->setValue (0, juce::sendNotificationSync);
+            e.actualiser();
+            verifie (coupe && std::abs (lane (au).blocs[0].fin - 1) < 1e-9, "pitch du sample : geste fini, revenir a 0 rend la fin");
         }
         // audio vers granulaire : le sample choisi
         const auto choisi = lane (au).blocs[1];

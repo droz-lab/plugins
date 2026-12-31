@@ -959,7 +959,7 @@ void Courbes::mouseDoubleClick (const juce::MouseEvent& e)
     {
         geste = Geste::aucun;
         essai = nullptr;
-        if (t.g == Geste::bloc || t.g == Geste::corps)
+        if (t.g == Geste::bloc || t.g == Geste::corps || t.g == Geste::bordG || t.g == Geste::bordD)
             return ctx.ouvrirSource (rang, t.num);
         const size_t c0 = t.g == Geste::fonduE || t.g == Geste::courbeE ? 0 : 1;
         if (t.g == Geste::courbeE || t.g == Geste::courbeS)

@@ -30,7 +30,7 @@ public:
             return SansClicDroit<juce::Slider>::mouseWheelMove (e, d);
         if (d.isInertial || e.mods.isAnyMouseButtonDown() || ! isEnabled())
             return;
-        cumul += d.isReversed ? -d.deltaY : d.deltaY;
+        cumul += (std::abs (d.deltaX) > std::abs (d.deltaY) ? -d.deltaX : d.deltaY) * (d.isReversed ? -1.0f : 1.0f); // Mac : Maj + molette defile de cote
         if (std::abs (cumul) < .15f)
             return;
         const double sens = std::exchange (cumul, 0.0f) > 0 ? unCran : -unCran;
@@ -78,8 +78,7 @@ private:
     const int uid, num;
     const Quoi quoi;
     Bague valeur;
-    std::vector<RefSample> avant; // les samples au debut du geste : allonge, il s'arrete au voisin ; raccourci, il retrouve sa fin
-    int compte = -1;              // Contexte::compte a ce moment, -1 = pas de geste
+    std::vector<RefSample> avant, rendu; // les samples avant ce potard, et ce qu'il en a fait : allonge, il s'arrete au voisin ; raccourci, il retrouve sa fin
 };
 
 /** Pre ou post : le mouvement passe avant ou apres les effets, avec le petit schema qui le dit. */

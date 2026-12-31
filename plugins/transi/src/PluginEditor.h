@@ -108,7 +108,7 @@ public:
     {
         if (d.isInertial || e.mods.isAnyMouseButtonDown())
             return;
-        cumul += d.isReversed ? -d.deltaY : d.deltaY;
+        cumul += (std::abs (d.deltaX) > std::abs (d.deltaY) ? -d.deltaX : d.deltaY) * (d.isReversed ? -1.0f : 1.0f); // Mac : Maj + molette defile de cote
         if (std::abs (cumul) < .15f)
             return;
         const double sens = std::exchange (cumul, 0.0f) > 0 ? 1.0 : -1.0;

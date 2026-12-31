@@ -236,6 +236,7 @@ avec le nom visible. Le depot et l'installeur sont publics : seulement des sons 
 - SUPPOSE : sous -72 dB, la queue d'une reverb s'efface en une seconde.
 - SUPPOSE : le Pitch general touche aussi les bruits et percussions poses en Audio ou en Granulaire.
 - SUPPOSE : un fichier charge dont le nom ne dit pas la tonalite n'est pas tire quand les pitchs sont verrouilles (rien ne dit s'il est juste).
-- SUPPOSE : allumer ou eteindre le warp garde la longueur du sample, pas forcement sa hauteur.
+- SUPPOSE : allumer ou eteindre le warp garde la longueur du sample, pas forcement sa hauteur. Exception : pitch et etirement extremes ensemble,
+  la vitesse arrive en butee.
 - SUPPOSE : "Tout" au clic droit du de d'une lane = ses reglages, ses courbes et sa source.
 - SUPPOSE : un ancien projet avec une courbe sur un reglage qui n'est plus automatisable la perd ; le potard reprend la main.
