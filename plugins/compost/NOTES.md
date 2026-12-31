@@ -3,6 +3,13 @@
 Responsable : fx
 
 
+> Set pret a jouer (31/12, demande de Fx : "integrer le template routing MIDI avec le patch max + le humus integre") :
+> `m4l/Compost 8 voix.als`, pose dans les Templates de Live par l'installeur, avec `Compost.amxd`. Huit pistes, device puis Humus,
+> Psytrance. Retenu : un Template, parce que le meme fichier s'ouvre comme nouveau Set et se glisse dans un Set ouvert. Ecartes :
+> un rack (une chaine par voix, mais plus de volume, d'envoi ni de clip par piste), un Pack (.alp, a installer a la main, hors du
+> Software Center). `m4l/fabriquer_set.py` y met les etats sortis du banc d'essai et controle les roles. A relancer quand le preset de
+> depart change. LIMITES : Live 12.4 et plus ; desinstaller Compost par le Software Center laisse le device et le Set.
+>
 > Compost 0.10.0 (31/12, moteur inchange ; demandes de Fx du 31/12 : "accords et fx ne semblent pas jouer", "toutes les 8 voix
 > jouent toujours par defaut, c'est moi qui les coupe", "pour fx, montee/balayage discret").
 > 1. Aucun preset ne coupe plus de voix (`muets` vide partout ; le champ reste lu). Rallumer ne suffisait pas : un accord plaque
@@ -16,7 +23,7 @@ Responsable : fx
 > 3. Role perdu a l'ouverture (constate dans Live : menu Nappe, etat nappe=0, la piste joue la Basse) : l'etat garde par vst~ se
 > pose apres le menu. Le device renvoie le role une seconde apres (`m4l/build.py`), Compost garde un role choisi dans sa
 > fenetre (`roleFenetre`). LIMITE : un Set enregistre avant la 0.10.0 ne dit pas d'ou vient le role ; si le menu du device et
-> la fenetre y different, le menu gagne a l'ouverture. Le .amxd n'est PAS installe par le Software Center : le recopier dans la User Library. Le Mode a la
+> la fenetre y different, le menu gagne a l'ouverture. Le .amxd est pose par l'installeur depuis la version suivante. Le Mode a la
 > meme faiblesse, pas constatee : laisse. Ecarte : un retour de Compost vers le menu (le device n'a pas de sortie pour ca).
 > Relecture par un second agent, corrige : role de la fenetre perdu au rappel d'un preset "tous", relance jamais jouee dans une
 > boucle de l'hote plus courte que sa periode, geste au menu avale apres le chargement d'une autre piste (corrections pas
