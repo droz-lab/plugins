@@ -72,6 +72,8 @@ Une seule facon de faire, pour tous les plugins et toutes les versions :
 2. Fusionner la PR. La version part toute seule : installeur Windows, zips Windows et Linux. Pas de Mac : il se compile a la demande.
 3. Le Droz Software Center la propose a tout le monde : "mise a jour" chez ceux qui avaient l'ancienne. Un seul fichier par plugin sur la page fixe `dernier` : l'installeur Windows (`<Nom>-Setup.exe`). Les zips restent sur la Release de la version.
 
+Donner une illustration a ton plugin dans le Droz Software Center : poser `carte.jpg` dans son dossier, voir `apps/centre/cartes/LISEZMOI.md`.
+
 Le Droz Software Center se publie pareil : monter `version` dans `apps/centre/app.json` et fusionner. L'appli previent ses utilisateurs qu'une nouvelle version existe.
 
 Un nouveau plugin fusionne dans `main` est publie de la meme facon, a sa premiere fusion.

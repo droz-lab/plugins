@@ -31,6 +31,7 @@ struct Plugin
     juce::String famille;       // le type : "effet audio", "instrument", ou le champ "famille" du plugin.json ; vide hors catalogue
     juce::StringArray collections; // "CCB" (categorie du dossier), "Live"... (champ "collections" du plugin.json)
     juce::String descriptionComplete; // la description entiere, pour la bulle (vide dans un ancien catalogue)
+    juce::String carte;         // adresse de son illustration (plugins/<dossier>/carte.jpg), vide sans
     bool essai = false;          // plugin en chantier, publie automatiquement a chaque Verdict vert
     bool chantier = false;       // publie, mais marque "en chantier" par son auteur ("chantier": true dans plugin.json)
     bool dansCatalogue = false;  // faux : trouve dans le dossier VST3 mais absent du catalogue
@@ -102,6 +103,9 @@ private:
     bool obtenirInstalleur (const Plugin& p, juce::File& fichier, juce::String& erreur);
     juce::File fichierCache() const;
 };
+
+/** Lit une image du catalogue : adresse https, ou fichier range a cote du catalogue local `source`. */
+bool lireContenu (const juce::String& source, const juce::String& adresse, juce::MemoryBlock& contenu);
 
 /** Retire un paquet .vst3 (appele aussi par l'appli relancee avec les droits, option --retirer). */
 bool retirerPaquet (const juce::File& paquet);
