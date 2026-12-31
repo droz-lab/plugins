@@ -7,6 +7,7 @@
 // Un preset nouveau de Compost s'ajoute apres le dernier des siens, avant Acid ; on ne renumerote jamais.
 #pragma once
 
+#include "Accordage.h"
 #include "Presets.h"
 #include "Niveaux.h"
 #include "NiveauxFrappes.h"
@@ -1143,7 +1144,7 @@ inline std::vector<SonUsine> fabriquer()
 
     // --- 39. Dark psy
     ajouter (39, B, "Basse noire", [] (Reglages& r) {
-        // References de Fx : Ingraval, puis Egon's Embrace
+        // D'apres deux morceaux de reference (NOTES.md, « References de Fx »)
         r.a.octave = -1;
         r.f1 = { echelle, 870.0f, 0.05f, 0.08f, 0.27f };
         r.geste = tenu; r.duree = 0.65f; r.saturation = 0.56f; r.baffle = 0.1f;
@@ -1360,7 +1361,7 @@ inline std::vector<SonUsine> fabriquer()
     });
     // --- 48. Chillgressive
     ajouter (48, B, "Basse roulante douce", [] (Reglages& r) {
-        // References de Fx : Third Dimension, Lost Seqence (NOTES.md, « References de Fx »)
+        // D'apres deux morceaux de reference (NOTES.md, « References de Fx »)
         r.a.octave = -1;
         r.f1 = { echelle, 180.0f, 0.13f, 0.05f, 0.71f };
         r.geste = tenu; r.duree = 0.65f; r.saturation = 0.6f;
@@ -1387,7 +1388,7 @@ inline std::vector<SonUsine> fabriquer()
     });
     // --- 49. Psy progressive
     ajouter (49, B, "Basse progressive", [] (Reglages& r) {
-        // References de Fx : Or, Alice in Orbit
+        // D'apres deux morceaux de reference (NOTES.md, « References de Fx »)
         r.a.octave = -1;
         r.f1 = { echelle, 184.0f, 0.11f, 0.19f, 0.04f };
         r.geste = tenu; r.duree = 0.65f; r.saturation = 0.5f; r.accent = 0.55f;
@@ -1413,7 +1414,7 @@ inline std::vector<SonUsine> fabriquer()
     });
     // --- 50. Psy groovy (offbeat)
     ajouter (50, B, "Basse à contretemps", [] (Reglages& r) {
-        // References de Fx : Funky Micheal, Bad Boy (lecture moins sure : reglage a mi-chemin)
+        // D'apres deux morceaux de reference (NOTES.md, « References de Fx »)
         r.a = { analogique, 0.0f, 0.0f, 1.0f, -1, 0.0f, 0.0f };
         r.b = { analogique, 0.6f, 0.0f, 0.38f, -1, 0.0f, 0.0f };
         r.f1 = { echelle, 160.0f, 0.36f, 0.25f, 0.15f };
@@ -1469,7 +1470,7 @@ inline std::vector<SonUsine> fabriquer()
     });
     // --- 52. Forest
     ajouter (52, B, "Basse de sous-bois", [] (Reglages& r) {
-        // References de Fx : Egon's Embrace, puis Ingraval
+        // D'apres deux morceaux de reference (NOTES.md, « References de Fx »)
         r.a.octave = -1;
         r.b = { fmCreuse, 0.3f, 0.0f, 0.1f, -1, 0.0f, 0.0f };
         r.f1 = { echelle, 540.0f, 0.05f, 0.05f, 0.46f };
@@ -1503,7 +1504,7 @@ inline std::vector<SonUsine> fabriquer()
     });
     // --- 53. Hitech
     ajouter (53, B, "Basse éclair", [] (Reglages& r) {
-        // References de Fx : Decryption, Last Deadly Tango
+        // D'apres deux morceaux de reference (NOTES.md, « References de Fx »)
         r.a.octave = -1;
         r.f1 = { echelle, 740.0f, 0.05f, 0.17f, 0.47f };
         r.geste = frappe; r.duree = 0.65f; r.saturation = 0.51f; r.baffle = 0.1f; r.accent = 0.6f;
@@ -1759,6 +1760,30 @@ inline std::vector<SonUsine> fabriquer()
     });
 
     ajouterLesVoix (s);
+    // Les morceaux de reference ont le dernier mot sur la basse et la batterie.
+    const auto trouver = [&s] (const char* id, Role role) -> SonUsine&
+    {
+        for (auto& x : s)
+            if (x.role == role && std::strcmp (preset (x.preset).id, id) == 0)
+                return x;
+        return s.front(); // jamais : Humus_sons_tests verifie que chaque nom existe
+    };
+    for (const auto& a : accordsBasse)
+    {
+        auto& r = trouver (a.preset, B).reglages;
+        r.f1.coupure = a.coupure; r.f1.resonance = a.resonance; r.f1.balayage = a.balayage;
+        r.duree = a.duree; r.saturation = a.saturation; r.grave = a.grave;
+    }
+    for (const auto& a : accordsBatterie)
+    {
+        auto& x = trouver (a.preset, Role::batterie);
+        x.reglages.saturation = a.saturation;
+        // les pieces : 0 kick, 1 caisse, 2 clap, 4 charleys
+        x.pieces[0].couleur = a.kickCouleur; x.pieces[0].niveau = a.kick;
+        x.pieces[1].couleur = a.caisseCouleur; x.pieces[1].niveau = a.caisse;
+        x.pieces[2].niveau = a.clap;
+        x.pieces[4].couleur = a.charleysCouleur; x.pieces[4].niveau = a.charleys;
+    }
     return s;
 }
 } // namespace detail

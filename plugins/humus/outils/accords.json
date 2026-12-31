@@ -1,0 +1,32 @@
+{
+ "basse": {
+  "full-on": {
+   "duree": 40.0,
+   "ecart": [
+    2,
+    1
+   ],
+   "f1_coupure": 100.0,
+   "f1_env": 60.0,
+   "f1_resonance": 28.0,
+   "grave": 0.0,
+   "saturation": 40.0
+  }
+ },
+ "batterie": {
+  "full-on": {
+   "ecart": [
+    2,
+    1
+   ],
+   "p1_couleur": 40.0,
+   "p1_niveau": 0.0,
+   "p2_couleur": 50.0,
+   "p2_niveau": -4.0,
+   "p3_niveau": 0.0,
+   "p5_couleur": 50.0,
+   "p5_niveau": 2.0,
+   "saturation": 5.0
+  }
+ }
+}

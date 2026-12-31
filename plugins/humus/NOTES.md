@@ -395,12 +395,12 @@ Morceaux donnés par Fx, analysés chez lui (aucun audio ici). On en garde des m
 
 | Style | Références | Basse, écart avant | après |
 |---|---|---|---|
-| Chillgressive | Dreaming Cooper - Third Dimension, Distant System - Lost Seqence | 26,8 dB | 11,9 |
-| Psy progressive | Dekel - Or, FlowJob - Alice in Orbit | 7,5 | 4,7 |
-| Psy groovy | Total Balance et Wavers - Funky Micheal, Render - Bad Boy | 15,2 | 13,1 |
-| Forest | Egon's Embrace (70 %), Ingraval (30 %) | 11,4 | 6,3 |
-| Dark psy | Ingraval (70 %), Egon's Embrace (30 %) | 20,7 | 8,9 |
-| Hitech | Inner Coma - Decryption, Virtuanoise - Last Deadly Tango | 9,8 | 6,7 |
+| Chillgressive | deux morceaux | 26,8 dB | 11,9 |
+| Psy progressive | deux morceaux | 7,5 | 4,7 |
+| Psy groovy | deux morceaux | 15,2 | 13,1 |
+| Forest | deux morceaux (70 %, 30 %) | 11,4 | 6,3 |
+| Dark psy | les deux mêmes (70 %, 30 %) | 20,7 | 8,9 |
+| Hitech | deux morceaux | 9,8 | 6,7 |
 
 - Méthode : une seule basse cherchée pour les deux morceaux du style à la fois (même mesure que `tailler.py`), sur le filtre du son d'usine.
   Retouches ensuite, à la main : résonance de 0,05 là où le calcul trouvait zéro, un reste de mouvement et de FM en Forest et Dark psy,
@@ -414,7 +414,7 @@ Morceaux donnés par Fx, analysés chez lui (aucun audio ici). On en garde des m
   Les cinq voix mélodiques ont baissé de 3 à 6 dB (4,5 pour la mélodie de Psy groovy, déjà au plancher), soit environ 60 % de l'écart, puis tout le preset est
   remonté de 0,5 à 2 dB pour garder son niveau perçu (la basse de Psy groovy de 1 seulement, elle passait devant ses références).
   Mesuré sur 34 s : de -16,9 à -14,7 LUFS, crête la plus haute à -0,8 dB.
-- Pas repris : les mélodies (mêlées à trop d'autres sons pour être lues) et la basse tekno (Akou, ZadernaS : la grosse caisse et la basse
+- Pas repris : les mélodies (mêlées à trop d'autres sons pour être lues) et la basse tekno (la grosse caisse et la basse
   ne se séparent pas). Pas de référence pour Psytrance, Goa, Full-on ni Psychill : rien de changé, leurs mélodies restent donc plus devant que dans les neuf autres.
 - Vu, pas traité : la batterie de Psy progressive et de Psy groovy a environ 6 dB de médium (500 Hz à 2 kHz) de plus que les références.
 
