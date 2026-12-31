@@ -4,7 +4,8 @@
 namespace
 {
 // Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
-constexpr int stateVersion = 1;
+// 2 : les jeunes arbres et le mode Mix. Un etat d'avant n'en dit rien : ils restent a leur valeur de depart, sans effet.
+constexpr int stateVersion = 2;
 
 juce::String texte (const char* utf8) { return juce::String::fromUTF8 (utf8); }
 }
@@ -20,6 +21,14 @@ PluginProcessor::PluginProcessor()
     sortieLue = apvts.getRawParameterValue ("sortie");
     volumeLu = apvts.getRawParameterValue ("volume");
     arbres.lier (apvts);
+    effets.greffer (jeunes);
+    apvts.addParameterListener ("relacher", this);
+}
+
+PluginProcessor::~PluginProcessor()
+{
+    apvts.removeParameterListener ("relacher", this);
+    cancelPendingUpdate();
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayout()
@@ -41,26 +50,33 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterFloat> (
         juce::ParameterID { "volume", 1 }, "Volume", juce::NormalisableRange<float> (-60.0f, 6.0f, 0.01f), 0.0f,
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
+    canopee::ajouterJeunesArbres (layout); // depuis la 0.2.0
     return layout;
 }
 
 canopee::Reglages PluginProcessor::lire() const noexcept
 {
-    auto r = arbres.lire();
-    r.role = role();
+    auto r = arbres.lire (bpm.load (std::memory_order_relaxed));
     r.espace = 0.01f * espaceLu->load();
-    r.direct = sortieLue->load() < 0.5f;
+    if (! enMix())
+    {
+        r.role = role();
+        r.direct = sortieLue->load() < 0.5f; // en Mix, le morceau passe toujours
+    }
     return r;
 }
 
 double PluginProcessor::getTailLengthSeconds() const
 {
-    double queue = arbres.sequoia.dose->load() > 0.0f ? 12.0 : 0.0;
-    if (arbres.saule.dose->load() > 0.0f)
+    const auto r = lire();
+    double queue = r.sequoia.dose > 0.0f ? 12.0 : 0.0;
+    if (r.ginkgo.dose > 0.0f)
+        queue += 8.0; // tenue, la boucle s'arrete huit secondes apres le dernier son
+    if (r.saule.dose > 0.0f)
     {
         // Jusqu'a -60 dB, compte a 60 a la noire, une minute au plus.
-        const double retours = juce::jlimit (0.01, 0.97, 0.0097 * arbres.saule.retours->load());
-        queue += juce::jmin (60.0, canopee::noires (juce::roundToInt (arbres.saule.pas->load())) * (1.0 + std::ceil (-3.0 / std::log10 (retours))));
+        const double retours = juce::jlimit (0.01, 0.97, 0.97 * (double) r.saule.retours);
+        queue += juce::jmin (60.0, canopee::noires (r.saule.pas) * (1.0 + std::ceil (-3.0 / std::log10 (retours))));
     }
     return queue;
 }
@@ -95,19 +111,21 @@ bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
 
 void PluginProcessor::suivre (int numSamples)
 {
-    double bpm = 0.0;
+    double tempo = 0.0;
     bool lecture = false;
     if (auto* tete = getPlayHead())
         if (const auto info = tete->getPosition())
         {
-            bpm = info->getBpm().orFallback (0.0);
+            tempo = info->getBpm().orFallback (0.0);
             if (const auto ppq = info->getPpqPosition())
             {
                 noires = *ppq;
                 lecture = info->getIsPlaying();
             }
         }
-    effets.transport (bpm, noires, lecture);
+    if (std::isfinite (tempo) && tempo > 0.0)
+        bpm.store (juce::jlimit (20.0, 999.0, tempo), std::memory_order_relaxed);
+    effets.transport (tempo, noires, lecture);
     live.ecouter (boson, effets, numSamples / frequence, false, lecture, noires, juce::Time::getMillisecondCounter() + 1);
     auto reglages = lire();
     reglages.ouverture = live.ouvertureDesQueues();
@@ -181,6 +199,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             teteEcoute.store (tete + (std::uint32_t) n, std::memory_order_release);
         }
     }
+    lieu.store (effets.lieu(), std::memory_order_relaxed);
     ouverturePompe.store (effets.ouverturePompe(), std::memory_order_relaxed);
 }
 
@@ -189,7 +208,7 @@ PluginProcessor::Valeurs PluginProcessor::valeursDe (int numero, canopee::Role p
 {
     const bool aucun = numero < 1 || numero > humus::nombreDePresets;
     Valeurs v;
-    canopee::poserDosage (aucun ? canopee::Reglages {} : canopee::dosage (humus::preset (numero).id, pourQui), [this, &v] (const char* id, float valeur) {
+    canopee::poserDosageHuit (aucun ? canopee::Reglages {} : canopee::dosageHuit (humus::preset (numero).id, pourQui), [this, &v] (const char* id, float valeur) {
         if (auto* p = apvts.getParameter (id))
             v.emplace_back (p, p->getNormalisableRange().snapToLegalValue (valeur));
     });
@@ -279,10 +298,47 @@ void PluginProcessor::updateTrackProperties (const TrackProperties& piste)
         const juce::ScopedLock garde (verrouDuNom);
         nomDePiste = *piste.name;
     }
+    nomArrive = true;
     triggerAsyncUpdate(); // l'hote peut appeler d'un autre fil que celui de l'interface
 }
 
+void PluginProcessor::parameterChanged (const juce::String&, float valeur)
+{
+    // « Tout relacher » depuis un controleur ou une automation : le son est rendu tout de suite (Huit.h), les potards suivent.
+    if (valeur > 0.5f)
+    {
+        aRelacher = true;
+        triggerAsyncUpdate();
+    }
+}
+
+void PluginProcessor::toutRelacher()
+{
+    const auto remettre = [this] (const juce::String& id) {
+        if (auto* p = apvts.getParameter (id); p != nullptr && ! juce::approximatelyEqual (p->getValue(), p->getDefaultValue()))
+        {
+            p->beginChangeGesture();
+            p->setValueNotifyingHost (p->getDefaultValue());
+            p->endChangeGesture();
+        }
+    };
+    for (int i = 0; i < canopee::nombreDArbres; ++i)
+    {
+        remettre (juce::String ("mix_") + canopee::nomDArbre (i));
+        remettre (juce::String ("tenir_") + canopee::nomDArbre (i));
+    }
+    remettre ("mix_pompe");
+}
+
 void PluginProcessor::handleAsyncUpdate()
+{
+    if (aRelacher.exchange (false))
+        toutRelacher();
+    if (nomArrive.exchange (false))
+        suivreLeNom();
+}
+
+void PluginProcessor::suivreLeNom()
 {
     // Un role pose par l'hote (automation, controleur) compte aussi comme choisi.
     if (roleFixe.load())
