@@ -424,7 +424,9 @@ public:
         g.strokePath (track, stroke);
 
         juce::Path value;
-        value.addCentredArc (centre.x, centre.y, radius, radius, 0.0f, startAngle, angle, true);
+        // « drozMilieu » : un reglage qui part du centre (filtre, panoramique) ne montre que ce qui s'en ecarte.
+        const float depart = slider.getProperties().contains ("drozMilieu") ? 0.5f * (startAngle + endAngle) : startAngle;
+        value.addCentredArc (centre.x, centre.y, radius, radius, 0.0f, depart, angle, true);
         g.setColour (colours::valeur.withMultipliedAlpha (alpha));
         g.strokePath (value, stroke);
 
