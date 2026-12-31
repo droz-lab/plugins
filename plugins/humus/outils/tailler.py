@@ -31,7 +31,7 @@ CONTINUS = {
     "grave": (0, 1, "lin"), "bruit": (0, 0.6, "lin"), "bruit_couleur": (0, 1, "lin"),
     "f1_coupure": (60, 14000, "log"), "f1_resonance": (0, 0.9, "lin"), "f1_balayage": (0, 1, "lin"), "f1_suivi": (0, 1, "lin"),
     "f2_coupure": (60, 14000, "log"), "f2_resonance": (0, 0.8, "lin"), "f2_balayage": (0, 1, "lin"),
-    "duree": (0, 1, "lin"), "saturation": (0, 1, "lin"), "baffle": (0, 1, "lin"), "espace": (0, 1, "lin"), "accent": (0, 1, "lin"),
+    "duree": (0, 1, "lin"), "saturation": (0, 1, "lin"), "baffle": (0, 1, "lin"), "espace": (0, 1, "lin"),
     "onde_dose": (-0.35, 0.35, "lin"), "vibrato_hertz": (3, 8, "lin"), "vibrato_dose": (0, 0.02, "lin"),
     "tremble_dose": (0, 0.8, "lin"), "tremble_hertz": (0.05, 6, "log"),
     "saule_dose": (0, 0.7, "lin"), "saule_retours": (0, 0.8, "lin"), "saule_couleur": (0, 1, "lin"),
@@ -86,9 +86,12 @@ def comparer(cible, essai, poids):
         e = np.maximum(b - essai["crete"] + decalage, -PLANCHER) - a
         decalage -= float((e * poids).sum() / poids.sum())
     e = np.maximum(b - essai["crete"] + decalage, -PLANCHER) - a
+    # Le ou la piste est muette mais le melange fort, on ne sait pas : poids faible. Au-dessus du melange, on sait : le son n'y est pas.
+    v = np.maximum(b - essai["crete"] + decalage, -PLANCHER)
+    trop = np.maximum(v - np.maximum(cible.get("plafond", a), a) - 3, 0) * (1 + v / PLANCHER)
     p = poids.sum(0)
     lt = np.maximum(essai["ltas"] - essai["ltas"].max(), -PLANCHER) - np.maximum(cible["ltas"] - cible["ltas"].max(), -PLANCHER)
-    return float((np.abs(e) * poids).sum() / poids.sum() + 0.3 * (np.abs(lt) * p).sum() / p.sum()
+    return float(((np.abs(e) * poids).sum() + trop.sum()) / poids.sum() + 0.3 * (np.abs(lt) * p).sum() / p.sum()
                  + 0.15 * (np.abs(essai["largeur"] - cible["largeur"]) * p).sum() / p.sum())
 
 
@@ -120,7 +123,7 @@ class Moteur:
         return sons
 
     def jeu(self, role, bpm, noires, secondes, notes):
-        self.n = int(secondes * FE)
+        self.n = round(secondes * FE)
         self.p.stdin.write((f"jeu {ROLES[role]} {bpm} {noires} {secondes} {len(notes)} " + " ".join(f"{a} {b} {c} {v}" for a, b, c, v in notes) + "\n").encode())
 
     def joue(self, r):
@@ -134,11 +137,12 @@ class Moteur:
 def elaguer(tache):
     """Retire ce qui ne s'entend pas : une source, un filtre ou un effet dont l'absence coute moins de 0,06 dB."""
     e, r = tache
+    limite = e + 0.15  # en tout
     for vide in ({"b_niveau": 0.0}, {"grave": 0.0}, {"bruit": 0.0}, {"routage": 0.0}, {"baffle": 0.0}, {"onde_dose": 0.0}, {"vibrato_dose": 0.0},
                  {"tremble_dose": 0.0}, {"saule_dose": 0.0}, {"sequoia_dose": 0.0}, {"a_epaisseur": 0.0}, {"b_epaisseur": 0.0}):
         if any(r[k] != v for k, v in vide.items()):
             n = ecart({**r, **vide})
-            if n < e + 0.06:
+            if n < min(e + 0.06, limite):
                 e, r = n, {**r, **vide}
     return e, r
 
@@ -362,9 +366,8 @@ def notes_seules(x, grave):
         return [], 0.0, 1.0
     # Le morceau n'est pas toujours accorde a 440 : l'ecart commun a toutes les notes est retire avant d'arrondir.
     tour = np.angle(np.mean(np.exp(2j * np.pi * np.array(faux)))) / (2 * np.pi)
-    reste = np.array(faux) - tour
-    for n, h in zip(notes, reste):
-        n[2] = int(round(h))
+    for n in notes:
+        n[2] = int(round(n[2] - tour))
     return notes, 1.0 - float(np.median(defauts)), float(tour)
 
 
@@ -385,7 +388,7 @@ def trouver_les_notes(x, role):
         notes, surete, faux = notes_en_accord(x), 1.0, 0.0
     fort = max((n[3] for n in notes), default=0)
     # Velocite : 0,75 pour la note la plus forte, sous le seuil d'accent de Humus.
-    return [(round(a, 4), round(d, 4), n, round(float(np.clip(0.75 * 10 ** ((v - fort) / 40), 0.2, 0.75)), 3)) for a, d, n, v in notes], surete, faux
+    return [(round(a, 4), round(round(a + d, 4) - round(a, 4), 4), n, round(float(np.clip(0.75 * 10 ** ((v - fort) / 40), 0.2, 0.75)), 3)) for a, d, n, v in notes], surete, faux
 
 
 # --- Ecrire -------------------------------------------------------------------------------------------------------------
@@ -416,7 +419,7 @@ def en_cpp(r):
     if i("routage"):
         s.append(f"r.f2 = {filtre('f2')}; r.routage = Routage::{ROUTAGES[i('routage')]};")
     s.append(f"r.geste = {GESTES[i('geste')]}; r.duree = {f(r['duree'])}; r.saturation = {f(r['saturation'])}; r.baffle = {f(r['baffle'])}; r.accent = {f(r['accent'])}; r.espace = {f(r['espace'])};")
-    s.append(f"r.glisse = {f(r['glisse'], 3)}; r.phaseZero = {'true' if i('phase_zero') else 'false'};")
+    s.append(f"r.glisse = {f(r['glisse'], 3)}; {'r.modeGlisse = ModeGlisse::toujours; ' if i('mode_glisse') else ''}r.phaseZero = {'true' if i('phase_zero') else 'false'};")
     if abs(r["onde_dose"]) > 0.015:
         s.append(f"r.ondes[0] = {{ FormeOnde::{FORMES[i('onde_forme')]}, true, {PAS_ONDE[i('onde_pas')]}, 1.0f, false }}; lier (r, sOnde1, cCoupure1, {f(r['onde_dose'])});")
     if r["vibrato_dose"] > 0.001:
@@ -486,6 +489,7 @@ def tailler(x, melange, role, bpm, noires, moteur, coeurs, rapide, dossier, info
     part = np.ones_like(cible["db"])
     if melange is not None:
         m = mesurer(*melange)["db"]
+        cible["plafond"] = m - cible["crete"]
         part = np.clip(10 ** ((cible["db"] - m) / 10), 0.02, 1.0)
     debut = max(0, int(notes[0][0] * 100) - 2)
     part[:debut] = 0  # avant la premiere note : la queue de la precedente, que le moteur ne joue pas

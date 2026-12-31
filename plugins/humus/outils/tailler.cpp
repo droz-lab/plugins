@@ -92,7 +92,7 @@ void jouer (const Jeu& jeu, Patch p, std::vector<float>& son)
     static auto effets = std::make_unique<canopee::Canopee>();
     p.r.role = jeu.role;
     p.e.espace = p.r.espace;
-    p.e.role = canopee::Role::libre;
+    p.e.role = humus::roleDeCanopee (jeu.role);
     const auto n = static_cast<size_t> (jeu.total);
     son.assign (2 * n, 0.0f);
     float* g = son.data();
@@ -167,14 +167,21 @@ int main()
             double secondes = 0.0;
             std::cin >> role >> jeu.bpm >> jeu.noires >> secondes >> nombre;
             jeu.role = static_cast<humus::Role> (role);
-            jeu.total = static_cast<int> (secondes * fe);
+            jeu.total = static_cast<int> (std::lround (secondes * fe));
             jeu.evenements.clear();
-            for (int i = 0; i < nombre; ++i)
-            {
-                Note n {};
+            std::vector<Note> notes (static_cast<size_t> (nombre));
+            for (auto& n : notes)
                 std::cin >> n.debut >> n.duree >> n.numero >> n.velocite;
-                jeu.evenements.push_back ({ static_cast<int> (n.debut * fe), n.numero, n.velocite });
-                jeu.evenements.push_back ({ static_cast<int> ((n.debut + n.duree) * fe), n.numero, 0.0f });
+            for (const auto& n : notes)
+            {
+                const int debut = static_cast<int> (std::lround (n.debut * fe));
+                int fin = static_cast<int> (std::lround ((n.debut + n.duree) * fe));
+                // La meme note rejouee : la premiere finit juste avant, sinon sa fin couperait la seconde.
+                for (const auto& autre : notes)
+                    if (const int d = static_cast<int> (std::lround (autre.debut * fe)); autre.numero == n.numero && d > debut)
+                        fin = std::min (fin, d - 1);
+                jeu.evenements.push_back ({ debut, n.numero, n.velocite });
+                jeu.evenements.push_back ({ fin, n.numero, 0.0f });
             }
             // A instant egal, la note qui part passe avant celle qui finit : deux notes qui se touchent restent liees.
             std::stable_sort (jeu.evenements.begin(), jeu.evenements.end(), [] (const Evenement& x, const Evenement& y) {
