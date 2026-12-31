@@ -25,6 +25,12 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 - Captain Plugins (etat partage entre plugins) : on prend l'idee du partage, pas les cinq plugins separes.
 - Les dix progressions ecoutees dans Live au palier 1 (`recettes/ecoute/`) : ce que le moteur sait faire.
 
+## Numeros de version
+
+Demande de Fx (31/12/2026) : des numeros coherents avec Humus, qui disent l'avancement. La nouvelle fenetre sort donc en 0.9.0,
+apres la 0.1.56. Ensuite : une nouveaute fait monter le deuxieme chiffre (0.10.0), une correction le troisieme (0.9.1). La
+1.0.0 attend l'accord de Fx et la liste de `docs/METHODE.md`.
+
 ## Signal
 
 - Pas d'entree audio. Entree MIDI ignoree.
@@ -379,7 +385,7 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.57 (etape DG, chaine 9 ; maquette annotee par Fx le 30/12/2026 : disposition C, 16:9, tableau de Clara en fond).
+Etat 0.9.0 (etape DG, chaine 9 ; maquette annotee par Fx le 30/12/2026 : disposition C, 16:9, tableau de Clara en fond).
 Cette section fait foi ; plus bas, les details des etapes d'avant valent la ou ils ne la contredisent pas.
 
 - Page de 1600 x 900 (16:9), dessinee puis mise a l'echelle, rapport fixe ; 85 % au depart (1360 x 765). Taille : menu de
@@ -1012,7 +1018,7 @@ pupitre ; grand menu (5 colonnes, 45 articles, le pose coche) ; le curseur pose 
 toucher au nom du preset de l'utilisateur ; pupitre : ses presets seuls. Mesure : 45 / 45 poses ; entre deux crans voisins (44 paires),
 le style change 39 fois, la forme 40, le motif d'accords 43. Ecoute : `recettes/ecoute/mp3/ce2-banque-principale.mp3`.
 
-Etape DG (0.1.57) : `etapeDG`, `etapeDB`, `etapeBA2`, `etapeCB` : les huit lignes visibles et leurs reglages dans la ligne
+Etape DG (0.9.0) : `etapeDG`, `etapeDB`, `etapeBA2`, `etapeCB` : les huit lignes visibles et leurs reglages dans la ligne
 (toutes tailles, mode Assigner compris), zoom en largeur seule, menu du titre, preset par voix, double-clic (voix seule, et
 une voix repliee qui ne se referme pas), defaut des listes, nom propose par Sauver.
 

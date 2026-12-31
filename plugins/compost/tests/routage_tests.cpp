@@ -13387,16 +13387,17 @@ void etapeCE2()
     editeur->adapter();
     {
         auto menu = editeur->menuTitre();
-        int articles = 0, entetes = 0, colonnes = 0;
+        int articles = 0, entetes = 0, suites = 0, colonnes = 0;
         for (juce::PopupMenu::MenuItemIterator it (menu); it.next();)
         {
             const auto& item = it.getItem();
             articles += item.itemID >= 1000 && item.itemID < 2000 ? 1 : 0;
-            entetes += item.isSectionHeader ? 1 : 0;
+            entetes += item.isSectionHeader && ! item.text.contains ("(suite)") ? 1 : 0; // une famille longue prend deux colonnes
+            suites += item.isSectionHeader && item.text.contains ("(suite)") ? 1 : 0;
             colonnes += item.shouldBreakAfter ? 1 : 0;
         }
         editeur->releverPresets();
-        bool ok = articles == n && entetes == 6 && colonnes == 5 && editeur->boutonTitre().getButtonText() == "Compost"
+        bool ok = articles == n && entetes == 6 && colonnes == 5 + suites && editeur->boutonTitre().getButtonText() == "Compost"
                   && editeur->textePresets().startsWith (juce::String::fromUTF8 ("– / "))
                   && juce::roundToInt (editeur->curseurPresets().getMaximum()) == n;
         verifier (ok, "etape CE2 : grand menu (5 familles en colonnes puis les miens, un article par preset), curseur a un cran par preset",

@@ -3,7 +3,7 @@
 Responsable : fx
 
 
-> Etape DG (31/12, chaine 9, tranche 2, Compost 0.1.57, moteur inchange) : la fenetre au format d'un ecran, d'apres la maquette
+> Etape DG (31/12, chaine 9, tranche 2, Compost 0.9.0, moteur inchange) : la fenetre au format d'un ecran, d'apres la maquette
 > annotee par Fx. 1600 x 900, une ligne par voix avec ses reglages (plus de roue ni de "Plus"), bandeau fixe pour les autres
 > (`src/EditeurVoix.cpp`), palette au-dessus des suggestions, zoom en largeur seule, un seul menu de presets (le titre), Croches et
 > Groove sur la ligne Morceau, FX en haut. Habillage vegetal et couleurs de role communs avec Humus (`"habillage": "vegetal"`,
