@@ -18,6 +18,7 @@ static void parcourir (humus::ReglagesKick& r, F&& f)
 {
 #define UN(n) f (#n, r.n)
     UN (hertz); UN (plongeon); UN (chute); UN (pente); UN (glisse); UN (frappe); UN (queue); UN (entree); UN (longueur); UN (rondeur); UN (contre);
+    UN (contreNote); UN (contreOuvert); UN (contreChute);
     UN (forme); UN (pousse); UN (biais); UN (bosse); UN (bosseDb); UN (ouvert); UN (ferme); UN (fermeture); UN (ecrase); UN (clic); UN (clicHertz);
     UN (grain); UN (sub); UN (gain);
 #undef UN

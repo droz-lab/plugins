@@ -17,9 +17,10 @@ FE = 48000
 BORNES = {  # nom : (bas, haut, echelle)
     "hertz": (36, 75, "log"), "plongeon": (4, 72, "lin"), "chute": (.002, .05, "log"), "pente": (0, 30, "lin"), "glisse": (.015, .16, "log"),
     "frappe": (.012, .25, "log"), "queue": (0, 1, "lin"), "entree": (0, .6, "lin"), "longueur": (.15, .98, "lin"), "rondeur": (0, 1, "lin"),
-    "contre": (0, 1, "lin"), "forme": (0, 1, "lin"), "pousse": (0, 42, "lin"), "biais": (0, 1, "lin"), "bosse": (120, 4000, "log"),
+    "contre": (0, 1, "lin"), "contreNote": (-7, 7, "lin"), "contreOuvert": (150, 6000, "log"), "contreChute": (.01, .5, "log"),
+    "forme": (0, 1, "lin"), "pousse": (0, 42, "lin"), "biais": (0, 1, "lin"), "bosse": (120, 4000, "log"),
     "bosseDb": (-14, 18, "lin"), "ouvert": (400, 16000, "log"), "ferme": (90, 9000, "log"), "fermeture": (.008, .25, "log"), "ecrase": (-6, 24, "lin"),
-    "clic": (0, 1, "lin"), "clicHertz": (1500, 11000, "log"), "grain": (0, 1, "lin"), "sub": (0, 1, "lin"), "decalage": (-.006, .014, "lin"),
+    "clic": (0, 1, "lin"), "clicHertz": (1500, 11000, "log"), "grain": (0, 1, "lin"), "sub": (0, 1, "lin"), "decalage": (-.008, .05, "lin"),
 }
 NOMS = [n for n in BORNES if n != "decalage"]
 ici = {}
@@ -138,7 +139,7 @@ def ecart(r, propres):
     for (bpm, n, cible), (hz, dec) in zip(ici["cibles"], propres):
         y = rendre({**r, "hertz": r["hertz"] * hz}, bpm, n)
         i = int(round((.005 + dec) * FE))
-        y = np.r_[np.zeros(max(0, i)), y][max(0, -i):][:n]
+        y = np.roll(y, i)  # en boucle : la fin d'un temps deborde sur le suivant, comme dans le morceau
         notes.append(comparer(cible, dessin(y)) if np.abs(y).max() > 1e-4 else 60.0)
     return float(np.mean(notes)), notes
 
@@ -152,7 +153,7 @@ def chercher(tache):
     moy = alea.uniform(.15, .85, n)
     if depart_:
         moy[:len(libres)] = [vers(k, depart_["r"][k]) for k in libres]
-    moy[len(libres):] = [x for (_, _, _), h in zip(ici["cibles"], ici["hz"]) for x in (np.log2(h / 50) / 1.2 + .5, .3)]
+    moy[len(libres):] = [x for (_, _, _), h in zip(ici["cibles"], ici["hz"]) for x in (np.log2(h / 50) / 1.2 + .5, .18)]
     def lire(u):
         r = {k: depuis(k, x) for k, x in zip(libres, u)}
         r["hertz"] = 50.0

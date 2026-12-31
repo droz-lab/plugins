@@ -27,7 +27,11 @@ struct ReglagesKick
     float entree = 0.0f;      // temps : quand la queue est a son plein (0 : tout de suite)
     float longueur = 0.8f;    // temps : quand elle s'eteint
     float rondeur = 0.5f;     // 0..1 : elle s'use peu a peu (0) ou tient puis coupe (1)
-    float contre = 0.0f;      // 0..1 : le coup de basse a contretemps
+    // le contretemps : une note de basse sur la seconde moitie du temps, avec son propre filtre
+    float contre = 0.0f;      // 0..1
+    float contreNote = 0.0f;  // demi-tons par rapport a la queue
+    float contreOuvert = 800.0f; // Hz a son depart ; il se referme ensuite vers `ferme`
+    float contreChute = 0.08f;   // secondes
     // le timbre
     float forme = 0.0f;       // 0..1 : du sinus a une onde penchee, riche
     float pousse = 12.0f;     // dB dans la premiere saturation
@@ -142,19 +146,23 @@ private:
         const auto& r = c.r;
         const float t = static_cast<float> (c.age + pas) / sr;
         const float demiTons = r.plongeon * std::exp (-t / r.chute) + r.pente * std::exp (-t / r.glisse);
-        c.incSuivant = std::min (0.4f, c.hertz * std::exp2 (demiTons / 12.0f) / sr);
+        const float tc = t - 0.5f * c.temps; // le temps depuis le contretemps
+        const bool second = r.contre > 0.0f && tc > 0.0f;
+        c.incSuivant = std::min (0.4f, c.hertz * std::exp2 ((demiTons + (second ? r.contreNote : 0.0f)) / 12.0f) / sr);
 
         const float part = std::min (1.0f, t / c.fin);
         const float usure = 1.0f - std::pow (part, std::exp2 (6.0f * r.rondeur - 2.0f)); // de quart de puissance a puissance seize
         const float entree = r.entree <= 0.01f ? 1.0f : lisse (t / (r.entree * c.temps));
         const float queue = r.queue * entree * usure * lisse ((c.fin - t) / 0.012f);
-        const float b = t / c.temps - 0.5f;
-        const float contre = r.contre * lisse (b * c.temps / 0.006f) * lisse ((0.46f - b) * c.temps / 0.03f);
+        const float contre = r.contre * lisse (tc / 0.005f) * lisse ((0.46f * c.temps - tc) / 0.03f);
         c.aSuivant = std::max (std::exp (-t / r.frappe), std::max (queue, contre)) * lisse ((std::max (c.fin, r.contre > 0.0f ? 0.96f * c.temps : 0.0f) - t) / 0.012f);
         c.aSub = std::max (queue, contre) * r.sub * lisse (t / 0.03f);
 
         const float k = std::exp (-t / r.fermeture);
-        c.bas1.regle (sr, r.ferme * std::pow (r.ouvert / r.ferme, k) * c.clair, 0.75f);
+        float coupure = r.ferme * std::pow (r.ouvert / r.ferme, k);
+        if (second)
+            coupure = std::max (coupure, r.ferme * std::pow (r.contreOuvert / r.ferme, std::exp (-tc / r.contreChute)));
+        c.bas1.regle (sr, coupure * c.clair, 0.75f);
         if (r.grain > 0.0f)
             c.souffle.regle (sr, 900.0f * c.clair, 0.7f);
         if (c.aSuivant < 1.0e-4f && c.a < 1.0e-4f && c.vClic < 1.0e-4f)
