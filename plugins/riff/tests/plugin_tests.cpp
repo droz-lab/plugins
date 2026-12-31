@@ -460,6 +460,121 @@ static void testExtremes()
             }
 }
 
+/** Ce que la relecture a trouve : chaque cas reste verifie. */
+static void testRelecture()
+{
+    // Note relachee : chaque source se tait vite
+    for (int son : { 0, 6, 9, 10, 12, 13 })
+    {
+        Banc b;
+        b.t.joue = false;
+        b.p.choisirSon (0, son);
+        b.regler (parSon (0, sTenue), 2);
+        b.regler (fReverb, 0);
+        b.avancer (0.5);
+        juce::AudioBuffer<float> x (2, 512);
+        juce::MidiBuffer m;
+        m.addEvent (juce::MidiMessage::noteOn (1, 57, 0.8f), 0);
+        b.p.processBlock (x, m);
+        const float tenu = b.avancer (0.4).getMagnitude (0, 9000);
+        m.clear();
+        m.addEvent (juce::MidiMessage::noteOff (1, 57), 0);
+        b.p.processBlock (x, m);
+        b.avancer (2);
+        const float apres = b.avancer (0.2).getMagnitude (0, 4000);
+        verifier (tenu > 0.01f && apres < 0.002f, "note relachee, son " + std::to_string (son) + " : " + std::to_string (tenu) + " puis " + std::to_string (apres));
+    }
+    // Boucle de 4 mesures dans l'hote : l'evolution avance quand meme
+    {
+        Banc b;
+        b.regler (gEvolution, 3); // 4 mesures
+        for (int tour = 0; tour < 3; ++tour)
+        {
+            b.t.ppq = 0;
+            b.avancer (16);
+        }
+        PluginProcessor::Vue v;
+        b.p.lireVue (v);
+        verifier (v.trajet.n == 3, "evolution dans une boucle, etapes " + std::to_string (v.trajet.n - 1));
+        // Et le drop aussi
+        b.regler (gEvolution, 0);
+        b.regler (gMontee, 2);
+        b.t.ppq = 0;
+        b.avancer (6);
+        b.p.drop();
+        b.avancer (10);
+        b.t.ppq = 0;
+        b.avancer (7.8);
+        verifier (b.p.phaseDrop == 2, "la montee traverse la boucle, phase " + std::to_string (b.p.phaseDrop.load()));
+        b.avancer (0.5);
+        verifier (b.p.phaseDrop == 3, "et l'arrivee tombe");
+    }
+    // Memoire demandee puis annulee
+    {
+        Banc b;
+        b.regler (gEvolution, 0);
+        b.p.rangerMemoire (0);
+        b.p.varierMotif (Famille::rock);
+        const auto rock = texte (b.p.motif());
+        b.avancer (1);
+        b.p.rappelerMemoire (0);
+        b.p.annuler();
+        b.avancer (6);
+        verifier (texte (b.p.motif()) == rock, "Annuler decommande la memoire");
+    }
+    // Une idee, un seul Annuler, meme avec un historique plein
+    {
+        Banc b;
+        for (int i = 0; i < 70; ++i)
+            b.p.unPas();
+        const auto avant = texte (b.p.motif());
+        b.p.choisirIdee (4);
+        b.p.annuler();
+        verifier (b.p.motif().fam == Famille::imbrique && ! avant.empty(), "un seul Annuler pour une idee");
+    }
+    // Ecouter avant, puis l'evolution : elle attend ; modifier repart de ce qu'on entend
+    {
+        Banc b;
+        b.regler (gEvolution, 1);
+        b.p.unPas();
+        b.p.unPas();
+        b.p.avantApres();
+        const auto entendu = texte (b.p.motif());
+        b.avancer (12);
+        verifier (b.p.ecouteAvant() && texte (b.p.motif()) == entendu, "l'evolution attend pendant qu'on compare");
+        b.p.unPas();
+        PluginProcessor::Vue v;
+        b.p.lireVue (v);
+        verifier (! b.p.ecouteAvant() && v.trajet.n == 3 && v.ici == 2, "modifier la version d'avant repart d'elle");
+    }
+    // Drop demande a l'arret : visible, et un second appui l'annule
+    {
+        Banc b;
+        b.t.joue = false;
+        b.p.drop();
+        verifier (b.p.phaseDropVue() == 4, "drop arme a l'arret");
+        b.p.drop();
+        verifier (b.p.phaseDropVue() == 0, "puis annule");
+    }
+    // Un reglage absent du projet reprend son defaut
+    {
+        Banc b;
+        juce::MemoryBlock m;
+        b.p.getStateInformation (m);
+        auto xml = juce::AudioProcessor::getXmlFromBinary (m.getData(), (int) m.getSize());
+        for (auto* c : xml->getChildIterator())
+            if (c->getStringAttribute ("id") == "swing")
+            {
+                xml->removeChildElement (c, true);
+                break;
+            }
+        b.regler (gSwing, 0.6f);
+        juce::AudioProcessor::copyXmlToBinary (*xml, m);
+        b.p.setStateInformation (m.getData(), (int) m.getSize());
+        verifier (std::abs (b.p.valeur (gSwing)) < 1.0e-4f, "reglage absent : son defaut");
+    }
+}
+
 static void ecrireWav (const juce::File& f, const juce::AudioBuffer<float>& b, double sr)
 {
     f.deleteFile();
@@ -545,7 +660,7 @@ int main (int argc, char** argv)
     // Sans mot : tout. Avec un mot : cette partie seulement.
     const std::pair<const char*, void (*)()> parties[] = { { "reference", testReference }, { "regles", testRegles }, { "lecture", testLecture },
                                                            { "evolution", testEvolution }, { "drop", testDrop }, { "memoires", testMemoires },
-                                                           { "cosmogony", testCosmogony }, { "effets", testEffets }, { "extremes", testExtremes } };
+                                                           { "cosmogony", testCosmogony }, { "effets", testEffets }, { "extremes", testExtremes }, { "relecture", testRelecture } };
     for (const auto& [nom, f] : parties)
         if (quoi.isEmpty() || quoi == nom)
             f();

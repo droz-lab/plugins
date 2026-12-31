@@ -12,6 +12,7 @@
 #include <droz/mappeur.h>
 
 #include <atomic>
+#include <limits>
 
 /** Deux sequences, deux sons, une evolution. Le motif vit dans `Partage`, sous un SpinLock : l'interface le change sous le
     verrou, le fil audio n'essaie que le verrou et joue sa propre copie. */
@@ -91,7 +92,7 @@ public:
     void allerA (int etape);
     /** Entendre la version d'avant, puis de nouveau celle d'apres. */
     void avantApres();
-    bool ecouteAvant() const noexcept { return avant; }
+    bool ecouteAvant() const noexcept { return avant.load(); }
     void longueur (int seq, int len);
     /** Edition a la main : f change le motif, puis l'etape « Ecrit a la main » se met a jour. debut : premier geste (annulable). */
     void editer (const std::function<void (riff::Riff&)>& f, bool debut);
@@ -109,6 +110,8 @@ public:
     bool memoirePleine (int i) const;
     juce::String nomMemoire (int i) const { return noms[(size_t) i]; }
     int couleurMemoire (int i) const;
+    /** La phase a montrer : un drop demande a l'arret attend deja. */
+    int phaseDropVue() const noexcept { return demandeDrop.load() == 1 ? 4 : phaseDrop.load(); }
     int memoireActive() const noexcept { return active.load(); }
     int memoireAttendue() const noexcept { return demandeMemoire.load(); }
 
@@ -153,7 +156,7 @@ private:
         Valeurs valeurs;
     };
 
-    static void ajouterEtape (Partage&, const riff::Compte&) noexcept;
+    void ajouterEtape (Partage&, const riff::Compte&) noexcept;
     void appliquer (const std::function<riff::Compte (riff::Riff&)>& f, bool nouveauDepart = false);
     void retenir();
     Instant instant() const;
@@ -168,7 +171,11 @@ private:
     void suivreClavier() noexcept;
     void lireMidi (const juce::MidiMessageMetadata&) noexcept;
     void jouerPas (long long k, double secondesParPas) noexcept;
-    void arrivee (long long k) noexcept;
+    void arrivee() noexcept;
+    void oublierDrop() noexcept;
+    void changerMotif (long long k) noexcept;
+    void quitterAvant (Partage&) noexcept;
+    void poserSon (int seq, int rang);
     void rappeler (int i) noexcept;
 
     std::vector<juce::RangedAudioParameter*> params;
@@ -178,7 +185,7 @@ private:
     std::unique_ptr<Partage> partage = std::make_unique<Partage>();
     std::vector<Instant> passe, futur;
     std::array<juce::String, nbMemoires> noms;
-    bool avant = false;
+    std::atomic<bool> avant { false };
 
     // copie du fil audio
     riff::Riff joue;
@@ -201,14 +208,17 @@ private:
 
     long long prochain = 0, origine = 0;
     double attendu = -1.0e9, ppqInterne = 0;
-    bool jouait = false, suite = false;
+    bool jouait = false;
+    bool premiere = true, evolutionDue = false; // premiere mesure depuis un depart ; une etape attend le verrou
+    int depuis = 0, arriveeDue = 0;             // mesures jouees depuis la derniere etape ; 1 developper, 2 revenir
     struct Precedente { bool lie = false; long long fin = -1; };
     std::array<Precedente, 2> prec;
     std::array<bool, 128> tenues {};
     int transpoClavier = 0;
     int dernierClavier = 0;
 
-    long long dropDebut = -1, dropFin = -1;
+    static constexpr long long aucunDrop = std::numeric_limits<long long>::min() / 4;
+    long long dropDebut = aucunDrop, dropFin = aucunDrop;
     bool dropArme = false, dropLocal = false, respiration = false;
 
     droz::boson::Lien boson;

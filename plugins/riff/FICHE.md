@@ -36,7 +36,7 @@ Les autres réglages sont dans les onglets Motif, Son 1, Son 2, Effets et Live.
 
 - Silence en entree, puis reprise du son : c'est un instrument. À l'arrêt du transport les notes finissent, la réverb s'éteint, puis plus rien n'est calculé.
 - Niveau d'entree a 0 dBFS, reglages au maximum : la sortie ne dépasse jamais 0 dBFS, sans valeur infinie, pour les 16 couples filtre et saturation.
-- Transport arrete, boucle, saut de position, changement de tempo : la lecture se recale sur la position de l'hôte. Un saut coupe les notes tenues. Arrêté, « Écouter » joue au tempo de l'hôte.
+- Transport arrete, boucle, saut de position, changement de tempo : la lecture se recale sur la position de l'hôte. Un saut coupe les notes tenues. Une boucle courte n'arrête ni l'évolution ni une montée en cours. Arrêté, « Écouter » joue au tempo de l'hôte.
 - Automation rapide d'un reglage : tous les réglages continus sont lissés. Un changement de source ou de type se fait à la note suivante ou en fondu court.
 - 44,1 a 192 kHz, blocs de 16 a 2048 echantillons, mono : même son quelle que soit la taille de bloc, notes et clavier à l'échantillon près. En mono, la moyenne des deux côtés.
 
@@ -61,4 +61,5 @@ Sources non linéaires : la voix et l'écrasement sont suréchantillonnés. Char
 - SUPPOSE : les mémoires d'un snapshot de Cosmogony rappellent la même case quelle que soit la Galaxy.
 - SUPPOSE : l'énergie de Cosmogony ouvre les filtres, sans toucher aux notes.
 - SUPPOSE : pendant la montée la boucle se resserre (8, 4 puis 2 pas), avec un court silence de deux pas avant l'arrivée.
+- SUPPOSE : l'évolution garde ce qu'elle a changé quand on relance la lecture ; un export part donc du riff affiché. Pour l'export identique à l'écoute : « Revenir », ou évolution arrêtée.
 - SUPPOSE : changer d'idée laisse la tonalité, l'évolution et la durée de réverb telles quelles.

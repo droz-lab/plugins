@@ -47,6 +47,7 @@ private:
     bool calcul = false;
 
     enum class Geste { aucun, deplacer, allonger } geste = Geste::aucun;
+    int pasNeuf = -1, prise = 0; // la note du premier clic ; ou la note est tenue
     int pasTenu = -1, hauteurTenue = 0, survol = -1;
     bool commence = false;
 };

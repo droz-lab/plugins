@@ -48,7 +48,13 @@ public:
     void ouvrir (float octaves) noexcept { ouverture = octaves; }
     /** duree en secondes ; lie : la note precedente glisse vers celle-ci. */
     void jouer (const int* m, int nb, bool accent, bool glisse, float duree, bool lie) noexcept;
-    void relacher() noexcept { porte = 0; }
+    /** Fin de la note tenue : declin court, sans clic, quelle que soit la source. */
+    void relacher() noexcept
+    {
+        porte = 0;
+        for (auto& c : corps)
+            c.lache = true;
+    }
     /** Ajoute n echantillons a L et R. */
     void rendre (float* L, float* R, int n) noexcept;
     /** Vrai si plus rien ne sonne : le moteur ne calcule alors plus rien. */
@@ -59,7 +65,8 @@ public:
 private:
     struct Corps
     {
-        bool actif = false;
+        bool actif = false, lache = false;
+        float fin = 1; // apres relacher
         float f = 110, a = 1, g = 1, d = 0.2f;
         double p1 = 0, p2 = 0, p3 = 0;
         int t = 0;

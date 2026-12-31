@@ -279,6 +279,13 @@ void Reverb::traiter (float* L, float* R, int n) noexcept
         dose = 0;
         return;
     }
+    const auto pic = [n] (const float* x) {
+        const auto r = juce::FloatVectorOperations::findMinAndMax (x, n);
+        return juce::jmax (-r.getStart(), r.getEnd());
+    };
+    const bool entre = pic (L) > 1.0e-6f || pic (R) > 1.0e-6f;
+    if (repos && ! entre)
+        return;
     if (repos) // elle s'allume : les reglages d'aujourd'hui, sans glisser depuis les anciens
     {
         lieu = cible.salle;
@@ -370,6 +377,10 @@ void Reverb::traiter (float* L, float* R, int n) noexcept
         L[i] += (float) (m + s);
         R[i] += (float) (m - s);
     }
+    // Eteinte depuis plus longtemps que son plus long trajet : plus rien a calculer
+    silence = entre || pic (L) > 1.0e-6f || pic (R) > 1.0e-6f ? 0 : silence + n;
+    if (silence > (int) (sr * 0.8))
+        vider();
 }
 
 //======================================================================================================================

@@ -15,10 +15,12 @@ Double synthé de riffs : deux séquences pensées ensemble, chacune avec son mo
 - Le riff est écrit en la mineur et transposé à la lecture : changer de tonalité ou de mode ne réécrit rien.
 - `src/moteur` ne dépend pas de l'interface. `Algos` n'alloue rien : l'évolution tourne sur le fil audio.
 - `tests/reference.txt` vient du banc d'essai JavaScript que Zomban a validé (31/12/2026). Changer un algorithme voulu = refaire ce fichier et le dire ici.
-- L'interface prend le verrou de `Partage`, l'audio l'essaie seulement : s'il est pris, l'étape ou la mémoire tombe au pas ou à la mesure suivante.
+- L'interface prend le verrou de `Partage`, l'audio l'essaie seulement : s'il est pris, l'étape, l'arrivée du drop ou la mémoire tombe au pas suivant, ou à la mesure pour la mémoire.
 - Une mémoire rappelée force ses réglages dans l'audio tout de suite ; l'interface les écrit ensuite dans les paramètres.
 - Réverb : un réseau de lignes plutôt qu'une convolution, pour régler durée, aigus et largeur en continu. La convolution sert au corps.
 - Présence dans Boson : `Source::inconnue`, il n'y a pas encore de valeur « riff » dans la pièce commune.
+
+- Relecture par un second agent le 31/12/2026 : 15 points, tous corrigés sauf l'évolution qui ne revient pas au départ à la relance (choix écrit dans FICHE.md). Chaque cas de lecture a son test (`relecture`).
 
 ### Pièges
 

@@ -80,7 +80,7 @@ std::vector<Def> construire()
     }
     t.push_back (fixe (parmi ("evolution", u ("Évolution"), { "Arrêtée", "Chaque mesure", "2 mesures", "4 mesures", "8 mesures", "16 mesures" }, 3)));
     t.push_back (fixe (parmi ("au_drop", "Au drop", { "Continuer", "Développer", "Revenir" }, 0)));
-    t.push_back (fixe (parmi ("montee", u ("Montée"), { "1 mesure", "2 mesures", "4 mesures", "8 mesures" }, 2)));
+    t.push_back (fixe (parmi ("montee", u ("Montée"), { "1 mesure", "2 mesures", "4 mesures", "8 mesures" }, 1)));
     t.push_back (fixe (bascule ("suivre", "Suivre Cosmogony", true)));
     t.push_back (fixe (parmi ("tonalite", u ("Tonalité"), { "Do", "Do♯", "Ré", "Mi♭", "Mi", "Fa", "Fa♯", "Sol", "La♭", "La", "Si♭", "Si" }, 9)));
     t.push_back (fixe (parmi ("mode", "Mode", { "Majeur", "Mineur", "Dorien", "Phrygien", "Lydien", "Mixolydien", "Locrien", "Mineur harmonique" }, 1)));

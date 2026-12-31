@@ -128,10 +128,13 @@ Contenu::Contenu (PluginProcessor& p)
         addAndMakeVisible (grilles[(size_t) i]);
     }
     static const char* noms[] = { "Motif", "Son 1", "Son 2", "Effets", "Live" };
+    static const char* bullesPages[] = { "Comment le motif est écrit, et ce que l'algorithme a fait.", "Le son de la séquence 1.", "Le son de la séquence 2.",
+                                         "Corps, écrasement et réverb de l'ensemble.", "Les mémoires et les pads à toucher en jouant." };
     for (int i = 0; i < nbPages; ++i)
     {
         auto& o = onglets[(size_t) i];
         o.setButtonText (noms[i]);
+        o.setTooltip (u (bullesPages[i]));
         o.onClick = [this, i] { montrerPage (i); };
         o.setWantsKeyboardFocus (false);
         addAndMakeVisible (o);
@@ -582,8 +585,10 @@ void Contenu::timerCallback()
             placerSource();
     }
     const bool relie = proc.relie.load();
-    if (relie != voyant.estRelie())
+    const std::array<int, 3> ton { proc.toniqueVue.load(), proc.modeVu.load(), proc.decalageVu.load() };
+    if (relie != voyant.estRelie() || ton != tonVu)
         repaint();
+    tonVu = ton;
     voyant.setRelie (relie);
     menus[pMotif][4]->setEnabled (! relie);
     menus[pMotif][5]->setEnabled (! relie);
@@ -592,7 +597,7 @@ void Contenu::timerCallback()
     avant.setToggleState (proc.ecouteAvant(), juce::dontSendNotification);
     avant.setEnabled (vue.ici > 0);
     ecouter.setToggleState (proc.ecoute.load(), juce::dontSendNotification);
-    drop.setEtat ((ui::BoutonDrop::Phase) proc.phaseDrop.load(), proc.avancementDrop.load());
+    drop.setEtat ((ui::BoutonDrop::Phase) proc.phaseDropVue(), proc.avancementDrop.load());
     if (page == pLive)
     {
         memoires.suivre();

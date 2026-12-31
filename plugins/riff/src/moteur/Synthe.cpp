@@ -236,12 +236,16 @@ void Voix::lancer (float f, bool accent, int nb, float duree) noexcept
 float Voix::poly() noexcept
 {
     double y = 0;
+    const bool frappe = p.source == Source::corde || p.source == Source::lame;
+    const float kFin = (float) std::exp (-1 / ((frappe ? 0.09 : 0.035) * sr));
     for (size_t k = 0; k < corps.size(); ++k)
     {
         auto& o = corps[k];
         if (! o.actif)
             continue;
-        const double t = o.t / sr, at = std::min (1.0, t / 0.002), e = std::exp (-t / o.d);
+        if (o.lache)
+            o.fin *= kFin;
+        const double t = o.t / sr, at = std::min (1.0, t / 0.002), e = std::exp (-t / o.d) * o.fin;
         double x = 0;
         ++o.t;
         const auto tourner = [this] (double& ph, double f) {

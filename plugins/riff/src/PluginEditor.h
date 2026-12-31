@@ -106,6 +106,7 @@ private:
     std::array<std::vector<Choix*>, nbPages> menus;
     std::array<std::array<Potard*, 5>, 2> source {}; // Onde, Sub, Rapport, Mordant, Etouffe
     std::array<std::vector<droz::ui::Boutons*>, nbPages> rangees;
+    std::array<int, 3> tonVu {};
     std::array<int, 2> sourceVue { -1, -1 };
     juce::ToggleButton suivre;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> lienSuivre;

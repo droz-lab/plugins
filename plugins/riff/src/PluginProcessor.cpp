@@ -127,10 +127,14 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     volume.reset (sr, 20);
     volume.snap (droz::dbToGain (v[(size_t) gVolume], -47.9f));
     attendu = -1.0e9;
-    jouait = suite = false;
+    jouait = false;
     origine = 0;
-    dropDebut = dropFin = -1;
-    dropArme = dropLocal = respiration = false;
+    oublierDrop();
+    dropArme = false;
+    phaseDrop = 0;
+    premiere = true;
+    evolutionDue = false;
+    arriveeDue = 0;
     tenues = {};
     transpoClavier = 0;
     compteurPresence = 0;
@@ -215,8 +219,8 @@ void PluginProcessor::suivreCosmogony (double ppq) noexcept
         }
         respiration = etat.drop == Ph::respiration;
     }
-    else if (dropDebut >= 0 && ! dropLocal && (! vivant || etat.drop == Ph::aucun) && (double) dropFin > ppq * 4 + 0.5)
-        dropDebut = dropFin = -1; // annule la-bas
+    else if (dropDebut != aucunDrop && ! dropLocal && (! vivant || etat.drop == Ph::aucun) && (double) dropFin > ppq * 4 + 0.5)
+        oublierDrop(); // annule la-bas
 }
 
 /** Une fois par bloc : le changement de role du clavier. */
@@ -285,6 +289,9 @@ void PluginProcessor::rappeler (int i) noexcept
     const auto& m = p.memoires[(size_t) i];
     if (! m.pleine)
         return;
+    avant = false;
+    evolutionDue = false;
+    arriveeDue = 0;
     p.riff = p.depart = m.riff;
     p.trajet.n = 0;
     p.trajet.push ({ { Fait::memoire, (uint8_t) (i + 1), 0 }, p.riff });
@@ -298,8 +305,16 @@ void PluginProcessor::rappeler (int i) noexcept
     lireValeurs();
 }
 
+/** Ce qu'on entend est ce qu'on garde : modifier la version d'avant repart d'elle. */
+void PluginProcessor::quitterAvant (Partage& p) noexcept
+{
+    if (avant.exchange (false))
+        p.ici = juce::jmax (0, p.ici - 1);
+}
+
 void PluginProcessor::ajouterEtape (Partage& p, const Compte& c) noexcept
 {
+    quitterAvant (p);
     if (p.trajet.n > 0)
         p.trajet.n = juce::jlimit (1, p.trajet.n, p.ici + 1); // depuis une etape passee, on repart de la
     if (p.trajet.n == maxTrajet)
@@ -309,25 +324,51 @@ void PluginProcessor::ajouterEtape (Partage& p, const Compte& c) noexcept
     ++p.version;
 }
 
-void PluginProcessor::arrivee (long long k) noexcept
+void PluginProcessor::oublierDrop() noexcept
 {
-    dropDebut = dropFin = -1;
+    dropDebut = dropFin = aucunDrop;
     dropLocal = respiration = false;
-    origine = k;
-    const int quoi = juce::roundToInt (v[(size_t) gAuDrop]);
-    if (quoi == 0)
+}
+
+void PluginProcessor::arrivee() noexcept
+{
+    origine = dropFin;
+    oublierDrop();
+    premiere = true;
+    evolutionDue = false;
+    arriveeDue = juce::roundToInt (v[(size_t) gAuDrop]);
+}
+
+/** Ce qui change le motif attend le verrou : pris, on reessaie au pas suivant. */
+void PluginProcessor::changerMotif (long long k) noexcept
+{
+    if (arriveeDue == 0 && ! evolutionDue)
         return;
     const juce::SpinLock::ScopedTryLockType l (verrou);
     if (! l.isLocked())
         return;
     auto& p = *partage;
-    if (quoi == 1)
-        ajouterEtape (p, algos::developper (p.riff, melanger (p.graine, (uint32_t) k)));
+    const auto g = melanger (p.graine, (uint32_t) k);
+    if (arriveeDue != 0)
+    {
+        quitterAvant (p);
+        if (arriveeDue == 1)
+            ajouterEtape (p, algos::developper (p.riff, g));
+        else
+        {
+            p.riff = p.depart;
+            algos::propre (p.riff);
+            ajouterEtape (p, { Fait::retour, 0, 0 });
+        }
+        arriveeDue = 0;
+    }
     else
     {
-        p.riff = p.depart;
-        algos::propre (p.riff);
-        ajouterEtape (p, { Fait::retour, 0, 0 });
+        evolutionDue = false;
+        if (avant.load()) // on compare : le riff attend
+            return;
+        const auto c = algos::etape (p.riff, g, v[(size_t) parSon (1, sOn)] < 0.5f);
+        ajouterEtape (p, c);
     }
     joue = p.riff;
     versionJouee = p.version;
@@ -351,49 +392,60 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
             demandeMemoire = d | 0x100;
     }
     if (const int d = demandeDrop.exchange (0); d == 1)
-        dropArme = dropDebut < 0;
+        dropArme = dropDebut == aucunDrop;
     else if (d == 2)
     {
         dropArme = false;
         if (dropLocal)
-            dropDebut = dropFin = -1;
-        dropLocal = false;
+            oublierDrop();
     }
     if (mesure && dropArme)
     {
         static constexpr int mesures[] = { 1, 2, 4, 8 };
         dropArme = false;
         dropLocal = true;
+        respiration = false;
         dropDebut = k;
         dropFin = k + 16 * mesures[juce::jlimit (0, 3, juce::roundToInt (v[(size_t) gMontee]))];
     }
-    if (dropDebut >= 0 && k >= dropFin)
+    if (dropDebut != aucunDrop && k >= dropFin)
     {
-        arrivee (k);
-        phaseDrop = 3;
-    }
-    else if (mesure && dropDebut < 0 && phaseDrop.load() == 3)
-        phaseDrop = 0;
-
-    const bool monte = dropDebut >= 0 && k >= dropDebut;
-    static constexpr int periodes[] = { 0, 1, 2, 4, 8, 16 };
-    if (const int e = periodes[juce::jlimit (0, 5, juce::roundToInt (v[(size_t) gEvolution]))]; e > 0 && suite && ! monte && k > origine && (k - origine) % (e * 16) == 0)
-    {
-        const juce::SpinLock::ScopedTryLockType l (verrou);
-        if (l.isLocked())
+        if (k - dropFin < 16)
         {
-            auto& p = *partage;
-            const auto c = algos::etape (p.riff, melanger (p.graine, (uint32_t) k), v[(size_t) parSon (1, sOn)] < 0.5f);
-            ajouterEtape (p, c);
-            joue = p.riff;
-            versionJouee = p.version;
+            arrivee();
+            phaseDrop = 3;
+        }
+        else // un saut bien apres l'impact : il a eu lieu sans nous
+        {
+            oublierDrop();
+            phaseDrop = 0;
         }
     }
+    else if (mesure && dropDebut == aucunDrop && phaseDrop.load() == 3)
+        phaseDrop = 0;
+
+    const bool monte = dropDebut != aucunDrop && k >= dropDebut;
+    static constexpr int periodes[] = { 0, 1, 2, 4, 8, 16 };
+    if (mesure && ! monte) // on compte les mesures jouees : une boucle de l'hote n'arrete pas l'evolution
+    {
+        const int e = periodes[juce::jlimit (0, 5, juce::roundToInt (v[(size_t) gEvolution]))];
+        if (e == 0)
+            depuis = 0;
+        else if (premiere)
+            depuis = (int) (juce::jmax (0LL, (k - origine) / 16) % e);
+        else if (++depuis >= e)
+        {
+            depuis = 0;
+            evolutionDue = true;
+        }
+        premiere = false;
+    }
+    changerMotif (k);
 
     const long long rel = k - (monte ? dropDebut : origine);
     const float f = monte ? (float) rel / (float) juce::jmax (1LL, dropFin - dropDebut) : 0;
     const bool muet = monte && (respiration || (dropLocal && k >= dropFin - 2));
-    if (dropDebut >= 0 || dropArme)
+    if (dropDebut != aucunDrop || dropArme)
         phaseDrop = monte ? (muet ? 2 : 1) : 4;
     else if (phaseDrop.load() != 3)
         phaseDrop = 0;
@@ -443,7 +495,6 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
         w.jouer (m.data(), n.nbm, accent, n.g != 0, (float) (n.l * secondesParPas), pr.lie && pr.fin == k);
         pr = { n.g != 0, k + n.l };
     }
-    suite = true;
 }
 
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -497,20 +548,22 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     {
         if (! jouait || std::abs (debut - attendu) > 0.05) // depart, saut, retour de boucle
         {
+            const auto prevu = prochain;
             prochain = (long long) std::floor (debut);
             while (quand (prochain) < debut - 0.02)
                 ++prochain;
-            suite = false;
             prec = {};
             if (jouait)
                 for (auto& w : voix)
                     w.relacher();
-            if (! jouait || prochain < origine || (dropLocal && dropDebut >= 0))
-            {
+            if (! jouait)
+                premiere = true;
+            if (! jouait || prochain < origine)
                 origine = 0;
-                if (dropLocal)
-                    dropDebut = dropFin = -1;
-                dropLocal = false;
+            if (dropLocal) // retour de boucle : la montee continue la ou elle en etait
+            {
+                dropDebut += prochain - prevu;
+                dropFin += prochain - prevu;
             }
         }
         attendu = debut + n * parEch;
@@ -521,16 +574,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         for (auto& w : voix)
             w.relacher();
         prec = {};
-        suite = false;
         pasVu[0] = pasVu[1] = -1;
-        dropDebut = dropFin = -1;
-        dropArme = dropLocal = false;
+        oublierDrop();
+        dropArme = false;
         phaseDrop = 0;
     }
     jouait = lecture;
     joueVu = lecture;
 
-    const bool monte = lecture && dropDebut >= 0 && debut >= (double) dropDebut;
+    const bool monte = lecture && dropDebut != aucunDrop && debut >= (double) dropDebut;
     const float ouvre = (vivant ? (juce::jlimit (0.0f, 1.0f, etat.energie) - 0.5f) * 1.2f : 0.0f)
                       + (monte ? 1.1f * juce::jlimit (0.0f, 1.0f, (float) ((debut - (double) dropDebut) / (double) juce::jmax (1LL, dropFin - dropDebut))) : 0.0f);
     for (int i = 0; i < 2; ++i)
@@ -680,6 +732,7 @@ void PluginProcessor::poser (int i, float x)
 
 void PluginProcessor::restaurer (const Instant& i)
 {
+    demandeMemoire = -1; // annuler, c'est aussi decommander
     {
         const juce::SpinLock::ScopedLockType l (verrou);
         auto& p = *partage;
@@ -723,7 +776,6 @@ void PluginProcessor::appliquer (const std::function<Compte (Riff&)>& f, bool no
     retenir();
     auto r = passe.back().riff;
     const auto c = f (r);
-    avant = false;
     const juce::SpinLock::ScopedLockType l (verrou);
     auto& p = *partage;
     p.riff = r;
@@ -805,10 +857,11 @@ void PluginProcessor::avantApres()
 {
     const juce::SpinLock::ScopedLockType l (verrou);
     auto& p = *partage;
-    if (p.ici < 1 && ! avant)
+    if (p.ici < 1 && ! avant.load())
         return;
-    avant = ! avant;
-    p.riff = p.trajet[avant ? p.ici - 1 : p.ici].riff;
+    const bool a = ! avant.load();
+    avant = a;
+    p.riff = p.trajet[a ? p.ici - 1 : p.ici].riff;
     ++p.version;
 }
 
@@ -828,9 +881,9 @@ void PluginProcessor::editer (const std::function<void (Riff&)>& f, bool debut)
 {
     if (debut)
         retenir();
-    avant = false;
     const juce::SpinLock::ScopedLockType l (verrou);
     auto& p = *partage;
+    quitterAvant (p);
     auto r = p.riff;
     f (r);
     for (auto& w : r.v)
@@ -851,6 +904,10 @@ void PluginProcessor::editer (const std::function<void (Riff&)>& f, bool debut)
 void PluginProcessor::choisirSon (int seq, int rang)
 {
     retenir();
+    poserSon (seq, rang);
+}
+void PluginProcessor::poserSon (int seq, int rang)
+{
     Valeurs x {};
     depuisSon (sons()[(size_t) juce::jlimit (0, nbSons - 1, rang)].son, x, seq);
     for (int p = sSource; p <= sNiveau; ++p)
@@ -902,10 +959,8 @@ void PluginProcessor::choisirIdee (int rang)
         r = algos::creer (i.fam, i.graine, consigne());
         return Compte { Fait::depart, 0, 0 };
     }, true);
-    const auto retenu = passe.size();
-    choisirSon (0, i.son1);
-    choisirSon (1, i.son2);
-    passe.resize (retenu, passe.front()); // un seul « annuler » pour toute l'idee
+    poserSon (0, i.son1); // un seul « annuler » pour toute l'idee
+    poserSon (1, i.son2);
     poser (parSon (0, sOn), 1);
     poser (parSon (1, sOn), 1);
     poser (fCorps, (float) i.corps);
@@ -944,12 +999,13 @@ void PluginProcessor::rappelerMemoire (int i)
     if (! memoirePleine (i))
         return;
     retenir();
-    avant = false;
     if (joueVu.load() && juce::Time::getMillisecondCounter() - dernierBloc.load() < 300)
     {
         demandeMemoire = i; // le fil audio la pose a la mesure
         return;
     }
+    demandeMemoire = -1;
+    avant = false;
     {
         const juce::SpinLock::ScopedLockType l (verrou);
         auto& p = *partage;
@@ -1000,7 +1056,7 @@ int PluginProcessor::couleurMemoire (int i) const
 
 void PluginProcessor::drop()
 {
-    const int p = phaseDrop.load();
+    const int p = phaseDropVue();
     demandeDrop = p == 1 || p == 2 || p == 4 ? 2 : 1; // un second appui annule
 }
 void PluginProcessor::annulerDrop() { demandeDrop = 2; }
@@ -1163,6 +1219,15 @@ void PluginProcessor::setStateInformation (const void* data, int size)
     passe.clear();
     futur.clear();
     avant = false;
+    // Un reglage ajoute depuis reprend son defaut, pas la valeur en cours
+    for (const auto& d : table())
+        if (! state.getChildWithProperty ("id", d.id).isValid())
+        {
+            juce::ValueTree c ("PARAM");
+            c.setProperty ("id", d.id, nullptr);
+            c.setProperty ("value", d.defaut, nullptr);
+            state.appendChild (c, nullptr);
+        }
     apvts.replaceState (state);
 }
 

@@ -195,6 +195,8 @@ void Grille::mouseDown (const juce::MouseEvent& e)
 {
     geste = Geste::aucun;
     commence = false;
+    if (e.getNumberOfClicks() < 2)
+        pasNeuf = -1;
     if (! ecrite())
         return;
     const auto c = trouver (e.position);
@@ -209,6 +211,7 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         const auto& n = voie().notes[c.note];
         geste = c.bord ? Geste::allonger : Geste::deplacer;
         pasTenu = n.p;
+        prise = pasA (e.position.x) - n.p;
         hauteurTenue = hauteurA (e.position.y);
         return;
     }
@@ -223,6 +226,8 @@ void Grille::mouseDown (const juce::MouseEvent& e)
         r.v[(size_t) seq].notes.push (n);
     }, true);
     commence = true;
+    pasNeuf = p;
+    prise = 0;
     geste = Geste::deplacer;
     pasTenu = p;
     hauteurTenue = m;
@@ -233,7 +238,7 @@ void Grille::mouseDrag (const juce::MouseEvent& e)
     if (geste == Geste::aucun || (! commence && e.getDistanceFromDragStart() < 3))
         return;
     const int len = proc.motif().v[(size_t) seq].len;
-    const int p = juce::jlimit (0, len - 1, pasA (e.position.x));
+    const int p0 = pasA (e.position.x), p = juce::jlimit (0, len - 1, p0);
     if (geste == Geste::allonger)
     {
         const int l = juce::jlimit (1, len, p - pasTenu + 1);
@@ -241,9 +246,10 @@ void Grille::mouseDrag (const juce::MouseEvent& e)
         commence = true;
         return;
     }
+    const int cible = juce::jlimit (0, len - 1, p0 - prise);
     const int h = juce::jlimit (0, 127, hauteurA (e.position.y));
     const int d = h - hauteurTenue, ton = algos::base (motif.fam);
-    if (d == 0 && p == pasTenu)
+    if (d == 0 && cible == pasTenu)
         return;
     // En degres : un accord garde sa forme dans la gamme
     int degres = 0;
@@ -252,7 +258,7 @@ void Grille::mouseDrag (const juce::MouseEvent& e)
     const int sens = d < 0 ? -degres : degres;
     const int depuis = pasTenu;
     bool bouge = false;
-    proc.editer ([this, depuis, p, sens, ton, &bouge] (Riff& r) {
+    proc.editer ([this, depuis, cible, sens, ton, &bouge] (Riff& r) {
         auto& w = r.v[(size_t) seq];
         const int i = w.indice (depuis);
         if (i < 0)
@@ -261,15 +267,15 @@ void Grille::mouseDrag (const juce::MouseEvent& e)
         if (sens != 0)
             for (int q = 0; q < n.nbm; ++q)
                 n.m[(size_t) q] = (int8_t) juce::jlimit (0, 127, algos::marche (n.m[(size_t) q], sens, ton));
-        if (w.indice (p) < 0)
+        if (w.indice (cible) < 0)
         {
-            n.p = (uint8_t) p;
+            n.p = (uint8_t) cible;
             bouge = true;
         }
     }, ! commence);
     commence = true;
     if (bouge)
-        pasTenu = p;
+        pasTenu = cible;
     if (sens != 0)
         hauteurTenue = h;
 }
@@ -279,7 +285,7 @@ void Grille::mouseUp (const juce::MouseEvent&) { geste = Geste::aucun; }
 void Grille::mouseDoubleClick (const juce::MouseEvent& e)
 {
     // Le premier clic d'un double-clic dans le vide vient d'ajouter la note : elle reste.
-    if (e.mods.isPopupMenu() || commence)
+    if (e.mods.isPopupMenu() || pasNeuf >= 0)
         return;
     if (const auto c = trouver (e.position); c.note >= 0)
     {
