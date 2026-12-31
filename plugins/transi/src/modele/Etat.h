@@ -7,6 +7,7 @@
 #include "Reglages.h"
 #include <juce_data_structures/juce_data_structures.h>
 #include <bitset>
+#include <cmath>
 #include <functional>
 
 namespace transi
@@ -53,9 +54,14 @@ struct RefSample
     bool warp = false;                      // l'etirement garde la hauteur, et le bloc suit le tempo
     double vitesse = 1, tempo = 120;        // secondes de sample par seconde ; si warpe, vrai a ce tempo-la
     float gain = 0, pitch = 0, hz = 0;      // dB, demi-tons, Hz : s'ajoutent a ceux de la lane
+    bool bande = true;                      // sans warp, le pitch change aussi la duree, comme une bande. Faux : projet d'avant la 0.5.0
     int tonal = 0;                          // avant la 0.4.0 : suivait la tonalite generale (0 selon le son, 1 oui, 2 non)
 
-    double vitesseA (double bpm) const noexcept { return warp ? vitesse * bpm / tempo : vitesse; }
+    /** Ce que le pitch du sample ajoute a sa vitesse de lecture. */
+    double etire() const noexcept { return bande && ! warp ? std::exp2 (pitch / 12.0) : 1.0; }
+    /** La hauteur a donner en plus de cette vitesse, en demi-tons. */
+    float hauteur() const noexcept { return bande && ! warp ? 0.0f : pitch; }
+    double vitesseA (double bpm) const noexcept { return warp ? vitesse * bpm / tempo : vitesse * etire(); }
     double fonduA (int k, double bpm) const noexcept { return warp ? fondus[(size_t) k] * tempo / bpm : fondus[(size_t) k]; }
     /** Prend ce tempo comme reference, sans rien changer a ce qu'on entend a ce tempo. */
     void auTempo (double bpm) noexcept;
@@ -94,6 +100,8 @@ void retournerBloc (RefSample& s);
 void bouclerBloc (RefSample& s, bool oui);
 /** Allume ou eteint le warp ; au tempo donne, la longueur reste la meme. */
 void warperBloc (RefSample& s, bool oui, double bpm);
+/** Le pitch du sample. Sans warp, la duree suit ; le debut ne bouge pas. */
+inline void pitcherBloc (RefSample& s, float demiTons) noexcept { s.pitch = demiTons; s.bande = true; }
 
 constexpr int nbCouleurs = 8; // teintes de lane
 /** Hauteur du dessin d'une lane ouverte, en pixels. */
@@ -115,6 +123,8 @@ struct Lane
     int graine = 1;
     bool on = true, solo = false, verrou = false, ouverte = false;
     std::bitset<nbIds> verrous;
+    struct Accord { juce::String tire; int cle = -1; } accord; // tirages, pitchs verrouilles : le dernier son tire, et la tonalite du son de depart
+    std::bitset<nbIds> verrousBouton;   // ceux que "Verrouiller les pitchs" a fermes, et rouvrira
     std::bitset<nbVerrousChoix> verrousChoix;
     std::array<float, nbIds> v {};
     std::array<Courbe, nbIds> courbes;
@@ -155,6 +165,7 @@ struct Etat
     Lane master;
     juce::String preset;
     float hauteur = 0; // Pitch general, en demi-tons : s'ajoute a toutes les sources
+    bool verrouPitch = false; // "Verrouiller les pitchs" est allume
     double depart = 0; // d'ou une note MIDI lit la transition, 0..1 dans la fenetre
     int cle = -1, ton = -1; // avant la 0.4.0 : tonalite du patch et tonalite voulue. Lues, converties, jamais ecrites
 
@@ -214,8 +225,13 @@ void transposer (Lane& l, float dt);
 void figerHauteur (Etat& e);
 /** La tonalite d'avant la 0.4.0 passe dans les lanes. cleDe : tonalite d'un son, -1 = aucune. */
 void convertirTon (Etat& e, const std::function<int (const juce::String&)>& cleDe);
-/** Change le type d'une lane en gardant tout ce qui existe dans les deux. */
-void changerType (Lane& l, Type t);
+/** Change le type d'une lane en gardant tout ce qui existe dans les deux. num : le sample que prend un granulaire (sinon le premier). */
+void changerType (Lane& l, Type t, int num = 0);
+/** Ce qui change la hauteur : pitch, decalage, Doppler, partiels, temps du delai. */
+constexpr bool toucheAuPitch (int id) noexcept { return id == pitch || id == au_hz || id == wt_str || id == wt_shift || id == passage || id == pass_w || id == dl_time || id == dl_off; }
+/** Ferme tous ces cadenas, ou rouvre ceux que ce bouton avait fermes. */
+void verrouillerPitchs (Lane& l, bool oui);
+void verrouillerPitchs (Etat& e, bool oui);
 // ---------------------------------------------------------------- lanes audio
 /** Duree d'un son en secondes, 0 si inconnu. */
 using Durees = std::function<double (const juce::String& id)>;

@@ -80,6 +80,7 @@ struct Contexte
     juce::uint32 dateAjout = 0;
     std::function<void()> suite;                          // l'etat a change : remettre l'ecran d'accord (plus tard, jamais dans le geste)
     std::function<void (const juce::String&)> dire;
+    std::function<void (juce::Component& sous, const juce::String&)> annoncer; // un message bien visible, juste sous ce bouton
     std::function<void (int rang)> renommer, montrerRang;  // ouvrir le nom d'une lane, la faire defiler a l'ecran
     std::function<void (int uid)> chargerSon;              // choisir un fichier : s'ajoute dans une lane audio, prend la place du son ailleurs
     std::function<void (double u)> poserTete;              // la tete de lecture, la ou l'on clique dans un sample
@@ -128,6 +129,8 @@ struct Contexte
     /** Le sample choisi de cette lane : le dernier touche, sinon le premier. Nul s'il n'y en a pas. */
     const RefSample* blocChoisi (int uid) const noexcept;
     void choisirBloc (int uid, int num);
+    /** Choisit ce sample et montre sa Source en bas. */
+    void ouvrirSource (int uid, int num);
     template <typename F> void changerBloc (int uid, int num, F&& f) { changerLane (uid, [&] (Lane& l) { if (const auto* s = blocDe (l, num)) { auto x = *s; f (x); poserBloc (l, x, Bouge::rien, p.banque.durees(), p.bpm()); } }); }
     /** Le sample qui se trouve a la place u de la fenetre : celui qui est choisi d'abord. 0 = aucun. */
     int blocEn (int uid, double u) const;
@@ -147,6 +150,8 @@ struct Contexte
     /** Le son d'avant ou d'apres dans la bibliotheque. Un noise calcule passe au type voisin. */
     void parcourir (int uid, int d);
     void auHasard (int uid);
+    /** La tonalite des sons, pour les tirages. */
+    Cles cles() const { return [this] (const juce::String& id) { return p.banque.cleTirage (id); }; }
     double dose() const noexcept { return p.dose(); }
     juce::uint32 graine();
 

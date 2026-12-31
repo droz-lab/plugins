@@ -220,6 +220,11 @@ int Banque::cleUsine (const juce::String& id)
             return e.cle;
     return -1;
 }
+int Banque::cleDuFichier (const juce::String& nom)
+{
+    const int k = cleDansNom (nom);
+    return k < 0 ? -2 : k;
+}
 int Banque::cleDe (const juce::String& id) const { return id.startsWith ("perso-") ? cleDansNom (nomDe (id)) : cleUsine (id); }
 
 std::vector<Banque::Entree> Banque::charges() const

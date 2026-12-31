@@ -55,7 +55,9 @@ Sept sons fournis par yoy (hors du depot, qui est public), mesures le 29/12/2026
   automatisables dans leur propre lane -> limiteur de securite. Deux LFO, un Passage et un Pan, pre ou post. Pas de volume apres les effets.
 - Courbes maitresses : 4 au plus. Chacune pilote autant de reglages qu'on veut ; chaque reglage lie garde son minimum,
   son maximum et son sens. "Lier au hasard" en lie un par tranche de 10 % de la jauge, 15 au plus, dans tout le projet : seulement
-  des reglages qui s'entendent, ni verrouilles, ni dessines, ni lies a la main. Relancer remplace les liens au hasard d'avant.
+  des reglages qui s'entendent, ni verrouilles, ni dessines, ni lies a la main. Relancer remplace les liens au hasard d'avant. S'il ne
+  reste rien de libre, rien ne bouge et un message le dit a cote du bouton ; s'il en reste peu, la courbe les prend et le message dit combien.
+  Chaque pastille d'une courbe maitresse a sa croix : le reglage est delie et reprend la valeur de son potard.
 - Latence : celle des modules sur-echantillonnes, annoncee. Apres la fenetre, les queues d'effets finissent de sonner.
 
 ## Lane Audio
@@ -70,29 +72,41 @@ Sept sons fournis par yoy (hors du depot, qui est public), mesures le 29/12/2026
 - Bord : coupe. Maj + bord : etire. Coin du haut : longueur du fondu ; tire sur le voisin colle, il fait un fondu enchaine. Coin du
   bas : le bord et le fondu ensemble, le haut du fondu ne bouge pas. Alt sur la ligne d'un fondu : la courbe (double-clic : droite).
 - Ctrl + Maj + glisser : fait defiler le contenu, le bloc ne bouge pas. Fichier entier : rien a defiler ; en boucle, ca tourne.
+- Bouts du bandeau : coupent aussi, comme le bord juste en dessous. Le milieu deplace.
+- Double-clic sur un sample : sa Source s'ouvre en bas.
 - Warp allume : l'etirement garde la hauteur et le sample suit le tempo. Eteint : etirer change aussi la hauteur, et le sample
   garde sa vitesse quel que soit le tempo.
-- Pitch en demi-tons et decalage en Hz ne deplacent pas le sample ni ne changent sa duree. Sans reglage, le son est celui du fichier.
+- Pitch du sample, warp eteint : comme une bande, +12 demi-tons = deux fois plus court, le debut ne bouge pas, la forme d'onde suit. Warp
+  allume : la duree reste. Le Pitch de la lane, le Pitch general et le decalage en Hz ne changent jamais la duree. Un projet ou un preset
+  d'avant la 0.5.0 garde son son, tant qu'on ne touche pas au pitch du sample.
 - Aucun random ne touche aux samples. Sources ne fait rien sur ces lanes.
 
 - Onglet Source : fleches et liste changent le sample choisi, Charger en ajoute un a la tete de lecture. Clic droit sur le de : un sample
   au hasard.
 
-Deposer un son (fichier, ou depuis la bibliotheque de samples) : un menu demande Audio, Granulaire ou Noise. Sur une lane Audio, le sample s'ajoute la ou on le lache ; sur une
-autre, elle change de type ; dans le vide, une nouvelle lane nait.
+Deposer un son (fichier, ou depuis la bibliotheque de samples) : jamais de question, c'est de l'audio. Sur une lane Audio, le sample s'ajoute
+la ou on le lache. Sur une autre lane, ou dans le vide, une nouvelle lane Audio nait ; celle qu'on visait ne bouge pas. Sur le module
+Granulaire ou Noise du panneau du bas, il remplace le son du module.
+
+Une lane Audio qui devient Granulaire garde son sample : celui qui est choisi, s'il y en a plusieurs.
 
 ## Presets, samples et pitch
 
-- Navigateur en haut : 58 presets d'usine en neuf categories (Whoosh, Sweep atonal, Echo riser, Downfall, Tonal riser, Vocal based,
+- Navigateur en haut : 61 presets d'usine en neuf categories (Whoosh, Sweep atonal, Echo riser, Downfall, Tonal riser, Vocal based,
   Ear candy, Instrument based, Impact), plus User. Le plugin s'ouvre sur Init. Chaque preset sonne des la note, sans attente. Recherche,
   favoris, precedent et suivant. Enregistrer, renommer, supprimer, exporter : un fichier par preset, avec ses samples. On en recoit un
   en le deposant sur la fenetre. Un clic ailleurs ou la croix ferme.
 - Bibliotheque de samples, a gauche du navigateur : familles d'usine, un dossier a soi, sons deja charges, avec leur forme d'onde. Clic :
-  ecouter. Glisser vers les lanes : poser.
+  ecouter. Glisser vers les lanes : poser. Une croix dans le champ efface la recherche, une autre ferme la fenetre.
 - Presets d'automation, bouton Presets d'une lane : plusieurs courbes d'un coup, calees sur la ligne centrale et la duree. Ils
   remplacent seulement les reglages qu'ils contiennent et allument leurs effets. Dix d'usine, et une categorie User (un fichier chacun).
 - Pitch, en haut a gauche : transpose toutes les sources de -24 a +24 demi-tons, Maj pour le reglage fin. Il revient a zero quand on
   change de preset. Il remplace la Tonalite de la 0.3.0 ; un ancien projet garde sa hauteur.
+- Verrouiller les pitchs, a cote : un bouton pour des transitions tonales et stables. Il ferme d'un coup le cadenas de tout ce qui change la
+  hauteur, sur toutes les lanes et celles a venir : Pitch, Stretch, Shift, Decalage Hz, Passage et sa duree, temps et offset du delai. Un LFO
+  qui fait bouger l'un d'eux ne change plus. Le desaccord de l'unisson reste libre. Un second clic rouvre, sauf ce qu'on avait ferme soi-meme. Tant qu'il
+  est allume, Sources et les des ne prennent que des sons de la meme tonalite, ou sans tonalite. Il reste allume quand on change de
+  preset, et n'est pas enregistre dedans.
 
 ## Reglages en facade
 
@@ -113,7 +127,11 @@ Volume de lane, et VU-metre dans le meme trait : un fader couche sous les types 
 
 Couleur de lane : clic droit, Couleur, huit teintes Droz ; la forme d'onde la prend.
 
-Pitch : Maj + glisser va par demi-tons pleins, sur le potard comme sur un point de courbe. Sur le Pitch general, c'est l'inverse : Maj affine.
+Pitch : demi-tons pleins partout, potards comme points de courbe. Maj : reglage fin.
+
+Jauge du random : elle colle un peu a 100 %, il faut forcer pour en sortir.
+
+La lane en cours a un trait orange a gauche et un fin lisere blanc, discret, tout autour.
 
 Chaine d'effets : clic molette ou Ctrl + Alt + glisser la fait defiler.
 
@@ -217,5 +235,8 @@ avec le nom visible. Le depot et l'installeur sont publics : seulement des sons 
 - SUPPOSE : un random ne choisit jamais pre ou post.
 - SUPPOSE : sous -72 dB, la queue d'une reverb s'efface en une seconde.
 - SUPPOSE : le Pitch general touche aussi les bruits et percussions poses en Audio ou en Granulaire.
+- SUPPOSE : un fichier charge dont le nom ne dit pas la tonalite n'est pas tire quand les pitchs sont verrouilles (rien ne dit s'il est juste).
+- SUPPOSE : allumer ou eteindre le warp garde la longueur du sample, pas forcement sa hauteur. Exception : pitch et etirement extremes ensemble,
+  la vitesse arrive en butee.
 - SUPPOSE : "Tout" au clic droit du de d'une lane = ses reglages, ses courbes et sa source.
 - SUPPOSE : un ancien projet avec une courbe sur un reglage qui n'est plus automatisable la perd ; le potard reprend la main.

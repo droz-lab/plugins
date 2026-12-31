@@ -15,7 +15,10 @@ Samples::Samples (Contexte& contexte) : ctx (contexte)
     dossier.onClick = [this] { choisirDossier(); };
     ouvrir.setTooltip (fr ("Ouvrir ton dossier : ce que tu y ranges apparaît ici"));
     ouvrir.onClick = [] { const auto d = Bibliotheque::dossierSamples(); d.createDirectory(); d.startAsProcess(); };
-    ferme.setTooltip (fr ("Fermer (Échap)"));
+    vider.setTooltip ("Effacer la recherche");
+    vider.setWantsKeyboardFocus (false);
+    vider.onClick = [this] { cherche.clear(); filtrer(); };
+    ferme.setTooltip (fr ("Fermer la fenêtre (Échap)"));
     ferme.onClick = [this] { fermer(); };
 
     gauche.combien = [this] { return rayons().size(); };
@@ -82,6 +85,7 @@ Samples::Samples (Contexte& contexte) : ctx (contexte)
     vue.setScrollBarThickness (8);
     for (auto* x : std::initializer_list<juce::Component*> { &cherche, &gauche, &vue, &dossier, &ouvrir, &ferme })
         addAndMakeVisible (x);
+    addChildComponent (vider);
     for (auto* x : { &dossier, &ouvrir })
         x->setWantsKeyboardFocus (false);
 }
@@ -130,6 +134,7 @@ void Samples::filtrer()
     if (! rayons().contains (rayon))
         rayon = "Tous";
     montres.clear();
+    vider.setVisible (! cherche.isEmpty());
     const auto q = cherche.getText().trim();
     for (const auto& s : tous)
         if ((rayon == "Tous" || s.famille == rayon) && (q.isEmpty() || s.nom.containsIgnoreCase (q)))
@@ -178,6 +183,7 @@ void Samples::resized()
     ferme.setBounds (h.removeFromRight (m::row));
     h.removeFromRight (6);
     cherche.setBounds (h);
+    vider.setBounds (h.removeFromRight (h.getHeight()).reduced (3));
     r.removeFromTop (8);
     auto bas = r.removeFromBottom (m::row);
     r.removeFromBottom (10);

@@ -40,6 +40,6 @@ private:
     Lignes gauche, liste;
     juce::Viewport vue;
     juce::TextButton dossier { "Choisir mon dossier" }, ouvrir { "Ouvrir le dossier" };
-    Discret ferme { Discret::Dessin::croix, "Fermer", {} };
+    Discret ferme { Discret::Dessin::croix, "Fermer", {} }, vider { Discret::Dessin::croix, "Effacer la recherche", {} };
 };
 } // namespace transi::vue
