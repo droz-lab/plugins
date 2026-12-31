@@ -113,6 +113,20 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   aussi. Notes de Compost (General MIDI) : 36 kick, 37 rim, 38 caisse, 39 clap, 42, 44 et 46 charleys, 45 et 50 toms,
   49 crash, 51 ride. Une note sans son dans le kit ne fait rien. Un charley fermé coupe l'ouvert. Le kit vient avec le
   preset ; au départ, il sonne comme dans la Drum Machine, au niveau près.
+- Le kick de teuf, en Batterie (`src/frappes/KickTek.h`, demande de Fx du 31/12/2026 : « refaire toutes les saveurs des kicks de
+  mentalcore/acidcore/tekno/tribe »). Dans ces styles, la grosse caisse et la basse sont un seul bloc, un par temps. Douze saveurs, à la
+  place du kick du kit, sur la même note 36 ; les autres pièces restent celles du kit.
+  - Un oscillateur dont la hauteur plonge, puis tient sa note (de 41 à 65 Hz selon la saveur). Trois bosses de volume : la frappe, la queue et
+    une basse à contretemps, plus ou moins forte selon la saveur (nette dans Rebond, Roule, Rebond sale, Plongeon et Plongeon riche). Elles attaquent une première saturation, un filtre qui se referme, une seconde saturation : le timbre
+    vient de là. Un clic, un peu de souffle et une note pure s'ajoutent.
+  - Queue et contretemps se comptent en temps : ils suivent le tempo de l'hôte (120 sans tempo). Un coup coupe le précédent en 3 ms.
+    Le contretemps est dans le kick : il tombe entre deux temps, sans note de plus.
+  - Les réglages de la pièce Kick et les macros gardent leur sens. Saturation pousse plus fort, Épaisseur ajoute la note pure, Éclat et
+    Couleur ouvrent ou ferment les filtres, Longueur et Durée allongent la queue.
+  - Au centre, sec. Avec une saveur, un genou retient la batterie sous 0 dB. Le même coup à chaque frappe, comme une boucle.
+  - Les notes fantômes de la grosse caisse restent celles du kit. La pompe et Boson voient le kick comme avant.
+  - Chaque saveur vient d'une mesure faite chez Fx, sur ses morceaux : un réglage commun à quatre morceaux d'une même famille. Aucun
+    audio dans le dépôt, aucun échantillon.
 - Rôle FX : les frappes de transition de Compost, fabriquées par synthèse. Notes 36 Impact, 37 Coup inversé,
   38 Roulement, 39 Montée, 40 Bruit montant, 41 Bruit descendant, 42 Écho, 44 Descente 808, 45 Balayage, et les mêmes à
   chaque octave. Un clic sur « Essayer » joue l'effet en entier, il finit seul. La note 43 (Coupure) ne sonne pas : ce sont les autres voix qui se taisent. Montée, Roulement et Bruit
@@ -306,6 +320,10 @@ Toms, Ride, Crash. En FX : Impact, Inversé, Roulement, Montée, Souffles, Écho
 - `p1_niveau`, Niveau : -40 à +12 dB (0). Tout en bas, la pièce se tait.
 - `kit`, Kit : un kit de la Drum Machine. Il n'a pas de contrôle à lui : il vient avec le preset (la grille, les flèches ou
   Compost à partir de sa 0.1.54, qui envoie le preset à ces deux voix aussi). Pas d'automation. Gardé par son nom dans le projet.
+- `kick`, Kick (à côté du nom de la pièce, en Batterie seulement) : Du kit, Rond, Sourd, Bloc, Descente, Râpe, Rebond, Roule, Rebond
+  sale, Plongeon, Plongeon riche, Acide, Mental (Du kit). Deux flèches ; un clic sur le nom revient au kick du kit. Mentalcore, Acidcore et
+  Tribe arrivent avec leur saveur. Pas d'automation. Un projet d'avant la 0.13.0 garde le kick de son kit (en Mentalcore, Acidcore et
+  Tribe, il s'affiche donc « modifié » ; reposer le preset donne le nouveau kick).
 
 Cadres « Onde 1 », « Onde 2 » et « Onde 3 », les mêmes réglages avec le préfixe `o1_`, `o2_` ou `o3_` :
 
@@ -349,6 +367,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   remonter de 6 dB : au-dessus de 0 dB, les crêtes s'arrondissent à partir de -4 dB et ne dépassent pas 0 dBFS. Équilibre
   peut ajouter 6 dB après les effets, mais seulement dans la marge du Volume : à eux deux ils ne dépassent pas 0 dB. Une valeur
   non finie remet le moteur à neuf et sort du silence. Un réglage non fini est ignoré : la valeur d'avant reste.
+- Kick de teuf plus long qu'un temps (Longueur ou Durée à droite, tempo qui monte) : le coup suivant le coupe net, sans clic. À l'arrêt, le
+  coup finit seul puis silence exact. Changer de saveur pendant un coup : le suivant prend la nouvelle.
 - Résonance à fond sur le filtre en échelle : il siffle seul à sa coupure, borné par sa propre saturation. Voulu.
 - Toutes les sources à zéro (couches, grave, bruit) : silence, sauf un filtre en échelle qui siffle.
 - Changement de moteur, de filtre, de routage, de geste ou de rôle pendant une note : pris tout de suite. Le
@@ -517,6 +537,9 @@ garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à cha
 
 ## Questions ouvertes
 
+- SUPPOSE (31/12/2026) : la note du kick de teuf est celle de la mesure, réglable par Hauteur ; elle ne suit pas la tonalité du morceau.
+- SUPPOSE : en Mentalcore, Acidcore et Tribe, la basse de Humus joue une octave plus haut, parce que le kick porte déjà le grave.
+- SUPPOSE : douze saveurs suffisent. Une treizième s'ajoute à la fin de la liste, sans toucher aux projets.
 - Décidé par Fx le 30/12/2026 : le moins possible de changements de page et de listes déroulantes.
 - Décidé par Fx le 30/12/2026, sur les captures de la 0.3.1 : « ok pour l'écran principal ». Un seul écran avec les
   46 réglages, en cadres par étape du signal. La charte demandait huit réglages au plus par page : la formule est

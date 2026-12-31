@@ -78,6 +78,7 @@ struct SonUsine
     // Batterie et FX seulement : le kit de la Drum Machine (son identifiant) et les huit pieces.
     const char* kit = nullptr;
     std::array<ReglagesPiece, nombreDePieces> pieces {};
+    int saveur = 0;    // Batterie : la saveur du kick (SaveursKick.h), 0 = celui du kit
 };
 
 /** La fin de l'identifiant d'un son. Stable a vie. */
@@ -1530,10 +1531,11 @@ inline std::vector<SonUsine> fabriquer()
         lier (r, sOnde1, cFormeB, 0.3f);
         lier (r, sOnde2, cSouffle, -0.28f);
     });
+    // En 54, 55 et 56, la grosse caisse porte deja le grave (frappes/SaveursKick.h) : la basse joue une octave au-dessus.
     // --- 54. Mentalcore
     ajouter (54, B, "Basse mentale", [] (Reglages& r) {
-        r.a = { analogique, 0.0f, 0.0f, 1.0f, -1, 0.0f, 0.0f };
-        r.b = { fmCreuse, 0.35f, 0.0f, 0.5f, -1, 0.0f, 0.0f };
+        r.a = { analogique, 0.0f, 0.0f, 1.0f, 0, 0.0f, 0.0f };
+        r.b = { fmCreuse, 0.35f, 0.0f, 0.5f, 0, 0.0f, 0.0f };
         r.f1 = { echelle, 240.0f, 0.34f, 0.46f, 0.2f };
         r.geste = frappe; r.duree = 0.5f; r.saturation = 0.78f; r.accent = 0.5f;
         r.ondes[0] = { FormeOnde::sinus, true, p8p, 1.0f, false };
@@ -1564,7 +1566,7 @@ inline std::vector<SonUsine> fabriquer()
     });
     // --- 55. Acidcore
     ajouter (55, B, "Basse d'acier", [] (Reglages& r) {
-        r.a = { analogique, 0.5f, 0.0f, 1.0f, -1, 0.0f, 0.0f };
+        r.a = { analogique, 0.5f, 0.0f, 1.0f, 0, 0.0f, 0.0f };
         r.f1 = { echelle, 220.0f, 0.4f, 0.44f, 0.2f };
         r.geste = frappe; r.duree = 0.5f; r.saturation = 0.75f; r.accent = 0.55f;
     });
@@ -1589,8 +1591,8 @@ inline std::vector<SonUsine> fabriquer()
     });
     // --- 56. Tribe
     ajouter (56, B, "Basse de mur", [] (Reglages& r) {
-        r.a = { analogique, 0.0f, 0.0f, 1.0f, -1, 0.0f, 0.0f };
-        r.b = { fmDouce, 0.35f, 0.0f, 0.7f, -1, 0.0f, 0.0f };
+        r.a = { analogique, 0.0f, 0.0f, 1.0f, 0, 0.0f, 0.0f };
+        r.b = { fmDouce, 0.35f, 0.0f, 0.7f, 0, 0.0f, 0.0f };
         r.f1 = { echelle, 260.0f, 0.36f, 0.52f, 0.3f };
         r.geste = frappe; r.duree = 0.48f; r.saturation = 0.68f; r.baffle = 0.2f; r.accent = 0.6f;
     });

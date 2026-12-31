@@ -71,6 +71,21 @@ private:
 /** Le nom d'une piece des roles Batterie et FX (UTF-8). */
 const char* nomDePiece (humus::Role, int piece);
 
+/** La saveur du kick, en Batterie : deux fleches et le nom. Un clic sur le nom revient au kick du kit. */
+class ChoixKick final : public juce::Component
+{
+public:
+    explicit ChoixKick (juce::RangedAudioParameter&);
+    void resized() override;
+
+private:
+    void montrer (int rang);
+    juce::TextButton avant { juce::String::fromUTF8 ("‹") }, nom, apres { juce::String::fromUTF8 ("›") };
+    int courante = 0;
+    juce::ParameterAttachment lien;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ChoixKick)
+};
+
 /** Le moteur d'une couche, sans liste : une ligne pour la famille (Analogique, Table, FM), une ligne dessous pour la
     table ou le rapport de FM. Les deux lignes reglent le meme parametre a huit choix. Chaque famille se souvient de
     son dernier choix tant que la fenetre est ouverte. */
@@ -308,6 +323,7 @@ private:
     Contenu::Groupe groupe = Contenu::tous;
     juce::Array<juce::Component*> groupeVoix, groupeFrappes, groupeEstompe;
     juce::OwnedArray<ToucheDePiece> essais;
+    std::unique_ptr<ChoixKick> choixKick; // sur la ligne du kick, en Batterie seulement
     humus::Role roleMontre = static_cast<humus::Role> (-1);
     juce::Array<juce::Component*> filtre2; // les controles du filtre 2 : estompes tant que le routage ne s'en sert pas
 

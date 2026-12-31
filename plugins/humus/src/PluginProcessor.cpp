@@ -17,7 +17,8 @@ namespace
 // 8 : cinq roles de plus (Accords, Arpege, Contrechant, Batterie, FX), les huit pieces et le kit, ajoutes neutres. Le kit
 //     se garde aussi par son nom (`kit_nom`) : la Drum Machine peut en ajouter ou les ranger autrement (0.7.0).
 // 9 : les effets de Canopee, ajoutes doses a zero ; la fenetre s'elargit (1520 x 880), meme regle qu'au 4.
-constexpr int stateVersion = 9;
+// 10 : la saveur du kick, ajoutee neutre (0.13.0).
+constexpr int stateVersion = 10;
 constexpr int aucuneDemande = -1, demandeDeRetour = -2; // valeurs de `sonDemande`, en plus d'un rang
 constexpr double voileAuPlus = 0.15; // en secondes : passe ce temps la sortie revient, meme si l'interface est figee
 /** Les notes qui frappent chaque piece quand on l'essaie d'un clic. */
@@ -44,7 +45,7 @@ PluginProcessor::PluginProcessor()
            lire ("f2_type"), lire ("f2_coupure"), lire ("f2_resonance"), lire ("f2_env"), lire ("f2_suivi"), lire ("routage"),
            lire ("m_energie"), lire ("m_souffle"), lire ("m_eclat"), lire ("m_timbre"), lire ("m_epaisseur"),
            lire ("m_mouvement"), lire ("m_espace"), lire ("hauteur"), lire ("cadenas"),
-           lire ("baffle"), lire ("niveau_son"), lire ("kit"), lire ("equilibre"), {}, {}, {} };
+           lire ("baffle"), lire ("niveau_son"), lire ("kit"), lire ("equilibre"), lire ("kick"), {}, {}, {} };
     arbres.lier (apvts);
     for (int i = 0; i < humus::nombreDOndes; ++i)
     {
@@ -241,6 +242,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
 
     // 0.11.0 : la place de la voix parmi les huit du preset. A zero, un projet d'avant ne change pas.
     etendue ("equilibre", "Équilibre", -12.0f, 6.0f, 0.1f, 0.0f, "dB");
+
+    // 0.13.0 : la saveur du kick en Batterie. Au depart celui du kit : un projet d'avant ne change pas. Les saveurs ajoutees
+    // plus tard iront a la fin ; pas d'automation, sa valeur changerait de sens.
+    juce::StringArray kicks;
+    for (const auto& k : humus::saveursKick)
+        kicks.add (texte (k.nom));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "kick", 1 }, "Kick", kicks, 0,
+                                                              juce::AudioParameterChoiceAttributes().withAutomatable (false)));
 
     return layout;
 }
@@ -459,6 +468,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         using humus::Message;
         const auto f = lireFrappes (reglages);
         // En FX, Compost envoie sa courbe dans les messages d'Eclat, d'Energie ou de Timbre : ils n'en sont plus.
+        if (enBatterie)
+            batterie.poserSaveur (juce::roundToInt (lu.kick->load()));
         if (enBatterie)
             batterie.regler (f, { moteur.recu (Message::energie), moteur.recu (Message::souffle), moteur.recu (Message::eclat),
                                   moteur.recu (Message::timbre), 1.0f });
@@ -777,6 +788,8 @@ PluginProcessor::Valeurs PluginProcessor::valeursDe (const humus::SonUsine& son)
         }
     canopee::poserDosage (humus::effetsDuSon (son), mettre);
     mettre ("equilibre", humus::equilibreDuSon (son));
+    if (son.role == humus::Role::batterie)
+        mettre ("kick", (float) son.saveur);
     if (son.kit != nullptr)
         mettre ("kit", (float) juce::jmax (0, humus::Batterie::rangDuKit (son.kit)));
     return v;

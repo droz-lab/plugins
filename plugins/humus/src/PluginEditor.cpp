@@ -246,6 +246,37 @@ int rangDe (float valeur, int nombre) { return juce::jlimit (0, nombre - 1, juce
 int familleDe (int rang) { return rang <= 0 ? 0 : (rang <= 4 ? 1 : 2); }
 }
 
+ChoixKick::ChoixKick (juce::RangedAudioParameter& p)
+    : lien (p, [this] (float v) { montrer (juce::roundToInt (v)); })
+{
+    const auto aller = [this] (int pas) { lien.setValueAsCompleteGesture ((float) ((courante + pas + humus::nombreDeSaveurs) % humus::nombreDeSaveurs)); };
+    avant.onClick = [aller] { aller (-1); };
+    apres.onClick = [aller] { aller (1); };
+    nom.onClick = [this] { lien.setValueAsCompleteGesture (0.0f); };
+    avant.setTooltip (texte ("Le kick d'avant."));
+    apres.setTooltip (texte ("Le kick suivant : douze saveurs de tekno, tribe, mentalcore et acidcore, kick et basse d'un seul bloc."));
+    for (auto* b : { &avant, &nom, &apres })
+        addAndMakeVisible (b);
+    lien.sendInitialUpdate();
+}
+
+void ChoixKick::montrer (int rang)
+{
+    courante = juce::jlimit (0, humus::nombreDeSaveurs - 1, rang);
+    const auto& s = humus::saveursKick[(size_t) courante];
+    nom.setButtonText (texte (s.nom));
+    nom.setToggleState (courante > 0, juce::dontSendNotification);
+    nom.setTooltip (texte (s.bulle) + (courante > 0 ? texte (" Un clic revient au kick du kit.") : juce::String()));
+}
+
+void ChoixKick::resized()
+{
+    auto zone = getLocalBounds();
+    avant.setBounds (zone.removeFromLeft (24));
+    apres.setBounds (zone.removeFromRight (24));
+    nom.setBounds (zone.reduced (4, 0));
+}
+
 ChoixMoteur::ChoixMoteur (juce::RangedAudioParameter& p)
     : parametre (p),
       lien (p, [this] (float v) { montrer (rangDe (v, parametre.getNumSteps())); })
@@ -734,6 +765,9 @@ void PluginEditor::montrerLeRole()
         c->setAlpha (frappes ? 0.35f : 1.0f);
     for (int i = 0; i < essais.size(); ++i)
         essais[i]->setButtonText (texte (nomDePiece (role, i)));
+    const bool batterie = role == humus::Role::batterie;
+    choixKick->setVisible (batterie);
+    essais[0]->setSize (batterie ? choixKick->getX() - 8 - essais[0]->getX() : choixKick->getRight() - essais[0]->getX(), essais[0]->getHeight());
     contenu.repaint();
 }
 
@@ -954,6 +988,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             { longueur.toRawUTF8(), "Longueur", "Plus sèche à gauche, plus longue à droite. Au milieu, comme dans le kit.", " %" },
             { couleur.toRawUTF8(), "Couleur", "Plus sombre à gauche, plus claire à droite. Au milieu, comme dans le kit.", " %" } });
     }
+
+    choixKick = std::make_unique<ChoixKick> (*processor.apvts.getParameter ("kick"));
+    ajouter (*choixKick);
+    choixKick->setBounds (essais[0]->getBounds().withTrimmedLeft (colonne - 200));
 
     // --- Dessous : le geste a gauche, le routage a droite. Sans effet en Batterie et en FX : estompes.
     groupe = Contenu::estompe;

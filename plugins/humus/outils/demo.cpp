@@ -722,6 +722,7 @@ Son jouerFrappes (const std::vector<Note>& notes, double bpm, double doubles, co
     fx->preparer (fe);
     if (kit)
         batterie->poserKit (humus::Batterie::rangDuKit (son.kit));
+    batterie->poserSaveur (son.saveur);
     batterie->regler (f, {});
     fx->regler (f, {});
     batterie->transport (bpm);

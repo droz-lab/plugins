@@ -63,7 +63,7 @@ constexpr float equilibres[nombreDePresets][8] = {
     { -1.0f, -0.5f, -3.0f, -4.0f, -2.0f, -2.0f, -2.0f, -2.0f }, // full-on
     { 2.0f, -4.5f, -3.5f, -4.5f, -5.5f, -6.0f, 1.5f, 1.5f }, // forest
     { -0.5f, -5.5f, -7.5f, -10.5f, -6.5f, -6.0f, -0.5f, -3.0f }, // hitech
-    { 1.5f, -4.5f, -4.0f, -9.0f, -7.0f, -5.5f, 3.0f, 0.0f }, // mentalcore
+    { 1.5f, -4.5f, -4.0f, -9.0f, -7.0f, -5.5f, 2.0f, 0.0f }, // mentalcore
     { 2.5f, -5.5f, -2.0f, -9.5f, -7.5f, -5.5f, 2.0f, 4.5f }, // acidcore
     { 2.0f, -4.0f, -3.5f, -5.5f, -6.5f, -5.5f, 2.5f, 5.5f }, // tribe
     { -3.0f, -3.0f, -5.0f, -3.0f, -3.0f, -3.0f, -3.0f, 6.0f }, // disco
