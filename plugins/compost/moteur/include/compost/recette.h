@@ -200,6 +200,7 @@ struct Composition
     LigneRole contrechant;                     // etape AO : le contrechant (canal 6), vide sinon
     LigneRole fx;                              // etape CF : les frappes FX / Transitions (canal 8), vide sinon
     std::vector<RampeFx> rampesFx;             // etape CF : la courbe de leur CC
+    std::vector<CoupureFx> coupuresFx;         // etape DB : les mesures ou les roles tons se taisent (vide sans "coupure")
     // Etape AH : le motif des accents de la batterie (harmonie.accents "batterie"), pris sur le patron avant les reglages
     // de jeu et la tension (une note fantome rendue plus forte ne devient pas un accent). Vide sinon.
     MotifCompile motifAccents;

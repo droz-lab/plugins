@@ -1,0 +1,11 @@
+[grille 1] i | III | II | iv | i | III | II | iv
+[accords] 8 cases (chiffrage : hauteurs de la basse vers le haut)
+i : 50 69 77
+III : 53 69 72
+II : 51 70 79
+iv : 55 70 74
+i : 50 69 77
+III : 53 69 72
+II : 51 70 79
+iv : 55 70 74
+[export piste 2] 24 notes, empreinte 9a66e35ee0256b33

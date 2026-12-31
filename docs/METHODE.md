@@ -22,6 +22,18 @@ Le son passe avant l'interface : un plugin qui sonne avec trois potards bruts va
 
 Interface nouvelle ou refaite en grand : une maquette cliquable d'abord (une page HTML suffit), avec les vrais noms et les vraies listes. Le responsable l'essaie et l'annote, puis on code. Une retouche n'en a pas besoin. Decide sur Compost (03/12/2026), ou l'interface a ete refaite d'apres une maquette annotee.
 
+### Ou essayer
+
+Trois endroits, du plus leger au plus lourd. On va dans Live quand il est le seul a pouvoir repondre. Decide par Fx le 31/12/2026.
+
+| Ce qu'on regle | Ou on l'essaie |
+|---|---|
+| l'interface : disposition, noms, gestes | une maquette cliquable, avant de coder |
+| les presets, les sons, l'equilibre des voix | le banc d'essai (`tools/banc/LISEZMOI.md`) : le vrai moteur dans une page, depuis la branche en cours, avant toute sortie |
+| le tempo, l'automation, la charge du processeur, la reouverture d'un Set | Live, avec la version sortie. Un plugin pas encore dans `main` y est aussi a l'essai, par le Droz Software Center |
+
+Le banc d'essai couvre Compost et Humus. Pour un autre plugin, les rendus WAV de l'etape 5 en tiennent lieu tant qu'il n'y est pas.
+
 ### Avant l'etape 1 : le bilan
 
 `python tools/droz.py bilan` ouvre chaque session. Il ne modifie rien. Il dit a l'assistant :
@@ -131,7 +143,7 @@ Decide par Fx le 23/12/2026, sur une demande de Zomban. On partage les moteurs (
 
 1. Un responsable par moteur : la personne qui l'a ecrit. Elle tranche. Le moteur de Compost (`plugins/compost/moteur`, `plugins/compost/savoir`) est a Fx ; `libs/droz_live` (Boson) et `libs/droz_gen` sont a Zomban.
 2. Toucher un moteur relance les tests de tous les plugins qui l'utilisent. C'est automatique : `python tools/droz.py modifies` lit les chemins dans leur `plugin.cmake`, et `python tools/droz.py verifier` affiche qui utilise quoi, pour les moteurs restes dans un plugin (un changement dans `libs/` relance tout le monde). On utilise le moteur d'un autre par son chemin, pas en copie : une copie echappe a ce controle. Copies qui existent deja : les dossiers `shared/` des trois plugins CCB, et `Clave.h` et `StylesDS.h` de Cosmogony, repris du Drum Sequencer.
-3. Un changement du resultat musical doit se voir avant la fusion : grilles et melodies temoins, comparees note a note (a brancher, partie 6). D'ici la, la PR dit en clair si, a reglages egaux, le moteur joue autre chose qu'avant.
+3. Un changement du resultat musical doit se voir avant la fusion : grilles et melodies temoins, comparees note a note. Branche pour Compost depuis la PR 406 (`plugins/compost/recettes/temoins/`, test `compost_moteur_temoins`), a faire pour les autres (partie 6). La PR dit en clair si, a reglages egaux, le moteur joue autre chose qu'avant.
 4. Un nouveau comportement arrive en option, l'ancien reste le defaut. Sinon, prevenir avant la fusion les responsables des plugins qui l'utilisent.
 5. Chaque plugin marche seul. Suivre un autre plugin (Cosmogony, Boson) est une option, jamais une condition.
 
@@ -246,7 +258,7 @@ Par ordre de rendement. Chaque point est une PR `commun:`.
 9. Format CLAP sur le modele, valide par clap-validator.
 10. Signature Windows, puis notarisation Mac.
 11. Presets : format commun et presets d'usine embarques, dans `libs/`.
-12. Temoins musicaux des moteurs partages : des recettes figees (graine, style, mode) et leurs notes attendues, gardees dans le depot. Un accord ou une note qui change fait rougir la PR, sauf si les temoins sont refaits expres dans la meme PR (partie 4.1).
+12. Temoins musicaux des moteurs partages : des recettes figees (graine, style, mode) et leurs notes attendues, gardees dans le depot. Un accord ou une note qui change fait rougir la PR, sauf si les temoins sont refaits expres dans la meme PR (partie 4.1). Fait pour Compost (PR 406) ; reste `libs/droz_live` et `libs/droz_gen`.
 
 ## 7. Faire evoluer la methode
 

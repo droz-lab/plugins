@@ -472,3 +472,51 @@ Lectures de Claude, suivies en SUPPOSE jusqu'a correction :
 - "Pas d'usage commercial prevu pour compost, on peut garder." Confirme la reponse 3 au cadrage du catalogue.
 - Les cinq tables (electro, hip-hop, reggae, metal, punk) restent en CC BY-NC 4.0, hors de l'AGPLv3 du depot. Limite
   connue et acceptee : voir `docs/METHODE.md`, 5.10. A rouvrir si Compost devient payant ou passe en 1.0.0.
+
+
+## Reponses de Fx du 16/12 (2026-12-16, boucle Regis, questions q684 a q697 ; versees le 30/12, chaine 9)
+
+Source : fiche Regis du chantier (etapes s32 et s5). Les numeros "question n" sont ceux de `FICHE.md`.
+
+- Grille d'accords : pas de saisie en texte, seulement le selecteur. Le champ Grille livre le 08/12 (BB) est a retirer.
+- Glisse de la melodie : duree reglable par un curseur aimante aux valeurs rythmiques (question 1 : b).
+- Ducking : plus fin, a la double croche pour les rolling basses (q685 ; question 2 : b).
+- Controleur relie aux macros : les deux facons, MIDI Map de Live et apprentissage dans le plugin (q692 ; question 5).
+- Relacher S (solo) rend les muets d'avant (q693 ; question 6 : b).
+- "Sable" ajoute a la charte commune pour le Contrechant (q694 ; question 7 : b).
+- Fonds de la charte commune tires des peintures d'une artiste du Droz (q695). Son accord pour le depot public est
+  confirme par Fx le 30/12 (fil du Software Center).
+- Tous les styles allumes sur une instance neuve, "si c'est encore d'actualite" (q697 ; question 10 : b). Verifie le
+  30/12 dans la 0.1.50 : le reglage existe toujours, donc la reponse s'applique.
+- Application autonome : Fx a choisi le format Standalone de JUCE ; a confirmer, la question ne disait pas que l'appli
+  Compost.exe (BC) etait deja livree (question 13, reposee le 30/12).
+- Fx croit perimees : rythme harmonique (q684), Nappe et Contrechant (q691), titre de l'en-tete (q696). Verification du
+  30/12 : deux le sont : le rythme harmonique (reponse 3 a du 05/12, defaut "Style" depuis la 0.1.22)
+  et le titre (bouton de la banque principale depuis CE2) ; Nappe et Contrechant sont toujours poses et sonores sur une
+  instance neuve, l'actuel est garde.
+
+Mise en oeuvre : `paliers/CHAINE-9.md` (G1 a G9).
+
+
+## Reponses et retours de Fx du 30/12 (2026-12-30, page cliquable et fil DROZ LAB)
+
+- Chaine 9 : toutes les reponses conseillees (detail dans `paliers/CHAINE-9.md`), sauf : aucune des taches repoussees
+  n'entre (Mac, critique par traite, 19 / 31 pas, OSC en reception, 1.0.0).
+- Application autonome : on garde Compost.exe (le Standalone de JUCE choisi le 16/12 est abandonne).
+- Modele fine-tune pour l'assistant : abandonne (critique deterministe + Claude par MCP).
+- Fonctions abandonnees : retirees du code. "Peu importe les anciens sets, on est toujours en developpement."
+- Fichier commun : "a mettre a jour avec la base des tableaux" de l'artiste du Droz.
+- Retours sur la 0.1.50 : "l'UI de compost est actuellement carree", la proportion de base doit etre celle d'un ecran
+  standard ; "je n'aime pas trop que le detail des parametres par role soit cache dans la molette, tout devrait etre
+  visible au maximum sans sous-page, on doit trouver mieux" ; "mettre FX au dessus de melodie et pas en dessous de
+  batterie" ; "commencer a adapter compost au projet de synthe Humus qui arrive et qui sera lie".
+
+## 30/12/2026 : maquette de la nouvelle fenetre, annotee par Fx
+
+- Disposition C (reglages sur la ligne de chaque voix, bandeau pour le reste), format 16:9, tableau de Clara tel quel en fond,
+  Croches et Groove sortis des Preferences vers la ligne Morceau. Avis sur les nouveaux FX : en attente (pas encore ecoutes).
+- "dans compost inverse la palette et les suggestions" : palette en haut.
+- "seule la partition doit zoom/dezoom, on doit toujours voir les 8 voix a la fois".
+- "[preset] et la section main presets centrale font doublon" : un seul menu, le titre.
+- "le code couleur soit le meme entre compost et humus, et que l'interface soit plutot ressemblante par souci de coherence" ;
+  direction visuelle commune validee "pour l'instant".

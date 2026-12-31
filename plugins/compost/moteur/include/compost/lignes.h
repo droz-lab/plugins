@@ -284,11 +284,19 @@ enum class JeuFx
 };
 inline constexpr int noteImpact = 36, noteInverse = 37, noteRoulement = 38, noteMontee = 39, noteBruitMontant = 40,
                      noteBruitDescendant = 41;
+// Etape DB (chaine 9, regles fx-echo, fx-coupure, fx-descente, fx-balayage) : quatre effets de plus, chacun en option,
+// coupe par defaut (tout coupe : les frappes et la courbe de l'etape CF, a la note pres). Pads suivants du Drum Rack.
+inline constexpr int noteEcho = 42, noteCoupure = 43, noteDescente = 44, noteBalayage = 45;
 struct ReglagesFx
 {
     JeuFx jeu = JeuFx::transitions;
     int montee = 4;  // longueur de la montee en mesures (1, 2, 4 ou 8 ; une partie "montee" entiere en est une)
     int numero = 74; // numero du CC de la courbe (0 : aucun ; sinon comme les messages, compost::numeroPermis)
+    // Etape DB, hors des jeux (un jeu Discret peut les allumer) :
+    bool echo = false;     // frappe 42 sur le dernier temps fort de la derniere mesure de chaque partie
+    bool coupure = false;  // derniere mesure avant une partie plus forte : frappe 43 tenue, les roles tons se taisent
+    bool descente = false; // frappe 44 (descente de 808) a l'entree d'une partie plus forte, tenue une mesure
+    bool balayage = false; // partie de 16 mesures ou plus : frappe 45 tenue 8 mesures toutes les 8, la courbe fait un aller-retour
 };
 
 // Ce que la recette demande en plus des accords (section "roles"). Absent : rien de plus, comme avant.

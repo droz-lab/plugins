@@ -1,0 +1,27 @@
+[grille 1] i | VI | III | VII
+[accords] 4 cases (chiffrage : hauteurs de la basse vers le haut)
+i : 45 60 64 72
+VI : 41 60 69 72
+III : 48 60 67 76
+VII : 43 59 67 74
+[basse] 4 notes (debut fin hauteur force voix)
+0 4000 45 85 0
+4000 8000 41 85 0
+8000 12000 36 85 0
+12000 16000 43 85 0
+[batterie] 12 notes (debut fin hauteur force voix)
+0 1000 36 110 0
+0 1000 42 85 7
+2000 3000 42 85 7
+4000 5000 38 110 2
+4000 5000 42 85 7
+6000 7000 42 85 7
+8000 9000 36 110 0
+8000 9000 42 85 7
+10000 11000 42 85 7
+12000 13000 38 110 2
+12000 13000 42 85 7
+14000 15000 42 85 7
+[export piste 2] 4 notes, empreinte 94807fd302875629
+[export piste 3] 12 notes, empreinte 6942906993974449
+[export piste 4] 12 notes, empreinte bc35430bc677083f

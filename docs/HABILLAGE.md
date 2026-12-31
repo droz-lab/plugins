@@ -51,6 +51,54 @@ Couleurs de pistes : `colours::track (i)`, 8 teintes (la 1 est l'orange). Seulem
 - L'orange veut dire "ca joue" ou "c'est regle ici". Jamais en decoration ; en fond, seulement un choix ou un bouton allume.
 - Controle desactive : meme dessin a 35 % d'opacite.
 
+### Habillage vegetal (Humus et Compost)
+
+Demande par Fx le 30/12/2026 : Humus et Compost vont ensemble, avec un imaginaire vegetal et le meme code couleur. C'est
+une variante de cette charte, dans `droz::ui`, qu'un plugin active dans son `plugin.json` : `"habillage": "vegetal"`.
+Sans cette ligne, un plugin garde l'habillage de base et rien ne change pour lui.
+
+![Planche de l'habillage vegetal](habillage-vegetal.png)
+
+| Nom | Base | Vegetal | Usage |
+|---|---|---|---|
+| `background` | #0E0F11 | #0C110D | fond |
+| `panel` | #22262B | #151C15 | cadres, menus, boutons eteints |
+| `line` | #3A4047 | #33402F | filets, pistes |
+| `dim` | #8E979F | #95A28B | libelles |
+| `text` | #ECEFF1 | #E9EEE0 | texte, reperes |
+| `valeur` | orange | #A9BD94 | arc d'un potard, course d'un curseur |
+| `choix`, texte `surChoix` | orange, texte sombre | #3C5433, texte clair | bouton choisi, case cochee |
+| `accent` | #FF5B1F | #FF5B1F | dans le vegetal : seulement ce qui joue (tete de lecture, note, frappe) |
+
+- `colours::role (Role::basse)` donne la couleur d'une voix : Basse violet, Accords bleu ciel, Arpege turquoise, Melodie
+  jaune, Batterie rose, Nappe vert, Contrechant sable, FX gris clair. Meme voix, meme couleur partout. Une pastille, un nom,
+  un trait, des notes : jamais en fond, jamais pour autre chose qu'une voix dans un plugin qui montre des roles.
+- Libelles, boutons et titres de cadre en Hanken Grotesk, avec une seule majuscule (`libelle`, `policeLibelle`). Lexend Exa
+  reste au nom du plugin.
+- Pas encore adaptes, ils gardent l'orange et les capitales : `Curseur`, `PadXY`, `BoutonIcone`, `EnteteOnglets`. A adapter le
+  jour ou un plugin vegetal s'en sert.
+- A plat : pas de contour autour d'un bouton, pas de lueur, pas de degrade, pas de texture ajoutee. Une image de plante vient
+  d'une vraie planche (herbier, libre de droits, source notee dans le plugin), jamais d'une image generee.
+
+### Les tableaux
+
+La charte part des tableaux de Clara, l'artiste du Droz (Fx, 30/12/2026) : fond noir peint, reseaux de fils blancs, quelques
+coulees de couleur, un trait orange. Elle est d'accord pour qu'on s'en serve ici, dans ce depot public.
+
+![Fond tire d'un tableau, sable, papier](habillage-fond.png)
+
+| Brique | Ou | Usage |
+|---|---|---|
+| `Fond` | `droz/fond.h` | le tableau en fond de fenetre, a la place de `fillAll (colours::background)`. En option : `Fond fond;` dans l'editeur, `fond.dessiner (g, getLocalBounds())` dans `paint` |
+| `sable` #D9B796 | `ui.h` | une voix ou une piste de plus, quand les 8 de `track()` ont deja un sens (prevu pour le Contrechant de Compost). Tire des ocres du tableau, eclairci a la clarte des pistes |
+| `papier` #ECEFF1, `encre` #0E0F11 | `ui.h` | fond clair d'une partition ou d'un document, au choix de la personne, jamais la fenetre entiere. `surPapier (couleur)` assombrit une couleur de piste pour s'y lire |
+
+- Le visuel, les cadres (`panel`) et les panneaux flottants restent unis. Un potard ou un libelle isole peut se poser sur le
+  fond ; une zone dense (rangees, grille, curseurs fins) va dans un cadre : les filets `line` s'y perdraient.
+- L'image est deja assombrie : son noir est `background`, et `dim` y garde un contraste de 4,7 sur 1 ou plus (99,9 % des
+  points). Ne pas l'eclaircir, ne pas l'animer. Elle ajoute 160 Ko a chaque plugin.
+- Un autre tableau s'ajoute par une PR `commun:`, avec le meme traitement, dans `libs/droz_ui/images/`.
+
 ## Polices et logo
 
 Les deux polices du site, libres (SIL OFL), embarquees dans chaque plugin : le rendu est le meme sur Windows, Mac et Linux.
@@ -85,10 +133,29 @@ De haut en bas :
 
 1. En-tete : `drawHeader (g, zone, nom, version)`. Logo Droz a gauche, nom au centre sans le prefixe "Droz", version a droite.
 2. Visuel anime, sur toute la largeur : c'est lui qui donne son caractere au plugin.
-3. Une rangee de potards. 4 a 8 reglages en facade, pas plus. S'il faut d'autres jeux de controles : d'autres pages
-   (onglets), de 8 reglages au plus chacune.
+3. Une rangee de potards. 4 a 8 reglages en facade pour un effet simple. Un plugin qui en a plus : voir « Tout sur un
+   ecran », juste dessous.
 4. Reglages secondaires dans un cadre : `drawPanel (g, zone, titre)`.
 5. Pied : `drawFooter (g, zone, texte)`. Une ligne : etat, aide ou tempo.
+
+### Tout sur un ecran
+
+Demande par Fx le 30/12/2026 pour Humus et Compost : le moins possible de changements de page et de listes deroulantes.
+Ce qui se regle se voit. Exemple : `plugins/humus` (46 reglages, un ecran).
+
+- Un plugin qui a plus de huit reglages les montre tous sur un seul ecran, en cadres (`drawPanel`), plutot qu'en pages
+  ou en onglets. Un cadre par etape du signal ou par fonction, dans l'ordre ou le son les traverse ; huit reglages au
+  plus par cadre.
+- Les reglages qu'on joue (macros, facade) sont en haut, a la taille normale. Dans les cadres, un potard peut se
+  resserrer jusqu'a 68 x 96.
+- Un choix entre 2 et 5 valeurs : une rangee de boutons, `droz::ui::Boutons` (`droz/boutons.h`), pas une liste. Plus de
+  5 valeurs : les grouper en familles sur deux rangees (le moteur de Humus : famille, puis variante). Une liste
+  (`juce::ComboBox`) reste permise pour ce qui est long ou ouvert : presets, fichiers, peripheriques.
+- Un reglage qui ne sert pas dans l'etat en cours reste visible, estompe a 35 % (le filtre 2 de Humus tant que le
+  routage ne s'en sert pas).
+- Une page ou un onglet reste permis pour ce qui n'est pas le son : preferences, bibliotheque, aide. La serie du live
+  garde ses fenetres a onglets.
+- Les plugins deja sortis n'ont rien a changer ; ils y passent s'ils refont leur interface.
 
 Conseil, pas une regle : regarder l'interface a 75, 100 et 150 % de sa taille de base avant de la livrer. Rien ne se
 chevauche, pas de grand vide, et elle se lit de loin (ecran de scene, ordinateur pose a un metre).
@@ -101,7 +168,8 @@ Fenetre redimensionnable, taille gardee dans l'etat. Pour un ratio fixe : `scale
 |---|---|
 | Reglage continu | `droz::ui::Knob` (libelle, valeur, info-bulle), a relier par un `SliderAttachment` sur `.slider` |
 | Reglage continu en ligne | `juce::Slider` en `LinearHorizontal` ou `LinearVertical` ; dans la serie du live, `droz::ui::Curseur` (point lumineux, petit dessin) |
-| Choix dans une liste | `juce::ComboBox` |
+| Choix entre 2 et 5 valeurs | `droz::ui::Boutons` (`droz/boutons.h`) : des boutons cote a cote relies au parametre |
+| Choix dans une liste longue ou ouverte | `juce::ComboBox` |
 | Oui / non | `juce::ToggleButton` |
 | Action, ou choix A/B | `juce::TextButton` (allume = plein orange) |
 | Visuel anime | deriver `droz::ui::Visual` et dessiner dans `draw()` |
@@ -268,9 +336,11 @@ PR `commun:` (relecture bienvenue, pas obligatoire), avec la planche refaite :
 
 ```
 cmake -S . -B build -DDROZ_PLANCHE=ON
-cmake --build build --target droz_ui_planche
+cmake --build build --target droz_ui_planche droz_ui_planche_vegetal
 xvfb-run -a <chemin>/droz_ui_planche docs/habillage.png
 xvfb-run -a <chemin>/droz_ui_planche docs/habillage-serie.png --serie
+xvfb-run -a <chemin>/droz_ui_planche_vegetal docs/habillage-vegetal.png
+xvfb-run -a <chemin>/droz_ui_planche docs/habillage-fond.png --fond --echelle 1.5
 ```
 
 `xvfb-run` : Linux seulement. Sur Windows et Mac, lancer le programme directement.

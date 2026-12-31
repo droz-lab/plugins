@@ -650,6 +650,90 @@
         "snare": "...X...",
         "charley-ferme": "XxxXxXx"
       }
+    },
+    {
+      "id": "batterie-psytrance",
+      "titre": "Psytrance : kick sur chaque temps, caisse claire et clap ensemble sur 2 et 4, charley ouvert entre les kicks, charley ferme en doubles plus douces",
+      "niveau": "C",
+      "source": {
+        "ref": "Bonedo, Psytrance produzieren Workshop 1 ; lu le 2026-12-30",
+        "url": "https://www.bonedo.de/artikel/psytrance-produzieren-workshop-1-kick-bass-percussion/",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte)"
+      },
+      "test": "batterie",
+      "style": "psytrance",
+      "pas": 16,
+      "basse_kick": "evite",
+      "remplissage": "remplissage-house",
+      "lignes": {
+        "kick": "X...X...X...X...",
+        "snare": "....x.......x...",
+        "clap": "....x.......x...",
+        "charley-ferme": "xgxgxgxgxgxgxgxg",
+        "charley-ouvert": "..x...x...x...x."
+      }
+    },
+    {
+      "id": "batterie-disco",
+      "titre": "Disco : kick sur chaque temps, caisse claire sur 2 et 4, charley ouvert sur les contretemps, doubles croches plus douces autour, sans celles de la caisse claire",
+      "niveau": "C",
+      "source": {
+        "ref": "MusicRadar, How to program a typical disco drum beat ; lu le 2026-12-30",
+        "url": "https://musicradar.com/how-to/how-to-program-a-typical-disco-drum-beat",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte)"
+      },
+      "test": "batterie",
+      "style": "disco",
+      "pas": 16,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X...X...X...X...",
+        "snare": "....X.......X...",
+        "charley-ferme": "xg.g.g.gxg.g.g.g",
+        "charley-ouvert": "..x...x...x...x."
+      }
+    },
+    {
+      "id": "batterie-synthwave",
+      "titre": "Synthwave (Native Instruments, 100 BPM) : kick sur chaque temps, caisse claire sur 2 et 4, charley en doubles sans les temps 2 et 4",
+      "niveau": "C",
+      "source": {
+        "ref": "Native Instruments, How to make synthwave ; lu le 2026-12-30",
+        "url": "https://blog.native-instruments.com/synthwave/",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte)"
+      },
+      "test": "batterie",
+      "style": "synthwave",
+      "pas": 16,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "X...X...X...X...",
+        "snare": "....X.......X...",
+        "charley-ferme": "xxxx.xxxxxxx.xxx"
+      }
+    },
+    {
+      "id": "batterie-cloud",
+      "titre": "Cloud rap : kick doux, clap sur 2 et 4, charley en croches avec un court roulement ; places du kick et du roulement deduites",
+      "niveau": "I",
+      "signe": "Claude : places du kick et du roulement, a confirmer a l'ecoute",
+      "source": {
+        "ref": "RouteNote, How to make cloud rap beats ; lu le 2026-12-30",
+        "url": "https://create.routenote.com/blog/how-to-make-cloud-rap-beats/",
+        "licence": "article publie, seul le rythme est repris (grille convertie du texte)"
+      },
+      "test": "batterie",
+      "style": "trap",
+      "pas": 16,
+      "basse_kick": "suit",
+      "remplissage": "remplissage-demi-mesure",
+      "lignes": {
+        "kick": "x.........x.....",
+        "clap": "....x.......x...",
+        "charley-ferme": "x.x.x.xxx.x.x.x."
+      }
     }
   ]
 }

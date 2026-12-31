@@ -419,7 +419,12 @@ struct Reglages
     int fxJeu = jeuFxDefaut;       // discret, transitions, plein
     int fxMontee = monteeFxDefaut; // 1, 2, 4, 8 mesures
     int fxCourbe = courbeFxDefaut; // aucune, CC 74, 1, 11, 7, 71
+    // Etape DB (regles fx-echo, fx-coupure, fx-descente, fx-balayage) : quatre options, 0 coupe (defaut), 1 allume.
+    int fxEcho = 0, fxCoupure = 0, fxDescente = 0, fxBalayage = 0;
     int partiePrecedente = -1, partieSuivante = -1;
+    // Lien avec Humus : le numero du jeu de sons de chaque role (20 + numero du preset principal ; 0 : aucun). Ne
+    // change aucune note : la table le transporte jusqu'aux pupitres.
+    std::array<std::uint8_t, nbRoles> jeuxSons {};
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -485,7 +490,9 @@ constexpr int notesLigneMax = 1024;
 constexpr int notesContrechantMax = 512;
 // Etape CF : les FX d'un cycle (une partie) : 30 coups de roulement par noire de mesure sur 8 mesures (12/8 etire : 480 au
 // plus) et une dizaine de frappes.
-constexpr int notesFxMax = 512, rampesFxMax = 8;
+// Etape DB : le balayage pose deux rampes par tranche de 8 mesures ; un cycle fait 32 mesures au plus (8 accords de 4
+// mesures) : 8 rampes, plus la montee, la retombee et le passage egal (mesure : 10 au plus, recettes/ecoute/mesures-db.md).
+constexpr int notesFxMax = 512, rampesFxMax = 16;
 // Une rampe de la courbe des FX (compost::RampeFx), dates en cases comme les lignes.
 struct RampeTable
 {
@@ -606,10 +613,16 @@ struct Table
     NoteLigne contrechant[notesContrechantMax] {};
     // Etape CF : les FX (compost::composerFx), frappes 36 a 41, memes dates en cases ; la courbe et son CC (0 : aucun).
     int nbFx = 0;
+    int partieFormeFx = -1; // la partie de la forme (rang dans compost::partiesConnues) : ses frappes d'entree ne jouent qu'une fois
     NoteLigne fx[notesFxMax] {};
     int nbRampesFx = 0;
     RampeTable rampesFx[rampesFxMax] {};
     int ccFx = 0;
+    std::array<std::uint8_t, nbRoles> jeuxSons {}; // lien avec Humus, voir Reglages::jeuxSons
+    // Etape DB (regle fx-coupure) : la mesure coupee du cycle, en cases comme les lignes (fin <= debut : aucune). Les
+    // lignes des roles tons sont deja coupees dans la table (couperTable) ; les accords, que le motif rythme a la lecture,
+    // le sont par le fil audio (PluginProcessor::frapper) et par notesDuRole (clip, portee).
+    float coupureDebut = 0.0f, coupureFin = 0.0f;
     char alerteBatterie[128] {}; // batterie refusee (aucun patron dans la mesure de l'hote) : vide sinon
     char infoBatterie[128] {};   // etape AL : le patron joue a la place de celui choisi (autre mesure) ; vide sinon
     double mesureLignes = 4.0;
@@ -687,6 +700,15 @@ inline const NoteLigne* ligneDe (const Table& t, int partie, int& n) noexcept
     n = l == nullptr ? 0 : (nb < 0 ? 0 : (nb > max ? max : nb));
     return l;
 }
+// Etape DB (regle fx-coupure) : la table a une mesure coupee.
+inline bool aCoupure (const Table& t) noexcept
+{
+    return std::isfinite (t.coupureDebut) && std::isfinite (t.coupureFin) && t.coupureFin > t.coupureDebut + 1.0e-6f && t.coupureDebut >= 0.0f;
+}
+// Pose la coupure [debut, fin) (en cases) dans la table et coupe ses lignes de roles tons (basse, arpege, melodie, nappe,
+// contrechant, ornements) : une note attaquee dans la coupure tombe, une note qui y deborde s'arrete a son debut. La
+// batterie et les FX restent. Sans allocation.
+void couperTable (Table&, float debut, float fin) noexcept;
 // Les notes d'une ligne de la table ("partie" : partieBasse, partieArpege ou partieMelodie), "cycles" tours, dates en noires depuis le
 // debut (clip et tests). Vide si la table n'a pas cette ligne.
 std::vector<compost::NoteRythmee> notesDeLigne (const Table&, int partie, double mesureNoires, int cycles = 1);

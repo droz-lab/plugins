@@ -48,6 +48,7 @@ Repertoire lire()
         p.grille = x.getProperty ("grille", {}).toString();
         p.note = x.getProperty ("note", {}).toString();
         p.cran = static_cast<int> (x.getProperty ("cran", 0));
+        p.numero = juce::jlimit (0, 127 - PluginProcessor::premierJeuPreset, static_cast<int> (x.getProperty ("numero", 0)));
         p.tempo = juce::jlimit (20, 400, static_cast<int> (x.getProperty ("tempo", 120)));
         if (const auto* o = x.getProperty ("reglages", {}).getDynamicObject())
             for (const auto& e : o->getProperties())
@@ -79,6 +80,26 @@ const Repertoire& repertoire()
     return r;
 }
 
+// La valeur d'un reglage selon un preset principal : celle qu'il nomme, sinon le defaut (un style non nomme : eteint).
+float valeurDuPreset (const PluginProcessor::Principal& x, juce::RangedAudioParameter& p, const juce::String& id)
+{
+    float v = p.convertFrom0to1 (p.getDefaultValue());
+    for (const auto& w : x.poids)
+        if (w.first == id)
+            return static_cast<float> (w.second) / 100.0f;
+    for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
+        if (id == compost_plugin::idsPoids[k])
+            return 0.0f;
+    for (const auto& r : x.reglages)
+        if (r.first == id)
+        {
+            float lu = v;
+            if (valeurReglageTexte (p, r.first.toRawUTF8(), r.second.toRawUTF8(), lu))
+                v = lu;
+        }
+    return v;
+}
+
 void geste (juce::RangedAudioParameter& p, float valeur)
 {
     p.beginChangeGesture();
@@ -92,7 +113,9 @@ void geste (juce::RangedAudioParameter& p, float valeur)
 const char* const PluginProcessor::reglagesPrincipaux[] = { "tonique", "gamme", "sons", "duree_accord", "motif", "basse_jeu",
                                                             "basse_approche", "arpege_ordre", "arpege_vitesse",
                                                             "melodie_densite", "contrechant_jeu", "nappe_motif",
-                                                            "batterie_patron", "ternaire", "groove", "fx_jeu", nullptr }; // etape CF : + fx_jeu
+                                                            "batterie_patron", "ternaire", "groove", "fx_jeu",
+                                                            "fx_echo", "fx_coupure", "fx_descente", "fx_balayage", // etape DB
+                                                            nullptr }; // etape CF : + fx_jeu
 
 const std::vector<PluginProcessor::Principal>& PluginProcessor::banquePrincipale() { return repertoire().presets; }
 
@@ -107,6 +130,25 @@ int PluginProcessor::indicePrincipal (const juce::String& id)
     return -1;
 }
 
+int PluginProcessor::jeuDuPreset (int indice)
+{
+    const auto& b = banquePrincipale();
+    const int n = indice >= 0 && indice < static_cast<int> (b.size()) ? b[static_cast<size_t> (indice)].numero : 0;
+    return n > 0 ? premierJeuPreset + n : 0;
+}
+
+int PluginProcessor::principalDeVoix (int role) const
+{
+    if (role < 0 || role >= compost_plugin::nbRoles)
+        return -1;
+    const int jeu = jeuxSons[static_cast<size_t> (role)].load();
+    const auto& b = banquePrincipale();
+    for (int k = 0; k < static_cast<int> (b.size()); ++k)
+        if (jeu > 0 && jeuDuPreset (k) == jeu)
+            return k;
+    return -1;
+}
+
 juce::String PluginProcessor::principalCourant() const
 {
     const juce::ScopedLock v (verrouEmplacements);
@@ -115,8 +157,13 @@ juce::String PluginProcessor::principalCourant() const
 
 void PluginProcessor::nommerPrincipal (const juce::String& id)
 {
+    const int k = indicePrincipal (id);
     const juce::ScopedLock v (verrouEmplacements);
-    idPrincipal = indicePrincipal (id) >= 0 ? id : juce::String();
+    idPrincipal = k >= 0 ? id : juce::String();
+    const int jeu = jeuDuPreset (k);
+    for (int r = 0; r < compost_plugin::nbRoles; ++r)
+        if (k >= 0 || ! roleVerrouille (r)) // plus de preset nomme : un role a cadenas garde son jeu de sons
+            jeuxSons[static_cast<size_t> (r)] = jeu;
 }
 
 bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
@@ -153,13 +200,16 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
                     verrouilles.add (id);
                 }
         }
-    // La forme (numero stable de la base) d'abord : elle choisit la premiere partie (son emplacement). Puis les autres
+    // Le climax tourne en boucle (demande de Fx du 30/12) : Enchainer s'eteint, les autres parties se choisissent a la main.
+    if (auto* p = apvts.getParameter ("enchainer"))
+        geste (*p, 0.0f);
+    // La forme (numero stable de la base) d'abord : elle choisit sa partie la plus energique (son emplacement). Puis les autres
     // parties sont videes : chacune reprendra, a sa premiere visite, les reglages et la grille du preset (un preset
     // principal vaut pour tout le morceau).
     for (int n = 0; n <= formeMax; ++n)
         if (const auto* f = compost::formeDeNumero (compost_plugin::baseEmbarquee(), n); f != nullptr && x.forme == juce::String (f->id))
         {
-            choisirForme (n);
+            choisirForme (n, true);
             break;
         }
     {
@@ -180,24 +230,6 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
     }
     oublierAnnulationRetouche();
     // Les reglages du morceau (ceux que range un emplacement) : la valeur du preset s'il la nomme, sinon le defaut.
-    const auto valeurDe = [&x] (juce::RangedAudioParameter& p, const juce::String& id)
-    {
-        float v = p.convertFrom0to1 (p.getDefaultValue());
-        for (const auto& w : x.poids)
-            if (w.first == id)
-                return static_cast<float> (w.second) / 100.0f;
-        for (int k = 0; k < compost_plugin::nbStylesPeses; ++k)
-            if (id == compost_plugin::idsPoids[k])
-                return 0.0f; // un style que le preset ne nomme pas : eteint
-        for (const auto& r : x.reglages)
-            if (r.first == id)
-            {
-                float lu = v;
-                if (valeurReglageTexte (p, r.first.toRawUTF8(), r.second.toRawUTF8(), lu))
-                    v = lu;
-            }
-        return v;
-    };
     juce::StringArray poses;
     for (int k = 0; k < nbReglagesEmplacement; ++k)
         poses.addIfNotAlreadyThere (idsEmplacement[k]);
@@ -206,7 +238,7 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
     poses.removeString ("accords"); // la grille le pose
     for (const auto& id : poses)
         if (auto* p = apvts.getParameter (id); p != nullptr && ! verrouilles.contains (id))
-            geste (*p, valeurDe (*p, id));
+            geste (*p, valeurDuPreset (x, *p, id));
     // Les roles coupes, les autres rendus (sauf un role verrouille).
     for (int k = 0; k < compost_plugin::nbRoles; ++k)
         if (auto* p = apvts.getParameter (juce::String ("muet_") + idsPortees[k]); p != nullptr && ! roleVerrouille (k))
@@ -236,8 +268,74 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
     {
         const juce::ScopedLock v (verrouEmplacements);
         idPrincipal = x.id;
+        const int jeu = jeuDuPreset (indice);
+        for (int r = 0; r < compost_plugin::nbRoles; ++r)
+            if (! roleVerrouille (r))
+            {
+                jeuxSons[static_cast<size_t> (r)] = jeu;
+                for (int e = 0; e < nbEmplacements; ++e) // les parties videes : leurs anciens noms de voix ne valent plus
+                    if (e != courant)
+                        references[static_cast<size_t> (e)][static_cast<size_t> (r)] = {};
+            }
     }
-    nommerPresetCourant ({}); // le menu Preset ne nomme plus un preset d'avant
+    nommerPresetCourant ({}); // le titre ne nomme plus un preset d'avant
+    erreur.clear();
+    return true;
+}
+
+bool PluginProcessor::poserPrincipalVoix (int role, int indice, juce::String& erreur)
+{
+    const auto& b = banquePrincipale();
+    if (role < 0 || role >= compost_plugin::nbRoles || indice < 0 || indice >= static_cast<int> (b.size()))
+    {
+        erreur = utf8 ("preset principal inconnu");
+        return false;
+    }
+    if (choix (pMode, 1) != 0)
+    {
+        erreur = utf8 ("la banque principale se pose sur le chef");
+        return false;
+    }
+    const auto& x = b[static_cast<size_t> (indice)];
+    synchroniserEmplacement(); // une partie choisie a l'instant est rappelee avant qu'on ecrive dessus
+    // Les reglages de la voix que poserPrincipal pose aussi ; les autres (messages CC, ducking, molette, voix de la
+    // nappe...) tiennent au synthe de la piste et restent.
+    juce::StringArray poses;
+    for (int k = 0; k < nbReglagesEmplacement; ++k)
+        poses.add (idsEmplacement[k]);
+    for (int k = 0; reglagesPrincipaux[k] != nullptr; ++k)
+        poses.add (reglagesPrincipaux[k]);
+    int rangs[reglagesParRoleMax];
+    const int n = reglagesDuRole (role, rangs);
+    std::vector<std::pair<juce::String, float>> valeurs;
+    for (int k = 0; k < n; ++k)
+        if (auto* p = apvts.getParameter (idsRoles[rangs[k]]); p != nullptr && poses.contains (idsRoles[rangs[k]]))
+        {
+            valeurs.emplace_back (idsRoles[rangs[k]], valeurDuPreset (x, *p, idsRoles[rangs[k]]));
+            geste (*p, valeurs.back().second);
+        }
+    if (auto* p = apvts.getParameter (juce::String ("muet_") + idsPortees[role]))
+        geste (*p, 0.0f);
+    synchroniserEmplacement();
+    prendreReference (role, x.nom);
+    {
+        // Le son est le meme dans tout le morceau : le jeu de la voix aussi, dans les autres parties deja reglees.
+        const juce::ScopedLock v (verrouEmplacements);
+        for (int e = 0; e < nbEmplacements; ++e)
+        {
+            if (e == courant)
+                continue;
+            // Une partie pas encore reglee aussi : elle copiera ces reglages a sa premiere visite.
+            references[static_cast<size_t> (e)][static_cast<size_t> (role)] = referenceDe (role);
+            if (! emplacements[e].rempli)
+                continue;
+            for (int k = 0; k < nbReglagesEmplacement; ++k)
+                for (const auto& r : valeurs)
+                    if (r.first == idsEmplacement[k])
+                        emplacements[e].valeurs[k] = r.second;
+        }
+        jeuxSons[static_cast<size_t> (role)] = jeuDuPreset (indice);
+    }
     erreur.clear();
     return true;
 }

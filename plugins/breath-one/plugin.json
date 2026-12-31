@@ -1,0 +1,11 @@
+{
+  "nom": "Breath One",
+  "cible": "BreathOne",
+  "code": "BrOn",
+  "type": "effet",
+  "version": "0.4.0",
+  "auteur": "yoy",
+  "description": "Priorite entre pistes : chaque piste creuse celles que tu choisis, seulement aux frequences ou elles se genent.",
+  "fabricant": "Droz",
+  "code_fabricant": "Brth"
+}

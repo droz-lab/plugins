@@ -110,12 +110,28 @@ private:
 class EcranEq final : public Ecran
 {
 public:
-    EcranEq (juce::AudioProcessorValueTreeState&, Mesures&, std::function<double()> frequence);
-    void rafraichir() override { spectre.update(); repaint(); }
+    /** Les reglages pilotes : l'EQ de la chaine, ou celui de la queue de reverb. */
+    struct Ids
+    {
+        const char *on, *lc, *plc, *b1f, *b1g, *b1q, *b2f, *b2g, *b2q, *hc, *phc;
+    };
+    static const Ids idsChaine, idsReverb;
+    EcranEq (juce::AudioProcessorValueTreeState&, Mesures&, std::function<double()> frequence, const Ids& = idsChaine,
+             bool avecSpectre = true);
+    void rafraichir() override
+    {
+        if (avecSpectre)
+            spectre.update();
+        repaint();
+    }
+    /** Vrai si la courbe n'est pas a plat (un filtre ou une cloche agit). */
+    static bool agit (juce::AudioProcessorValueTreeState&, const Ids&);
 protected:
     void dessiner (juce::Graphics&, juce::Rectangle<float>) override;
 private:
     ccb::RackSpectrum spectre;
+    Ids id;
+    bool avecSpectre;
 };
 
 /** OTT : remontee (cyan) et reduction (rose) de chaque bande, comme le multibande de CCB Rack. */

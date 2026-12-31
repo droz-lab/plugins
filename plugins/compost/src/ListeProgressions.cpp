@@ -442,7 +442,7 @@ void ListeProgressions::paint (juce::Graphics& g)
     const bool rare = chef && horsListe && aJour();
     if (rare)
         aide = utf8 ("Jouée : hors de la liste (plus rare).");
-    g.setColour (rare ? c::accent : c::dim);
+    g.setColour (rare ? c::valeur : c::dim);
     g.drawText (aide, zoneAide, juce::Justification::centredLeft, true);
     // Etape BA3 : l'en-tete des colonnes, un filet dessous.
     if (! zoneEntete.isEmpty())

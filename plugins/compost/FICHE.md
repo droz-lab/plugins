@@ -6,7 +6,7 @@ Regles et exemples : docs/METHODE.md. Le controle Verdict refuse une fiche absen
 Ce que l'assistant a du supposer se note "SUPPOSE : ...".
 -->
 
-Cette fiche decrit Compost tel qu'il est (version 0.1.50, chaine 8 : `paliers/CHAINE-8.md`) : un generateur MIDI
+Cette fiche decrit Compost tel qu'il est (version 0.1.51, chaine 9 : `paliers/CHAINE-9.md`) : un generateur MIDI
 harmonique, un chef qui compose avec le moteur (`moteur/`, base `savoir/`) et des pupitres qui jouent chacun un role
 de sa table, cales sur l'hote. `paliers/` et `DECISIONS.md` font foi pour la cible. Ce que chaque version a change :
 `FICHE-HISTORIQUE.md` (0.0.3 a 0.1.21), puis `NOTES.md` et les journaux `JOURNAL-ETAPES-*.md` ; le detail des tests de
@@ -24,6 +24,12 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 - Scaler 3 (synchro entre instances, une instance par instrument dans Live) : on prend la forme, pas le mini-DAW.
 - Captain Plugins (etat partage entre plugins) : on prend l'idee du partage, pas les cinq plugins separes.
 - Les dix progressions ecoutees dans Live au palier 1 (`recettes/ecoute/`) : ce que le moteur sait faire.
+
+## Numeros de version
+
+Demande de Fx (31/12/2026) : des numeros coherents avec Humus, qui disent l'avancement. La nouvelle fenetre sort donc en 0.9.0,
+apres la 0.1.56. Ensuite : une nouveaute fait monter le deuxieme chiffre (0.10.0), une correction le troisieme (0.9.1). La
+1.0.0 attend l'accord de Fx et la liste de `docs/METHODE.md`.
 
 ## Signal
 
@@ -143,6 +149,26 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   role muet ne joue plus sur aucune piste (ses notes en cours s'arretent, la lecture reprend la ou elle en est quand on
   le rallume) ; l'ecoute au clic reste audible. Regles sur le chef, suivis par les pupitres ; un pupitre qui en change
   un l'ecrit dans le chef. Une portee retiree ("x") rend son role muet et garde ses reglages.
+- Lien avec Humus (0.1.52 ; numero du preset depuis la 0.1.54) : quand un preset de la banque principale est pose, chaque
+  piste envoie 20 + le numero du preset (21 a 81 pour les 61 presets) en CC 119 sur le canal de son role ; Humus, sur cette piste, charge le son qui va avec. Le numero est le champ `numero` de
+  `recettes/banque/repertoire.json`, fige par preset : un preset ajoute prend le suivant, quel que soit son cran. Humus
+  0.6.0 ou plus (0.8.0 pour les numeros 46 a 61, une version d'avant garde son son) ; une 0.5.0 ignore ces valeurs. La 0.1.52 envoyait l'esthetique (1 a 15) : un Set enregistre avec elle
+  garde cette valeur jusqu'a ce qu'un preset soit pose (le meme, par le grand menu, suffit), Humus comprend les deux. Canaux des notes : Basse 1, Accords 2, Arpege 3,
+  Melodie 4, Nappe 5, Contrechant 6, FX 8, Batterie 10 (ces deux-la depuis la 0.1.54 ; un Drum Rack
+  ignore ce message). Envoye quand le numero change (a l'arret tout de suite, en lecture avec les notes du
+  nouveau preset), quand la piste change de role, et redit a chaque depart de lecture ; jamais de retour au repos. Rien
+  sans preset principal : un preset utilisateur ou d'usine n'envoie rien, Humus garde son son. En sortie micro-tonale MPE,
+  il part au canal 1 comme les autres CC (numeros differents selon les voix : le dernier recu gagne). Un role a cadenas
+  garde le numero qu'il avait. CC et pas Program Change : un VST3 ne recoit pas les Program Change. Pas de reglage pour le
+  couper (SUPPOSE : un synthe qui n'est pas Humus ignore le CC 119).
+- Preset pour une seule voix (0.1.54, demande de Fx du 30/12) : dans le menu de chaque voix, "Preset pour cette voix"
+  ouvre la banque principale. La voix prend les reglages qu'un preset du morceau lui donnerait (motif et reglages de jeu), dans toutes
+  les parties, n'est plus muette, et envoie le numero de ce preset a Humus. La grille, la tonalite, la forme, le style, le
+  ternaire, le groove et les autres voix ne bougent pas ; les retouches, les motifs poses case par case et les reglages lies au synthe de la piste (messages CC, ducking,
+  molette, voix de la nappe) non plus. Le menu
+  de la voix porte alors le nom du preset ; choisir ensuite un motif change le jeu de la partie jouee, pas le son. Un
+  preset du morceau pose apres remplace tout, sauf les voix a cadenas. Le cadenas n'empeche pas ce choix, fait pour la
+  voix. Sur le chef seulement.
 - Messages de controle (etape AK, 0.1.29, moteur 0.29.0 ; regles `messages-courbes`, `messages-ducking`,
   `messages-sortie`) : chaque role ton (basse, accords, arpege, melodie) peut sortir un CC sur son canal (1, 11, 74, 7 ou
   71), de 0 a 127, qui suit une courbe (Tension, Arche, Montee, Vague ; Aucune : 127) et baisse a chaque coup de grosse
@@ -207,6 +233,22 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   "joue" ou device Max) ou "Tous les roles" les joue. Export (ligne de commande, `"fx": { "jeu", "montee", "cc" }` dans
   `roles`, sur les sections de la recette et leur `partie`) : une piste FX au canal 8 avec sa courbe ; rapport. Mesures
   avant / apres : `recettes/ecoute/mesures-cf.md`.
+- Suite des FX (etape DB, 0.1.51, moteur 0.38.0 ; regles `fx-echo`, `fx-coupure`, `fx-descente`, `fx-balayage`) : quatre
+  options de la voix FX, coupees par defaut (toutes coupees : la 0.1.50 a la note pres), chacune sur son pad et
+  independante du jeu (Discret, Transitions, Plein). Echo (42) : une frappe sur le dernier temps fort de la derniere
+  mesure de chaque partie (3e temps en 4/4 ; premier temps si la mesure fait moins de 4 noires), tenue jusqu'a la fin de
+  la partie, force 100 : le pad porte l'echo (delai dans le Drum Rack). Coupure (43) : la derniere mesure avant une
+  partie plus forte (montee au sens de `fx-passage`), basse, accords, arpege, melodie, nappe, contrechant et ornements se
+  taisent (les notes en cours sont coupees a son debut), la batterie et les FX jouent ; frappe 43 tenue sur cette mesure,
+  force 100. La coupure se fait apres la composition des lignes (moteur : fin de `composer()`, et les accords a l'export
+  MIDI ; plugin : dans la table du chef, que chaque pupitre recoit, et dans le jeu des accords du fil audio) : elle vaut
+  meme si la voix FX est muette. Descente de 808 (44) : une frappe d'une mesure au premier temps d'une partie plus forte,
+  force 110, en plus de l'impact. Balayage (45) : dans une partie de 16 mesures ou plus, une frappe tenue 8 mesures
+  toutes les 8 mesures, force 90, et la courbe en aller-retour (4 mesures de 0 a 127, 4 mesures de 127 a 0), sans impact ;
+  une tranche qui toucherait la montee de fin de partie n'est pas jouee (la courbe y appartient a la montee). Export
+  (ligne de commande) : `"echo"`, `"coupure"`, `"descente"`, `"balayage"` (vrai / faux) dans `roles.fx` ; le rapport
+  les nomme et compte les mesures coupees. Pas de coupure dans la partition MusicXML (choix fait). Mesures avant /
+  apres : `recettes/ecoute/mesures-db.md`.
 - Sortie audio stereo : un temoin, muet par defaut (Live demande une sortie audio a un VST3 qui sort du MIDI).
 - Latence nulle. Rien ne joue a l'arret.
 
@@ -223,7 +265,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | forme | Forme du morceau | numeros 0 a 31 (les 11 formes de `savoir/formes/formes.json`) | 0, Boucle | Les parties du morceau dans l'ordre (Intro, Couplet, Refrain...), qui nomment les emplacements. Le numero est celui de la forme dans la base, pas un rang de menu : une forme ajoutee ne decale rien. Menu classe de la plus courante a la plus rare, celles des styles allumes d'abord. Choisir une forme fait jouer sa premiere partie ; les emplacements gardent leur contenu. Un etat d'avant 0.1.13 : Boucle. Depuis 0.1.13 (56e reglage) |
 | enchainer | Enchainer les parties | Eteint, Allume | Eteint | Allume, chef en lecture : chaque partie joue un tour de son cycle depuis sa premiere case, puis la suivante prend la main au retour du cycle (quel que soit le Redemarrage) ; a la fin de la forme, on repart du debut. Eteint : la partie se choisit a la main ou par pad (decision du 04/12, question 5). Depuis 0.1.13 (57e reglage) |
 
-## Autres reglages (menus et roue de chaque voix, bandeau superieur, et poids des styles derriere les etiquettes de la banque)
+## Autres reglages (ligne et bandeau de chaque voix, ligne Morceau, Preferences, et poids des styles derriere les etiquettes de la banque)
 
 | id | Nom | Plage | Defaut | Effet |
 |---|---|---|---|---|
@@ -232,39 +274,43 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | accords | Accords | 2 a 8 | 4 | Longueur du cycle |
 | sons | Sons | Triades, Quatre sons | Triades | Quatre sons : les accords de septieme entrent dans le choix |
 | duree_accord | Duree (crans) | 1/2 mesure, 1 mesure, 2 mesures, 4 mesures (valeurs 0 a 3, du plus court au plus long depuis 0.1.19, etat 10) | 4 mesures (1 mesure avant 0.1.15) | Duree d'un accord (rythme harmonique), que prend chaque case "comme le cycle". 1/2 mesure et cycle impair : le cycle est joue deux fois. Curseur a crans (0.1.19, etape AA ; menu avant). Reordonne a la 0.1.19 : un etat d'avant est converti (meme duree) ; une automation enregistree en valeur de 0 a 1 avant la 0.1.19 echange 2 mesures et 1/2 mesure. Nom vu par l'hote : "Accords : duree" |
-| rythme_harmonique | Rythme harmonique (crans, derriere "Plus" des Accords, chef seulement) | Style, Par case, Accelere | Style | Etape AD (0.1.22, question 3 de Fx du 05/12, reponse a). Style : une case peut reprendre l'accord de la case d'avant, avec la probabilite mesuree du style (pop rock 0,356 par case, Billboard et Rock Corpus ; les autres styles n'ont pas de durees dans leurs corpus : aucune reprise), un peu plus en debut de phrase (acceleration 0,15). Par case : un accord nouveau a chaque case (avant 0.1.22). Accelere : reprises en debut de phrase seulement (repetition 0,35, acceleration 1 : choix fait hors pop rock). Change la liste des progressions. Range dans les emplacements (absent d'un etat d'avant : Style). 73e reglage, en fin de liste. Nom vu par l'hote : "Accords : rythme harmonique" |
+| rythme_harmonique | Rythme harmonique (crans, ligne ou bandeau des Accords, chef seulement) | Style, Par case, Accelere | Style | Etape AD (0.1.22, question 3 de Fx du 05/12, reponse a). Style : une case peut reprendre l'accord de la case d'avant, avec la probabilite mesuree du style (pop rock 0,356 par case, Billboard et Rock Corpus ; les autres styles n'ont pas de durees dans leurs corpus : aucune reprise), un peu plus en debut de phrase (acceleration 0,15). Par case : un accord nouveau a chaque case (avant 0.1.22). Accelere : reprises en debut de phrase seulement (repetition 0,35, acceleration 1 : choix fait hors pop rock). Change la liste des progressions. Range dans les emplacements (absent d'un etat d'avant : Style). 73e reglage, en fin de liste. Nom vu par l'hote : "Accords : rythme harmonique" |
 | energie_partie | Energie de cette partie (crans sur une rangee, dans la rangee de la forme, entre la bande des parties et Enchainer, chef seulement) | Auto, Sans, Nue, Calme, Moy., Haute, Pleine (0,15 / 0,35 / 0,5 / 0,7 / 0,9) | Auto | Etape AE (0.1.23). Auto : le profil de la partie jouee (refrain 0,8, plus haut de 2 demi-tons, plus dense ; couplet 0,45 ; intro et outro 0,3, plus nues ; montee qui monte ; cadence conclusive au refrain, a l'outro et a la coda, ouverte a l'intro, au pont, a la montee, au break et au solo ; Boucle : 0,5, neutre). Les velocites de tous les roles suivent la courbe de tension (0,7 + 0,6 x tension) ; une energie donnee remplace celle du profil (densite et registre suivent). Sans : ni courbe ni profil (le calcul d'avant ; un etat d'avant l'etape AE s'ouvre en Sans). La cadence de la partie change la liste des progressions. Range dans les emplacements. 74e reglage, en fin de liste. Nom vu par l'hote : "Partie : energie" |
 | tonalite_partie | Tonalite de cette partie (menu sur la ligne Tonique et Mode, chef seulement ; le libelle dit le ton applique, Tonique et Mode grises quand un ton voisin decide) | Reglee, Ton principal, Dominante, Sous-dominante, Relatif, Relatif de la dominante, Relatif de la sous-dominante, Homonyme, Demi-ton au-dessus, Ton au-dessus | Reglee | Etape AI (0.1.27, regles `modulation-tons-voisins`, `modulation-retour`). Reglee : la Tonique et le Mode de la partie (comme avant). Ton principal : celui de la premiere partie de la forme (son emplacement, releve par la minuterie). Les autres : le ton voisin de ce ton principal (dominante, sous-dominante : meme mode, +7, +5 ; relatif : eolien a +9 d'un mode majeur, ionien a +3 d'un mode mineur ; relatifs de la dominante et de la sous-dominante ; homonyme : ionien <-> eolien ; demi-ton, ton : meme mode, +1, +2). La premiere partie de la forme donne le ton principal : sa tonalite reste Reglee (menu grise). La recette porte alors `"modulation"` (ton principal, passage, cases fixees a la main gardees ; demi-ton et ton sans retour). Range dans les emplacements. 84e reglage. Nom vu par l'hote : "Partie : tonalite" |
 | passage_partie | Passage (menu a droite de la Tonalite, chef seulement, actif quand la partie module) | Pivot, Dominante secondaire, Directe | Pivot | Etape AI (0.1.27, regles `modulation-pivot`, `modulation-retour`, `modulation-directe`). Pivot : un accord commun aux deux tons (sous-dominante dans les deux, sinon l'ancienne tonique devenue sous-dominante ; jamais un accord de dominante), puis la dominante et la tonique du nouveau ton ; sans accord commun, la dominante seule. Dominante secondaire : la dominante du nouveau ton, puis sa tonique. Retour (pivot et dominante) : derniere case = dominante du ton principal ("V/IV" en sol depuis do), precedee d'un pivot de retour dans un cycle de 6 cases et plus. Directe : rien de prepare, pas de retour. Les cases de passage remplacent celles de la progression choisie ; une case fixee a la main garde son accord. Cycle de 2 : seulement V/I, I. Range dans les emplacements. 85e reglage. Nom vu par l'hote : "Partie : passage" |
-| critique | Critique (crans, bandeau superieur, a cote de Chiffrage ; chef et pupitre) | Visible, Masquee | Visible | Etape AJ (0.1.28, regles `critique-piece`, `critique-voyants`). Visible : les voyants du critique sur la partition (un petit point orange en haut a droite de la case, sur la portee du role : plein = erreur, cercle = avertissement ; sur le filet d'une portee repliee) ; au survol, la remarque, sa regle, son niveau de savoir (prouve, convention, imaginaire perso) et sa source. Masquee : plus de voyant. Affichage seulement, rien n'est corrige d'office, le son ne change pas. Propre a l'instance (pas dans les emplacements), non automatisable. 86e reglage. Nom vu par l'hote : "Critique" |
-| basse_cc_courbe, accords_cc_courbe, arpege_cc_courbe, melodie_cc_courbe | Courbe CC (menu, derriere "Plus" du role puis "Regler", chef et pupitre) | Aucune, Tension, Arche, Montee, Vague | Aucune | Etape AK (0.1.29, regle `messages-courbes`). La forme du CC du role : Tension (la courbe de tension de l'etape AE, en rampe d'une case a la suivante ; sans "tension" : 64), Arche (chaque phrase monte jusqu'aux deux tiers puis redescend, demi-cosinus), Montee (le cycle de 0 a 127, puis retour en bas), Vague (une mesure, en bas au temps fort, en haut au milieu). Aucune : 127 (seul le ducking bouge). Suivie par les pupitres ; pas rangee dans les emplacements (choix fait). Noms vus par l'hote : "Basse : courbe CC"... |
+| critique | Critique (crans, Preferences, a cote de Chiffrage ; chef et pupitre) | Visible, Masquee | Visible | Etape AJ (0.1.28, regles `critique-piece`, `critique-voyants`). Visible : les voyants du critique sur la partition (un petit point orange en haut a droite de la case, sur la portee du role : plein = erreur, cercle = avertissement ; sur le filet d'une portee repliee) ; au survol, la remarque, sa regle, son niveau de savoir (prouve, convention, imaginaire perso) et sa source. Masquee : plus de voyant. Affichage seulement, rien n'est corrige d'office, le son ne change pas. Propre a l'instance (pas dans les emplacements), non automatisable. 86e reglage. Nom vu par l'hote : "Critique" |
+| basse_cc_courbe, accords_cc_courbe, arpege_cc_courbe, melodie_cc_courbe | Courbe CC (menu, bandeau du role ; sur la ligne pour la Basse et les FX, chef et pupitre) | Aucune, Tension, Arche, Montee, Vague | Aucune | Etape AK (0.1.29, regle `messages-courbes`). La forme du CC du role : Tension (la courbe de tension de l'etape AE, en rampe d'une case a la suivante ; sans "tension" : 64), Arche (chaque phrase monte jusqu'aux deux tiers puis redescend, demi-cosinus), Montee (le cycle de 0 a 127, puis retour en bas), Vague (une mesure, en bas au temps fort, en haut au milieu). Aucune : 127 (seul le ducking bouge). Suivie par les pupitres ; pas rangee dans les emplacements (choix fait). Noms vus par l'hote : "Basse : courbe CC"... |
 | basse_cc_numero, accords_cc_numero, arpege_cc_numero, melodie_cc_numero | CC (menu, a cote) | 1 Modulation, 11 Expression, 74 Brillance, 7 Volume, 71 Timbre | 1 Modulation | Etape AK. Le numero du message, sur le canal du role. Nom vu par l'hote : "Basse : CC"... |
 | basse_ducking, accords_ducking, arpege_ducking, melodie_ducking | Ducking (curseur, a cote) | 0 a 100 % | 0 % | Etape AK (regle `messages-ducking`). Au coup de grosse caisse, le CC du role baisse de cette part (60 % : 127 -> 51), puis remonte en une croche (plus vite si le kick suivant vient avant) : la pompe du sidechain, en MIDI. Sans batterie jouee ou muette : rien. Rangs 86 a 97 (les 12 reglages AK). Nom vu par l'hote : "Basse : ducking"... |
-| melodie_bend | Pitch bend (menu, derriere "Plus" de la Melodie puis "Regler", a cote du Ducking ; chef et pupitre) | Eteint, ±1, ±2, ±3, ±4, ±5, ±7, ±12, ±24, ±48 demi-tons | Eteint | Etape AM (0.1.31, regle `melodie-bend`). Glissade pour un synthe sans portamento : quand deux notes differentes de la melodie se touchent (ou se chevauchent avec le Glide), la seconde attaque la molette deja tournee de l'ecart (elle sonne a la hauteur de la premiere), puis la molette revient au centre en ligne droite (en demi-tons) en une double croche, la moitie de la note au plus, un message par 128e de noire au plus. L'etendue est celle de la molette du synthe : le RPN 0 l'annonce au depart (et quand elle change) ; un ecart plus grand part de l'etendue, la note arrive juste. La premiere note du cycle ne glisse pas. Remise a zero garantie : la molette revient au centre a l'arret, au saut, au contournement, molette eteinte, melodie muette ou plus jouee, et a la fin de chaque glissade. Pour un synthe mono (ou en legato) : la molette tourne tout le canal, une note encore tenue ou dans sa queue glisserait aussi (a l'arret d'une note qui finit au debut de la glissade : son note-off part avant la molette). Canal de la melodie (4) seulement ; aussi dans le clip glisse de la melodie (RPN au debut, fini au centre) ; l'Ecoute la fait entendre. Suivi par les pupitres, pas range dans les emplacements (choix fait). 99e reglage. Nom vu par l'hote : "Melodie : pitch bend" |
+| melodie_bend | Pitch bend (menu, bandeau de la Melodie, a cote du Ducking ; chef et pupitre) | Eteint, ±1, ±2, ±3, ±4, ±5, ±7, ±12, ±24, ±48 demi-tons | Eteint | Etape AM (0.1.31, regle `melodie-bend`). Glissade pour un synthe sans portamento : quand deux notes differentes de la melodie se touchent (ou se chevauchent avec le Glide), la seconde attaque la molette deja tournee de l'ecart (elle sonne a la hauteur de la premiere), puis la molette revient au centre en ligne droite (en demi-tons) en une double croche, la moitie de la note au plus, un message par 128e de noire au plus. L'etendue est celle de la molette du synthe : le RPN 0 l'annonce au depart (et quand elle change) ; un ecart plus grand part de l'etendue, la note arrive juste. La premiere note du cycle ne glisse pas. Remise a zero garantie : la molette revient au centre a l'arret, au saut, au contournement, molette eteinte, melodie muette ou plus jouee, et a la fin de chaque glissade. Pour un synthe mono (ou en legato) : la molette tourne tout le canal, une note encore tenue ou dans sa queue glisserait aussi (a l'arret d'une note qui finit au debut de la glissade : son note-off part avant la molette). Canal de la melodie (4) seulement ; aussi dans le clip glisse de la melodie (RPN au debut, fini au centre) ; l'Ecoute la fait entendre. Suivi par les pupitres, pas range dans les emplacements (choix fait). 99e reglage. Nom vu par l'hote : "Melodie : pitch bend" |
 | nappe | Joue la nappe | Eteint, Allume | Eteint | Etape AN (0.1.32). Allume : la piste joue la nappe (canal 5), quel que soit `partie`, comme `batterie` ; les deux s'excluent (allumer l'une eteint l'autre), un changement de `partie` ou `role` l'eteint. Menu "joue" de l'en-tete, ou le choix Nappe du device Max (100e reglage) |
 | muet_nappe | Muet nappe | Joue, Muet | Joue | Etape AN. La nappe se tait ; haut-parleur de sa portee. 101e reglage (en fin de liste, pas avec les autres muets : les rangs d'avant ne bougent pas) |
-| nappe_motif | Nappe : motif (menu sous le nom de la voix, curseur dans le panneau de sa roue, etape CC) | Tenue, Par accord, Par mesure | Tenue | Etape AN (regle `nappe-motif`). Tenue : chaque voix tient sa note, une note commune a deux accords voisins continue sans etre rejouee. Par accord : toutes les voix repartent a chaque accord. Par mesure : a chaque barre. En reattaque, une triple croche de silence avant (choix fait). Suivi par les pupitres, hors emplacements (choix fait) |
+| nappe_motif | Nappe : motif (menu sous le nom de la voix, curseur sur la barre de motif de sa ligne, etape CC) | Tenue, Par accord, Par mesure | Tenue | Etape AN (regle `nappe-motif`). Tenue : chaque voix tient sa note, une note commune a deux accords voisins continue sans etre rejouee. Par accord : toutes les voix repartent a chaque accord. Par mesure : a chaque barre. En reattaque, une triple croche de silence avant (choix fait). Suivi par les pupitres, hors emplacements (choix fait) |
 | nappe_voix | Voix (crans, en facade de la Nappe) | 3 a 6 | 4 | Etape AN (regle `nappe-disposition`). Tous les sons de l'accord sonnent (meme une quinte que les accords omettent) ; au-dela, repris a l'octave |
 | nappe_ouverture | Ouverture (crans, en facade de la Nappe) | Serree, Ouverte, Large | Ouverte | Etape AN. Serree : les voix dans une octave. Ouverte : drop 2 (la deuxieme voix depuis le haut descend d'une octave). Large : drop 2 + 4 (a 3 voix : la triade etalee 1-5-10). Ecart moyen mesure : 11,7 / 15,8 / 23,7 demi-tons |
 | nappe_place | Place (crans, en facade de la Nappe) | Autour, Au-dessus | Autour | Etape AN (regle `nappe-registre`). Autour : registre des accords, centre vers mi4, jamais sous sol2 (43). Au-dessus : une octave plus haut |
 | contrechant | Joue le contrechant | Eteint, Allume | Eteint | Etape AO (0.1.33). Allume : la piste joue le contrechant (canal 6), quel que soit `partie` ; `batterie`, `nappe` et `contrechant` s'excluent (allumer l'un eteint les autres), un changement de `partie` ou `role` l'eteint. Menu "joue" de l'en-tete, ou le choix Contrechant du device Max (106e reglage) |
 | muet_contrechant | Muet contrechant | Joue, Muet | Joue | Etape AO. Le contrechant se tait ; haut-parleur de sa portee. 107e reglage. Un etat d'avant le garde muet et sans portee |
-| contrechant_jeu | Contrechant : jeu (menu sous le nom de la voix, curseur dans le panneau de sa roue, etape CC) | Notes longues, Complementaire, Reponse | Complementaire | Etape AO (regle `contrechant-rythme`). Notes longues : une note par accord (ligne de notes guides). Complementaire : il bouge quand la melodie tient ou se tait. Reponse : seulement dans ses silences et ses notes longues. Suivi par les pupitres, hors emplacements (choix fait) |
+| contrechant_jeu | Contrechant : jeu (menu sous le nom de la voix, curseur sur la barre de motif de sa ligne, etape CC) | Notes longues, Complementaire, Reponse | Complementaire | Etape AO (regle `contrechant-rythme`). Notes longues : une note par accord (ligne de notes guides). Complementaire : il bouge quand la melodie tient ou se tait. Reponse : seulement dans ses silences et ses notes longues. Suivi par les pupitres, hors emplacements (choix fait) |
 | contrechant_place | Place (crans, en facade du Contrechant) | Dessous, Dessus | Dessous | Etape AO (regle `contrechant-registre`). Dessous : vers une octave sous la melodie, en fond. Dessus : au-dessus d'elle (descant). Jamais de l'autre cote de la melodie a une attaque |
 | contrechant_contraire | Contraire (curseur, en facade du Contrechant) | 0 a 100 % | 60 % | Etape AO (regle `contrechant-mouvement`). Poids du mouvement contraire face a la melodie (quand elle monte, il descend). Mesure : 83 % de mouvements contraires a 60 % (34 % pour la voix haute des accords) |
 | fx | Joue les FX | Eteint, Allume | Eteint | Etape CF (0.1.50). Allume : la piste joue les FX (canal 8), quel que soit `partie` ; `batterie`, `nappe`, `contrechant` et `fx` s'excluent, un changement de `partie` ou `role` l'eteint. Menu "joue" de l'en-tete, ou le choix FX du device Max (113e reglage). En fin de liste |
 | muet_fx | Muet FX | Joue, Muet | Joue | Etape CF. Les FX se taisent (et leur courbe revient a 0) ; haut-parleur de leur portee. Un etat d'avant les garde muets et sans portee |
-| fx_jeu | FX : jeu (menu sous le nom de la voix, curseur dans le panneau de sa roue) | Discret, Transitions, Plein | Transitions | Etape CF (regles `fx-montee`, `fx-impact`, `fx-retombee`, `fx-egal`). Pose par la banque principale (18 presets sur 45 jouent des FX, les autres les coupent). Suivi par les pupitres, hors emplacements |
+| fx_jeu | FX : jeu (menu sous le nom de la voix, curseur sur la barre de motif de sa ligne) | Discret, Transitions, Plein | Transitions | Etape CF (regles `fx-montee`, `fx-impact`, `fx-retombee`, `fx-egal`). Pose par la banque principale (18 presets sur 45 jouent des FX, les autres les coupent). Suivi par les pupitres, hors emplacements |
 | fx_montee | Montee (crans, en facade des FX) | 1, 2, 4, 8 mesures | 4 | Etape CF (regle `fx-montee`). Longueur de la montee avant une partie plus forte ; une partie Montee de la forme en est une entiere |
 | fx_courbe | Courbe (crans, en facade des FX) | Aucune, 74, 1, 71 | 74 | Etape CF. Le CC de la courbe des FX au canal 8 (Aucune : pas de CC) |
+| fx_echo | Echo (crans, en facade des FX) | Coupe, Allume | Coupe | Etape DB (regle `fx-echo`). Frappe 42 sur le dernier temps fort de la derniere mesure de chaque partie |
+| fx_coupure | Coupure (crans, en facade des FX) | Coupe, Allume | Coupe | Etape DB (regle `fx-coupure`). Derniere mesure avant une partie plus forte : tous les roles sauf la batterie et les FX se taisent ; frappe 43 tenue |
+| fx_descente | Descente (crans, en facade des FX) | Coupe, Allume | Coupe | Etape DB (regle `fx-descente`). Frappe 44 d'une mesure au premier temps d'une partie plus forte (descente de 808) |
+| fx_balayage | Balayage (crans, en facade des FX) | Coupe, Allume | Coupe | Etape DB (regle `fx-balayage`). Partie de 16 mesures ou plus : frappe 45 tenue 8 mesures toutes les 8, courbe en aller-retour, sans impact |
 | accordage | Accordage (Preferences, chef) | Tempere, 19 pas egaux, 31 pas egaux, Juste | Tempere | Etape BH (0.1.44, regle `accordage-micro`). Les memes notes sonnent a la hauteur de l'accordage : 19 pas (do# sous reb, tierces mineures presque pures), 31 pas (tierces majeures presque pures), juste sur la tonique (tierces pures, quinte du ii courte). Suivi par les pupitres avec la table ; dans les presets ; pas range dans les emplacements. Avant-dernier reglage. Avec un synthe MPE, ou la molette par canal pour une ligne |
 | micro_sortie | Sortie micro-tonale (Preferences, chef et pupitre) | MPE, Molette par canal | MPE | Etape BH. Sans effet en Tempere. MPE : une note par canal membre (2 a 16) et sa molette (+/-48). Molette par canal : canal du role, molette +/-2 ; juste pour une ligne, les notes tenues ensemble au plus pres. Propre a l'instance, jamais dans un preset. Dernier reglage |
 | accords_gate | Gate des accords | 10 a 100 % | 100 % | La part de chaque frappe du motif d'accords qui sonne : 100 %, le motif tel qu'il est ecrit (un plaque tient tout l'accord, les notes communes peuvent se tenir) ; moins, plus detache. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.15 (66e reglage, retour 14 du 04/12) ; un etat d'avant : 100 % |
-| accords_ornement | Ornement (menu, derriere "Plus" des Accords, chef et pupitre) | Appoggiature, Note ajoutee, Anticipation, Les trois | Appoggiature | Etape AF (0.1.24, question 5 du 05/12, reponse b ; regle `accords-ornements`). Le type des ornements d'accords, sur la voix du haut : appoggiature (le degre de la gamme juste au-dessus attaque au changement d'accord, la moitie de la premiere frappe et une noire au plus, puis descend sur la note de l'accord) ; note ajoutee (add9 ou add6 d'une triade majeure ou mineure, dans la gamme, placee entre les voix, jamais doublee) ; anticipation (la note du haut de l'accord suivant une croche avant lui, rejouee au changement) ; Les trois : un type tire par accord orne. Range dans les emplacements, suivi par les pupitres. 75e reglage, en fin de liste. Nom vu par l'hote : "Accords : type d'ornement" |
+| accords_ornement | Ornement (menu, ligne ou bandeau des Accords, chef et pupitre) | Appoggiature, Note ajoutee, Anticipation, Les trois | Appoggiature | Etape AF (0.1.24, question 5 du 05/12, reponse b ; regle `accords-ornements`). Le type des ornements d'accords, sur la voix du haut : appoggiature (le degre de la gamme juste au-dessus attaque au changement d'accord, la moitie de la premiere frappe et une noire au plus, puis descend sur la note de l'accord) ; note ajoutee (add9 ou add6 d'une triade majeure ou mineure, dans la gamme, placee entre les voix, jamais doublee) ; anticipation (la note du haut de l'accord suivant une croche avant lui, rejouee au changement) ; Les trois : un type tire par accord orne. Range dans les emplacements, suivi par les pupitres. 75e reglage, en fin de liste. Nom vu par l'hote : "Accords : type d'ornement" |
 | accords_ornements | Quantite (curseur, a cote du menu Ornement) | 0 a 100 % | 0 % | Etape AF (0.1.24). Chance qu'un accord porte un ornement, tiree par accord avec la graine (memes reglages, memes ornements ; plus de quantite garde ceux d'avant et en ajoute). 0 % : aucun, le son d'avant (un etat d'avant le prend). Range dans les emplacements, suivi par les pupitres. 76e reglage. Nom vu par l'hote : "Accords : ornements" |
-| accords_accents | Accents (crans, derriere "Plus" des Accords, sur une rangee de plus chez le chef) | Motif, Batterie | Motif | Etape AH (0.1.26, regle `accents-grille-commune`). Batterie : le motif d'accords est remplace par les accents de la batterie (kick, caisse claire, clap, side stick hors notes fantomes, premiere mesure du patron) : une frappe de toutes les voix par accent, jusqu'au suivant, force d'accent sur le 1 et la caisse claire, gate des accords pose dessus. Un motif propre a une case garde la main. Sans batterie (mesure autre que 4/4) : le motif. Recette : `"harmonie": { "accents": "batterie" }`. Range, suivi par les pupitres. 82e reglage
-| ternaire | Croches (crans dans le bandeau superieur, chef seulement) | Droites, Ternaires | Droites | Etape AG (0.1.25, question 25 a de Fx du 05/12 : "Ternaire pour toute la piste" ; regle `rythme-ternaire`). Ternaires : dans chaque temps, la seconde croche passe au tiers de temps qui suit (longue-courte 2:1), pour tous les roles (frappes du motif d'accords, basse, arpege, melodie, ornements, batterie), pose sur la table au dernier moment ; les doubles croches suivent (lineaire par morceaux), les valeurs d'un temps et plus et les triolets ne bougent pas ; le clip glisse et l'export de la ligne de commande (`"ternaire": true`) aussi, la partition reste ecrite droit. Range dans les emplacements. 77e reglage. Nom vu par l'hote : "Croches" |
-| groove | Groove (menu dans le bandeau superieur, a cote des Croches, chef seulement) | Aucun, MPC 54 %, MPC 58 %, MPC 62 %, MPC 66 %, MPC 71 %, En arriere, En avant, Accents | Aucun | Etape AH (0.1.26, regle `groove-gabarits`). Un gabarit par pas de double croche d'une mesure de 4 temps (decalage et facteur de force), pose sur la table au dernier moment pour tous les roles (frappes des motifs d'accords, basse, arpege, melodie, ornements, batterie) et sur le clip glisse ; l'export de la ligne de commande aussi (`"groove": "mpc-58"`), la partition reste droite. MPC n % : la seconde double croche de chaque croche a n % de la croche (swing de la MPC de Roger Linn ; 66 % = triolet). En arriere / En avant : les temps 2 et 4 de 0,03 noire apres ou 0,02 avant (choix fait). Accents : force x 1,10 sur le 1, 1,05 sur le 3, 1 sur 2 et 4, 0,9 sur les contretemps, 0,8 sur les doubles (choix fait). Forces lues sur la date droite (avant le ternaire), decalages poses apres, sur les seules notes restees sur la grille des doubles croches : en Croches ternaires, le swing MPC n'ajoute rien. En arriere, En avant et Accents seulement en 4/4 (mesure de l'hote), le swing MPC en toute mesure. Range dans les emplacements. 81e reglage
+| accords_accents | Accents (crans, ligne ou bandeau des Accords, sur une rangee de plus chez le chef) | Motif, Batterie | Motif | Etape AH (0.1.26, regle `accents-grille-commune`). Batterie : le motif d'accords est remplace par les accents de la batterie (kick, caisse claire, clap, side stick hors notes fantomes, premiere mesure du patron) : une frappe de toutes les voix par accent, jusqu'au suivant, force d'accent sur le 1 et la caisse claire, gate des accords pose dessus. Un motif propre a une case garde la main. Sans batterie (mesure autre que 4/4) : le motif. Recette : `"harmonie": { "accents": "batterie" }`. Range, suivi par les pupitres. 82e reglage
+| ternaire | Croches (cases sur la ligne Morceau, chef seulement) | Droites, Ternaires | Droites | Etape AG (0.1.25, question 25 a de Fx du 05/12 : "Ternaire pour toute la piste" ; regle `rythme-ternaire`). Ternaires : dans chaque temps, la seconde croche passe au tiers de temps qui suit (longue-courte 2:1), pour tous les roles (frappes du motif d'accords, basse, arpege, melodie, ornements, batterie), pose sur la table au dernier moment ; les doubles croches suivent (lineaire par morceaux), les valeurs d'un temps et plus et les triolets ne bougent pas ; le clip glisse et l'export de la ligne de commande (`"ternaire": true`) aussi, la partition reste ecrite droit. Range dans les emplacements. 77e reglage. Nom vu par l'hote : "Croches" |
+| groove | Groove (menu sur la ligne Morceau, a cote des Croches, chef seulement) | Aucun, MPC 54 %, MPC 58 %, MPC 62 %, MPC 66 %, MPC 71 %, En arriere, En avant, Accents | Aucun | Etape AH (0.1.26, regle `groove-gabarits`). Un gabarit par pas de double croche d'une mesure de 4 temps (decalage et facteur de force), pose sur la table au dernier moment pour tous les roles (frappes des motifs d'accords, basse, arpege, melodie, ornements, batterie) et sur le clip glisse ; l'export de la ligne de commande aussi (`"groove": "mpc-58"`), la partition reste droite. MPC n % : la seconde double croche de chaque croche a n % de la croche (swing de la MPC de Roger Linn ; 66 % = triolet). En arriere / En avant : les temps 2 et 4 de 0,03 noire apres ou 0,02 avant (choix fait). Accents : force x 1,10 sur le 1, 1,05 sur le 3, 1 sur 2 et 4, 0,9 sur les contretemps, 0,8 sur les doubles (choix fait). Forces lues sur la date droite (avant le ternaire), decalages poses apres, sur les seules notes restees sur la grille des doubles croches : en Croches ternaires, le swing MPC n'ajoute rien. En arriere, En avant et Accents seulement en 4/4 (mesure de l'hote), le swing MPC en toute mesure. Range dans les emplacements. 81e reglage
 | motif | Motif | les 39 motifs de `savoir/motifs/jeux.json` (valeur = rang dans `motifsDuPlugin`, ordre fige) ; menu par groupes d'usage de la base (`groupe-motif-...`), du plus simple au plus dense dans chaque groupe (`ordreDesMotifs`) | Plaque | Jeu d'accords pendant la duree de l'accord : seulement les notes de l'accord realise. Lignes par voix (A tout, B basse, H voix du haut, 1 a 4 index depuis la basse) ; un motif sans ligne de basse laisse la basse tenir l'accord |
 | rythme | (muet) | Un, Deux accords par mesure | Un | Ancien reglage, garde pour son identifiant et les anciens etats ; n'agit plus depuis 0.0.7. Plus automatisable depuis 0.1.19 |
 | style | (muet) | Classique, Rock/Pop/Folk, Jazz/Funk/Hip-hop, Electro, Perso | Rock/Pop/Folk | Ancien reglage, garde pour son identifiant ; n'agit plus depuis 0.0.11. Un etat d'avant : la famille devient des poids (Classique -> Classique ; Rock/Pop/Folk, Electro, Perso -> Pop rock ; Jazz/Funk/Hip-hop -> Jazz, un peu de Soul et funk), et sert a redonner la progression d'un etat d'avant 0.0.10. Plus automatisable depuis 0.1.19 |
@@ -301,13 +347,13 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | melodie_glide | Glide | Eteint, Allume | Eteint | Deux notes differentes qui se touchent se chevauchent d'une triple croche (au plus la moitie de la suivante) : un synthe mono en mode legato glisse (regle `melodie-glide`). L'Ecoute n'a pas de portamento : le glide s'entend sur le synthe. Pour un synthe sans portamento : Pitch bend (etape AM). Depuis 0.1.18 (72e) |
 | melodie_accents | Accents (crans, en facade de la Melodie) | Libre, Batterie, Accords | Libre | Etape AH (0.1.26, regles `accents-grille-commune`, `melodie-caisse-claire`). Batterie : chaque attaque de la melodie hors des accents de la batterie va a l'accent le plus proche a une double croche au plus, sans sortir de sa case ni passer une autre note (la note d'avant suit, legato et glide gardes) ; Accords : la meme chose sur les attaques des accords (frappes du motif, ou de la batterie si les Accents des accords sont sur Batterie). Avec une caisse claire ou un clap sur 2 et 4 (backbeat), la melodie evite de la doubler et appuie 1, 3 ou les contretemps (au contretemps voisin, avant d'abord), sauf la derniere note de la phrase (Biamonte 2018). Libre : la melodie d'avant, a la note pres. Recette : `roles.melodie.accents`. Range, suivi. 83e reglage
 | batterie | Joue la batterie | Eteint, Allume | Eteint | Allume : la piste joue la batterie (canal 10), quel que soit `partie`. Cliquer la portee Batterie l'allume, cliquer une autre portee l'eteint (0.1.11 ; avant : le curseur Role) ; le menu Role du device Max aussi (48e reglage) ; un changement de `partie` ou `role` (device Max, automation) l'eteint (dernier geste gagnant). Hors de `partie` pour que le device Max, qui regle `partie` en k / 3, et les Sets existants ne bougent pas. Depuis 0.1.10, declare en dernier |
-| batterie_patron | Batterie : patron | les 30 patrons de `savoir/batterie/patrons.json` (dix hors 4/4 depuis 0.1.30, en fin de liste) (valeur = rang dans `patronsDuPlugin`, ordre fige) ; menu par style, du plus simple au plus dense (`ordreDesPatrons`) | Rock simple | Le rythme de la batterie (regles `batterie-lecture`, `batterie-densite`). Reglage du chef, edite aussi par un pupitre Batterie (synchro des roles). Pas range dans les emplacements (choix fait). Depuis 0.1.10 |
+| batterie_patron | Batterie : patron | les 34 patrons de `savoir/batterie/patrons.json` (dix hors 4/4 depuis 0.1.30 ; Psytrance, Disco, Synthwave et Cloud rap depuis 0.1.56, en fin de liste) (valeur = rang dans `patronsDuPlugin`, ordre fige) ; menu par style, du plus simple au plus dense (`ordreDesPatrons`) | Rock simple | Le rythme de la batterie (regles `batterie-lecture`, `batterie-densite`). Reglage du chef, edite aussi par un pupitre Batterie (synchro des roles). Pas range dans les emplacements (choix fait). Depuis 0.1.10 |
 | batterie_basse_kick | Basse et kick | Libre, Suit, Evite | Libre | Suit : une note de basse sur chaque kick, plus une au changement d'accord sans kick ; Evite : une note entre deux kicks, coupee au kick suivant (regles `batterie-basse-suit`, `batterie-basse-evite`). Sans effet avec "Suivre le motif". Depuis 0.1.10 |
 | batterie_remplissage | Remplissage | Aucun, Toutes les 4 mesures, Toutes les 8 mesures, Fin du cycle | Aucun | Une mesure (ou demi-mesure) de remplissage en fin de phrase, crash et kick au temps qui suit (regle `batterie-remplissage`) ; jazz et shuffle n'en ont pas. Depuis 0.1.10 |
 | batterie_vitesse | Vitesse de batterie | /4, /2, x1, x2, x4 | x1 | Le patron lu plus vite ou plus lentement, cale sur la mesure : x2 deux fois par mesure, /2 une mesure du patron sur deux (regle `batterie-vitesse`, d'apres la macro Vitesse du rack FLX_MIDI de Fx) ; repart a chaque section ; le remplissage garde x1. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.16 (67e reglage, retour 16 du 04/12) ; un etat d'avant : x1 |
 | batterie_swing | Swing (curseur, en facade des reglages de la Batterie) | 0 a 100 % | 0 % | Etape AG (0.1.25, question 6 b). La seconde croche de chaque temps de la batterie retardee : 0 % droit, 100 % ternaire (2:1), 50 % : 7/12 du temps (regle `rythme-ternaire`). Une basse en Suit ou Evite prend le meme swing. Les patrons deja ternaires (shuffle, jazz) ne bougent pas. Avec les Croches ternaires : le plus grand des deux. Range dans les emplacements, suivi par les pupitres. 78e reglage |
-| batterie_fantomes | Fantomes (curseur, derriere "Plus" de la Batterie) | 0 a 100 % | 35 % | Etape AG. Force des notes fantomes du patron, en part de la force d'une frappe : 35 % = 30, celle du patron (le son d'avant) ; 0 % : elles se taisent ; 100 % : aussi fortes qu'une frappe (regle `batterie-fantomes`). Apres la basse calee sur le kick (un kick fantome ne compte jamais) et avant la courbe de tension. Range, suivi. 79e reglage |
-| batterie_ouverture | Charley ouvert (curseur, derriere "Plus" de la Batterie) | 0 a 100 % | 0 % | Etape AG. Sur les contretemps de croche, le charley ferme devient ouvert : 25 % le "et" du 4, 50 % et du 2, 75 % et du 3, 100 % tous (regle `batterie-ouverture`, ordre choix fait) ; un contretemps sans charley n'en gagne pas, jamais deux ouverts ensemble. Range, suivi. 80e reglage |
+| batterie_fantomes | Fantomes (curseur, bandeau de la Batterie) | 0 a 100 % | 35 % | Etape AG. Force des notes fantomes du patron, en part de la force d'une frappe : 35 % = 30, celle du patron (le son d'avant) ; 0 % : elles se taisent ; 100 % : aussi fortes qu'une frappe (regle `batterie-fantomes`). Apres la basse calee sur le kick (un kick fantome ne compte jamais) et avant la courbe de tension. Range, suivi. 79e reglage |
+| batterie_ouverture | Charley ouvert (curseur, bandeau de la Batterie) | 0 a 100 % | 0 % | Etape AG. Sur les contretemps de croche, le charley ferme devient ouvert : 25 % le "et" du 4, 50 % et du 2, 75 % et du 3, 100 % tous (regle `batterie-ouverture`, ordre choix fait) ; un contretemps sans charley n'en gagne pas, jamais deux ouverts ensemble. Range, suivi. 80e reglage |
 | temoin | Ecoute (Temoin avant 0.1.6) | 0 a 100 % | 0 % (question 8 du 05/12 : b, Fx) | Niveau du petit son interne, pour entendre sans synthe, batterie comprise (0.1.11) ; une pre-ecoute, marquee d'un casque dans le bandeau superieur. |
 | redemarrage | Changements (en-tete, 0.1.34 ; "Redemarrage" avant) | Instantane, Mesure, Cycle (ecrits Direct, Mesure, Cycle) | Instantane | Quand un changement du chef s'entend : tout de suite (notes en cours coupees proprement), au debut de la mesure suivante, ou au retour du cycle. Un etat d'avant la 0.1.11 prend Mesure. Suivi par les pupitres. Depuis 0.1.11 |
 | muet_basse | Muet basse | Joue, Muet | Joue | La basse se tait sur toutes les pistes ; haut-parleur de sa portee ; automatisable, mappable en pad. Depuis 0.1.11 |
@@ -339,14 +385,35 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.43 (etapes BA1 a BA4, BB, BC, BD et BE de `paliers/CHAINE-7.md`, d'apres `paliers/PALIER-5.md` section 8). De haut en
-bas, une seule fenetre : en-tete d'une ligne, macros (56 points), ligne Morceau et ligne Parties (chef), la partition sur
-toute la largeur (la banque, la grille texte et les reglages d'une case flottent par-dessus), la palette d'accords (chef,
-une rangee), le bandeau des voix et les reglages de la voix affichee. Etape CC (0.1.48) : le bandeau des voix disparait
-(menu de motifs et roue sous le nom de chaque voix, reglages en panneau flottant), les reglages et suggestions d'une case
-passent dans le selecteur (deux rangees) ; la partition a environ 506 points a 100 %. Etape BA4 (retour de Fx du 08/12 : plus dense,
-lisible de loin, sans chevauchement) : la partition a environ 400 points a 100 % sur un chef (280 avant), interligne
-jusqu'a 8 (12 pour une voix seule ou un pupitre).
+Etat 0.9.0 (etape DG, chaine 9 ; maquette annotee par Fx le 30/12/2026 : disposition C, 16:9, tableau de Clara en fond).
+Cette section fait foi ; plus bas, les details des etapes d'avant valent la ou ils ne la contredisent pas.
+
+- Page de 1600 x 900 (16:9), dessinee puis mise a l'echelle, rapport fixe ; 85 % au depart (1360 x 765). Taille : menu de
+  50 a 200 %, coin entre les deux, gardee dans l'etat. Une taille de l'ancienne page (1100 de large) garde son echelle a
+  85 % pres. Habillage vegetal et couleurs de role communs avec Humus (`docs/HABILLAGE.md`, "Habillage vegetal") : `c::role`.
+- De haut en bas, tout sur un ecran : en-tete, macros, ligne Morceau, ligne Parties (chef), les voix avec leur portee, le
+  bandeau de la voix choisie, la palette d'accords puis les suggestions (chef). Pas de roue par voix, pas de "Plus", pas de
+  "Regler".
+- En-tete : a gauche Instance et Joue ; au centre le titre, qui nomme le preset pose et ouvre le menu unique des presets
+  (la banque par famille, une famille de plus de 16 continue dans la colonne suivante ; Mes presets, Sauver, Renommer,
+  Ouvrir le dossier). Il n'y a plus de bouton Preset (doublon). Un pupitre y trouve les presets de l'utilisateur seulement.
+  Les presets d'usine "Un par style" ne sont plus au menu. Sauver propose le nom affiche. A droite : Changements, Taille,
+  Ecoute, Preferences (Assigner, Port MIDI, OSC, Chiffrage, Critique, Accordage, Sortie micro-tonale).
+- Ligne Morceau : Tonalite, Progression, Banque principale, de, Croches et Groove (sortis des Preferences), tonalite et
+  passage de la partie.
+- Une ligne par voix, toujours visible, dans l'ordre FX, Melodie, Contrechant, Arpege, Accords, Nappe, Basse, Batterie.
+  A gauche : le nom, le preset de cette voix seule (chef), M, S, le cadenas, la croix ; dessous la barre de motif (glisser :
+  du plus simple au plus dense ; la fleche : le menu par categories, "Mes reglages") ; a droite, ses reglages principaux
+  (quatre au plus). Puis sa portee et Clip. Un clic sur la ligne choisit la voix : ses autres reglages (dont Courbe CC,
+  N° de CC, Ducking) sont dans le bandeau sous la partition.
+- Double-clic sur le nom d'une voix (chef) : elle seule, en grand ; de nouveau : toutes. Un clic sur une voix repliee y passe.
+- Zoom : la largeur des mesures seule ("-", "+", "Ajuster", Ctrl + molette, Maj + molette pour defiler), de 100 a 400 %. Les
+  noms, les reglages et les huit voix restent a l'ecran. `zoom_partition_v` d'un etat d'avant est ignore.
+- Listes, cases et curseurs : double-clic = valeur par defaut ; une liste a sa ligne "Defaut : ..." dans son menu. La
+  molette ne change pas un reglage pose a cote de la partition.
+- Pupitre : la ligne de sa voix, son bandeau, sa portee ; sans chef, ses reglages restent.
+
+Details par etape :
 
 - Retouches faites dans Live (etape BE, 0.1.40 ; regles retouche-clip, retouche-ligne, retouche-accords) : un clip MIDI
   (.mid) glisse sur la fenetre du chef (plugin ou application ; Ouvrir le prend aussi) est relu. Cadre orange au survol ;
@@ -389,23 +456,12 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   du plugin, accord illisible, cycle hors de 2 a 8) : rien ne change, le message nomme le champ ou le caractere.
   Enregistrer une recette : les durees et motifs propres a une case n'y sont pas (message ; la grille .txt garde les
   durees) ; une recette qui ne se relirait pas (2 accords par mesure en 3/4, ternaire en 6/8) n'est pas ecrite.
-- Grille texte (etape BB, 0.1.37, regle `grille-texte`) : chef seulement. Etape CB (0.1.45, question 2 b de Fx) : le
-  bouton "Grille" en haut a droite de la partition ouvre un panneau flottant dessous (titre, champ, une ligne d'aide ; le
-  bouton devient "Fermer", Echap le referme aussi) ; les chiffrages restent visibles ; un refus remplace la ligne d'aide. Il montre le cycle joue en texte ("i VI | III VII | iv | V" : une barre par mesure, les accords d'une
-  mesure se la partagent, "%" pour une mesure tenue ou rejouee), dans l'ecriture du reglage Chiffrage, et suit chaque
-  changement (case, de, banque, duree) tant qu'on n'y tape pas. Entree : la grille devient le cycle (2 a 8 accords,
-  chacun de 1/2, 1, 2 ou 4 mesures ; "." tient l'accord d'avant, "%" repete la mesure, "?" laisse la case libre ; chaque
-  accord ecrit devient une case imposee, sa duree "comme la progression" quand c'est celle du reglage Duree, sinon la
-  sienne ; le reglage Accords prend leur nombre). Refusee : rien ne change, le curseur va au caractere fautif et le
-  message ("Grille refusee : caractere 5 (mesure 2) : ...") s'ecrit a droite du champ. Echap : revenir au cycle joue.
-  Ecriture classique ou moderne lue toutes deux (celle du reglage d'abord). Pas un reglage : rien dans l'etat (les cases
-  et durees qu'elle pose y sont deja). Entree sur la grille telle qu'elle joue ne pose rien (les cases libres le
-  restent) ; quitter le champ sans Entree le ramene au cycle joue (sauf apres un refus) ; un retour a la ligne colle
-  devient une barre. Limites : les retards ("V4-3") ne se posent pas en case (refuses avec le message, la recette et la
-  ligne de commande les lisent) ; poser une grille efface les cases gardees au-dela du nouveau cycle ; un cycle d'un
-  nombre impair de demi-mesures s'affiche avec sa derniere mesure completee par l'accord d'avant (le poser l'allonge
-  d'une demi-mesure) ; dans une partie qui module, la grille montre et pose les accords de passage, lus dans le mode de
-  la partie.
+- Grille texte (etape BB, 0.1.37, regle `grille-texte`) : le champ et le bouton "Grille" sont retires de la fenetre (etape DG,
+  retrait valide par Fx, question G1). L'ecriture reste lue et ecrite par l'application (.txt), les recettes et la banque
+  ("i VI | III VII | iv | V" : une barre par mesure, "%" repete la mesure, "." tient l'accord d'avant, "?" laisse la case
+  libre, 2 a 8 accords de 1/2, 1, 2 ou 4 mesures). Une grille posee met la duree la plus courante dans le reglage Duree
+  (0.1.53) : ses cases suivent Duree et sa macro, une case de duree differente garde la sienne. Limites : les retards
+  ("V4-3") ne se posent pas en case.
 
 - Ligne MORCEAU (etape BA3, 0.1.36) : titre a gauche avec une fleche ; un clic le replie en une ligne (resume : tonalite,
   grille, forme, partie jouee ; garde dans l'etat, `morceau_replie`, absent = deplie). Deplie : Tonalite (tonique et mode
@@ -425,18 +481,10 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   la case.
 - Palette d'accords toujours depliee (BA3) : "PALETTE D'ACCORDS" (ou "Case n" et ses suggestions), puis "Dans la gamme ·
   <tonique> <mode>" et "Hors gamme · dominantes secondaires et emprunts", chacun au-dessus de ses accords.
-- Voix en ligne (etape CC, 0.1.48, R8 de Fx ; le bandeau des voix de BA3 disparait) : sous le nom de chaque voix (sa
-  portee ouverte d'au moins 46 points), son menu de motifs (jeu, motif, ordre, densite, patron ; les sept a la meme
-  largeur, valeur en 12 terminee par "..." si elle ne tient pas) et une roue. La roue ouvre "Reglages · <voix> · <jeu>",
-  un panneau flottant sous la ligne de la voix (au-dessus si la place manque) : le curseur de motif crante dans la
-  couleur de la voix, "Plus", les reglages en facade, puis les avances et les messages (CC). Reclic sur la roue, "x" :
-  ferme ; une autre roue y passe. La voix dont on ouvre la roue devient la voix affichee. Une vue : pas dans l'etat. Une
-  portee plus basse que 46 points (beaucoup de voix et zoom vertical, ou repliee) garde son nom seul : clic sur le nom
-  (voix seule, en grand) pour retrouver son menu et sa roue.
 - Presets utilisateur et cadenas (etape CD, 0.1.49 ; `paliers/CHAINE-8.md` R5, R3 et les cadenas de R4 ;
   `src/SousPresets.cpp`, `src/EditeurSousPresets.cpp`) :
   - Cadenas : au bout du menu de motifs de chaque voix (chef seulement), un cadenas (ouvert gris, ferme clair). Ferme :
-    quand un preset de la banque principale se pose, la voix garde son motif, ses reglages propres (ceux de sa roue) et
+    quand un preset de la banque principale se pose, la voix garde son motif, ses reglages propres (ligne et bandeau) et
     son muet ; le reste du preset se pose. Garde dans l'etat ("cadenas", un bit par role), propre a l'instance (jamais
     dans un preset "tous", rappeler un preset ne le change pas). Etat abime : rien de verrouille. Limite : la grille du
     preset et l'oubli des durees et motifs par case valent meme si les Accords sont verrouilles.
@@ -449,7 +497,7 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
     Preset de l'etape BF : memes fichiers .compost dans Documents/Droz/Compost/Presets) puis la case vide a la disquette :
     grisee "Case vide (rien de modifié)", active "Sauver « <nom> (modifié) »" : un clic ecrit le fichier
     "<nom> (modifié)" (numerote " 2", " 3"... s'il existe : jamais rien d'ecrase) et en fait la reference. Un clic sur un
-    sous-preset le rappelle (gestes ; le menu Preset de l'en-tete garde son nom). Meme chose dans le menu de la Forme
+    sous-preset le rappelle (gestes ; le titre garde son nom). Meme chose dans le menu de la Forme
     ("Mes formes", portee "forme" : la forme par son identifiant stable et la suite de ses parties ; absente du menu
     Preset, ignoree par une version d'avant). Rechoisir la forme dans la liste remet sa suite de la base.
   - Parties (R5) : le bouton "±" juste apres les cases de la ligne Parties ouvre "Ajouter apres « <partie jouee> »" (les
@@ -462,8 +510,8 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
     plus dense comme ce curseur (Accords, Basse, Batterie : par l'echelle des motifs, cible marquee "echelle" dans
     l'etat ; aussi en rendu hors temps reel) ; la 8e libre. Une page inconnue (version plus recente) : la page Libre.
 - Pupitre (BA3) : le cadre de la fenetre dans la couleur de sa voix ; "PUPITRE" puis "Pupitre de <voix> · suit le chef ·
-  <tonalite>" (la voix dans sa couleur) a la place des lignes Morceau et Parties ; sa portee ouverte, avec son menu de
-  motifs et sa roue (etape CC) ; ni banque ni palette.
+  <tonalite>" (la voix dans sa couleur) a la place des lignes Morceau et Parties ; sa portee ouverte, avec sa ligne et son
+  bandeau ; ni banque ni palette.
 
 - Partition classique (etape BA2, 0.1.35 ; `paliers/PALIER-5.md` section 8) : chaque note prend la figure de sa duree
   (ronde, blanche, noire, croche, double croche, pointees ; jusqu'a une noire d'une attaque a la suivante, l'ecart entre
@@ -473,9 +521,9 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   place garde la date (les notes restent a leur moment). Fond Noir par defaut, Papier en option (Preferences,
   "Partition" ; garde dans l'etat, `partition_papier`). Les notes de chaque voix restent dans sa rangee (decoupe).
 - Voix (etape BA2) : ordre par registre, l'aigu en haut (Melodie, Contrechant, Arpege, Accords, Nappe, Basse, puis
-  Batterie, puis FX depuis CF), le meme pour les portees, le bandeau des voix et le menu Joue. Une couleur par voix, la meme partout (point
+  Batterie ; FX tout en haut depuis DG), le meme pour les portees, le bandeau des voix et le menu Joue. Une couleur par voix, la meme partout (point
   et nom de la portee, notes, titre de sa colonne de motif) : Accords bleu ciel, Basse violet, Arpege turquoise, Melodie
-  jaune, Nappe vert, Contrechant lavande, Batterie rose (couleurs de pistes de droz::ui ; plus sombres sur papier) ; FX
+  jaune, Nappe vert, Contrechant sable, Batterie rose (couleurs de pistes de droz::ui ; plus sombres sur papier) ; FX
   gris (le gris de droz::ui : les huit couleurs de pistes sont prises).
   Devant chaque nom : la croix qui retire la voix (chef) ; apres : M (muet, plein orange quand muet) et S (solo : elle
   seule sonne, les autres voix posees passent en muet ; reclic : toutes rejouent). "+ Ajouter une voix" sous la derniere.
@@ -496,10 +544,10 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   preset principal pose ("COMPOST" sans preset, et toujours sur un pupitre, sans menu). Un clic ouvre le grand menu : une
   colonne par famille (Savant ; Chanson et guitares ; Blues, jazz, soul, hip-hop ; Caraibes et Amerique latine ;
   Electronique), les presets du plus lent au plus rapide avec leur tempo conseille (et la mesure si ce n'est pas 4/4), le
-  preset pose coche. Le curseur "Banque principale" de la ligne Morceau les parcourt : 45 crans, par tempo croissant (a
+  preset pose coche. Le curseur "Banque principale" de la ligne Morceau les parcourt : 61 crans (45 avant la 0.1.56), par tempo croissant (a
   tempo egal : l'ordre du grand menu ; reponse 2 b de Fx), double-clic : le premier ; le cran se pose quand on lache le
   curseur (clavier, molette : tout de suite). Un preset principal (repertoire `recettes/banque/repertoire.json`, embarque
-  a part de la base, reponse 5 a) pose sur le chef, comme des gestes : la forme (la premiere partie devient la partie
+  a part de la base, reponse 5 a) pose sur le chef, comme des gestes : la forme (son climax devient la partie
   jouee ; les autres parties sont videes et reprennent le preset a leur premiere visite), les poids (son style a 100 %,
   les autres a 0), tonique, mode, sons, duree d'un accord, motif des accords, jeu de basse, arpege (ordre, vitesse),
   densite de la melodie, jeu du contrechant, motif de la nappe, patron de batterie, ternaire et groove ; tout autre
@@ -510,15 +558,18 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   pose (le grand menu le peut, pour revenir a son etat de depart) ; la molette ne le tourne pas. Le tempo et la
   mesure sont conseilles (l'hote garde les siens). Garde dans l'etat (`principal`, identifiant stable "banque-..." ;
   inconnu ou absent : aucun) ; un preset d'usine ou de l'utilisateur "tous les roles" l'efface (un preset sauve n'emporte
-  pas le principal), un preset d'un role non ; poser un principal efface le nom du menu Preset. 45 presets, trois par esthetique (reponse
+  pas le principal), un preset d'un role non ; poser un principal remplace le nom au titre. 61 presets : 45, trois par esthetique, et les seize des styles prioritaires de Fx (0.1.56), numeros 46 a 61 (reponse
   1 c) ; salsa avec le patron bossa en attendant un patron de salsa (reponse 3 b, dit dans le repertoire) ; psytrance,
   Goa et dark psy en mineur+ (`fx-mineur-plus`, reponse 4 b). Blues en 7 accords (le cycle en tient 8 au plus : sans le
   IV de la mesure 2). Pas encore : cadenas par role (CD), "(modifie)" quand on touche un reglage apres (CD).
-- Presets (etape BF, 0.1.41 ; palier 6, `paliers/CHAINE-7.md` question 4 a) : dans l'en-tete, entre "Joue" (150 points, 136 depuis CE2) et le titre,
-  le menu "Preset" (bouton au nom du dernier preset rappele ou sauve, "Aucun" sinon ; le nom est garde avec le morceau).
-  Le menu : "Usine" (sous-menu "Un par style" : Pop rock, Jazz, Blues, Latin et Bresil, Folk et country, Soul et funk,
-  Classique, Electro, Hip-hop, Reggae, Metal, Punk, un par etiquette de style de la banque), "Mes presets" (les fichiers
-  du dossier, tries par nom ; la portee entre parentheses si c'est un role), puis "Sauver...", "Renommer << nom >>..."
+  Climax en boucle (Fx, 30/12) : la partie de depart est la plus energique de la forme (`rangDuClimax`, energies de
+  `profilsParties`) : drop, refrain, solo, couplet, grille ; A dans un AABA ou un rondo (SUPPOSE). Enchainer s'eteint : elle
+  tourne, les autres parties se choisissent a la main. Une forme prise dans son menu commence toujours par sa premiere partie.
+  Tant que la partie tourne, son entree (impact, crash, descente de 808) ne joue qu'une fois, au premier debut de cycle (Fx, 31/12).
+  Un seul accord (Fx, 30/12) : tous les presets de la famille Electronique tournent sur un accord, sauf Synthwave (couplet et
+  refrain : une chanson). Ambient, Trip-hop et Chillout compris (confirme par Fx le 31/12). Les autres familles gardent leur suite.
+- Presets de l'utilisateur (etape BF, 0.1.41 ; dans le menu du titre depuis DG) : "Mes presets" (les fichiers du dossier,
+  tries par nom ; la portee entre parentheses si c'est un role), puis "Sauver...", "Renommer << nom >>..."
   (preset de l'utilisateur courant seulement) et "Ouvrir le dossier des presets". Sauver et Renommer ouvrent un panneau
   flottant sous le bouton : Nom (Entree : valider, Echap : fermer), "Garde" (Tous les roles | le role affiche ; un
   pupitre : le role seul), Sauver (ou Renommer) et Fermer, et le message d'un refus. Un nom qui existe : le bouton devient
@@ -530,10 +581,6 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   Documents/Droz/Compost/Presets ; partager = copier le fichier dans ce dossier. Preset d'usine : les reglages d'une
   instance neuve, le style seul allume (100 %, les autres 0), tonalite, motif, jeu de basse, patron de batterie et
   densite propres au style (Questions ouvertes, 16), cases libres, forme Boucle ; macros de l'instance gardees.
-- Preferences (etape BA1) : la roue ouvre un panneau flottant sous elle, par-dessus la page (rien ne bouge) ; titre
-  "Preferences · v<version>" ; dedans, chacun avec son intitule au-dessus : Assigner (mode Assigner), Port MIDI,
-  OSC (VJ, lumiere) et Adresse OSC (etape BG), Chiffrage, Critique, et sur un chef Croches et Groove (toute la piste),
-  puis Accordage (chef) et Sortie micro-tonale (etape BH). Un clic ailleurs dans la page le ferme.
 - Micro-tonalite (etape BH, sortie 0.1.44 ; palier 6, regle `accordage-micro`) : "Accordage" (chef, toute la piste ; parametre
   `accordage`) = Tempere (defaut), 19 pas egaux, 31 pas egaux, Juste. La musique ne change pas (memes notes, memes
   accords) ; chaque note sonne a la hauteur que l'accordage donne a son degre au-dessus de la tonique de la partie (degre
@@ -571,11 +618,17 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   et ses options dessous (reglages des roles trop etroits, repris en BA3). Les intitules sont centres au-dessus partout.
 - Menus (etape BA1) : un menu de plus de 10 choix s'ouvre en colonnes (une par dizaine, 6 au plus, remplies colonne par
   colonne : motifs, jeux de basse, rythmes, modes, formes) ; chaque menu garde sa fleche (droz::ui).
-- FX (etape CF, 0.1.50) : leur portee sous la Batterie, la meme portee rythmique (cinq lignes, cle de batterie), chaque
+- FX (etape CF, 0.1.50) : leur portee en haut (sous la Batterie avant DG), la meme portee rythmique (cinq lignes, cle de batterie), chaque
   effet a la place d'un instrument : Impact au kick (hampe en bas), Roulement a la caisse claire, Bruit descendant au tom
   aigu, Montee a la ride, Bruit montant au charley ouvert (un rond), Coup inverse au crash ; une partie sans FX le dit
-  sur sa portee. Menu des trois jeux sous le nom ; en facade du panneau de sa roue : Montee, Courbe. Le selecteur montre
+  sur sa portee. Menu des trois jeux sous le nom ; sur sa ligne : Montee, Courbe CC, Echo, Coupure ; Descente et Balayage dans son bandeau. Le selecteur montre
   les FX de la case comme des frappes. "FX" dans le menu "joue", la page de macros Motifs (8e macro) et le device Max.
+  Etape DB (0.1.51) : quatre options : Echo,
+  Coupure, Descente, Balayage, chacun Coupe / Allume (crans de droz::ui, info-bulle, double-clic = Coupe) ; le titre du
+  panneau nomme le jeu ("Reglages · FX · Jeu"). Sur la portee : Echo au tom medium, Coupure au charley au pied (une croix
+  sous la portee), Descente au tom basse, Balayage au charley ferme (une croix au-dessus) ; pendant une mesure coupee les
+  portees des roles tons sont vides. Le device Max n'est pas refait : il designe les reglages par leur rang, et les
+  quatre nouveaux sont en fin de liste (118e a 121e).
 - Contrechant (etape AO, 0.1.33) : sa portee juste sous celle de la Melodie (retiree par "x", remise par "+ Ajouter un
   role") ; sa colonne dans le bandeau des motifs (jusqu'a 0.1.47 ; depuis CC son menu sous son nom) ; ses reglages en
   facade : Place, Contraire ; ses voyants du critique sur sa portee. "Contrechant" dans le menu "joue" de l'en-tete. Les
@@ -598,34 +651,12 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   discret en haut a droite de la case, sur la portee du role (plein : erreur ; cercle : avertissement ; sur le filet
   d'une portee repliee d'un pupitre). Au survol : la case et son accord, chaque remarque, sa regle, son niveau de savoir
   (prouve, convention, imaginaire perso, avec la lettre P, C, I) et sa source (coupee a 240 caracteres). Rien n'est
-  corrige d'office : la reparation se demande a Claude (outil MCP `critiquer_composition`). Reglage Critique (bandeau
-  superieur) : Masquee, plus rien.
-- Messages de controle (etape AK, 0.1.29) : derriere "Plus" de chaque role ton, un bouton "Regler" (une demi-colonne, a
-  la fin des reglages avances, libelle "Messages") ; un clic montre Courbe CC, CC et Ducking du role a la place des autres
-  reglages avances, "Retour" les rend (la rangee ne grandit pas : Melodie et Arpege tiennent sur la leur). La basse a
-  donc maintenant un "Plus". La batterie n'a pas ce bouton (elle est la source du ducking). Vue non gardee dans l'etat.
-  Partition : quand deux rangees de reglages s'ouvrent sur un chef, la portee de batterie peut descendre a 56 points
-  (68 avant), lignes a 10 points d'ecart au plus serre.
-- Taille (retours 1 du 03/12 et du 04/12) : la page est dessinee a 1100 x 880 (780 avant 0.1.13 : la forme, la
-  tonalite et la banque prennent leur place sans tasser la partition) et mise a l'echelle de la fenetre,
-  rapport fixe. Taille dans l'en-tete (0.1.45, etape CB) : menu 50, 67, 75, 85, 100, 125, 150, 200 % ; coin en bas a droite
-  entre 50 % et 200 % (le menu dit alors le pourcentage). Taille gardee dans l'etat ; une taille gardee par les 0.1.6 a 0.1.12 (1100 x 780)
-  garde son echelle ; une taille d'avant 0.1.6 (autre rapport) s'ouvre a 100 %. Textes du plugin : 12 points au moins a 100 % (etiquettes en capitales 11, noms des notes
-  13, noms des portees 15, chiffrages 17 ; le pied et les boutons viennent de droz::ui, 10 et 11 ; depuis 0.1.20 : libelles en Hanken 12, titres en capitales 12).
-  Etape CB (0.1.45, P1 de Fx) : menus, cases et listes en Hanken 14, intitules en 13 (capitales 13), boutons en capitales 12
-  (11 puis 10 si le texte ne tient pas, jamais coupe), chiffrages du haut en 21 gras sur une rangee de 36 ; plus aucun
+  corrige d'office : la reparation se demande a Claude (outil MCP `critiquer_composition`). Reglage Critique
+  (Preferences) : Masquee, plus rien.
+- Textes (etape CB, P1 de Fx) : menus, cases et listes en Hanken 14, intitules en 13, chiffrages du haut en 21 gras ; aucun
   nom de note sur une portee (P3 : le survol et le selecteur les donnent).
-- Zoom de la partition (etape CB, 0.1.45, R10 de Fx) : la partition seule, independant de la Taille. "-", "+" (x 1,25) et
-  "Ajuster" en haut a gauche de la partition (chef et pupitre) ; Ctrl + molette zoome autour du pointeur (Ctrl + Maj : les
-  mesures seules, Ctrl + Alt : la hauteur seule) ; de 100 % a 400 % dans chaque sens. Zoome, la molette fait defiler les
-  portees (sous la rangee des chiffrages, qui reste) et Maj + molette les mesures (sous les cles, l'armure et le chiffre
-  de mesure, qui restent) ; le defilement est borne ; une voix sortie de la vue cache ses boutons ; rien n'est cliquable
-  hors de la vue. Garde dans l'etat (`zoom_partition_h`, `zoom_partition_v` ; absent ou illisible : 100 %), pas dans les
-  presets (une vue de l'instance). Le defilement n'est pas garde.
 - Hauteur des voix (etape CB, R9 de Fx) : toutes les voix ouvertes a la meme hauteur, batterie comprise ; un interligne
-  commun, le plus grand qui laisse tenir chaque voix (plafond 8, 12 pour une voix seule) ; batterie : hampes des mains
-  2 interlignes (2,5 avant), place reservee 3 au-dessus et 1,5 dessous (3,5 et 2 avant), ecart de 4 a 10 sans depasser
-  2,5 interlignes des autres voix ; test : 0 chevauchement de tetes.
+  commun, le plus grand qui laisse tenir chaque voix (plafond 8, 12 pour une voix seule) ; 0 chevauchement de tetes (test).
 - Tonalite et Passage de la partie (etape CB, question de Fx du 09/12) : grises expres, et le controle le dit. Tonalite
   grisee sur la partie principale (intitule "Tonalite : partie principale, elle donne le ton", info-bulle : choisir une
   autre partie) ; Passage grise tant que la partie ne change pas de ton (intitule "Passage (sans)", info-bulle).
@@ -740,30 +771,9 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   d'emplacement ou de chiffrage, les boutons du mode et des emprunts restent en place (seul leur etat change, ils ne
   sont refaits que si leur liste change) et les suggestions d'avant restent affichees, attenuees et pas cliquables,
   jusqu'a l'arrivee des nouvelles (calculees hors du fil de l'interface).
-- Bandeau du bas, reserve aux motifs (0.1.12, retours 9 et 10 du 04/12). Chef, premiere rangee : une colonne par role,
-  dans l'ordre des portees, toutes au meme niveau : le nom ("Accords : motif", "Basse : jeu", "Arpege : ordre",
-  "Melodie : densite", "Batterie : patron" ; celui du role affiche en clair, celui du role joue avec sa barre orange ;
-  un clic sur le nom l'affiche, comme sur sa portee), le bouton "Clip" du role, un curseur qui passe d'un motif au
-  suivant, et dessous un menu qui dit le motif en clair et le range par categories. Curseur des accords et de la
-  batterie : tous les motifs (tous les patrons) du plus simple au plus dense, familles confondues (attaques par mesure ;
-  choix fait) ; le menu, lui, range par familles (par styles pour la batterie). Basse, arpege, melodie : les valeurs du
-  reglage dans leur ordre ; menus a intitules (basse : avec les accords, notes longues, pulsation, ligne ; arpege : une
-  direction, aller-retour, vers le centre ou les bords, autour d'une note, figures). Seconde rangee (0.1.20, etape AB2,
-  PALIER-5.md 3.2 et 3.4) : les reglages du role affiche, sur la grille des cinq colonnes du dessus coupees en deux
-  demi-colonnes. La premiere porte le nom du role (capitales 12) et le bouton "Plus" ; les reglages en facade suivent,
-  quatre au plus ; "Plus" (devenu "Moins") ouvre une rangee dessous avec les reglages avances, sur les memes lignes
-  verticales (le bandeau grandit de 58 points, pris a la partition et au selecteur). Ouvert ou ferme, c'est garde pour
-  chaque role dans l'etat (`plus_ouverts`, bit r = role r ; absent ou illisible : tout replie). Rien ne disparait : un
-  reglage replie garde sa valeur, ses automations et ses macros. En facade / derriere "Plus" : Accords : (chef) Accords,
-  Duree, Sons, puis Conduite des voix et sa phrase ("Chaque voix a son chemin, comme un choeur." ou "Les voix bougent
-  ensemble, comme un pad ou un power chord.", retour 11) / Gate, Notes communes, Rythme harmonique (chef, etape AD). Basse : Basse : approche, Notes
-  communes de la basse / (rien, pas de bouton). Arpege : Vitesse, Octaves, Gate / Redemarrage. Melodie : Etendue (en
-  notes), Phrase, Forme, Notes de passage / Ornements, Silences, Notes repetees, Glide. Batterie : Vitesse,
-  Remplissage / Basse et kick. Pupitre : meme bandeau, la colonne du motif du role affiche seule au-dessus (le cycle,
-  Accords, Duree et Sons, ne se regle que sur le chef). Plus de cadre "Cycle, roles et
-  sortie" ni de panneau "Case n" a part. Les reglages des roles restent ceux du chef : le pupitre en garde un miroir, ce
-  qu'on y change part au chef (comme un geste d'automation) et revient sur toutes les instances, dernier geste gagnant
-  (`synchroniserRoles`, 20 fois par seconde ; muets et redemarrage compris ; choix fait : l'automation se fait sur le chef).
+- Reglages des roles : ceux du chef ; le pupitre en garde un miroir, ce qu'on y change part au chef (comme un geste
+  d'automation) et revient sur toutes les instances, dernier geste gagnant (`synchroniserRoles`, 20 fois par seconde ; muets et
+  redemarrage compris ; choix fait : l'automation se fait sur le chef).
 - Texte (0.1.20, etape AB2, PALIER-5.md 3.3, question 7 a appliquee avant la reponse) : titres de zone en capitales
   Lexend Exa 12 (noms des roles en bas, titres du selecteur) ; libelles des reglages en minuscules, Hanken Grotesk 12,
   gris ; plus de capitales de 11 points dans la fenetre (les pads des parties gardent les leurs, a trancher dimanche).
@@ -891,6 +901,12 @@ jusqu'a 8 (12 pour une voix seule ou un pupitre).
   est compte depuis le debut du morceau avec la mesure courante : un changement de mesure en cours de morceau coupe
   tout et recale le cycle comme si toute la piste etait dans la nouvelle mesure (choix fait).
 - Lecture lancee avant la premiere composition : silence jusqu'a la mesure qui suit l'arrivee de la table.
+- Suite des FX (etape DB) : pas de coupure dans une partie d'une seule mesure (elle n'aurait rien joue), ni en Boucle ou
+  entre deux parties egales (aucune partie plus forte ne suit) ; l'echo joue aussi sur la derniere partie ; le balayage
+  ne joue pas dans une partie de moins de 16 mesures (dans le plugin une partie est un cycle : il faut 16 mesures de
+  cycle, par exemple 4 accords de 4 mesures) ; la coupure vaut meme FX muets ; une note tenue qui entre dans la mesure
+  coupee s'arrete a son debut ; a l'arret ou au saut, rien ne reste pendu. Toutes options allumees, jeu Plein, partie de
+  32 mesures : 131 frappes et 10 rampes au plus (la table en garde 512 et 16).
 - Aucun chef dans le processus : un pupitre coupe ce qui sonne, se tait et l'affiche ("AUCUN chef vu").
 - Plusieurs chefs : les pupitres suivent le premier declare (le pied l'affiche) ; s'il part ou passe pupitre, le
   suivant prend le relais en quelques dizaines de ms, sa table entre a la mesure suivante.
@@ -903,6 +919,12 @@ langue ou la taille de bloc. La liste des progressions se calcule dans le fil du
 fil audio ni sur celui de l'interface.
 
 ## Comment on verifie
+
+Temoins musicaux (`moteur/tests/temoins.cpp`, `compost_moteur_temoins`, chaine 9, etape DT) : les 173 recettes du depot
+redonnent, note a note, ce que garde `recettes/temoins/` (grilles, accords, notes de chaque role, courbe des FX,
+empreinte des notes de chaque piste exportee ; pas le pitch bend, les messages de controle ni l'accordage). Un
+changement de musique du moteur fait echouer la PR, celles d'Orbiter et de Cosmogony comprises, tant que les temoins ne
+sont pas refaits expres (`recettes/LISEZMOI.md`).
 
 Automatique (`tests/routage_tests.cpp`, `compost_routage`) : base embarquee = base du disque ; table du chef = ce que
 donne la vraie ligne de commande pour la meme recette (six jeux de reglages) ; 700 combinaisons de mode, sons,
@@ -957,23 +979,29 @@ d'une ligne : quatre accords a 0,6 s, rien ne pend, aucune allocation.
 
 Tests de chaque etape, de W (0.1.11) a BH (0.1.44) : `VERIFICATIONS.md` (deplace le 09/12, etape CA).
 
-Etape CC (0.1.48, `etapeCC`) : sept menus de motifs et sept roues sous les noms, dans la colonne des noms, sans toucher
-M, S, x ni la voix voisine ; plus de bandeau sous la partition ; le menu de la Basse regle `basse_jeu` ; la roue ouvre le
-panneau de la voix sous sa ligne (curseur, facade, Plus qui l'agrandit), une autre roue y passe, reclic ferme ; une case
-ouverte ne pose rien sur la partition, la tete du selecteur montre accords, notes ou frappes selon la voix affichee ;
-pupitre : menu et roue de sa voix seulement. Tests d'avant adaptes (WB, AB2, AK, BA3, interface) : ils ouvrent la roue
-avant de mesurer les reglages. Mesure : partition 506 points de haut a 100 % (environ 362 en 0.1.47), 67 par voix sur
-sept.
+Etape CC (0.1.48, `etapeCC`) : le menu de la Basse regle `basse_jeu` ; la tete du selecteur montre accords, notes ou frappes
+selon la voix affichee. Les roues et leur panneau sont remplaces par la ligne et le bandeau de chaque voix (etape DG).
 
 Etape CD (0.1.49, `etapeCD`) : cadenas (la basse verrouillee garde jeu, approche et muet sur 12 poses, les accords
 changent 10 fois ; etat ; pas dans un preset "tous") ; "(modifié)" (un reglage propre, pas un autre motif ; par partie ;
-jamais sur un pupitre) ; sous-preset de voix sauve, numerote, rappele tel quel, le menu Preset garde son nom ; parties
+jamais sur un pupitre) ; sous-preset de voix sauve, numerote, rappele tel quel, le titre garde son nom ; parties
 ajoutees et supprimees, forme "(modifié)", sous-preset de forme et etat (allers-retours), jamais moins d'une partie,
 rien sur la Boucle ; etat d'avant CD et etat abime ; page Motifs dans l'ordre de l'echelle (21 pas, du premier au
 dernier motif) et son etat ; interface : 7 cadenas sans toucher les menus, case vide grisee puis active, sous-presets
 listes, bouton "±" a droite des cases ; pupitre sans cadenas. Test XM adapte (page hors plage : Libre).
 
 Dans Live, a l'etape 6 du palier 2 : deux pistes (chef Accords, pupitre Basse), graine mappee, Set rouvert.
+
+Etape DB (0.1.51, `etapeDB`, tests moteur "fx DB" et `compost_moteur_fx_suite_mesures`) : options coupees = aucune
+frappe 42 a 45, aucune coupure, frappes 36 a 41 et courbe identiques ; chaque option a sa place sur les 11 formes
+(`recettes/ecoute/mesures-db.md`) ; recette `roles.fx` (lue, export, rapport) ; deterministe ; temoins des 165 recettes
+d'avant inchanges, 8 nouveaux (`ecoute/db-fx/`). Plugin : quatre reglages en fin de liste (118e a 121e), Coupe par
+defaut, suivis par les pupitres, hors emplacements, sauves et relus, absents d'un etat d'avant = coupes ; table (mesure
+coupee sans role ton, batterie intacte, frappes 42 et 43 a leur place, boucle sans coupure, descente avec l'impact,
+balayage a partir de 16 mesures) ; lecture (canaux 1 a 6 muets dans la mesure coupee, batterie identique, frappe 43
+tenue, memes notes hors coupure, blocs de 512 et de 97, aucune note pendue, aucune allocation) ; pupitre Accords qui se
+tait avec le chef ; banque (reggae, hip-hop, trap, ambient) ; interface (six controles du panneau visibles, info-bulle,
+double-clic, sans recouvrement) ; captures `docs/captures-db/`.
 
 Etape CF (0.1.50, `etapeCF`, tests moteur "fx" et `compost_moteur_fx_mesures`) : passages lus sur l'energie ; forme
 electro (4 montees, 2 retombees, 4 impacts) ; impact au premier temps de chaque drop, coup inverse qui finit dessus,
@@ -987,13 +1015,18 @@ l'arret, aucune allocation, Tous les roles et muet, clip (frappes et courbe), po
 device Max. Mesures (toutes les formes de la base) : `recettes/ecoute/mesures-cf.md`. Ecoute :
 `recettes/ecoute/mp3/cf-fx-transitions.mp3`.
 
-Etape CE2 (0.1.46, `etapeCE2`, test moteur `compost_repertoire`) : 45 presets principaux embarques, 15 esthetiques
+Etape CE2 (0.1.46, `etapeCE2`, test moteur `compost_repertoire` ; chiffres a 45 presets, les memes controles passent sur
+61 depuis la 0.1.56) : 45 presets principaux embarques, 15 esthetiques
 (trois au moins chacune), crans 1 a 45 par tempo croissant, identifiants uniques, 5 familles ; chacun se pose sur un chef
 (reglages gouvernes, poids, muets, forme, grille relue) ; salsa avec le patron bossa et la batterie jouee ; psytrance,
 Goa et dark psy en mineur+ ; garde dans l'etat (identifiant inconnu : aucun ; un preset d'usine l'efface) ; refuse sur un
 pupitre ; grand menu (5 colonnes, 45 articles, le pose coche) ; le curseur pose le preset du cran ; titre au centre, sans
-toucher le menu Preset ; pupitre : COMPOST sans menu. Mesure : 45 / 45 poses ; entre deux crans voisins (44 paires),
+toucher au nom du preset de l'utilisateur ; pupitre : ses presets seuls. Mesure : 45 / 45 poses ; entre deux crans voisins (44 paires),
 le style change 39 fois, la forme 40, le motif d'accords 43. Ecoute : `recettes/ecoute/mp3/ce2-banque-principale.mp3`.
+
+Etape DG (0.9.0) : `etapeDG`, `etapeDB`, `etapeBA2`, `etapeCB` : les huit lignes visibles et leurs reglages dans la ligne
+(toutes tailles, mode Assigner compris), zoom en largeur seule, menu du titre, preset par voix, double-clic (voix seule, et
+une voix repliee qui ne se referme pas), defaut des listes, nom propose par Sauver.
 
 ## Hors perimetre
 
@@ -1008,29 +1041,34 @@ boucle, option actuelle en premier ; les reglages fins sans enjeu passent dans "
 des decisions ou des etapes suivantes ont remplaces sont retires (leur histoire est dans NOTES.md, les JOURNAL-* et
 DECISIONS.md).
 
-1. Glissade du pitch bend de la melodie (AM) : a) fixe, une double croche ; b) reglable. Posee dans la boucle (06/12).
-2. Retour du ducking (AK) : a) fixe, une croche ; b) reglable. Posee dans la boucle (06/12).
-3. Rythme harmonique par defaut (AD) : a) Style (le cycle par defaut devient i i i iv) ; b) Par case. Posee dans la boucle.
+1. Glissade du pitch bend de la melodie (AM) : tranchee par Fx le 16/12 : b) reglable, par un curseur aimante aux
+   valeurs rythmiques. Actuel : fixe, une double croche ; a faire en chaine 9 (G2).
+2. Retour du ducking (AK) : tranchee par Fx le 16/12 : b) reglable, plus fin, a la double croche pour les rolling
+   basses. Actuel : fixe, une croche ; a faire en chaine 9 (G3).
+3. Rythme harmonique par defaut (AD) : tranchee, a) Style (reponse 3 a de Fx du 05/12, defaut depuis la 0.1.22).
 4. Nappe et Contrechant sur une instance neuve (AN, AO) : a) poses et sonores (actuel : en "Tous les roles", canaux 5 et
    6) ; b) poses mais muets ; c) retires (a ajouter par "+ Ajouter une voix").
-5. Controleur et macros (BA1, regle `assigner`) : a) le controleur se relie aux macros dans Live (MIDI Map sur Macro 1 a
+5. Controleur et macros (BA1, regle `assigner`) : tranchee par Fx le 16/12 : les deux (a en place, b a faire en
+   chaine 9, G4). a) le controleur se relie aux macros dans Live (MIDI Map sur Macro 1 a
    8 ; actuel) ; b) apprentissage MIDI dans le plugin (il lit les CC de son entree : piste armee ou en monitoring).
-6. Relacher S (solo, BA2) : a) toutes les voix posees rejouent (actuel) ; b) on revient aux muets d'avant le solo.
-7. Couleur du Contrechant (BA2) : a) lavande, deja dans droz::ui (actuel) ; b) ajouter "sable" a droz::ui (PR `commun:`).
+6. Relacher S (solo, BA2) : tranchee par Fx le 16/12 : b (a faire en chaine 9, G5). a) toutes les voix posees rejouent (actuel) ; b) on revient aux muets d'avant le solo.
+7. Couleur du Contrechant (BA2) : tranchee par Fx le 16/12 : b (chaine 9, G6). a) lavande, deja dans droz::ui (actuel) ; b) ajouter "sable" a droz::ui (PR `commun:`).
 8. Fond Papier de la partition (BA2, ecart a la charte "fond presque noir") : a) le garder dans Compost (actuel) ; b) le
    verser a droz::ui (paire papier / encre, PR `commun:`) ; c) le retirer.
-9. Titre de l'en-tete (BA1) : a) logo et COMPOST au centre (charte, `drawHeader` ; actuel) ; b) COMPOST a gauche comme la
+9. Titre de l'en-tete (BA1) : perimee depuis CE2 (0.1.46 : le titre au centre est le bouton de la banque
+   principale). a) logo et COMPOST au centre (charte, `drawHeader` ; actuel) ; b) COMPOST a gauche comme la
    maquette (evolution de `drawHeader`, PR `commun:`).
 
-10. Styles de la banque sur une instance neuve (BA3 ; annotation "tous allumes par defaut") : a) Pop rock seul allume
+10. Styles de la banque sur une instance neuve (BA3 ; annotation "tous allumes par defaut") : tranchee par Fx le
+   16/12 : b (a faire en chaine 9, G8). a) Pop rock seul allume
    (actuel : le son d'une instance neuve ne change pas) ; b) tous allumes (le dé et le classement melangent les douze).
-11. Grille texte et cases libres (BB) : SUPPOSE : a) la grille montre les accords joues, tires compris, et la poser
+11. Grille texte et cases libres (BB) : tombe avec le retrait du champ Grille (Fx, 16/12 ; chaine 9, G1). Etait : a) la grille montre les accords joues, tires compris, et la poser
    impose chaque accord ecrit (actuel ; "?" pour garder une case libre) ; b) la grille montre "?" pour les cases libres
    (on la relit telle quelle sans rien imposer, mais on ne voit plus l'accord tire).
-12. Grille texte, une mesure de 3 ou 4 accords (BB) : SUPPOSE : a) refusee dans le plugin (la case la plus courte dure
+12. Grille texte, une mesure de 3 ou 4 accords (BB) : tombe avec le retrait du champ Grille (G1). Etait : a) refusee dans le plugin (la case la plus courte dure
    une demi-mesure) et dans une recette a deux cases par mesure (actuel) ; b) cases d'un temps (Duree 1/4, a ajouter).
 
-13. Application autonome (BC) : SUPPOSE : a) une application JUCE propre a Compost, la meme fenetre plus une barre de
+13. Application autonome (BC) : tranchee par Fx le 30/12 : a (on garde Compost.exe). a) une application JUCE propre a Compost, la meme fenetre plus une barre de
    transport, sans le format Standalone de JUCE (actuel : il demanderait de changer `DROZ_FORMATS` pour tous les
    plugins) ; b) le format Standalone de JUCE (PR `commun:`, fenetre d'options de JUCE, pas de transport). Pose dans la
    boucle.
@@ -1069,9 +1107,14 @@ DECISIONS.md).
 
 20. FX / Transitions (CF, R1) : SUPPOSE : a) passages lus sur l'energie des profils des parties (seuil 0,1), frappes 36
    a 41 pour un Drum Rack d'effets, CC 74 par defaut, Transitions par defaut, couleur grise ; b) a regler a l'oreille.
-   Pas encore : echos et envois de delai, coupures (tout sauf la batterie avant le refrain), descente de 808, balayage
-   toutes les 8 mesures dans une longue partie (idees du champ `fx` du repertoire : les presets concernes laissent les FX
-   muets). Sur une instance neuve, les FX sont poses et sonores en "Tous les roles" comme la nappe et le contrechant
+   Suite des FX (DB, 0.1.51) : SUPPOSE : c) echo, coupure, descente de 808 et balayage sont des options coupees par
+   defaut, chacune une frappe sur son pad (42 a 45) : c'est le Drum Rack qui fait le son (delai, souffle, 808, bruit
+   filtre), Compost ne pose pas d'envoi de delai ; d) la coupure fait taire tous les roles sauf la batterie, une mesure,
+   meme si la voix FX est muette ; e) l'echo tombe sur le 3e temps de la derniere mesure de chaque partie ; f) le
+   balayage demande une partie de 16 mesures : dans le plugin, ou une partie est un cycle de 4 a 8 mesures le plus
+   souvent, il ne joue que si le cycle fait 16 mesures (a baisser a 8 si Fx le veut : une ligne) ; g) les presets de la
+   banque dont le champ `fx` decrit une de ces idees allument l'option (liens I `claude-db`, a juger a l'oreille) ; les
+   forces (100, 100, 110, 90) a regler a l'oreille. Sur une instance neuve, les FX sont poses et sonores en "Tous les roles" comme la nappe et le contrechant
    (question 4). Pas de partie MusicXML ni de retouche glissee pour les FX (un clip FX glisse sur le chef est ecarte).
    La partie jouee prend l'energie de son reglage, ses voisines celle de leur profil (SUPPOSE). Ni swing ni groove sur
    les FX (le roulement reste droit). Forme enchainee, meme partie deux fois de suite (refrain, refrain), Instantane et

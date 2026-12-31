@@ -47,7 +47,8 @@ inline int pasDePercussion (int note) noexcept
 }
 // Etape CF : la voix FX sur la portee rythmique, chaque effet a la place d'un instrument : Impact au kick (pied),
 // Roulement a la caisse claire, Bruit descendant au tom aigu, Montee a la ride, Bruit montant au charley ouvert (un rond),
-// Coup inverse au crash (au-dessus).
+// Coup inverse au crash (au-dessus). Etape DB : Echo au tom medium, Coupure au charley au pied (une croix sous la portee),
+// Descente au tom basse, Balayage au charley ferme (une croix au-dessus).
 inline int percussionDuFx (int note) noexcept
 {
     switch (note)
@@ -58,6 +59,10 @@ inline int percussionDuFx (int note) noexcept
         case 39: return 51; // Montee
         case 40: return 46; // Bruit montant
         case 41: return 50; // Bruit descendant
+        case 42: return 48; // Echo (etape DB)
+        case 43: return 44; // Coupure
+        case 44: return 41; // Descente
+        case 45: return 42; // Balayage
         default: return -1;
     }
 }

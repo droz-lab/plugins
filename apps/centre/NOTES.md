@@ -10,6 +10,8 @@ Telecharger : `Droz-Software-Center-Setup.exe` sur la [page de l'atelier](https:
 
 ## Etat
 
+- v0.6.1 (signale par Fx, 31/12/2026, Canopee introuvable) : la recherche ignore les accents. « canopée » ne trouvait pas Canopee, dont le nom dans le catalogue n'a pas d'accent.
+- v0.6.0 (demande de Fx, 30/12/2026) : un tableau de Clara en fond (`apps/centre/fond.jpg`, embarque dans l'appli), fixe derriere la grille, sous un voile sombre. En-tete, ligne d'outils et pied gardent un fond presque plein, les cartes sont a peine transparentes, les titres de section ont une pastille : tout le texte reste lisible. Une seule ligne d'outils : recherche, filtres, et "Tout mettre a jour" a droite quand il y a de quoi. Le dossier VST3 et son bouton Changer descendent dans le pied. Une section "A mettre a jour" passe en tete. Chaque carte porte un filet en haut (vert : installe et a jour, orange : mise a jour ou travail en cours) et se cerne au survol. Cartes un peu moins hautes (200 au lieu de 208).
 - v0.5.0 (demande de Zomban, 25/12/2026) : un plugin publie peut se dire "en chantier" (`"chantier": true` dans son `plugin.json`). Sa carte passe dans la section "En chantier", porte l'etiquette "en chantier", et sa bulle precise qu'il peut encore beaucoup changer. Le catalogue gagne le champ `chantier`.
 - v0.4.0 (demande de Zomban, 11/12/2026) : recherche par nom (Echap efface), filtres par type, collection, createur et etat (installes, pas installes, a mettre a jour). Etat d'une carte : "installe" et la version en vert si a jour (`colours::ok`, ajoute a la charte), orange s'il y a une mise a jour, gris sinon. Au survol d'une carte, une bulle montre la fiche, la description entiere, les reglages, le type, les collections et le createur. Le catalogue gagne trois champs : `famille` (le type : champ `famille` du `plugin.json` s'il existe, ex. "generateur MIDI", sinon "effet audio" ou "instrument"), `collections` (la categorie du dossier, ex. `plugins/CCB/` -> "CCB", plus le champ `collections` du `plugin.json`, ex. `["Live"]`) et `description_complete`. Captures : `centre-bulle.png` et `centre-filtre.png` en plus.
 - v0.3.0 : interface reprise a la charte (tailles de texte, marges et grille de `docs/HABILLAGE.md`). Une grille de cartes centree, tout est symetrique. Plus de bouton Actualiser : le catalogue se relit quand la fenetre revient devant, ou avec F5. "Tout mettre a jour" n'apparait que s'il y a quelque chose a mettre a jour.
@@ -72,8 +74,12 @@ Monter `version` dans `apps/centre/app.json`, fusionner. `sortie.yml` cree la Re
 
 - 2026-12-11, Zomban. Filtres et recherche ne sont pas retenus d'une ouverture a l'autre : a l'ouverture, on voit toujours tout.
 
+- 2026-12-30, Fx. Fond : un tableau de Clara, choisi parmi ceux du Drive (Charte Graphique > Tableau Clara). Il ne vaut que pour le centre, qui est une appli et pas un plugin : l'habillage des plugins ne change pas. Sans `fond.jpg` l'appli compile quand meme, sur le fond uni. Changer de tableau : remplacer ce fichier (JPEG, environ 2500 px de large, moins de 1 Mo), rien d'autre. Les opacites sont en tete de `Interface.h` (`voileFond`, `voileBande`, `voileCarte`). Credit dans le pied. Clara partage ses tableaux pour qu'ils servent le plus possible : ils sont la base de toute la charte Droz (Fx, 30/12/2026).
+- 2026-12-30, Fx. Le dossier VST3 se regle une fois : il n'a pas a tenir une ligne en haut. Ce qui demande un geste (mises a jour) passe devant le reste.
+
 ## Pas dans cette version
 
 - Mise a jour a chaud d'un plugin charge dans un DAW : Windows verrouille le fichier, et le DAW garde l'ancienne version en memoire.
 - Signature du code : Windows affiche un avertissement a l'installation de l'appli. Pistes dans `docs/METHODE.md`, partie 5.
+- Vignette de l'interface de chaque plugin sur sa carte, vue liste compacte : proposees le 30/12/2026, pas faites.
 - Suivi detaille des chantiers, journal des versions, boite a idees, comptes, licences.

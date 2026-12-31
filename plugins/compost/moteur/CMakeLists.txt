@@ -273,6 +273,12 @@ target_link_libraries(compost_moteur_fx_mesures PRIVATE compost::moteur)
 add_test(NAME compost_moteur_fx_mesures
   COMMAND compost_moteur_fx_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" - --verifier)
 
+# Mesures de la suite des FX (chaine 9, etape DB ; regle 17) : echo, coupure, descente de 808, balayage.
+add_executable(compost_moteur_fx_suite_mesures tests/fx_suite_mesures.cpp)
+target_link_libraries(compost_moteur_fx_suite_mesures PRIVATE compost::moteur)
+add_test(NAME compost_moteur_fx_suite_mesures
+  COMMAND compost_moteur_fx_suite_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" - --verifier)
+
 # Mesures du contrechant (chaine 6, etape AO ; regle 17).
 add_executable(compost_moteur_contrechant_mesures tests/contrechant_mesures.cpp)
 target_link_libraries(compost_moteur_contrechant_mesures PRIVATE compost::moteur)
@@ -292,3 +298,12 @@ target_link_libraries(compost_moteur_retouche_mesures PRIVATE compost::moteur)
 add_test(NAME compost_moteur_retouche_mesures
   COMMAND compost_moteur_retouche_mesures "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes" --verifier)
 set_target_properties(compost_moteur_retouche_mesures PROPERTIES FOLDER "plugins/compost")
+
+# Temoins musicaux (chaine 9, etape DT ; docs/METHODE.md, 4.1) : chaque recette du depot redonne, note a note, ce que
+# garde recettes/temoins/. Orbiter et Cosmogony utilisent ce moteur : un changement de musique se voit avant la fusion.
+add_executable(compost_moteur_temoins tests/temoins.cpp)
+target_link_libraries(compost_moteur_temoins PRIVATE compost::moteur)
+target_include_directories(compost_moteur_temoins SYSTEM PRIVATE "${choc_SOURCE_DIR}")
+add_test(NAME compost_moteur_temoins
+  COMMAND compost_moteur_temoins "${CMAKE_CURRENT_SOURCE_DIR}/../savoir" "${CMAKE_CURRENT_SOURCE_DIR}/../recettes")
+set_target_properties(compost_moteur_temoins PROPERTIES FOLDER "plugins/compost")

@@ -142,6 +142,8 @@ struct ParamsLayer
     float filtre = 0.0f;    // -1 (passe-bas ferme) .. 0 (transparent) .. 1 (passe-haut ouvert)
     float reso = 0.0f;      // 0..1
     float sat = 0.0f;       // 0..1
+    float haasMs = 0.0f;    // -30..30 ms : < 0 retarde la gauche (le son part a droite), > 0 retarde la droite
+    float largeur = 1.0f;   // 0 (mono) .. 1 (tel quel) .. 2 (stereo doublee) ; sans effet sur un sample mono
     float fin = 0.0f;       // ms, fondu d'entree
     float fout = 5.0f;      // ms, fondu de sortie
     float decal = 0.0f;     // ms
@@ -170,7 +172,11 @@ struct Params
     float doseExpressive = 0.5f;          // 0..1
     float variation = 1.0f;               // dose globale des micro-variations, 0..1
     bool queues = false;                  // laisser les queues se superposer
+    float pitchMaster = 0.0f;             // demi-tons, -24..24, ajoute au pitch de tous les layers
+    bool masterEnvOn = true;              // courbe de volume du coup entier (Master env)
 };
+
+inline constexpr float haasMaxMs = 30.0f;
 
 //==============================================================================
 /** Ce qui ne passe pas par les parametres : samples, enveloppes, defilement. Taille fixe : copiable sans allocation. */
@@ -188,9 +194,18 @@ struct ModeleLayer
 struct Modele
 {
     ModeleLayer l[nbLayers];
+    Enveloppe envMaster;         // Master env : volume du coup entier (0..1), depuis le debut du coup ; vide = a plat
     float rho[2] { 1.0f, 1.0f }; // ressemblance mesuree aux deux frontieres (courbe Auto), 0..1
     std::uint64_t generation = 0;
 };
+
+/** Une enveloppe a plat (un seul point). */
+inline Enveloppe enveloppePlate (float v) noexcept
+{
+    Enveloppe e;
+    e.ajouter (0.0f, v);
+    return e;
+}
 
 /** Enveloppes de depart. */
 inline void enveloppesParDefaut (Enveloppe (&env)[3], bool synth)

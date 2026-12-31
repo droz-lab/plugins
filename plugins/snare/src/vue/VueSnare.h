@@ -28,9 +28,10 @@ public:
 
     // pour les captures et les tests
     void choisirLayer (int k);
-    void montrerOnglet (int o);   // 0 Son, 1 Volume, 2 Pitch, 3 Filtre, 4 FX
+    void montrerOnglet (int o);   // 0 Son, 1 Volume, 2 Pitch, 3 Filtre, 4 FX, 5 Master env
     void montrerPage (int p);     // 0 Layer, 1 Jeu, 2 Bibliotheque
     void montrerExplorateur() { if (! explorateur.isVisible()) basculerExplorateur(); }
+    VisuelSnare& visuelPourTests() { return visuel; }
 
     bool shouldDropFilesWhenDraggedExternally (const juce::DragAndDropTarget::SourceDetails& d, juce::StringArray& files,
                                                bool& canMoveFiles) override;
@@ -76,7 +77,8 @@ private:
     juce::StringArray nomsConnus;
 
     // visuel et ses outils
-    juce::TextButton onglets[5];
+    juce::TextButton onglets[6];
+    Inter menvOn { "On", fr ("Master env allumée ou éteinte (éteinte : le coup joue sans cette courbe, elle reste gardée).") };
     bool modeFx = false;
     juce::TextButton formes { "Formes" }, copier { "Copier" }, coller { "Coller" }, aimant { "Aimant" }, logB { "Log" }, temps { "Lin" },
         lier { "Lier" }, phaseIci { "Phase ici" }, suit { "Suit la note" }, crayon { "Crayon" };

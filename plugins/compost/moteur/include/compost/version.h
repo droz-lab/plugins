@@ -16,8 +16,9 @@ namespace compost
 // 0.34.0 etape BB (grille texte en degres : champ "grille" des sections, compost grille, --grille), 0.35.0 etape BE
 // (retouches faites dans Live : clip MIDI relu, lignes retouchees, accords reconnus, champ "retouches", --retouche),
 // 0.36.0 etape BH (accordages du systeme : 19 et 31 pas, juste ; "export.accordage", MTS a l'export, --accordage), 0.37.0 etape CF (voix FX / Transitions :
-// "roles.fx", piste FX canal 8 et sa courbe).
-inline constexpr const char* versionMoteur = "0.37.0";
+// "roles.fx", piste FX canal 8 et sa courbe), 0.38.0 etape DB (suite des FX, en option : echo, coupure, descente de 808,
+// balayage ; "roles.fx.echo", "coupure", "descente", "balayage" ; a reglages egaux, la musique de la 0.37.0).
+inline constexpr const char* versionMoteur = "0.38.0";
 
 // Format des fichiers de la base de connaissances (savoir/FORMAT.md).
 // Il monte seulement quand un ancien fichier ne peut plus etre lu tel quel.

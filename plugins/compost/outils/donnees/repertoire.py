@@ -19,7 +19,8 @@ ESTHETIQUES = ["Pop rock", "Jazz", "Blues", "Latin et Bresil", "Folk et country"
 ROLES = ["basse", "accords", "arpege", "melodie", "batterie", "nappe", "contrechant", "fx"]  # etape CF : + fx
 RANG = {"I": 0, "C": 1, "P": 2}  # un lien ne peut pas etre plus sur que sa source
 CHOIX = ["tonique", "sons", "duree_accord", "basse_jeu", "basse_approche", "arpege_ordre", "melodie_densite",
-         "contrechant_jeu", "nappe_motif", "ternaire", "groove", "fx_jeu"]
+         "contrechant_jeu", "nappe_motif", "ternaire", "groove", "fx_jeu",
+         "fx_echo", "fx_coupure", "fx_descente", "fx_balayage"]  # etape DB : les quatre options des FX
 
 
 def lire(chemin):
@@ -79,13 +80,33 @@ def plugin():
     return p
 
 
+def duree_courante(grille):
+    # Grille texte : barres de mesure, accords d'une mesure a parts egales, "." tient l'accord d'avant, "%" redit la mesure
+    # (un accord qui la tient toute est prolonge, plusieurs accords sont rejoues). A egalite : la plus courte (le plugin,
+    # lui, garde d'abord celle du reglage Duree).
+    durees, avant = [], []
+    for mesure in grille.split("|"):
+        jetons = mesure.split()
+        if jetons == ["%"]:
+            jetons = avant if len(avant) > 1 else ["."]
+        else:
+            avant = jetons
+        for j in jetons:
+            if j == "." and durees:
+                durees[-1] += 1 / len(jetons)
+            else:
+                durees.append(1 / len(jetons))
+    c = max(sorted(set(durees)), key=durees.count)
+    return {0.5: "1/2 mesure", 1: "1 mesure", 2: "2 mesures", 4: "4 mesures"}.get(c, "?")
+
+
 def verifier():
     r = json.loads(lire(REPERTOIRE))
     p = plugin()
     erreurs = []
     sources = r["sources"]
     familles = {f["id"] for f in r["familles"]}
-    vus, crans, esth = set(), [], set()
+    vus, crans, numeros, esth = set(), [], [], set()
     comptes = {"P": 0, "C": 0, "I": 0}
     for s in sources.values():
         if s.get("niveau") not in ("P", "C", "I"):
@@ -96,6 +117,7 @@ def verifier():
             erreurs.append(n + " : identifiant double ou sans 'banque-'")
         vus.add(n)
         crans.append(x["cran"])
+        numeros.append(x.get("numero", 0))
         esth.add(x["esthetique"])
         if x["famille"] not in familles:
             erreurs.append(n + " : famille inconnue " + x["famille"])
@@ -122,6 +144,9 @@ def verifier():
                   "melodie_densite", "contrechant_jeu", "nappe_motif", "batterie_patron", "fx_jeu"]:
             if c not in g:
                 erreurs.append(n + " : le preset ne pose pas " + c + " (tout role doit etre nomme)")
+        # Le reglage Duree dit la duree la plus courante de la grille (sinon le plugin le corrige en posant la grille).
+        if g.get("duree_accord") != duree_courante(x["grille"]):
+            erreurs.append(n + " : duree_accord = " + str(g.get("duree_accord")) + ", la grille dit " + duree_courante(x["grille"]))
         for m in x["muets"]:
             if m not in ROLES:
                 erreurs.append(n + " : role muet inconnu " + m)
@@ -135,6 +160,9 @@ def verifier():
             comptes[l["niveau"]] += 1
     if sorted(crans) != list(range(1, len(crans) + 1)):
         erreurs.append("crans du curseur Morceau : pas de 1 a N sans trou")
+    # Le numero que Compost envoie a Humus (CC 119 = 20 + numero) : fige par identifiant, un preset ajoute prend le suivant.
+    if len(set(numeros)) != len(numeros) or not all(isinstance(k, int) and 1 <= k <= 107 for k in numeros):
+        erreurs.append("numero : un par preset, tous differents, de 1 a 107")
     for e in ESTHETIQUES:
         if e not in esth:
             erreurs.append("esthetique absente : " + e)

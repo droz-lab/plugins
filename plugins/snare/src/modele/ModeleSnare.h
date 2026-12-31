@@ -27,6 +27,8 @@ public:
     virtual void ecouter() = 0;
     /** Joue un sample brut (clic dans la Bibliotheque). nullptr : arrete. */
     virtual void auditionner (EchPtr e) = 0;
+    /** Joue un son deja rendu sans passer par la chaine FX (ecoute d'un layer seul). nullptr : arrete. */
+    virtual void auditionnerSansFx (EchPtr e) = 0;
     /** Position du dernier coup en secondes, -1 si rien ne joue (tete de lecture orange). */
     virtual double positionCoup() const = 0;
     virtual float reductionLimiteur() const = 0;
@@ -65,6 +67,7 @@ struct EtatUi
     float doseHasard = 0.3f;
     bool ecouteAuto = true;
     fx::Ordre ordreFx = fx::ordreDefaut; // ordre des modules de l'onglet FX
+    Enveloppe envMaster = enveloppePlate (1.0f); // Master env : volume du coup entier, a plat au depart
 };
 
 class ModeleSnare : public juce::ChangeBroadcaster,
@@ -98,11 +101,17 @@ public:
     void valider();   // ferme l'etape d'annulation en cours
 
     bool chargerFichier (int layer, const juce::File& f);
+    /** Ecoute du layer seul, avec ses reglages, sans les FX (meme coupe ou eteint). Rendu ici, joue par l'hote. */
+    double ecouterLayer (int layer); // duree de l'ecoute en s, 0 : rien a entendre
+    /** Le layer rendu seul (stereo, fin silencieuse retiree). nullptr : rien a entendre. Pour l'ecoute et les tests. */
+    EchPtr rendreLayerSeul (int layer) const;
     bool chargerEntree (int layer, const Entree& en);
     void chargerEch (int layer, EchPtr ech, const juce::String& source);
     /** Premier layer sample vide, -1 si tous sont pris. */
     int premierLayerVide() const;
     void viderLayer (int layer);
+    /** Tous les reglages du layer reviennent a leur valeur de depart (le son et le role restent). Un seul Annuler. */
+    void reglagesParDefaut (int layer, bool viderAussi = false);
     void echanger (int a, int b);
     void dupliquer (int depuis, int vers);
     void sampleVoisin (int layer, int sens);
@@ -129,7 +138,11 @@ public:
 
     // Export : le coup fini, master et queue compris, sans silence au debut, a la frequence du projet
     juce::AudioBuffer<float> rendreExport() const;
-    juce::File ecrireExport() const;          // WAV 24 bits dans le dossier temporaire
+    /** WAV 24 bits, nouveau fichier a chaque fois dans Documents/Droz/Snare/Exports (jamais reecrit : un clip deja
+        pose dans l'hote garde son son). Fichier vide en cas d'echec, la raison est dans `raison`. */
+    juce::File ecrireExport (juce::String* raison = nullptr) const;
+    bool ecrireExportDans (const juce::File& f, juce::String* raison = nullptr) const;
+    static juce::File dossierExports();
     juce::String nomExport() const;
 
     //==========================================================================

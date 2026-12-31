@@ -1,0 +1,11 @@
+[grille 1] I vi | I7 v7 | I vi | I7 v7
+[accords] 8 cases (chiffrage : hauteurs de la basse vers le haut)
+I : 55 59 62 67
+vi : 52 59 64 67
+I7 : 55 59 62 65
+v7 : 50 57 60 65
+I : 55 59 62 67
+vi : 52 59 64 67
+I7 : 55 59 62 65
+v7 : 50 57 60 65
+[export piste 2] 32 notes, empreinte cc51c9edd7fe3dc7

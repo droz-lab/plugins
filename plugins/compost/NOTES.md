@@ -3,6 +3,152 @@
 Responsable : fx
 
 
+> Etape DG (31/12, chaine 9, tranche 2, Compost 0.9.0, moteur inchange) : la fenetre au format d'un ecran, d'apres la maquette
+> annotee par Fx. 1600 x 900, une ligne par voix avec ses reglages (plus de roue ni de "Plus"), bandeau fixe pour les autres
+> (`src/EditeurVoix.cpp`), palette au-dessus des suggestions, zoom en largeur seule, un seul menu de presets (le titre), Croches et
+> Groove sur la ligne Morceau, FX en haut. Habillage vegetal et couleurs de role communs avec Humus (`"habillage": "vegetal"`,
+> `c::role`). Rien ne change au son, aucun identifiant ne bouge.
+> Choix faits : double-clic sur un nom = voix seule (le simple clic choisit la voix) ; la barre de motif est remplie dans la
+> couleur du role, comme la maquette, alors que la charte la garde pour les traits (exception a verser un jour a `droz::ui`) ;
+> une taille d'avant garde son echelle a 85 % pres. `zoom_partition_v` et `plus_ouverts` d'un etat d'avant sont ignores.
+> Retires : champ Grille (G1 ; reste dans l'application et les recettes), presets d'usine "Un par style" du menu
+> (`presetsUsine()` ne sert plus qu'aux tests, a retirer avec eux).
+> Relecture par un second agent : double-clic entre les reglages d'une ligne ou sur une voix repliee, defaut des listes, titre
+> pris par le preset d'une seule voix, molette sur les barres, info-bulles, nom propose par Sauver : corriges et testes (les
+> corrections n'ont pas ete relues une seconde fois).
+> Laisse : en mode capture seulement (`COMPOST_CAPTURE`), le test de la liste "fx-mineur-plus" ne repere pas la case jouee
+> (-1) ; la CI ne passe pas par la, cause pas cherchee. A 200 %, un etat d'avant s'ouvre en 2720 x 1530.
+> Test `compost_routage` instable sous Windows (31/12, corrige) : le fil audio lit la table avec un essai de verrou ; quand le
+> fil du chef le tenait au premier bloc, la lecture partait un bloc plus tard ou avec l'ancienne table. Le banc donne
+> maintenant la table au plugin avant chaque depart (`Banc::prendreLaTable`), et `recevoirLaTable` l'attend en lecture. En
+> forcant le verrou pris la moitie du temps, etapeN et etapeBH passent de 12 echecs a 0 ; restent quatre groupes sensibles
+> seulement dans ce cas extreme (application, lien Humus, redemarrage de l'etape W, coupure de l'etape DB).
+>
+> Climax en boucle et electro sur un accord (31/12, Compost 0.9.0, moteur inchange ; demandes de Fx du 30/12) : `poserPrincipal` eteint
+> Enchainer et choisit la partie la plus energique (`choisirForme (n, true)`, `rangDuClimax`). B et C ecartes : le A d'un
+> AABA ou d'un rondo est la partie principale (SUPPOSE). La premiere partie reste vide tant qu'on ne la visite pas, comme
+> les autres : elle reprend le ton et les reglages du climax. Dix presets passent sur un accord, meme nombre de cases
+> (la longueur du cycle, donc des FX, ne bouge pas) ; l'ancienne grille est notee dans leurs `liens`. Synthwave garde sa
+> suite. Test `climaxEtElectro`. Impact (0.9.1, reponse de Fx du 31/12) : un drop qui tourne ne
+> rejoue pas son entree. Impact, crash et descente de 808 sortent une fois par entree (depart ou changement de partie), au
+> premier debut de cycle ; un reglage tourne ou une boucle de l'hote ne les rejoue pas (`entreeFxDejaJouee`, fil audio). Le
+> clip glisse et l'export les gardent. Retombee, montee et balayage : a chaque tour, comme avant. Laisse aussi : le ton principal reste celui de la premiere partie, donc une
+> partie mise en ton voisin (Relatif...) ne suit pas une Tonique changee ensuite au climax. Relu par un second agent.
+> Styles prioritaires (30/12, Compost 0.1.56, moteur inchange ; demande de Fx, sans liste a valider ni pre-ecoute : il fait
+> ses retours dans Live) : seize presets, numeros 46 a 61, dans son ordre. Psychill, Psybient, Chillgressive, Psy
+> progressive, Psy groovy (offbeat), Full-on, Forest, Hitech, Mentalcore, Acidcore, Tribe, Disco, Synthwave, Cloud rap,
+> Post-rock, Rock psyche. L'electro tourne sur un seul accord, les autres ont une suite. Chaque choix a sa source ou son
+> niveau I dans les `liens` de `repertoire.json` (`repertoire.py verifier`). Quatre patrons de batterie ajoutes en fin de liste
+> (`batterie-psytrance`, `-disco`, `-synthwave`, `-cloud`) ; Psytrance et Dark psy passent sur le premier. Les crans suivent le
+> tempo ; le numero, lui, est fige. LIMITE : la liste des patrons passe de 30 a 34, donc une automation de "Batterie : patron"
+> dessinee dans Live, ou une macro qui le vise, tombe sur un patron voisin des le cinquieme de la liste (comme au passage de
+> 20 a 30). Le patron enregistre dans un Set, lui, ne bouge pas. Aucun preset d'avant
+> n'est renumerote. SUPPOSE : "groovy" = psy a basse sur le contretemps (offbeat) ; a confirmer par Fx.
+> Relecture par un second agent (31/12), corrige : le balayage allume ne joue qu'en cycle de 16 mesures (dit dans les `liens`),
+> la coupure manquait a Psy groovy, ordre de Chillgressive et Deep house. Laisse : un Set de la 0.1.52 qui n'a garde que
+> l'esthetique, si on y choisit un preset de la meme esthetique, ne change pas le son de Humus (`memeChoix`).
+> Preset pour une seule voix (30/12, Compost 0.1.54, moteur inchange ; demande de Fx : "switch de presets par role") :
+> `poserPrincipalVoix`, sous-menu "Preset pour cette voix" du menu de chaque voix. Le preset d'une voix n'a pas d'etat a
+> lui : c'est le numero de `jeux_sons` (`principalDeVoix`), donc le son et la coche ne peuvent pas se contredire. Pose dans
+> toutes les parties deja reglees, parce que Humus n'a qu'un son par piste. CC 119 = 20 + `numero` du preset (champ fige
+> de `repertoire.json`), et plus l'esthetique : convenu avec le chantier Humus (0.6.0, un son par preset et par role).
+> Aucune note ne change tant qu'on n'utilise pas le sous-menu. Test `lienHumus`. Laisse : une voix retouchee dans Live
+> garde ses notes retouchees (comme avec le menu des motifs).
+> Batterie et FX envoient aussi leur numero (canaux 10 et 8), pour le Humus a 8 voix. Relecture par un second agent :
+> les reglages CC, ducking et molette de la voix revenaient au defaut, le nom du preset manquait dans les parties neuves
+> et survivait a un preset du morceau : corriges et testes (batterie, FX et corrections pas relus une seconde fois).
+> Laisse : re-choisir le meme preset au curseur de la banque dans un Set 0.1.52 n'envoie rien (le grand menu, si) ;
+> course improbable si l'hote change de partie pendant qu'on pose le preset.
+> Macro Duree sans effet (30/12, retour de Fx, Compost 0.1.53, moteur inchange) : une grille posee donnait a chaque case sa
+> propre duree des qu'elle differait du reglage Duree, qui n'avait alors plus prise. 20 des 45 presets de la banque
+> disaient 2 ou 4 mesures (hardcore : 1/2) avec une grille d'un accord par mesure : la macro n'y faisait rien, et la facade
+> affichait une duree fausse. `appliquerGrilleEcrite` met la duree la plus courante dans le reglage et laisse ces cases
+> "comme la progression" ; `repertoire.json` dit la duree entendue ("1 mesure"), `repertoire.py verifier` le controle.
+> Mesure : macro suivie sur 45 presets sur 45 (25 avant), notes de depart identiques (tables des 45 comparees avant et
+> apres). Test `macroDuree`. Laisse : un Set enregistre avant garde ses durees par case (reposer le preset le corrige) ;
+> dans les trois blues, les cases de 2 et 4 mesures gardent leur duree quand la macro bouge ;
+> un potard de macro ne se recale pas quand une grille ou un preset change son reglage (toutes les macros, deja avant) : son
+> premier mouvement repart de sa position. Relecture par un second agent : test etendu a la table jouee, `%` apres une
+> mesure de plusieurs accords relu comme le plugin dans `repertoire.py`.
+> Lien avec Humus et couleurs communes (30/12, chaine 9, Compost 0.1.52, moteur inchange) : CC 119 = numero de
+> l'esthetique du preset principal (`PluginProcessor::numeroEsthetique`, ordre fige, 1 a 15), par role joue sauf batterie et
+> FX. Le numero voyage dans `Reglages::jeuxSons` puis `Table::jeuxSons` : les pupitres le recoivent avec la table du chef.
+> Un numero par role, pour que le cadenas garde celui d'avant ; etat `jeux_sons` (absent : l'esthetique du preset pour
+> tous). Le plan disait Program Change (choix de Fx : le son suit Compost) : JUCE ne les donne pas a un VST3, d'ou le CC,
+> convenu avec le chantier Humus. Relecture par un second agent : la Nappe et le Contrechant partaient sur les
+> canaux 6 et 7 au lieu de 5 et 6 (`canalDeLigne`), numero pas redit au changement de role a l'arret, numero d'un role a
+> cadenas perdu au rappel d'un preset : corriges. Aucune note ne change. Test `lienHumus`. Contrechant en sable, fond Papier et teintes sur
+> papier pris dans `droz::ui` (PR 417). Laisse : ouvrir un Set envoie le numero ; c'est Humus qui ignore un numero deja recu
+> (sinon il ecraserait un son regle a la main). Humus le recoit
+> depuis la 0.5.0 (PR 418) ; essaye par Fx le 30/12 : les sons suivent.
+> Etape DB faite (30/12, chaine 9, tranche 1, Compost 0.1.51, moteur 0.38.0) : suite des FX, quatre options de la voix
+> FX, coupees par defaut (tout coupe : la 0.1.50 a la note pres). Echo (frappe 42, 3e temps de la derniere mesure de
+> chaque partie), Coupure (frappe 43 tenue ; derniere mesure avant une partie plus forte : tous les roles sauf la
+> batterie et les FX se taisent), Descente de 808 (frappe 44, une mesure, a l'entree d'une partie plus forte), Balayage
+> (frappe 45 tenue 8 mesures toutes les 8 dans une partie de 16 mesures ou plus, courbe en aller-retour, sans impact).
+> Regles `fx-echo` (C, Sound On Sound, "Dub Mixing"), `fx-coupure` (C, MusicRadar, "8 classic recipes for a perfect
+> drop"), `fx-descente` (C, Sweetwater, "5 Transition Effects..."), `fx-balayage` (I, choix de Claude, geste lu chez
+> Beat Kitchen) : pages lues le 30/12/2026 par l'outil de lecture web (resume d'un petit modele, pas le texte entier).
+> Moteur : `ReglagesFx` (quatre booleens), `ResultatFx::coupures`, `couperLigne`, coupe en fin de `composer()` et des
+> accords a l'export MIDI, `roles.fx.echo / coupure / descente / balayage` dans les recettes, rapport. Plugin :
+> `fx_echo`, `fx_coupure`, `fx_descente`, `fx_balayage` (Coupe / Allume) en fin de liste (118e a 121e), ranges comme
+> `fx_montee` (suivis par les pupitres, hors emplacements, poses par la banque) ; la coupure est dans la table du chef
+> (`couperTable`, `Table::coupureDebut / coupureFin`) et le fil audio fait taire les accords (`coupureDuTour`) ; panneau
+> de la voix FX : seconde rangee toujours visible. `version_etat` inchangee (un etat d'avant relit les options coupees).
+> Device Max pas refait : il parle par rang (113e = `fx`), les nouveaux sont apres. Banque : echo pour reggae, dub,
+> trip-hop, dub techno ; coupure pour hip-hop ; descente pour trap ; balayage pour ambient, techno roulante, chillout,
+> psytrance, dark psy, goa, techno (liens I `claude-db`) ; 22 presets gardent les FX muets (27 avant).
+> Mesures (`recettes/ecoute/mesures-db.md`, 11 formes) : chaque option 0 % -> 100 % a sa place (74 parties, 28 montees,
+> 28 entrees, 118 tranches), frappes 36 a 41 et courbe inchangees, 131 frappes et 10 rampes au plus par partie (la table
+> en garde 512 et 16, `rampesFxMax` monte de 8 a 16). Temoins : les 165 d'avant identiques sans `--refaire`, 8 nouveaux
+> (`ecoute/db-fx/`) ; `recettes/reference/` : seule la ligne "moteur 0.38.0" des cinq rapports change.
+> Ecoute : `recettes/ecoute/mp3/db-fx-suite.mp3` (5 min 28, sons de synthese d'`outils/rendu/rendre_mp3.py`, pas ecoute
+> par Claude) : 0:00 reggae sans echo, 0:55 avec (echos vers 1:06, 1:19, 1:32, 1:45) ; 1:50 pop sans coupure, 2:33 avec
+> (coupures 2:40 a 2:42 et 2:59 a 3:02) ; 3:15 trap sans descente, 3:47 avec (3:53 et 4:07) ; 4:18 electro sans
+> balayage, 4:53 avec (sommets vers 5:01 et 5:16). Captures avant / apres : `docs/captures-db/` (chef panneau FX ouvert,
+> pupitre FX ; 75, 100, 150 %).
+> Verifie le 30/12 sous Linux : tests du moteur et du plugin (29 sur 29), pluginval niveau 5, fiche et plugin d'accord,
+> repertoire 0 erreur ; a reglages par defaut, 0.1.50 et 0.1.51 sortent les memes notes aux memes echantillons (six cas
+> de 20 s compares, hors depot).
+> Relecture par un second agent (30/12), corrige avant la PR : les ornements d'accords jouaient pendant la coupure (leur
+> ligne s'ecrit apres les autres : recoupee) ; une coupure allumee en pleine lecture laissait sonner l'accord deja tenu
+> (`memeJeu` compare la coupure) ; un groove "En avant" donnait un accord de quelques milliemes juste avant la coupure
+> (`compost::margeCoupureFx`, 0,05 noire) ; un Set de la 0.1.50 perdait le nom de son sous-preset FX (trois valeurs
+> lues, sept attendues : completees). Echec rare de "etape CF : memes FX [...] blocs de 512 et de 97" : cause trouvee,
+> une vraie course d'avant DB (premier bloc pendant que le chef pose la table : verrou refuse, depart avec une table vide,
+> premiere note perdue en redemarrage Mesure ou Cycle). L'instance prend maintenant la premiere table des qu'elle arrive,
+> et les tests partent une fois la table recue (`Banc::departAvecTable`).
+> Laisse : seuil du balayage a 16 mesures (dans le plugin une partie est un cycle : il ne joue que pour un cycle de 16
+> mesures, soit ambient et techno roulante dans la banque ; `mesuresMinBalayageFx` a 8 si Fx le veut) ; la coupure vaut
+> meme FX muets ; pas de coupure dans la partition MusicXML ; swing et groove passent apres la coupure dans le plugin
+> (accords verifies avec chaque groove et chaque motif ; pas de test hors 4/4 ni en swing) ; une ligne retouchee (clip glisse) est coupee comme les autres ; forces des
+> frappes (100, 100, 110, 90) a regler a l'oreille. Pas teste : Windows, Mac, Live.
+> Suite : DD (PR `commun:`, droz::ui).
+> Set de test (30/12, pas de code) : `Compost test 0.1.50.als` sur M2 joue Humus 0.3.0 sur les pistes Basse, Melodie et
+> Nappe, a la place des sons de Live (huit pistes) ; voir `ESSAI-LIVE.md`, "Le Set a jour" (31/12 : Humus sur les huit pistes, sur Backup).
+> Etape DT faite (30/12, chaine 9, tranche 1, version inchangee 0.1.50, moteur inchange) : temoins musicaux du moteur
+> (`docs/METHODE.md` 4.1 et 6.12, regle 26 de `paliers/CHAINE-9.md`). `moteur/tests/temoins.cpp` compose les 165
+> recettes du depot (`recettes/*.json`, `recettes/ecoute/**`) et compare ligne a ligne a `recettes/temoins/*.notes.txt`
+> (760 Ko) : grilles, accords realises, notes de chaque role, courbe des FX ; dates en milliemes de noire. Echec = la
+> recette, la ligne, attendu / obtenu ; `--refaire` recrit (seulement si le changement est voulu, dit dans la PR,
+> Zomban prevenu). Verifie : une hauteur changee a la main dans un temoin est signalee ; deux compositions de la meme
+> recette donnent le meme texte. Aucun changement de son ni de plugin : pas de MP3, pas de capture. Relecture par un
+> second agent (4 points) : ce que l'export pose apres `composer()` (rythme et ornements des accords, ternaire, swing,
+> groove) n'etait pas vu, 44 recettes avaient le meme temoin qu'une autre : ajoute en empreinte des notes de chaque piste
+> MIDI ; dossier vide ou introuvable qui passait ; `--refaire` qui effacait le temoin d'une recette en echec ; ecriture
+> non verifiee : corriges. Laisse : pitch bend, messages de controle (ducking, CC) et accordage hors des temoins (ils
+> passent par cos et pow, pas identiques au dernier chiffre entre Linux et Windows ; les cinq `reference/*.mid`
+> compares a l'octet les couvrent en partie) ; deux recettes qui ne different que par le titre ont le meme temoin ;
+> `docs/METHODE.md` 6.12 dit encore "a brancher" (fichier commun : PR `commun:` a part).
+> (30/12, chaine 9, cadrage, pas de code, version inchangee 0.1.50) : `paliers/CHAINE-9.md` (etapes DA,
+> DT, DB, DC, DD puis DE a DZ, regles 25 a 27, inventaire des controles par zone). Reponses de Fx du 16/12 versees dans
+> `DECISIONS.md` (G1 a G9 : champ Grille a retirer, glisse et ducking reglables, apprentissage MIDI, solo qui rend les
+> muets, sable, fonds, tous les styles allumes, application a confirmer) ; questions 1, 2, 3, 5, 6, 7, 9 a 13 de la
+> fiche triees. Verifie dans la 0.1.50 : rythme harmonique et titre perimes ; Nappe, Contrechant et FX toujours poses et
+> sonores sur une instance neuve (garde). Reponses de Fx du 30/12 versees : a partout, aucune tache repoussee n'entre
+> (pas de Mac), Compost.exe gardee ; retours R1 a R4 (fenetre en proportion d'ecran, reglages par role visibles sans
+> roue, FX au-dessus de la Melodie, lien avec Humus) pour la tranche 2. Suite : DT (temoins musicaux du moteur), DB, DD.
+>
 > Etape CF faite (09/12, chaine 8, tranche 2, Compost 0.1.50, moteur 0.37.0) : 8e voix FX / Transitions (R1), fin de la
 > chaine 8. Frappes au canal 8 sur les premiers pads d'un Drum Rack (36 Impact, 37 Coup inverse, 38 Roulement, 39 Montee,
 > 40 Bruit montant, 41 Bruit descendant) et une courbe (CC 74 par defaut). Calees sur la forme : chaque partie regarde

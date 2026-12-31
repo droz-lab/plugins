@@ -15,6 +15,11 @@
 # Etape CF : les FX (canal 8, notes 36 a 41) ont chacun leur son : impact grave, coup inverse (bruit qui enfle et
 # s'arrete net), roulement (caisse claire), montee (sinus qui monte), bruit montant (bruit qui s'eclaircit et enfle),
 # bruit descendant (l'inverse). La courbe de CC des FX ne change rien au rendu (les balayages sont deja dans le son).
+# Etape DB : la suite des FX (canal 8, notes 42 a 45) : echo (un coup clair repete a la croche pointee, qui s'eteint : la
+# queue de delai qu'un pad porterait), coupure (un souffle tres leger, pour entendre que le pad est tenu : l'effet est le
+# silence des autres), descente de 808 (sinus qui tombe de 110 a 30 Hz sur la duree de la note), balayage (bruit filtre
+# dont la couleur monte puis redescend sur la duree de la note). La queue de l'echo depasse la note ; le tempo est lu
+# dans le fichier pour la croche pointee.
 # Etape BH : les messages MTS d'accordage de notes (F0 7F <dev> 08 02, ecrits par l'export avec "export.accordage" ou
 # --accordage) donnent a chaque touche sa hauteur exacte ; sans MTS, le tempere comme avant.
 import subprocess, sys, tempfile, wave
@@ -100,11 +105,42 @@ def frappe(num, vel):
     n = int(0.05 * SR); e, t = env(0.01, n)  # autre : clic
     return 0.3 * a * BRUIT[:n] * e
 
+NOIRE = 0.5  # duree d'une noire en secondes (etape DB : l'echo se cale dessus ; rendre() la lit dans le fichier)
+
 def fxson(num, vel, duree):
     """Un FX synthetique (canal 8, etape CF) : 36 impact, 37 coup inverse, 38 roulement, 39 montee, 40 bruit montant,
-    41 bruit descendant. Bruit seme par note : meme fichier, meme son."""
+    41 bruit descendant ; etape DB : 42 echo, 43 coupure, 44 descente de 808, 45 balayage. Bruit seme par note : meme
+    fichier, meme son."""
     a = vel / 127.0
     duree = max(0.05, duree)
+    if num == 42:                            # echo : un coup clair, repete a la croche pointee, six fois, de moins en moins fort
+        pas = 0.75 * NOIRE
+        n = int((6 * pas + 0.4) * SR); s = np.zeros(n)
+        m = int(0.18 * SR); t = np.arange(m) / SR
+        coup = (np.sin(2 * np.pi * 880 * t) + 0.5 * np.sin(2 * np.pi * 1320 * t)) * np.exp(-t / 0.045) * np.minimum(1, t / 0.002)
+        for k in range(7):
+            i = int(k * pas * SR)
+            s[i:i + m] += coup[:max(0, min(m, n - i))] * 0.62 ** k
+        return 0.3 * a * s
+    if num == 44:                            # descente de 808 : sinus de 110 a 30 Hz sur la note, qui s'eteint
+        n = int(duree * SR); t = np.arange(n) / SR; x = t / duree
+        f = 110 * (30 / 110) ** x
+        fin = np.minimum(1, (n - np.arange(n)) / (0.01 * SR))
+        return 0.6 * a * np.sin(2 * np.pi * np.cumsum(f) / SR) * (1 - 0.6 * x) * np.minimum(1, t / 0.004) * fin
+    if num in (43, 45):
+        n = int(duree * SR); t = np.arange(n) / SR; x = t / duree
+        bruit = np.random.default_rng(1000 + num).uniform(-1, 1, n)
+        fin = np.minimum(1, (n - np.arange(n)) / (0.01 * SR)) * np.minimum(1, t / 0.01)
+        if num == 43:                        # coupure : un souffle tres leger (le pad est tenu), rien d'autre
+            return 0.02 * a * np.convolve(bruit, np.ones(32) / 32, mode='same') * 4.0 * fin
+        # balayage : filtre a un pole dont la coupure suit la courbe (monte en x^2 jusqu'au milieu, redescend en miroir)
+        c = np.where(x < 0.5, (2 * x) ** 2, (2 - 2 * x) ** 2)
+        k = 0.004 + 0.5 * c ** 1.5
+        s = np.zeros(n); y = 0.0
+        for i in range(n):
+            y += k[i] * (bruit[i] - y)
+            s[i] = y
+        return 0.22 * a * s * (0.35 + 0.65 * c) * fin
     if num == 38:
         return 0.8 * frappe(38, vel)
     if num == 36:                            # impact : sinus qui tombe de 90 a 32 Hz, et un souffle bref
@@ -158,6 +194,15 @@ def rendre(chemin, tours=1):
             if k in ouvertes:
                 d, v = ouvertes.pop(k)
                 notes.append((d, t, msg.channel + 1, msg.note, v))
+    global NOIRE
+    for piste in m.tracks:  # etape DB : le tempo du fichier (le premier), pour la croche pointee de l'echo
+        for msg in piste:
+            if msg.type == 'set_tempo':
+                NOIRE = msg.tempo / 1.0e6
+                break
+        else:
+            continue
+        break
     cycle = max(n[1] for n in notes)
     notes = [(d + k * cycle, f + k * cycle, c, h, v) for k in range(tours) for d, f, c, h, v in notes]
     fin = max(n[1] for n in notes) + 1.0

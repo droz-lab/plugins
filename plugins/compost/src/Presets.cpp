@@ -139,7 +139,7 @@ int porteeDe (const juce::String& t)
     if (t == "tous")
         return PluginProcessor::presetTous;
     if (t == "forme")
-        return PluginProcessor::presetForme; // etape CD : un sous-preset de parties (hors du menu Preset)
+        return PluginProcessor::presetForme; // etape CD : un sous-preset de parties (hors du menu du titre)
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
         if (t == PluginProcessor::idsPortees[r])
             return r;
@@ -279,6 +279,7 @@ juce::String PluginProcessor::textePreset (const juce::String& nom, int portee, 
         for (int k = 0; reglagesInstance[k] != nullptr; ++k)
             if (auto* e = etat->getChildByAttribute ("id", reglagesInstance[k]))
                 etat->removeChildElement (e, true);
+        etat->removeAttribute ("jeux_sons"); // lien avec Humus : il suit le preset principal
         etat->removeAttribute ("principal"); // etape CE2 : un preset sauve est le sien, pas un preset principal
         racine.addChildElement (etat.release());
     }
@@ -325,6 +326,13 @@ bool PluginProcessor::poserEtatPreset (juce::ValueTree etat, juce::String& erreu
             etat.setProperty (id, courant->getStringAttribute (id.toString()), nullptr);
         else
             etat.removeProperty (id, nullptr);
+    }
+    {
+        // Lien avec Humus : un preset ne porte pas de jeu de sons ; un role a cadenas garde le sien.
+        juce::StringArray jeux;
+        for (int r = 0; r < compost_plugin::nbRoles; ++r)
+            jeux.add (juce::String (roleVerrouille (r) ? jeuxSons[static_cast<size_t> (r)].load() : 0));
+        etat.setProperty ("jeux_sons", jeux.joinIntoString (","), nullptr);
     }
     for (int k = 0; reglagesInstance[k] != nullptr; ++k)
     {
@@ -595,7 +603,7 @@ bool presetsUsineValides (PluginProcessor& p, juce::String& faute)
 // Etape CD (CHAINE-8.md, R5) : les sous-presets utilisateur. Memes fichiers que les presets (.compost du dossier des
 // presets) : portee "forme" (la forme de la base par son identifiant stable, et la suite de ses parties) ou un role (ses
 // reglages, comme un preset de role de l'etape BF). Le menu de chaque voix liste ceux de son role, le menu de la forme
-// ceux de portee "forme" ; le menu Preset de l'en-tete ne liste pas ceux de portee "forme".
+// ceux de portee "forme" ; le menu du titre ne liste pas ceux de portee "forme".
 juce::String PluginProcessor::textePresetForme (const juce::String& nom) const
 {
     const int numero = juce::jlimit (0, formeMax, juce::roundToInt (pForme->load()));
@@ -774,7 +782,7 @@ bool PluginProcessor::rappelerSousPreset (const Preset& p, juce::String& erreur)
         erreur = utf8 ("sous-preset introuvable : ") + p.fichier.getFileName();
         return false;
     }
-    // Le menu Preset de l'en-tete garde son nom : un sous-preset n'est pas un preset du morceau.
+    // Le menu du titre garde son nom : un sous-preset n'est pas un preset du morceau.
     const auto nomAvant = presetCourant();
     const auto idAvant = identitePresetCourant();
     int portee = -2;

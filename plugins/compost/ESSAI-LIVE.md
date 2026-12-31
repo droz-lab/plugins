@@ -29,7 +29,35 @@ L'ancien Set du M2 (meme chemin, 0.1.10, quatre roles) n'est plus tenu a jour.
 | 7 Contrechant | Compost.amxd, Cello Strings | Pupitre, Contrechant | 6 | violoncelle |
 | A Reverb, B Delay | retours du Set par defaut | - | - | - |
 
-Sons : presets de la Core Library de Live 12 Suite, rien de tiers. Ecoute (le son interne de Compost) a 0 % partout.
+### Le Set a jour : `Compost test 0.1.50.als` sur Backup, tout en Humus (31/12/2026)
+
+Le Set d'ecoute de Fx est `C:\PROJETS\0_TOOLS\Compost test Project\Compost test 0.1.50.als` sur **Backup** (152 BPM),
+avec Compost 0.9.1, Humus 0.11.0 et Canopee 0.1.0. La copie de M2 (30/12) est plus ancienne. Le tableau ci-dessus decrit
+l'ancien Set. Huit pistes, une par role, sans piste en double (demande de Fx) : `Compost.amxd` puis Humus.
+
+| Piste | Role de Humus | Son pose (preset Psytrance, envoye par Compost) |
+|---|---|---|
+| Batterie (chef) | Batterie | `humus-psytrance-batterie`, kit `orbite` |
+| Basse | Basse | `humus-psytrance-basse` (Volume a 0 dB, les autres a -6 dB) |
+| Nappe | Nappe | `humus-psytrance-nappe`, puis Canopee **eteinte** |
+| Accords | Accords | `humus-psytrance-accords` |
+| Arpege | Arpege | `humus-psytrance-arpege` |
+| Melodie | Melodie | `humus-psytrance-melodie` |
+| Contrechant | Contrechant | `humus-psytrance-contrechant` |
+| FX | FX | `humus-psytrance-fx` |
+| C-Queues Canopee (retour) | - | Canopee, style Dub, « Queues seules » ; departs C fermes |
+
+Les huit pistes sont actives (Accords, Arpege et Contrechant etaient coupes dans la version d'avant).
+
+Deux essais Canopee, pas encore ecoutes :
+1. Piste Nappe, allumer Canopee (style Techno).
+   - [ ] La nappe se creuse-t-elle a chaque kick ? (La Nappe de Humus a deja sa propre pompe : a comparer.)
+2. Monter le depart C d'une piste, par exemple Melodie.
+   - [ ] N'entend-on que le delai et la reverbe sur le retour ?
+
+Copie du Set d'avant : `Backup\Compost test 0.1.50 [avant mise a jour 2026-12-31].als`.
+
+Sons de l'ancien Set : presets de la Core Library de Live 12 Suite, rien de tiers. Ecoute (le son interne de Compost) a 0 % partout.
 
 Regles :
 - Une etape qui ajoute un role ou un reglage a ecouter met ce Set a jour (piste ajoutee, pas de nouveau Set) et le dit

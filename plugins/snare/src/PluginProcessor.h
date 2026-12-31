@@ -47,6 +47,7 @@ public:
     std::uint64_t generationVue() const override { return genVue.load(); }
     void ecouter() override { ecouteDemandee.store (true); }
     void auditionner (snare::EchPtr e) override;
+    void auditionnerSansFx (snare::EchPtr e) override;
     double positionCoup() const override { return posCoup.load(); }
     float reductionLimiteur() const override { return chaine.reductionDb(); }
     snare::fx::Mesures* mesuresFx() override { return &mesures; }
@@ -84,6 +85,10 @@ private:
     std::atomic<bool> auditionNeuve { false };
     std::deque<snare::EchPtr> auditionsGardees;
     double auditionPos = 0.0;
+    // ecoute d'un layer seul : jouee apres la chaine FX (on entend le layer, pas les effets)
+    std::atomic<const snare::Echantillon*> ecouteSeul { nullptr };
+    std::atomic<bool> ecouteSeulNeuve { false };
+    int ecouteSeulPos = 0;
 
     juce::AudioBuffer<float> travail;
 
