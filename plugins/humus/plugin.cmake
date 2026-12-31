@@ -53,3 +53,9 @@ juce_add_binary_data(humus_plantes NAMESPACE HumusPlantes HEADER_NAME HumusPlant
   "${dir}/plantes/graine.png")
 set_target_properties(humus_plantes PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
 target_link_libraries(${cible} PRIVATE humus_plantes)
+
+# Le moteur au bout d'un tuyau, pour outils/tailler.py : regler un son de Humus d'apres un extrait. Construit a la demande.
+add_executable(${cible}_tailler EXCLUDE_FROM_ALL "${dir}/outils/tailler.cpp")
+target_include_directories(${cible}_tailler PRIVATE "${dir}/src")
+target_link_libraries(${cible}_tailler PRIVATE droz::dsp)
+set_target_properties(${cible}_tailler PROPERTIES FOLDER "plugins/${dossier}")
