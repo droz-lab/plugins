@@ -530,9 +530,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     // automatisables et mappables dans Live. Ce qu'elles pilotent (par page) est garde dans l'etat ("MACROS"), pas dans
     // des parametres : une macro sans assignation ne fait rien.
     for (int k = 0; k < compost_plugin::Macros::nb; ++k)
-        layout.add (std::make_unique<juce::AudioParameterFloat> (
-            juce::ParameterID { compost_plugin::Macros::ids[k], 1 }, "Macro " + juce::String (k + 1), juce::NormalisableRange<float> (0.0f, 1.0f),
-            0.0f, juce::AudioParameterFloatAttributes().withStringFromValueFunction ([] (float v, int) { return juce::String (juce::roundToInt (v * 100.0f)) + " %"; })));
+        layout.add (std::make_unique<compost_plugin::ReglageMacro> (k));
 
     // Etape Y (retour 14 de Fx du 04/12 : "Accords : ... un gate"), declare apres tous les autres (rang 66) : la part de
     // chaque frappe du motif d'accords qui sonne. 100 % : les frappes du motif telles quelles (le son d'avant ; un etat

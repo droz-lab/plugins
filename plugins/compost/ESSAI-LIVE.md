@@ -28,6 +28,12 @@ Canopee. Le Droz Software Center (0.8.0) a une carte pour ce Set : elle installe
 
 Fabrique hors de Live par `m4l/fabriquer_set.py` (mode d'emploi en tete du fichier).
 
+## Mapper un reglage de Compost
+
+1. Device Compost > Ouvrir. Dans la fenetre : roue > Assigner, puis cliquer les reglages voulus. Chacun va a une macro.
+2. Termine. Sur la face du device, le potard Macro n porte le nom du reglage.
+3. Live, Ctrl+M : cliquer ce potard, bouger le controleur. Pour une automation : clic droit > Afficher l'automation.
+
 ## Le Set de test
 
 Depuis le 08/12 sur Backup : `C:\PROJETS\0_TOOLS\Compost test Project\Compost test.als` (Live 12 Suite, 120 BPM, 4/4).

@@ -371,7 +371,7 @@ apres la 0.1.56. Ensuite : une nouveaute fait monter le deuxieme chiffre (0.10.0
 | communes | Notes communes | Tenues, Rejouees | Tenues | Rejouees : une note commune a deux accords voisins repart a chaque accord (piano, guitare), en lecture et dans les clips. Vaut pour les accords de la piste (et pour sa basse avant 0.1.12). Propre a l'instance |
 | communes_basse | Notes communes de la basse | Tenues, Rejouees | Rejouees | La meme note de basse sous deux accords voisins, quand la basse suit un motif plaque : rejouee a chaque accord, ou tenue. Propre a l'instance ; depuis 0.1.12 (55e reglage, retour 13 du 04/12) ; un etat d'avant prend la valeur de son `communes` |
 | port_virtuel | Port MIDI (menu "Coupe" ou un port du systeme) | Coupe, Allume | Coupe | Envoie aussi la sortie de l'instance (basse canal 1, accords canal 2) sur un port MIDI du systeme, choisi par son nom (garde dans l'etat, `port_nom`) ; sous Windows, un bouclage de Windows MIDI Services cree avant. Dans Live, chaque piste de son ecoute ce port sur son canal. Envoi sur un fil a part (jamais le fil audio), retard non compense, pas d'export hors temps reel. Propre a l'instance, pas range dans les emplacements. Essai, en attente de l'essai dans Live (0.0.13) |
-| macro_1 | Macro 1 | 0 a 100 % | 0 % (posee sur son reglage) | Bandeau des macros (0.1.14, retour 3 du 04/12) : pilote les reglages qu'on lui assigne dans la page courante, chacun de son min a son max (min au-dessus du max : sens inverse). Automatisable et mappable dans Live. Une instance neuve, un changement de page et un etat d'avant 0.1.14 la posent sur son premier reglage (rien ne saute). Depuis 0.1.14 (58e reglage) |
+| macro_1 | Macro 1 | 0 a 100 % | 0 % (posee sur son reglage) | Bandeau des macros (0.1.14, retour 3 du 04/12) : pilote les reglages qu'on lui assigne dans la page courante, chacun de son min a son max (min au-dessus du max : sens inverse). Automatisable et mappable dans Live. Une instance neuve, un changement de page et un etat d'avant 0.1.14 la posent sur son premier reglage (rien ne saute). Son texte porte le nom de ce qu'elle pilote (0.14.0). Depuis 0.1.14 (58e reglage) |
 | macro_2 | Macro 2 | 0 a 100 % | 0 % | Comme macro_1 (59e) |
 | macro_3 | Macro 3 | 0 a 100 % | 0 % | Comme macro_1 (60e) |
 | macro_4 | Macro 4 | 0 a 100 % | 0 % | Comme macro_1 (61e) |
@@ -1067,6 +1067,11 @@ une voix repliee qui ne se referme pas), defaut des listes, nom propose par Sauv
 Set pret a jouer (demande de Fx du 31/12/2026) : installer Compost pose aussi, dans la User Library de Live, le device
 `Compost.amxd` et le Template `Compost 8 voix` : huit pistes, une par role, device puis Humus, preset Psytrance pose, 145 BPM.
 La piste Batterie est le chef. Retour C « Queues Canopée » : délai et réverbe seuls, départs fermés. Sans Humus, sans Max for Live ou avant Live 12.4, ce Set ne joue pas ; le plugin, lui, marche.
+
+Mapper dans Live (demande de Fx du 31/12/2026, 0.14.0) : Live ne voit pas les reglages d'un plugin heberge dans un device Max.
+La face de `Compost.amxd` porte donc huit potards, Macro 1 a Macro 8, dans les deux sens avec les macros de Compost, chacun avec
+le nom de ce qu'il pilote. Ils se mappent (MIDI Map, Key Map, Macro d'un rack, LFO) et s'automatisent. Un Set d'avant s'ouvre sans
+qu'aucun reglage ne bouge : au chargement, le plugin fait foi.
 
 ## Hors perimetre
 

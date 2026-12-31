@@ -3,6 +3,21 @@
 Responsable : fx
 
 
+> Macros sur la face du device Max (31/12, Compost 0.14.0 ; Fx : "je n'ai pas acces au configure mode [...] je ne peux donc
+> pas les mapper"). Live ne voit pas les reglages d'un plugin heberge dans `vst~` : ni Configurer, ni MIDI Map, ni automation.
+> Il ne voit que les objets `live.*` du device. Retenu : huit potards Macro 1 a 8 sur la face, relies dans les deux sens aux
+> reglages `macro_1` a `macro_8` ; le choix de ce qu'on mappe reste dans la fenetre (Assigner), comme Configurer. Moteur inchange.
+> - Le nom du reglage pilote passe par le texte de la macro ("Nom : 45 %", `ReglageMacro`) : `vst~` le rend avec la valeur.
+> - Set d'avant : a l'ouverture le plugin fait foi, les potards se posent dessus et n'envoient rien avant 1,5 s.
+> - Ecartes : un potard par reglage (plus de cent), des cases libres reglees dans Max (l'assignation existe deja dans le plugin et
+>   se garde dans son etat). Limite : huit reglages a la fois par piste ; une macro peut en piloter six.
+> - Essaye dans Live 12.4.17 (Windows, 31/12), copie du Set "Compost 8 voix", device 0.14.0 et plugin installe d'avant : potard vers
+>   Compost et retour, MIDI Map et menu d'automation proposes, un Set dont les huit pistes ont des macros differentes s'ouvre avec les
+>   bonnes valeurs. Ctrl+Z defait un mouvement fait dans la fenetre. Juste apres l'ouverture d'un Set d'avant, Ctrl+Z propose
+>   "Change Macro 8" sans effet, valeurs gardees. Pas essaye : le nom sous le potard (il faut le plugin 0.14.0), un controleur reel,
+>   une automation jouee, et la presentation finale (valeur retiree du potard, texte sur trois lignes).
+> - Relecture par un second agent : l'ecart du retour se comptait entre deux releves, un reglage lent ne passait jamais ; corrige.
+>
 > Set pret a jouer (31/12, demande de Fx : "integrer le template routing MIDI avec le patch max + le humus integre") :
 > `m4l/Compost 8 voix.als`, pose dans les Templates de Live par l'installeur, avec `Compost.amxd`. Huit pistes, device puis Humus,
 > Psytrance. Retenu : un Template, parce que le meme fichier s'ouvre comme nouveau Set et se glisse dans un Set ouvert. Ecartes :

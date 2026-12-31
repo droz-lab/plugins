@@ -6590,6 +6590,24 @@ void etapeXM()
         ok = ok && poses == Macros::ciblesMax && m.nomDe (1) == m.nomReglage ("accords") + " +5"; // etape BA1 : le nom du premier
         verifier (ok, "etape XM : assignation : plage min / max, sens inverse, plusieurs reglages par macro (6 au plus), retrait");
 
+        // 0.14.0 : le texte de la macro porte le nom de ce qu'elle pilote (le device Max le montre sous son potard) ; sans
+        // reglage, "45 %" comme avant. Le device relie ses potards aux rangs de macro_1 a macro_8, et part ferme (un Set
+        // d'avant n'a pas de valeur pour eux).
+        {
+            m.suivre();
+            const auto* m1 = p.apvts.getParameter ("macro_1");
+            const auto* m8 = p.apvts.getParameter ("macro_8");
+            const auto nom = p.apvts.getParameter ("arpege_gate")->getName (64);
+            const auto patch = juce::File (COMPOST_TESTS).getSiblingFile ("m4l").getChildFile ("Compost.maxpat").loadFileAsString();
+            bool texte = m1->getText (0.45f, 128) == nom + " : 45 %" && m8->getText (0.45f, 128) == "45 %"
+                         && proche (m1->getValueForText (nom + " : 45 %"), 0.45f) && proche (m8->getValueForText ("45"), 0.45f)
+                         && m1->getText (0.45f, 5).length() == 5 && patch.contains ("gate 1 0") && patch.contains ("@valuemode 2");
+            for (int k = 0; k < Macros::nb; ++k)
+                texte = texte && patch.contains ("pak " + juce::String (58 + k) + " 0.") && patch.contains ("get " + juce::String (58 + k))
+                        && patch.contains ("\"Macro " + juce::String (k + 1) + "\"");
+            verifier (texte, "0.14.0 : macros, nom du reglage dans le texte ; potards du device Max relies aux reglages 58 a 65");
+        }
+
         // Apprentissage : "Assigner", puis un geste sur un controle : son reglage va a la macro.
         m.apprendre (2);
         geste (p, "melodie_phrase", norme (p, "melodie_phrase"));
