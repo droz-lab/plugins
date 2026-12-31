@@ -80,6 +80,11 @@ int lancerEssai (const juce::StringArray& arguments)
     const auto nom = m.plugins.front().nom;
     const auto premiere = m.plugins.front().version;
 
+    {
+        const juce::MemoryBlock abc ("abc", 3), coupe ("ab", 2);
+        j.verifier (vignettes::intacte (abc, "https://x/carte.jpg?v=ba7816bf8f01") && ! vignettes::intacte (coupe, "https://x/carte.jpg?v=ba7816bf8f01") && vignettes::intacte (coupe, "carte.jpg"),
+                    fr ("illustration coupée ou ancienne : refusée"));
+    }
     if (const auto adresse = m.plugins.front().carte; adresse.isNotEmpty())
     {
         const auto garde = vignettes::fichier (m.dossierDonnees, adresse);

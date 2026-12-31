@@ -14,6 +14,10 @@ juce::File fichier (const juce::File& dossierDonnees, const juce::String& adress
 /** Reduit a `largeur` au plus, en moyennant les pixels : les traits fins des planches ne scintillent pas. */
 juce::Image reduire (const juce::Image& image, int largeur);
 
+/** Vrai si le contenu est bien celui que l'adresse annonce (`?v=` et le debut de son SHA-256). Un telechargement coupe, ou
+    une ancienne image encore servie par GitHub, ne doit pas etre garde. Adresse sans empreinte : toujours vrai. */
+bool intacte (const juce::MemoryBlock& contenu, const juce::String& adresse);
+
 /** La vignette, depuis le disque si elle y est, sinon lue a son adresse puis gardee. Image invalide si c'est rate.
     `dossierDonnees` vide : rien n'est garde. */
 juce::Image charger (const juce::String& source, const juce::String& adresse, const juce::File& dossierDonnees);

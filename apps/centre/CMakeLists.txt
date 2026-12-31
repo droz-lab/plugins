@@ -30,6 +30,7 @@ target_link_libraries(DrozSoftwareCenter
   PRIVATE
     droz::ui
     juce::juce_gui_basics
+    juce::juce_cryptography
     juce::juce_data_structures
   PUBLIC
     juce::juce_recommended_config_flags

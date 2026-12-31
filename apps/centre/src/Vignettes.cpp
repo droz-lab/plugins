@@ -2,6 +2,8 @@
 
 #include "Moteur.h"
 
+#include <juce_cryptography/juce_cryptography.h>
+
 #include <cmath>
 #include <vector>
 
@@ -65,6 +67,12 @@ juce::Image reduire (const juce::Image& image, int largeur)
     return sortie;
 }
 
+bool intacte (const juce::MemoryBlock& contenu, const juce::String& adresse)
+{
+    const auto empreinte = adresse.fromLastOccurrenceOf ("?v=", false, false);
+    return empreinte.isEmpty() || juce::SHA256 (contenu).toHexString().startsWithIgnoreCase (empreinte);
+}
+
 juce::Image charger (const juce::String& source, const juce::String& adresse, const juce::File& dossierDonnees)
 {
     if (adresse.isEmpty())
@@ -75,7 +83,7 @@ juce::Image charger (const juce::String& source, const juce::String& adresse, co
             return image;
 
     juce::MemoryBlock contenu;
-    if (! lireContenu (source, adresse, contenu))
+    if (! lireContenu (source, adresse, contenu) || ! intacte (contenu, adresse))
         return {};
     const auto image = reduire (juce::ImageFileFormat::loadFrom (contenu.getData(), contenu.getSize()), largeurMax);
     if (image.isValid() && garde != juce::File())

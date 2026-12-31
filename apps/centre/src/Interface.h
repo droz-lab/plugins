@@ -716,7 +716,6 @@ private:
         {
             if (images.count (adresse) > 0 || imagesAttendues.contains (adresse))
                 continue;
-            imagesIntrouvables.removeString (adresse);
             if (options.synchrone)
             {
                 recevoir (adresse, vignettes::charger (moteur.source, adresse, moteur.dossierDonnees));
@@ -739,16 +738,20 @@ private:
     void recevoir (const juce::String& adresse, const juce::Image& image)
     {
         imagesAttendues.removeString (adresse);
+        const bool rangeeAvant = imagesIntrouvables.contains (adresse);
         if (image.isValid())
+        {
             images[adresse] = image;
+            imagesIntrouvables.removeString (adresse);
+        }
         else
             imagesIntrouvables.addIfNotAlreadyThere (adresse);
         for (auto* s : grille.sections)
             for (auto* carte : s->cartes)
                 if (carte->plugin.carte == adresse)
                     illustrer (*carte);
-        if (! image.isValid())
-            resized(); // la carte perd la place de son image
+        if (rangeeAvant != ! image.isValid())
+            resized(); // la carte perd, ou retrouve, la place de son image
     }
 
     void illustrer (Carte& carte) const
