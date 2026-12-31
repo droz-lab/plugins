@@ -3,10 +3,10 @@
 
   python tools/vitrine/construire.py <sortie>      ecrit index.html, collage.webp et affiche.jpg (a envoyer)
 
-Demandes de Fx (31/12/2026) : ses plugins seulement, a l'habillage vegetal ; pas de tableau, pas de mention du Droz, pas de
+Demandes de Fx (31/12/2026) : ses plugins seulement, a l'habillage vegetal ou terre ; pas de tableau, pas de mention du Droz, pas de
 texte autour. Le collage va de la canopee au sol, dans l'ordre de vitrine.json.
 Evolutif : la capture est celle que le Verdict a prise pour la derniere Release de chaque plugin (<dossier>.png). Un plugin
-d'un des "auteurs" qui porte l'"habillage" apparait tout seul, en haut s'il n'est pas dans la liste. Par plugin, vitrine.json
+d'un des "auteurs" qui porte l'un des "habillages" apparait tout seul, en haut s'il n'est pas dans la liste. Par plugin, vitrine.json
 dit la part de la capture coupee en haut (en-tete, logo) et en bas, et la palette des feuilles posees au-dessus de lui.
 
 captures/<dossier>-<version>.webp, facultatif, passe devant la Release tant qu'aucune version plus recente n'est sortie.
@@ -93,7 +93,7 @@ def plugins_montres(reglages):
     for meta in sorted([*RACINE.glob("plugins/*/plugin.json"), *RACINE.glob("plugins/*/*/plugin.json")]):
         d = meta.parent.name
         p = json.loads(meta.read_text(encoding="utf-8"))
-        if p["auteur"].lower() not in [x.lower() for x in reglages["auteurs"]] or p.get("habillage") != reglages["habillage"]:
+        if p["auteur"].lower() not in [x.lower() for x in reglages["auteurs"]] or p.get("habillage") not in reglages["habillages"]:
             continue
         if d not in captures and d not in posees:
             print(d, ": aucune Release avec sa capture, absent de la vitrine")
