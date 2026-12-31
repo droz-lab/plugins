@@ -5,11 +5,11 @@
 
 namespace droz::ui
 {
-/** Le tableau, deja assombri : le noir de la peinture est `background`, ses traits restent sous `dim` et `text`. */
+/** Le tableau, deja assombri : le noir de la peinture est `background`, ses traits restent sous `dim` et `text`.
+    Pas de variable statique, comme logo() dans ui.h. */
 inline juce::Image fondTableau()
 {
-    static const auto image = juce::ImageCache::getFromMemory (DrozPolices::fondtableau_jpg, DrozPolices::fondtableau_jpgSize);
-    return image;
+    return juce::ImageCache::getFromMemory (DrozPolices::fondtableau_jpg, DrozPolices::fondtableau_jpgSize);
 }
 
 /** A garder dans l'editeur, et a dessiner a la place de fillAll (colours::background). L'image est mise a l'echelle une
