@@ -17,6 +17,9 @@ inline const char* const adresseDepot = "https://github.com/droz-lab/plugins";
 /** -1, 0 ou 1. "0.10.0" est plus recent que "0.9.2". */
 int comparerVersions (const juce::String& a, const juce::String& b);
 
+/** Vrai si `nom` contient `cherche`, sans tenir compte des accents ni de la casse : « canopée » trouve Canopee. */
+bool correspond (const juce::String& nom, const juce::String& cherche);
+
 enum class Etat { absent, installe, miseAJour };
 
 struct Plugin

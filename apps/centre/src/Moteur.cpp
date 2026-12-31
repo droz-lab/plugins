@@ -4,6 +4,19 @@
 
 namespace centre
 {
+static juce::String sansAccents (const juce::String& texte)
+{
+    // Majuscules accentuees comprises : toLowerCase ne les connait pas partout.
+    return texte.replaceCharacters (fr ("àâäáãçéèêëîïíìôöóòõùûüúñÿÀÂÄÁÃÇÉÈÊËÎÏÍÌÔÖÓÒÕÙÛÜÚÑŸ"), "aaaaaceeeeiiiiooooouuuunyaaaaaceeeeiiiiooooouuuuny")
+        .removeCharacters (fr ("\xcc\x80\xcc\x81\xcc\x82\xcc\x83\xcc\x88\xcc\xa7")) // accents a part (texte colle depuis un Mac)
+        .toLowerCase();
+}
+
+bool correspond (const juce::String& nom, const juce::String& cherche)
+{
+    return sansAccents (nom).contains (sansAccents (cherche.trim()));
+}
+
 int comparerVersions (const juce::String& a, const juce::String& b)
 {
     const auto pa = juce::StringArray::fromTokens (a, ".", {});

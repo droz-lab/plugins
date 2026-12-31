@@ -67,6 +67,8 @@ int lancerEssai (const juce::StringArray& arguments)
     m.dossierVst3.createDirectory();
 
     j.ligne ("Droz Software Center " DROZ_CENTRE_VERSION " : essai");
+    j.verifier (correspond ("Canopee", fr ("canopée")) && correspond ("Canopee", fr ("CANOPÉE ")) && correspond (fr ("Séquoia"), "sequoia") && correspond ("Canopee", fr ("canope\xcc\x81" "e")) && ! correspond ("Canopee", "humus"),
+                "recherche : les accents et la casse ne comptent pas");
     j.ligne ("1. Catalogue : " + m.source);
     m.charger();
     j.verifier (! m.horsLigne, "catalogue lu" + (m.horsLigne ? " (" + m.erreurCatalogue + ")" : juce::String()));
