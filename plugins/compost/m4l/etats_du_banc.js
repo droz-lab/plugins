@@ -1,0 +1,12 @@
+const path=require('path');const creer=require(path.resolve(process.argv[2],'banc.js'));
+(async()=>{const m=await creer(),c=(n,r,...a)=>m.ccall(n,r,a.map(()=>'number'),a);
+c('banc_creer',null,48000);c('banc_tampon','number',4096);
+const cat=JSON.parse(c('banc_catalogue','string')),i=cat.presets.findIndex(p=>p.id===process.argv[3]);
+if(i<0)throw Error('preset inconnu');
+const etats={pupitre:c('banc_enregistrer','string',-1)};
+const e=c('banc_preset','string',-1,i);if(e)throw Error(e);
+for(let k=0;k<30;k++)c('banc_rendre',null,4096);
+c('banc_lecture',null,1,1);for(let k=0;k<30;k++)c('banc_rendre',null,4096);c('banc_lecture',null,0,1);for(let k=0;k<30;k++)c('banc_rendre',null,4096);
+etats.chef=c('banc_enregistrer','string',-1);
+etats.voix=Object.fromEntries(cat.voix.map((v,j)=>[v.id,c('banc_enregistrer','string',j)]));
+etats.preset=cat.presets[i];process.stdout.write(JSON.stringify(etats));})().catch(e=>{console.error(e.message);process.exit(1)});
