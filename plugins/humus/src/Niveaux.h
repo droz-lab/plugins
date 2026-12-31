@@ -43,7 +43,7 @@ constexpr float niveauxDesSons[186] = {
     -4.8f, -4.3f, -1.1f, // Ska
     -0.9f, -5.1f, 0.0f, // Psytrance
     0.5f, 0.7f, 2.2f, // Jazz valse
-    -2.2f, 0.4f, -6.6f, // Dark psy
+    -5.2f, 0.4f, -6.6f, // Dark psy
     -0.3f, -2.2f, 6.0f, // Valse
     -5.7f, -4.8f, -1.0f, // Drum and bass
     -5.9f, -2.9f, -5.2f, // Punk
@@ -52,12 +52,12 @@ constexpr float niveauxDesSons[186] = {
     -3.9f, -2.0f, -3.3f, // Hardcore
     -6.7f, -3.2f, -6.0f, // Psychill
     -8.5f, 0.3f, -7.6f, // Psybient
-    -0.7f, -7.1f, -7.5f, // Chillgressive
-    -2.0f, -6.6f, -5.9f, // Psy progressive
-    -4.2f, 3.2f, -4.6f, // Psy groovy (offbeat)
+    -4.2f, -7.1f, -7.5f, // Chillgressive
+    -4.7f, -6.6f, -5.9f, // Psy progressive
+    -5.0f, 3.2f, -4.6f, // Psy groovy (offbeat)
     -1.3f, -5.2f, -7.7f, // Full-on
-    -1.7f, 4.8f, -5.1f, // Forest
-    -0.1f, 4.1f, -5.4f, // Hitech
+    -4.2f, 4.8f, -5.1f, // Forest
+    -4.3f, 4.1f, -5.4f, // Hitech
     -3.6f, -4.1f, -5.2f, // Mentalcore
     -4.5f, -2.1f, -6.5f, // Acidcore
     -3.9f, -1.0f, -6.0f, // Tribe

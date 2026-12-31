@@ -10,6 +10,9 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.12.0 (31/12/2026) : neuf presets psytrance et tekno réglés d'après les morceaux de référence de Fx. Basse refaite pour Chillgressive,
+  Psy progressive, Psy groovy, Forest, Dark psy et Hitech ; accords, arpège, mélodie, nappe et contrechant en retrait dans ces six-là et dans
+  Mentalcore, Acidcore et Tribe. Mesuré, pas encore écouté par Fx. Détail : « Références de Fx ».
 - v0.11.1 (31/12/2026) : les niveaux des 61 presets refaits avec les huit voix jouées partout (Compost 0.10.0 n'en coupe plus
   aucune) : voix rallumées en retrait, FX remontés, crête la plus haute à -0,6 dB. Mesuré sur 34 s par preset.
   Le test « chaque colonne va a sa voix » compare maintenant deux voix voisines : il comptait sur les zéros des voix coupées.
@@ -380,6 +383,35 @@ sont les morceaux : rien ne sort, et ni audio ni extrait n'entrent dans le dép�
   Un son en cloche (FM creuse ou cloche) trompe la lecture des notes : vérifier la sûreté. Le mouvement lent (plus long que l'extrait) se règle à
   la main, et la phase de l'Onde est celle de l'extrait : faire commencer `--a` sur un premier temps. L'accent n'est pas mesuré.
 - `outils/tailler_essai.py` : aller-retour sur des sons connus, à relancer si le moteur ou la recherche change.
+
+## Références de Fx (0.12.0, 31/12/2026)
+
+Morceaux donnés par Fx, analysés chez lui (aucun audio ici). On en garde des mesures : le timbre de la basse et la place de chaque groupe.
+
+| Style | Références | Basse, écart avant | après |
+|---|---|---|---|
+| Chillgressive | Dreaming Cooper - Third Dimension, Distant System - Lost Seqence | 26,8 dB | 11,9 |
+| Psy progressive | Dekel - Or, FlowJob - Alice in Orbit | 7,5 | 4,7 |
+| Psy groovy | Total Balance et Wavers - Funky Micheal, Render - Bad Boy | 15,2 | 13,1 |
+| Forest | Egon's Embrace (70 %), Ingraval (30 %) | 11,4 | 6,3 |
+| Dark psy | Ingraval (70 %), Egon's Embrace (30 %) | 20,7 | 8,9 |
+| Hitech | Inner Coma - Decryption, Virtuanoise - Last Deadly Tango | 9,8 | 6,7 |
+
+- Méthode : une seule basse cherchée pour les deux morceaux du style à la fois (même mesure que `tailler.py`), sur le filtre du son d'usine.
+  Retouches ensuite, à la main : résonance de 0,05 là où le calcul trouvait zéro, un reste de mouvement et de FM en Forest et Dark psy,
+  pas de Grave en Hitech ni en Psy groovy (le calcul en proposait). Les écarts « après » sont ceux des sons tels qu'ils sont ici.
+- Au-delà de 6 dB, c'est un rapprochement, pas une ressemblance (deux morceaux différents ne se laissent pas suivre par un seul son).
+  Psy groovy est le moins sûr : ses deux basses se lisent déjà mal seules (5,9 et 7,3 dB).
+- Durée : le calcul voulait un geste Frappé très long (0,9 à 1), mais son relâchement monte alors à 160 ms et la dernière note du temps déborde sur
+  le kick. Geste Tenu à la place (relâchement de 12 ms), Frappé à 0,65 en Hitech : quelques dixièmes à 2 dB de plus selon le style, et la place du kick reste nette.
+- Constat commun : nos basses étaient trop brillantes au-dessus de 250 Hz et trop courtes. Elles sont plus sourdes, plus tenues, avec moins de balayage.
+- Équilibre : dans les références, tout ce qui n'est ni basse ni batterie pèse de -9 à -15 dB sous le mélange (jusqu'à -20 en tekno) ; chez nous, -3 à -5.
+  Les cinq voix mélodiques ont baissé de 3 à 6 dB (4,5 pour la mélodie de Psy groovy, déjà au plancher), soit environ 60 % de l'écart, puis tout le preset est
+  remonté de 0,5 à 2 dB pour garder son niveau perçu (la basse de Psy groovy de 1 seulement, elle passait devant ses références).
+  Mesuré sur 34 s : de -16,9 à -14,7 LUFS, crête la plus haute à -0,8 dB.
+- Pas repris : les mélodies (mêlées à trop d'autres sons pour être lues) et la basse tekno (Akou, ZadernaS : la grosse caisse et la basse
+  ne se séparent pas). Pas de référence pour Psytrance, Goa, Full-on ni Psychill : rien de changé, leurs mélodies restent donc plus devant que dans les neuf autres.
+- Vu, pas traité : la batterie de Psy progressive et de Psy groovy a environ 6 dB de médium (500 Hz à 2 kHz) de plus que les références.
 
 ## L'équilibre des huit voix (0.11.0, 31/12/2026)
 
