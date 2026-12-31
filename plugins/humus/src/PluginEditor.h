@@ -238,6 +238,7 @@ private:
         juce::String aide;
         juce::Array<juce::Rectangle<int>> placesLibres; // les liens qui restent a creer
         Boutons* roles = nullptr;
+        humus::Role role = humus::Role::libre; // celui dont le trait est epais
     };
 
     Potard* potard (juce::Rectangle<int> zone, const char* id, const char* nom, const char* bulle, const char* suffixe);

@@ -658,8 +658,9 @@ void PluginEditor::Contenu::paint (juce::Graphics& g)
         if (auto* b = dynamic_cast<juce::Button*> (roles->getChildComponent (i)))
         {
             const auto zone = b->getBounds() + roles->getPosition();
-            g.setColour (couleurDuRole (rolesMontres[(size_t) i]).withAlpha (b->getToggleState() ? 1.0f : 0.6f));
-            g.fillRect (zone.withTop (zone.getBottom() + 2).withHeight (b->getToggleState() ? 4 : 2));
+            const bool choisi = rolesMontres[(size_t) i] == role;
+            g.setColour (couleurDuRole (rolesMontres[(size_t) i]).withAlpha (choisi ? 1.0f : 0.6f));
+            g.fillRect (zone.withTop (zone.getBottom() + 2).withHeight (choisi ? 4 : 2));
         }
 }
 
@@ -682,6 +683,7 @@ void PluginEditor::montrerLeRole()
         return;
     const bool frappes = PluginProcessor::joueDesFrappes (role);
     roleMontre = role;
+    contenu.role = role;
     contenu.montre = frappes ? Contenu::frappes : Contenu::voix;
     for (auto* c : groupeVoix)
         c->setVisible (! frappes);
@@ -1091,7 +1093,7 @@ void PluginEditor::lier (int source, int cible)
         const auto& l = r.liens[(size_t) i];
         if (l.source == source && l.cible == cible)
         {
-            dire (nomDe (source) + texte (" fait déjà bouger ") + texte (infoCible (cible).nom) + texte (" : sa dose se règle dans Liens."));
+            dire (nomDe (source) + texte (" fait déjà bouger ") + texte (infoCible (cible).nom) + texte (" : sa dose se règle autour de la tige."));
             return;
         }
         if (l.source == humus::sAucune && libre < 0)
@@ -1099,7 +1101,7 @@ void PluginEditor::lier (int source, int cible)
     }
     if (libre < 0)
     {
-        dire (texte ("Huit liens au plus : retires-en un avec sa croix, dans Liens."));
+        dire (texte ("Huit liens au plus : retires-en un avec sa croix, autour de la tige."));
         return;
     }
     const auto id = "l" + juce::String (libre + 1) + "_";
@@ -1107,7 +1109,7 @@ void PluginEditor::lier (int source, int cible)
     poser (id + "dose", 25.0f);
     poser (id + "source", (float) source);
     dire (r.mouvement <= 0.0f ? texte ("Lien créé, mais la macro Mouvement est à zéro : monte-la pour l'entendre.")
-                              : nomDe (source) + " fait bouger " + texte (infoCible (cible).nom) + texte (" : règle sa dose dans Liens."));
+                              : nomDe (source) + " fait bouger " + texte (infoCible (cible).nom) + texte (" : règle sa dose autour de la tige."));
     rafraichir();
 }
 

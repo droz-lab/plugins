@@ -39,7 +39,7 @@ public:
 private:
     void ecouter();
     void preparer (int largeur, int hauteur);
-    void colorer();
+    void colorer (juce::Rectangle<int> zone);
 
     PluginProcessor& processor;
     const ImageDePlante* plante = nullptr;
@@ -47,7 +47,8 @@ private:
     juce::Image forme, couleur;          // a la taille de l'ecran : les mesures, puis l'image coloree
     juce::Array<juce::uint8> parties;
     int largeurFaite = 0;
-    bool aColorer = true;
+    juce::Rectangle<int> feuillage, zoneGraine; // en points de l'image : le reste ne change jamais
+    bool feuillesBougent = true, graineBouge = true;
 
     static constexpr int ordre = 12, taille = 1 << ordre;
     static_assert (taille == PluginProcessor::tailleEcoute);
@@ -56,7 +57,8 @@ private:
     std::array<float, 2 * taille> calcul {};
     std::array<std::array<float, pairesMax>, 2> niveaux {};
     float graine = 0.0f;
-    std::uint32_t notesVues = 0;
+    std::uint32_t notesVues = 0, teteVue = 0;
+    int ticsSansSon = 1000; // depuis combien de tics l'hote n'a rien envoye
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Plante)
 };

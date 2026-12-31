@@ -198,10 +198,11 @@ Les huit macros :
 | m_espace | Espace | 0 à 100 % | 50 % | La largeur : à zéro tout est au centre, à 100 % les côtés sont deux fois plus présents. |
 | volume | Volume | -60 à 0 dB | -6 dB | Le niveau de sortie. Tout en bas : silence. Suit CC 7. |
 
-Les cadres (identifiant, nom, choix ou plage, valeur par défaut en premier ou entre parenthèses). Les boutons portent
-parfois un nom plus court que le choix (Échelle, Bande, Liées, Zéro, -1 oct.) ; l'info-bulle donne le nom entier.
+Les groupes (identifiant, nom, choix ou plage, valeur par défaut en premier ou entre parenthèses). Les boutons portent
+parfois un nom plus court que le choix (Échelle, Bande, Liées, Zéro, -1 oct., Filtre 1), et une rangée un libellé plus court que son réglage (Grave et Son pour
+l'octave et la forme du grave, Glisser, Départ) ; l'info-bulle donne le nom entier.
 
-Cadre « Couche A » et cadre « Couche B », les mêmes réglages avec le préfixe `a_` ou `b_` :
+« Couche A » à gauche et « Couche B » à droite, les mêmes réglages avec le préfixe `a_` ou `b_` :
 
 - `a_moteur`, `b_moteur`, Moteur : Analogique, Table Harmoniques, Table Voyelles, Table Résonance, Table Creuse,
   FM douce, FM creuse, FM cloche.
@@ -213,7 +214,7 @@ Cadre « Couche A » et cadre « Couche B », les mêmes réglages avec le préf
 - `a_accord`, `b_accord`, Accord : -12 à +12 demi-tons (0). Une quinte au-dessus, une tierce...
 - `a_fin`, `b_fin`, Fin : -50 à +50 centièmes (0). Un léger décalage entre les deux couches les fait battre.
 
-Cadre « Grave, bruit, sortie » :
+Sous les couches, le grave et la Hauteur à gauche, le bruit à droite :
 
 - `grave`, Grave : 0 à 100 % (0). Le niveau du son grave ajouté sous la note.
 - `grave_octave`, Octave du grave : Une octave dessous, Deux octaves dessous.
@@ -222,9 +223,8 @@ Cadre « Grave, bruit, sortie » :
 - `bruit_couleur`, Couleur du bruit : 0 à 100 % (50). Sombre à gauche (un grondement), clair à droite (un chuintement).
 - `hauteur`, Hauteur : -12 à +12 demi-tons (0), en continu. Décale tout le son. Sert surtout de cible au mouvement :
   un vibrato (une Onde rapide, une petite Dose), une chute ou une montée (une Rampe, une grande Dose).
-- `niveau_son`, Niveau : -24 à +6 dB (0). Le niveau propre au son, tout au bout. Le Volume, lui, appartient au morceau.
 
-Cadre « Filtre 1 » et cadre « Filtre 2 », préfixe `f1_` ou `f2_` :
+« Filtre 1 » à gauche et « Filtre 2 » à droite, préfixe `f1_` ou `f2_` :
 
 - `f1_type`, `f2_type`, Filtre : Échelle 24 dB, Passe-bas 12 dB, Passe-bande, Passe-haut (filtre 2 : Passe-bas 12 dB).
   L'échelle sature et grogne, les trois autres restent propres.
@@ -234,24 +234,25 @@ Cadre « Filtre 1 » et cadre « Filtre 2 », préfixe `f1_` ou `f2_` :
 - `f1_env`, `f2_env`, Balayage : 0 à 100 % (55 ; filtre 2 : 0). De combien le filtre s'ouvre à chaque note avant de
   retomber.
 - `f1_suivi`, `f2_suivi`, Suivi : 0 à 100 % (50). Le filtre s'ouvre avec la hauteur de la note.
-- `routage`, Routage (une rangée de boutons au-dessus des deux filtres) : Filtre 1 seul, En série, En parallèle, Séparés. Voir Signal.
+- `routage`, Routage (sous le filtre 2) : Filtre 1 seul, En série, En parallèle, Séparés. Voir Signal.
 
-Cadre « Jeu » :
+Le rôle, le geste et le jeu :
 
-- `role`, Rôle (une rangée de boutons à côté du routage) : Basse, Libre, Mélodie, Nappe, Accords, Arpège, Contrechant,
+- `role`, Rôle (tout en haut, d'un bord à l'autre) : Basse, Libre, Mélodie, Nappe, Accords, Arpège, Contrechant,
   Batterie, FX (montrés dans l'ordre de Compost : Basse, Accords, Arpège, Mélodie, Nappe, Contrechant, Batterie, FX, puis
   Libre). Voir Signal.
-- `geste`, Geste : Frappé, Pincé, Soufflé, Frotté, Tenu. La façon dont la note naît et s'éteint.
+- `geste`, Geste (sous le filtre 1) : Frappé, Pincé, Soufflé, Frotté, Tenu. La façon dont la note naît et s'éteint.
 - `duree`, Durée : 0 à 100 % (50). Étire le geste, de 8 fois plus court à 8 fois plus long.
 - `saturation`, Saturation : 0 à 100 % (20). Du propre au tordu, à niveau à peu près égal.
 - `baffle`, Baffle : 0 à 100 % (0). Le haut-parleur d'un ampli : retire le sifflant et l'extrême grave. Avec beaucoup de
   saturation, une scie devient une guitare.
 - `glisse`, Glissé : 0 à 1000 ms (0). Le temps pour passer d'une note à la suivante.
-- `glisse_mode`, Quand glisser : Notes liées, Toujours. Voir Signal.
+- `niveau_son`, Niveau : -24 à +6 dB (0). Le niveau propre au son, tout au bout. Le Volume, lui, appartient au morceau.
+- `glisse_mode`, Quand glisser (à côté du bruit) : Notes liées, Toujours. Voir Signal.
 - `accent`, Accent : 0 à 100 % (50). La force des notes accentuées (vélocité 100 et plus).
-- `a_phase`, Départ d'onde : Remis à zéro, Libre. Voir Signal.
+- `a_phase`, Départ d'onde (à côté du bruit) : Remis à zéro, Libre. Voir Signal.
 
-Cadres des huit pièces (rôles Batterie et FX), préfixes `p1_` à `p8_`. En Batterie : Kick, Caisse, Clap, Rim, Charleys,
+Les huit pièces (rôles Batterie et FX), préfixes `p1_` à `p8_`. En Batterie : Kick, Caisse, Clap, Rim, Charleys,
 Toms, Ride, Crash. En FX : Impact, Inversé, Roulement, Montée, Souffles, Écho, Descente, Balayage. Les mêmes quatre :
 
 - `p1_hauteur`, Hauteur : -12 à +12 demi-tons (0).
@@ -449,7 +450,7 @@ garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à cha
 - SUPPOSE : un projet d'avant la 0.5.0 se rouvre cadenas fermé, pour ne pas perdre un son réglé à la main.
 - SUPPOSE : le moteur se choisit en deux lignes de boutons (famille, puis table ou couleur de FM) plutôt qu'en une
   liste de huit ; les noms courts des boutons (Échelle, Bande, Liées, Zéro) suffisent avec l'info-bulle.
-- SUPPOSE : la fenêtre fait 1200 x 700 à la base, et se réduit seule sur un petit écran à la première ouverture.
+- SUPPOSE : la fenêtre fait 1200 x 880 à la base, et se réduit seule sur un petit écran à la première ouverture.
 - SUPPOSE : les macros sont Énergie (CC 1), Souffle (CC 11), Éclat (CC 74), Timbre (CC 71), Épaisseur, Mouvement,
   Espace et Volume (CC 7), comme dans le plan. Un message de Compost baisse la macro à partir du potard, et 127 la
   laisse au potard : c'est ce que Compost envoie au repos et à l'arrêt.
@@ -462,7 +463,7 @@ garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à cha
   accord ; le mouvement note par note et des enveloppes en plus viennent avec l'atelier (palier 6).
 - SUPPOSE : cinq formes (Sinus, Rampe, Carré, Hasard, Dérive). Pour une rampe qui descend ou un carré inversé, une
   Dose négative.
-- SUPPOSE : la Dose se règle dans le cadre « Liens », par un curseur, plutôt que sur le potard lui-même. On glisse
+- SUPPOSE : la Dose se règle dans la liste des liens, autour de la tige, par un curseur, plutôt que sur le potard lui-même. On glisse
   pour créer le lien, on dose dans la liste, on retire par la croix.
 - SUPPOSE : un réglage Hauteur (±12 demi-tons) est ajouté à côté du grave et du bruit, surtout pour servir de cible (vibrato,
   chutes).

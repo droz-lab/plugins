@@ -30,6 +30,7 @@ Plante::Plante (PluginProcessor& p)
     for (auto& cote : niveaux)
         cote.fill (repos);
     notesVues = processor.notesJouees.load (std::memory_order_relaxed);
+    teteVue = processor.teteEcoute.load (std::memory_order_acquire);
     ++processor.ecoutes;
 }
 
@@ -40,6 +41,10 @@ void Plante::ecouter()
     const double sr = juce::jmax (8000.0, processor.getSampleRate());
     const int paires = juce::jlimit (1, pairesMax, plante->paires);
     const auto tete = processor.teteEcoute.load (std::memory_order_acquire);
+    // L'hote peut cesser d'appeler le plugin (arret, plugin coupe) : l'anneau garde alors son dernier son, qui ne sonne plus.
+    ticsSansSon = tete == teteVue ? ticsSansSon + 1 : 0;
+    teteVue = tete;
+    const bool muet = ticsSansSon > 10;
     // De 40 Hz a 12 kHz, a parts egales pour l'oreille.
     const auto limite = [&] (int i) { return 40.0 * std::pow (300.0, (double) i / paires); };
     for (int cote = 0; cote < 2; ++cote)
@@ -47,8 +52,11 @@ void Plante::ecouter()
         for (int i = 0; i < taille; ++i)
             calcul[(size_t) i] = processor.ecoute[(size_t) cote][(tete + (std::uint32_t) i) & (std::uint32_t) (taille - 1)].load (std::memory_order_relaxed);
         std::fill (calcul.begin() + taille, calcul.end(), 0.0f);
-        fenetre.multiplyWithWindowingTable (calcul.data(), (size_t) taille);
-        fft.performFrequencyOnlyForwardTransform (calcul.data(), true);
+        if (! muet)
+        {
+            fenetre.multiplyWithWindowingTable (calcul.data(), (size_t) taille);
+            fft.performFrequencyOnlyForwardTransform (calcul.data(), true);
+        }
         for (int i = 0; i < paires; ++i)
         {
             const int bas = juce::jlimit (1, taille / 2 - 1, juce::roundToInt (limite (i) * taille / sr));
@@ -59,11 +67,11 @@ void Plante::ecouter()
             // Une sinusoide pleine echelle vaut taille / 4 avec cette fenetre. 3 dB de plus par octave : l'aigu, moins
             // fort dans presque tous les sons, se voit autant que le grave.
             const float db = juce::Decibels::gainToDecibels (crete * 4.0f / (float) taille, -100.0f) + 3.0f * 8.23f * (float) i / (float) paires;
-            const float but = std::isfinite (db) ? repos + (1.0f - repos) * juce::jlimit (0.0f, 1.0f, (db + 54.0f) / 46.0f) : repos;
+            const float but = ! muet && std::isfinite (db) ? repos + (1.0f - repos) * juce::jlimit (0.0f, 1.0f, (db + 54.0f) / 46.0f) : repos;
             auto& n = niveaux[(size_t) cote][(size_t) (paires - 1 - i)]; // la premiere paire de l'image est la pointe
             const float suite = but > n ? n + (but - n) * 0.7f : juce::jmax (but, n + (but - n) * 0.18f);
-            if (std::abs (suite - n) > 0.002f)
-                aColorer = true;
+            if (std::abs (suite - n) > 0.004f)
+                feuillesBougent = true;
             n = suite;
         }
     }
@@ -72,7 +80,7 @@ void Plante::ecouter()
     graine = notes != notesVues ? 1.0f : (graine < 0.01f ? 0.0f : graine * 0.86f);
     notesVues = notes;
     if (! juce::exactlyEqual (avant, graine))
-        aColorer = true;
+        graineBouge = true;
 }
 
 void Plante::rafraichir()
@@ -83,17 +91,25 @@ void Plante::rafraichir()
         plante = &voulue;
         planche = juce::ImageCache::getFromMemory (plante->png, plante->octets).convertedToFormat (juce::Image::RGB);
         largeurFaite = 0;
-        aColorer = true;
+        repaint();
     }
     ecouter();
-    if (aColorer && isShowing())
-        repaint();
+    if (largeurFaite == 0)
+        return; // la premiere image dessinera tout
+    // Seulement ce qui change : les potards poses autour ne se redessinent pas avec la plante.
+    const auto montrer = [this] (juce::Rectangle<int> zone) {
+        const float echelle = (float) getWidth() / (float) largeurFaite;
+        repaint ((zone.toFloat() * echelle).getSmallestIntegerContainer());
+    };
+    if (feuillesBougent)
+        montrer (feuillage);
+    if (graineBouge)
+        montrer (zoneGraine);
 }
 
 void Plante::preparer (int largeur, int hauteur)
 {
     largeurFaite = largeur;
-    aColorer = true;
     couleur = juce::Image (juce::Image::ARGB, largeur, hauteur, true, juce::SoftwareImageType());
     forme = juce::SoftwareImageType().convert (planche.rescaled (largeur, hauteur, juce::Graphics::highResamplingQuality)).convertedToFormat (juce::Image::RGB);
     parties.resize (largeur * hauteur);
@@ -104,22 +120,30 @@ void Plante::preparer (int largeur, int hauteur)
         for (int x = 0; x < largeur; ++x)
             parties.setUnchecked (y * largeur + x, reinterpret_cast<const juce::PixelRGB*> (lu.getPixelPointer (juce::jmin (planche.getWidth() - 1, (2 * x + 1) * planche.getWidth() / (2 * largeur)),
                                                                                                                 juce::jmin (planche.getHeight() - 1, (2 * y + 1) * planche.getHeight() / (2 * hauteur))))->getGreen());
+    const juce::Image::BitmapData mesures (forme, juce::Image::BitmapData::readOnly);
+    feuillage = {};
+    zoneGraine = {};
+    for (int y = 0; y < hauteur; ++y)
+        for (int x = 0; x < largeur; ++x)
+        {
+            const int partie = parties.getUnchecked (y * largeur + x);
+            if (reinterpret_cast<const juce::PixelRGB*> (mesures.getPixelPointer (x, y))->getBlue() == 0 || (partie >= 240 && partie < 248))
+                continue;
+            auto& zone = partie < 240 ? feuillage : zoneGraine;
+            zone = zone.isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : zone.getUnion ({ x, y, 1, 1 });
+        }
+    colorer (couleur.getBounds());
 }
 
-void Plante::colorer()
+void Plante::colorer (juce::Rectangle<int> zone)
 {
-    aColorer = false;
     // Pour chaque partie de la plante, la couleur de chaque clarte.
     constexpr int clartes = 64;
     static thread_local std::array<std::array<juce::PixelARGB, clartes>, 256> table;
-    float somme = 0.0f;
-    for (int i = 0; i < plante->paires; ++i)
-        somme += niveaux[0][(size_t) i] + niveaux[1][(size_t) i];
-    const float moyenne = somme / (float) (2 * plante->paires);
     const auto accent = de (couleurs::accent.getARGB());
     for (int partie = 0; partie < 256; ++partie)
     {
-        float e = 0.45f + 0.3f * (moyenne - repos);
+        float e = 0.45f; // la tige
         if (partie < 240)
         {
             const auto& cote = niveaux[partie >= 120 ? 1 : 0];
@@ -158,15 +182,22 @@ void Plante::colorer()
     }
 
     const juce::Image::BitmapData lu (forme, juce::Image::BitmapData::readOnly);
-    juce::Image::BitmapData ecrit (couleur, juce::Image::BitmapData::writeOnly);
-    for (int y = 0; y < couleur.getHeight(); ++y)
-        for (int x = 0; x < couleur.getWidth(); ++x)
+    juce::Image::BitmapData ecrit (couleur, juce::Image::BitmapData::readWrite);
+    for (int y = zone.getY(); y < zone.getBottom(); ++y)
+    {
+        const auto* partiesDeLaLigne = parties.getRawDataPointer() + y * couleur.getWidth();
+        for (int x = zone.getX(); x < zone.getRight(); ++x)
         {
             const auto* m = reinterpret_cast<const juce::PixelRGB*> (lu.getPixelPointer (x, y));
-            auto p = table[parties.getUnchecked (y * couleur.getWidth() + x)][(size_t) (m->getRed() >> 2)];
-            p.multiplyAlpha ((int) m->getBlue());
+            const int opacite = m->getBlue();
+            if (opacite == 0)
+                continue; // l'image est nee transparente
+            auto p = table[partiesDeLaLigne[x]][(size_t) (m->getRed() >> 2)];
+            if (opacite < 255)
+                p.multiplyAlpha (opacite);
             *reinterpret_cast<juce::PixelARGB*> (ecrit.getPixelPointer (x, y)) = p;
         }
+    }
 }
 
 void Plante::paint (juce::Graphics& g)
@@ -178,7 +209,15 @@ void Plante::paint (juce::Graphics& g)
     const int largeur = juce::jmax (1, juce::roundToInt ((float) getWidth() * echelle));
     if (largeur != largeurFaite)
         preparer (largeur, juce::jmax (1, juce::roundToInt ((float) getHeight() * echelle)));
-    if (aColorer)
-        colorer();
-    g.drawImage (couleur, getLocalBounds().toFloat());
+    else
+    {
+        if (feuillesBougent)
+            colorer (feuillage);
+        if (graineBouge)
+            colorer (zoneGraine);
+    }
+    feuillesBougent = graineBouge = false;
+    // Point pour point : aucune mise a l'echelle au dessin.
+    g.addTransform (juce::AffineTransform::scale ((float) getWidth() / (float) largeur));
+    g.drawImageAt (couleur, 0, 0);
 }

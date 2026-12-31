@@ -146,11 +146,11 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
   rendus sont identiques au bit près avant et après.
 - Interface : `Poignee` (la pastille qu'on attrape), `PotardMobile` (le potard de la charte, plus l'anneau et la
   réception), `LigneLien`, `ChoixForme`. `ChoixMoteur` reste propre à Humus, `Boutons` vient de `droz::ui` (PR 413).
-- Écart à la charte : anneaux et pastilles sont dessinés dans le plugin, avec les couleurs de pistes
+- (Remplacé en 0.8.0 : blanc cassé et numéro.) Écart à la charte : anneaux et pastilles sont dessinés dans le plugin, avec les couleurs de pistes
   (`colours::track` 1, 2, 4 et 3 : l'orange reste à « c'est réglé ici »). À monter dans `droz_ui` par une PR `commun:`
   une fois la formule validée par Fx : Compost et Roseau pourraient s'en servir.
 
-## Écran unique : comment c'est fait (0.3.1, 30/12/2026)
+## Écran unique : comment c'est fait (0.3.1, 30/12/2026 ; la disposition est remplacée en 0.8.0)
 
 - `PluginEditor` pose tout à la taille de base (1200 x 700), en trois rangées : écran et macros, sources, filtres et
   jeu. Les cadres sont des `drawPanel`, les potards des `droz::ui::Knob` resserrés (68 x 96 hors macros).
@@ -361,7 +361,19 @@ Un preset ajouté dans Compost : ajouter sa ligne avant Acid dans `preset()`, se
   entre deux fondent une paire dans l'autre), tige 240, rhizome 244, graine 248.
 - `Plante` : la planche est mise à la taille des points de l'écran une fois par taille de fenêtre, puis chaque image
   n'est qu'une lecture de table (partie, clarté) vers une couleur. Rien ne se redessine quand rien ne bouge.
+  Seuls le feuillage et la graine se redessinent, pas les potards autour : 2,6 ms par image à 100 %, 8,8 ms à 200 %
+  (mesuré ici, 30 images par seconde ; 7,6 et 21 ms avant ce découpage).
 - Ajouter une plante : son PNG dans `plantes/`, une ligne dans `plugin.cmake`, une entrée dans `planteDuRole`.
 - Le fil audio copie la sortie dans un anneau d'atomiques, seulement quand une fenêtre est ouverte. Le spectre (FFT de
   4096 points, 14 bandes de 40 Hz à 12 kHz, 3 dB de plus par octave) se calcule sur le fil de l'interface.
 - « 50 % » et non « 50.0 % » : les potards retirent les zéros inutiles à l'affichage, le paramètre ne change pas.
+- Écarts à la charte, sur la maquette validée par Fx : pas de cadres (`drawPanel`) mais des filets ; des potards de
+  62 x 88 à 84 x 100, sous le minimum de 68 x 96 ; les six teintes de la plante sont dans `Plante.cpp`. À écrire dans
+  « Habillage vegetal » de `docs/HABILLAGE.md` quand Compost passera au même habillage.
+
+## Relecture par un second agent, écran végétal (31/12/2026)
+
+- Rien de bloquant. Corrigé : la plante restait allumée quand l'hôte n'appelle plus le plugin (elle s'éteint après un
+  tiers de seconde sans son nouveau) ; les messages du pied parlaient d'un cadre « Liens » qui n'existe plus ; le trait du
+  rôle suivait le bouton et non le rôle ; la fiche décrivait encore les anciens cadres.
+- Laissé : taper « 2k » dans Coupure donne 20 Hz (déjà vrai avant), il faut taper 2000.
