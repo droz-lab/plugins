@@ -225,7 +225,6 @@ def chercher(moteur, jeu, cible, poids, coeurs, rapide=False, dire=print):
     if role == "basse":
         for r in usine.values():
             r.update({k: 0.0 for k in SANS_EFFET})
-    alea = np.random.default_rng(1)
     with Pool(coeurs, ouvrier, (moteur, jeu, cible, poids, libres)) as bassin:
         lancer = lambda taches: sorted(bassin.imap_unordered(essayer, taches, chunksize=1), key=lambda x: x[0])
         # 1. Les sons d'usine, a l'octave ecrite et a ses voisines.
@@ -244,18 +243,14 @@ def chercher(moteur, jeu, cible, poids, coeurs, rapide=False, dire=print):
         meilleurs = lancer([(r, 10 if rapide else 22, 14, 0.15, i) for i, (_, r) in enumerate(meilleurs)])
         dire(f"apres reglage des {len(meilleurs)} plus proches : {meilleurs[0][0]:.2f} dB")
         for tour in range(1 if rapide else 3):
-            taches = [(r, 0, 0, 0, 0) for _, r in meilleurs[:3]]
-            for _, r in meilleurs[:2 if rapide else 3]:
-                for k, valeurs in CHOIX.items():
-                    taches += [({**r, k: float(v)}, 5, 12, 0.08, len(taches)) for v in valeurs if v != r[k]
-                               and not (role == "basse" and k.startswith(("tremble", "saule")))]
-            if rapide:
-                taches = [taches[i] for i in alea.permutation(len(taches))[:40]]
-            essais = lancer(taches)
+            taches = [{**r, k: float(v)} for _, r in meilleurs[:3] for k, valeurs in CHOIX.items() for v in valeurs
+                      if v != r[k] and not (role == "basse" and k.startswith(("tremble", "saule")))]
+            essais = distincts(bassin.map(essayer, [(r, 0, 0, 0, 0) for r in taches], chunksize=8), 8 if rapide else 18, tuple(CHOIX))
+            essais = lancer([(r, 8, 12, 0.08, i) for i, (_, r) in enumerate(essais)]) + meilleurs[:3]
             meilleurs = distincts(essais, 6, ("a_moteur", "b_moteur", "geste", "f1_type", "routage", "a_octave", "b_octave"))
             meilleurs = lancer([(r, 12, 14, 0.08, i) for i, (_, r) in enumerate(meilleurs)])
             dire(f"tour {tour + 1} : {meilleurs[0][0]:.2f} dB")
-        meilleurs = lancer([(meilleurs[i % 3][1], 20 if rapide else 60, 18, 0.06, 100 + i) for i in range(max(3, min(coeurs, 9)))])
+        meilleurs = lancer([(meilleurs[i % 3][1], 15 if rapide else 45, 16, 0.06, 100 + i) for i in range(3 if rapide else 6)])
         meilleurs = sorted(bassin.map(elaguer, meilleurs[:4], chunksize=1), key=lambda x: x[0])
         dire(f"fin : {meilleurs[0][0]:.2f} dB")
     return {"ecart": meilleurs[0][0], "reglages": meilleurs[0][1], "usine": proches}
@@ -506,7 +501,7 @@ def main():
     p.add_argument("morceau", type=Path)
     p.add_argument("--role", choices=list(ROLES), required=True)
     p.add_argument("--a", default="auto", help="ou commence le son, en minutes:secondes ; auto : le passage ou il est le plus seul")
-    p.add_argument("--duree", type=float, default=6.0)
+    p.add_argument("--duree", type=float, default=4.0)
     p.add_argument("--piste", choices=[*STEMS, "tout"], help="tout : ne pas separer, le son est deja seul")
     p.add_argument("--bpm", type=float)
     p.add_argument("--nom")

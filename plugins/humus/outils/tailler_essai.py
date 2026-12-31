@@ -23,16 +23,16 @@ if __name__ == "__main__":
     kick = np.zeros(b.shape)
     for i in range(0, N, 4):
         a = int(i * pas * T.FE); e = min(len(k), kick.shape[1] - a); kick[:, a:a + e] += k[:e]
-    mix = (kick + b + .6 * l + .5 * n).astype(np.float32)
+    mix = (kick + b + .6 * l + (.5 * n if "dense" in sys.argv else 0)).astype(np.float32)
     role, vrai, seul = {"basse": ("basse", rb, b), "melodie": ("melodie", rm, l)}[quoi]
     x, melange = seul, None
     if "melange" in sys.argv:
         t0 = time.time(); p = T.separer(mix); x = p[T.PISTE.get(role, "other")]; melange = mix
         g = (x * seul).sum() / (seul ** 2).sum()
         print("separation %.0f s, SDR %.1f dB" % (time.time() - t0, 10 * np.log10(((g * seul) ** 2).sum() / ((x - g * seul) ** 2).sum())))
-    c = slice(int(1.6 * T.FE) if quoi == "basse" else 0, int(5.0 * T.FE))
+    c = slice(int(1.6 * T.FE) if quoi == "basse" else 0, int(4.8 * T.FE))
     t0 = time.time()
-    f = T.tailler(x[:, c], None if melange is None else melange[:, c], role, bpm, 0., M, 10, "rapide" in sys.argv, S / (quoi + ("-melange" if melange is not None else "")), {})
+    f = T.tailler(x[:, c], None if melange is None else melange[:, c], role, bpm, 0., M, 8, "rapide" in sys.argv, S / (quoi + ("-melange" if melange is not None else "")), {})
     print("%.0f s" % (time.time() - t0)); print("--- vrai\n" + T.en_cpp(vrai))
     # l'ecart a la verite, pas a la piste separee
     v = T.mesurer(*seul[:, c]); m.jeu(role, bpm, 0, (c.stop - c.start) / T.FE, f["notes"])
