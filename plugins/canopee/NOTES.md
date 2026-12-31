@@ -30,6 +30,9 @@ le kick du live. Fiche : `FICHE.md`.
   désactivation. Laissé, écrit dans la fiche : un rôle automatisé ne redose pas le preset.
 - 0 dB peut arriver du réglage à un millionième près selon le compilateur : le gain se calcule au centième de dB, sinon le
   son ne ressort plus au bit près (vu sur le Linux du dépôt, pas en local).
+- 31/12/2026 : compilé avec `-ffp-contract=off`, comme Snare et Drum Sequencer. Sur la machine Linux des contrôles, le
+  compilateur fusionnait multiplications et additions : un potard à -100/+100 posé au milieu se lisait 0,0000015 au lieu
+  de 0, et les effets à zéro n'étaient plus muets au bit près. Windows n'est pas concerné.
 
 ## Les jeunes arbres et le mode Mix
 

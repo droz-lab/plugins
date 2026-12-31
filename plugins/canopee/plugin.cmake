@@ -33,3 +33,11 @@ target_compile_definitions(${dossier}_arbres_tests PRIVATE $<TARGET_PROPERTY:${c
 target_include_directories(${dossier}_arbres_tests PRIVATE $<TARGET_PROPERTY:${cible},INCLUDE_DIRECTORIES> "${dir}/src")
 set_target_properties(${dossier}_arbres_tests PROPERTIES FOLDER "plugins/${dossier}")
 add_test(NAME ${dossier}_arbres COMMAND ${dossier}_arbres_tests)
+
+# Meme arithmetique partout (pas de multiplication-addition fusionnee) : sinon un potard au milieu se lit a 0,0000015 au
+# lieu de 0, et un effet a zero n'est plus muet au bit pres. Vu sous Linux le 31/12/2026 (NOTES.md).
+foreach(t ${cible} ${cible}_plugin_tests ${dossier}_arbres_tests)
+  if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+    target_compile_options(${t} PRIVATE -ffp-contract=off)
+  endif()
+endforeach()
