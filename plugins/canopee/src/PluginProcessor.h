@@ -27,7 +27,9 @@ public:
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
+    void processBlockBypassed (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using juce::AudioProcessor::processBlock;
+    using juce::AudioProcessor::processBlockBypassed;
 
     juce::AudioProcessorEditor* createEditor() override;
     bool hasEditor() const override { return true; }
@@ -64,7 +66,7 @@ public:
     void poserPreset (int numero);
     /** Rend les reglages d'avant le dernier preset. Un second appel revient. */
     void revenir();
-    bool peutRevenir() const noexcept { return ! avant.empty(); }
+    bool peutRevenir() const noexcept { return ! avant.empty() && ! avantPerime.load(); }
     /** A appeler quand la personne vient de choisir un role : un preset non retouche le suit. */
     void roleChoisi (canopee::Role ancien);
 
@@ -89,6 +91,7 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void handleAsyncUpdate() override; // le nom de la piste est arrive
     canopee::Reglages lire() const noexcept;
+    void suivre (int numSamples); // le transport, Boson et les reglages, au debut d'un bloc
     using Valeurs = std::vector<std::pair<juce::RangedAudioParameter*, float>>; // en unites des parametres
     Valeurs valeursDe (int numero, canopee::Role) const;
     Valeurs valeursDuMoment() const;
@@ -101,6 +104,7 @@ private:
     std::atomic<bool> roleFixe { false }; // quelqu'un a choisi le role : le nom de la piste ne compte plus
     Valeurs avant;
     int presetAvant = 0;
+    std::atomic<bool> avantPerime { false }; // un etat charge, peut-etre d'un autre fil, rend « Avant » caduc
     juce::CriticalSection verrouDuNom; // jamais pris par le fil audio
     juce::String nomDePiste;
 

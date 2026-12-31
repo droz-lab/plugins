@@ -23,6 +23,9 @@ le kick du live. Fiche : `FICHE.md`.
 - L'écran montre ce que chaque arbre AJOUTE (sortie moins entrée pour le chêne et le tremble, la queue pour les deux
   autres) : une dose à zéro laisse la branche sombre. Le son complet aurait éclairé les quatre pareil.
 - « Queues seules » coupe le son direct à la sortie : le chêne et le tremble colorent encore ce qui entre dans les queues.
+- Relecture par un second agent avant la PR : rien de bloquant. Corrigé : un rôle posé par l'hôte pouvait être écrasé par le
+  nom de la piste ; « Avant » survivait au chargement d'un autre état ; les queues figées ressortaient après une
+  désactivation. Laissé, écrit dans la fiche : un rôle automatisé ne redose pas le preset.
 
 ## Les arbres
 

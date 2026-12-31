@@ -86,16 +86,8 @@ bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& layouts) const
     return layouts.getMainInputChannelSet() == out;
 }
 
-void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+void PluginProcessor::suivre (int numSamples)
 {
-    juce::ScopedNoDenormals noDenormals;
-
-    for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
-        buffer.clear (ch, 0, buffer.getNumSamples());
-    const int numChannels = juce::jmin (2, buffer.getNumChannels()), numSamples = buffer.getNumSamples();
-    if (numChannels == 0 || numSamples == 0)
-        return;
-
     double bpm = 0.0;
     bool lecture = false;
     if (auto* tete = getPlayHead())
@@ -113,6 +105,36 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     auto reglages = lire();
     reglages.ouverture = live.ouvertureDesQueues();
     effets.regler (reglages);
+    ouvertureDuLive.store (reglages.ouverture, std::memory_order_relaxed);
+    sourceDuKick.store (live.source(), std::memory_order_relaxed);
+}
+
+void PluginProcessor::processBlockBypassed (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals noDenormals;
+    if (buffer.getNumChannels() == 0 || buffer.getNumSamples() == 0)
+        return;
+    // Le son passe tel quel. Les queues finissent en silence : sinon elles ressortiraient au reveil.
+    suivre (buffer.getNumSamples());
+    for (int debut = 0; debut < buffer.getNumSamples(); debut += tranche)
+    {
+        gauche.fill (0.0f);
+        droite.fill (0.0f);
+        effets.rendre (gauche.data(), droite.data(), juce::jmin (tranche, buffer.getNumSamples() - debut));
+    }
+}
+
+void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
+{
+    juce::ScopedNoDenormals noDenormals;
+
+    for (int ch = getTotalNumInputChannels(); ch < getTotalNumOutputChannels(); ++ch)
+        buffer.clear (ch, 0, buffer.getNumSamples());
+    const int numChannels = juce::jmin (2, buffer.getNumChannels()), numSamples = buffer.getNumSamples();
+    if (numChannels == 0 || numSamples == 0)
+        return;
+
+    suivre (numSamples);
     volume.setTarget (droz::dbToGain (volumeLu->load(), -60.0f));
 
     const bool montrer = ecoutes.load (std::memory_order_relaxed) > 0;
@@ -153,8 +175,6 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
     ouverturePompe.store (effets.ouverturePompe(), std::memory_order_relaxed);
-    ouvertureDuLive.store (reglages.ouverture, std::memory_order_relaxed);
-    sourceDuKick.store (live.source(), std::memory_order_relaxed);
 }
 
 //==============================================================================
@@ -205,6 +225,7 @@ void PluginProcessor::poserPreset (int numero)
     if (numero == presetCourant() && pareil (neuf))
         return;
     avant = valeursDuMoment();
+    avantPerime = false;
     presetAvant = presetCourant();
     preset = numero;
     appliquer (neuf);
@@ -212,7 +233,7 @@ void PluginProcessor::poserPreset (int numero)
 
 void PluginProcessor::revenir()
 {
-    if (avant.empty())
+    if (! peutRevenir())
         return;
     auto maintenant = valeursDuMoment();
     appliquer (avant);
@@ -256,6 +277,7 @@ void PluginProcessor::updateTrackProperties (const TrackProperties& piste)
 
 void PluginProcessor::handleAsyncUpdate()
 {
+    // Un role pose par l'hote (automation, controleur) compte aussi comme choisi.
     if (roleFixe.load())
         return;
     juce::String nom;
@@ -265,7 +287,7 @@ void PluginProcessor::handleAsyncUpdate()
     }
     const auto trouve = roleDuNom (nom), ancien = role();
     auto* p = apvts.getParameter ("role");
-    if (trouve == canopee::Role::libre || trouve == ancien || p == nullptr)
+    if (trouve == canopee::Role::libre || ancien != canopee::Role::libre || p == nullptr)
         return;
     p->setValueNotifyingHost (p->convertTo0to1 ((float) trouve));
     roleChoisi (ancien);
@@ -312,6 +334,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         if (id == humus::preset (n).id)
             trouve = n;
     preset = trouve;
+    avantPerime = true; // ces reglages-la etaient ceux d'un autre etat
     apvts.replaceState (state);
 }
 

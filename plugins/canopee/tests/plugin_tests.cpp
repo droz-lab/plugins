@@ -114,6 +114,10 @@ void testerLesPresets()
     auto& q = *tasQ;
     q.setStateInformation (etat.getData(), (int) etat.getSize());
     verifier (q.presetCourant() == numero ("techno") && ! q.presetModifie() && juce::roundToInt (valeur (q, "role")) == 1, "projet rouvert : meme preset, meme role");
+    p.setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (! p.peutRevenir(), "un etat charge rend « Avant » caduc");
+    p.poserPreset (numero ("dub"));
+    verifier (p.peutRevenir(), "... jusqu'au preset suivant");
     int connus = 0;
     for (int n = 1; n <= humus::nombreDePresets; ++n)
         for (int r = 0; r < PluginProcessor::nombreDeRoles; ++r)
@@ -122,6 +126,50 @@ void testerLesPresets()
             connus += e.sequoia.dose <= 1.0f && e.saule.retours < 0.7f ? 1 : 0;
         }
     verifier (connus == humus::nombreDePresets * PluginProcessor::nombreDeRoles, "chaque preset dose chaque role", connus);
+}
+
+/** Desactive pendant une longue reverbe : le son passe tel quel, et la queue ne ressort pas au reveil. */
+void testerLaDesactivation()
+{
+    const auto tasP = std::make_unique<PluginProcessor>();
+    auto& p = *tasP;
+    p.prepareToPlay (sr, taille);
+    regler (p, "sequoia_dose", 100.0f);
+    regler (p, "saule_dose", 100.0f);
+    Hote h;
+    p.setPlayHead (&h);
+    for (int i = 0; i < 40; ++i)
+        bloc (p, h, 0.5f);
+    const float queue = bloc (p, h, 0.0f);
+    juce::AudioBuffer<float> b (2, taille);
+    juce::MidiBuffer midi;
+    bool telQuel = true;
+    for (int i = 0; i < 3000; ++i)
+    {
+        for (int c = 0; c < 2; ++c)
+            juce::FloatVectorOperations::fill (b.getWritePointer (c), 0.25f, taille);
+        p.processBlockBypassed (b, midi);
+        telQuel = telQuel && juce::exactlyEqual (b.getMagnitude (0, taille), 0.25f);
+    }
+    const float reveil = bloc (p, h, 0.0f);
+    verifier (telQuel, "desactive : le son passe tel quel");
+    verifier (queue > 0.01f && reveil < 1.0e-4f, "desactive : la queue ne ressort pas au reveil", reveil);
+    p.setPlayHead (nullptr);
+}
+
+/** Le nom de la piste arrive par le fil de l'interface. A lancer en dernier : la boucle des messages ne repart pas. */
+void testerLeNomDeLaPiste()
+{
+    const auto tasA = std::make_unique<PluginProcessor>(), tasB = std::make_unique<PluginProcessor>();
+    regler (*tasB, "role", 4.0f); // par l'hote : personne n'a clique
+    juce::AudioProcessor::TrackProperties piste;
+    piste.name = juce::String ("Basse acide");
+    tasA->updateTrackProperties (piste);
+    tasB->updateTrackProperties (piste);
+    juce::MessageManager::callAsync ([] { juce::MessageManager::getInstance()->stopDispatchLoop(); });
+    juce::MessageManager::getInstance()->runDispatchLoop();
+    verifier (juce::roundToInt (valeur (*tasA, "role")) == 0, "piste « Basse acide » : role Basse", valeur (*tasA, "role"));
+    verifier (juce::roundToInt (valeur (*tasB, "role")) == 4, "un role pose par l'hote n'est pas ecrase par le nom", valeur (*tasB, "role"));
 }
 
 void testerLeSon()
@@ -302,6 +350,8 @@ int main (int argc, char** argv)
     testerLeSon();
     testerLeKick();
     testerLEcran();
+    testerLaDesactivation();
+    testerLeNomDeLaPiste();
     std::printf (echecs == 0 ? "Tous les tests passent.\n" : "%d echec(s).\n", echecs);
     return echecs == 0 ? 0 : 1;
 }

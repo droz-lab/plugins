@@ -61,9 +61,11 @@ Autour de chaque dose, les réglages fins (identifiant, nom, plage, défaut entr
 
 Presets : les 61 de Compost et Acid, dosés pour chaque rôle. Un preset pose les vingt réglages des arbres et de la pompe ;
 il laisse le rôle, Espace, Sortie et Volume. « Avant » rend les réglages précédents, retouches comprises. Un preset non
-retouché suit le rôle quand on en change. Rôle Libre : le dosage des voix solistes.
+retouché suit le rôle quand on en choisit un autre dans la fenêtre ; un rôle automatisé dans Live ne touche pas aux doses.
+Rôle Libre : le dosage des voix solistes.
 
-Rôle au départ : lu dans le nom de la piste (« Basse acide », « Pad », « Drums »), tant que personne n'en a choisi un.
+Rôle au départ : lu dans le nom de la piste (« Basse acide », « Pad », « Drums »), tant qu'il est sur Libre. Le premier nom reconnu
+compte, renommer ensuite la piste ne change plus rien.
 
 ## Cas limites
 
@@ -77,6 +79,7 @@ Rôle au départ : lu dans le nom de la piste (« Basse acide », « Pad », « 
   voies du moteur se moyennent : le ping-pong devient un délai simple.
 - Boson absent, ou aucun kick : tout marche, la pompe sur « Kick » ne fait rien et l'écran dit « pas de kick ».
 - Compost et Cosmogony ensemble : Compost passe devant. Un kick de Compost fait taire les autres pendant 8 secondes.
+- Plugin désactivé : le son passe tel quel, les queues finissent en silence et ne ressortent pas au réveil.
 - Entrée non finie : remplacée par du silence.
 
 ## Qualite attendue
