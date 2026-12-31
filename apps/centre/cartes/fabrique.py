@@ -57,12 +57,12 @@ def gris(chemin: Path, hauteur: int, tourner: int = 0) -> tuple[np.ndarray, np.n
     return a[..., 0], a[..., 1]
 
 
-def finir(toile: np.ndarray, fond: np.ndarray, dossier: str, debut: float) -> None:
+def finir(toile: np.ndarray, fond: np.ndarray, dossier: str, debut: float, fichier: str = "carte.jpg") -> None:
     """Fond le bas dans la couleur du plugin, puis ecrit la carte."""
     t = np.clip((np.arange(H) / (H - 1) - debut) / (0.97 - debut), 0, 1)
     t = (t * t * (3 - 2 * t))[:, None, None]
     toile = toile * (1 - t) + fond * t
-    sortie = RACINE / "plugins" / dossier / "carte.jpg"
+    sortie = RACINE / "plugins" / dossier / fichier
     Image.fromarray(np.clip(toile + 0.5, 0, 255).astype("uint8")).save(sortie, quality=88, optimize=True, subsampling=0)
     print(sortie.relative_to(RACINE), sortie.stat().st_size // 1024, "Ko")
 
@@ -124,6 +124,19 @@ def compost(images: Path) -> None:
     finir(toile, BRUN, "compost", 0.66)
 
 
+def set_de_compost() -> None:
+    """La carte du Set Live « Compost 8 voix » : les cartes de ce qu'il contient, Compost, Humus, Canopee, fondues cote a cote."""
+    total, poids = np.zeros((H, L, 3)), np.zeros((1, L, 1))
+    x = np.arange(L)
+    for i, dossier in enumerate(("compost", "humus", "canopee")):
+        a = np.array(Image.open(RACINE / f"plugins/{dossier}/carte.jpg").convert("RGB"), float)
+        centre = 200 + 400 * i
+        p = np.clip((260 - np.abs(x - centre)) / 120, 0, 1)[None, :, None]
+        total += np.roll(a, centre - L // 2, axis=1) * p
+        poids += p
+    finir(total / np.maximum(poids, 1e-6), VERT, "compost", 0.62, "carte-set.jpg")
+
+
 # Place des spores sur la gaine, en demi-points (la meme que dans Compost, src/Sol.cpp).
 SPORES = [(10.1, 214.1), (1.0, 290.7), (0.0, 342.0), (0.0, 391.2), (0.0, 441.9), (11.2, 491.2), (26.4, 541.9), (55.8, 608.9)]
 DECALE = (0, 0)
@@ -164,5 +177,6 @@ if __name__ == "__main__":
     canopee()
     if (a.compost / "asque.png").exists():
         compost(a.compost)
+    set_de_compost()
     if a.roseau:
         roseau(a.roseau)

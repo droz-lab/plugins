@@ -116,6 +116,25 @@ int lancerEssai (const juce::StringArray& arguments)
     j.verifier (Moteur::paquet (m.dossierVst3, nom).isDirectory(), "paquet pose : " + Moteur::paquet (m.dossierVst3, nom).getFullPathName());
    #endif
 
+    // Le Set Live du catalogue d'essai : pose par l'installeur du plugin, retrouve, puis perdu et remis.
+    juce::String nomDuSet;
+    for (const auto& q : m.plugins)
+        if (q.estUnSet())
+            nomDuSet = q.nom;
+    if (nomDuSet.isNotEmpty())
+    {
+        const auto fichier = m.trouver (nomDuSet)->fichierSet;
+        j.verifier (m.trouver (nomDuSet)->etat() == Etat::installe && fichier.existsAsFile(), fr ("Set Live posé : ") + fichier.getFullPathName());
+        fichier.deleteFile();
+        m.relireInstalles();
+        j.verifier (m.trouver (nomDuSet)->etat() == Etat::absent, fr ("Set effacé à la main : la carte repasse à « non installé »"));
+        r = m.installer (nomDuSet);
+        j.verifier (r.ok && m.trouver (nomDuSet)->fichierSet.existsAsFile(), fr ("Set remis : ") + r.message);
+        j.verifier (! m.ouvrirSet (nom).ok, fr ("ouvrir un plugin comme un Set : refusé"));
+    }
+    else
+        j.ligne ("         pas de Set Live dans ce catalogue");
+
     j.ligne (fr ("3. Sans réseau"));
     {
         Moteur coupe;
@@ -175,6 +194,8 @@ int lancerEssai (const juce::StringArray& arguments)
     j.verifier (! Moteur::paquet (m.dossierVst3, nom).exists(), fr ("le plugin n'est plus dans le dossier VST3"));
     p = m.trouver (nom);
     j.verifier (p != nullptr && p->etat() == Etat::absent, fr ("la ligne repasse à « non installé »"));
+    if (nomDuSet.isNotEmpty())
+        j.verifier (m.trouver (nomDuSet)->etat() == Etat::absent, fr ("sans son plugin, le Set n'est plus prêt"));
 
     j.ligne (j.ecarts == 0 ? fr ("ESSAI RÉUSSI") : fr ("ESSAI RATÉ : ") + juce::String (j.ecarts) + fr (" écart(s)"));
     return j.ecarts == 0 ? 0 : 1;

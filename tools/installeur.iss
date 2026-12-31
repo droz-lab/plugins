@@ -11,7 +11,8 @@
 ; dans Bitwig (Reglages > Controleurs > Ajouter > Droz).
 ; Facultatif, /DLive=<dossier> : ce que le plugin apporte a Ableton Live (plugins/<dossier>/m4l, ex. Compost), pose dans la
 ; User Library : les devices Max for Live (*.amxd) avec les effets MIDI, les Sets (*.als) dans Templates. Live dit lui-meme
-; ou est sa User Library (Library.cfg). Pas de Live sur la machine : rien n'est pose. Une nouvelle version remplace ces
+; ou est sa User Library (Library.cfg). Pas de Live sur la machine : rien n'est pose. Les Sets poses sont notes dans
+; <Nom>.vst3\Contents\Resources\live.txt (un chemin par ligne, UTF-8), que lit le Droz Software Center. Une nouvelle version remplace ces
 ; fichiers : un Set qu'on a change se garde sous un autre nom.
 
 #ifndef Nom
@@ -102,6 +103,7 @@ Filename: "{app}\{#Nom}.vst3\Contents\Resources\droz.ini"; Section: "droz"; Key:
 var
   Bibliotheque: String;
   Cherchee: Boolean; { une seule recherche par installation }
+  Poses: TArrayOfString; { les Sets poses, pour live.txt }
 
 { Valeur d'une ligne <Cle Value="..." /> de Library.cfg ; vide si la ligne n'est pas celle-la. }
 function ValeurDe(const Ligne, Cle: String): String;
@@ -200,7 +202,14 @@ begin
     try
       repeat
         if FileCopy(ExpandConstant('{tmp}\') + F.Name, Dossier + '\' + F.Name, False) then
-          Log('Pose dans Live : ' + Dossier + '\' + F.Name)
+        begin
+          Log('Pose dans Live : ' + Dossier + '\' + F.Name);
+          if CompareText(ExtractFileExt(F.Name), '.als') = 0 then
+          begin
+            SetArrayLength(Poses, GetArrayLength(Poses) + 1);
+            Poses[GetArrayLength(Poses) - 1] := Dossier + '\' + F.Name;
+          end;
+        end
         else
           Log('Pas pose dans Live : ' + Dossier + '\' + F.Name);
       until not FindNext(F);
@@ -213,11 +222,19 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Liste: String;
 begin
-  if (CurStep = ssPostInstall) and (UserLibrary <> '') then
-  begin
-    Poser('*.amxd', UserLibrary + '\Presets\MIDI Effects\Max MIDI Effect');
-    Poser('*.als', UserLibrary + '\Templates');
-  end;
+  if CurStep <> ssPostInstall then
+    Exit;
+  Liste := ExpandConstant('{app}\{#Nom}.vst3\Contents\Resources\live.txt');
+  DeleteFile(Liste); { celle de la version d'avant }
+  if UserLibrary = '' then
+    Exit;
+  Poser('*.amxd', UserLibrary + '\Presets\MIDI Effects\Max MIDI Effect');
+  Poser('*.als', UserLibrary + '\Templates');
+  if GetArrayLength(Poses) > 0 then
+    if not SaveStringsToUTF8File(Liste, Poses, False) then
+      Log('Liste des Sets non ecrite : ' + Liste);
 end;
 #endif

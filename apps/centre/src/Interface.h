@@ -84,6 +84,12 @@ public:
         principal.setVisible (p.dansCatalogue && etat != Etat::installe);
         principal.setButtonText (resultat.verrouille ? fr ("Réessayer") : etat == Etat::miseAJour ? fr ("Mettre à jour") : fr ("Installer"));
         retirer.setVisible (p.installe);
+        if (p.estUnSet())
+        {
+            retirer.setButtonText (fr ("Ouvrir dans Live"));
+            retirer.setTooltip (fr ("Ouvre un nouveau Set à partir de celui-ci. L'original reste intact."));
+            principal.setTooltip (fr ("Installe ce qui manque et pose le Set dans les Templates de Live. Windows demande les droits à chaque plugin."));
+        }
         principal.setEnabled (! bloque);
         retirer.setEnabled (! bloque);
         setTooltip (bulle (p));
@@ -158,11 +164,12 @@ public:
         g.drawFittedText (fiche, ligne (52), juce::Justification::centredTop, 3, 1.0f);
         y += 8;
 
-        if (! plugin.reglages.isEmpty() && ! echec)
+        const auto& details = plugin.estUnSet() ? plugin.contenu : plugin.reglages;
+        if (! details.isEmpty() && ! echec)
         {
             g.setColour (ui::colours::dim);
             g.setFont (ui::body (11.0f));
-            g.drawText (plugin.reglages.joinIntoString ("  -  "), dedans.withY (y).withHeight (14), juce::Justification::centred, true);
+            g.drawText (details.joinIntoString ("  -  "), dedans.withY (y).withHeight (14), juce::Justification::centred, true);
         }
 
         // Etat, juste au-dessus du bouton.
@@ -223,6 +230,8 @@ public:
             morceaux.add (description);
         if (! p.reglages.isEmpty())
             morceaux.add (fr ("Réglages : ") + p.reglages.joinIntoString (", "));
+        if (p.estUnSet())
+            morceaux.add (fr ("Contient : ") + p.contenu.joinIntoString (", ") + ".");
         juce::StringArray qui;
         if (p.famille.isNotEmpty())
             qui.add (p.famille.substring (0, 1).toUpperCase() + p.famille.substring (1));
@@ -768,7 +777,11 @@ private:
         derniers.erase (nom);
         reconstruire();
         auto resultat = std::make_shared<Resultat>();
-        lancer ([this, nom, installer, resultat] { *resultat = installer ? moteur.installer (nom) : moteur.desinstaller (nom); },
+        lancer ([this, nom, installer, resultat]
+                {
+                    const auto* p = moteur.trouver (nom);
+                    *resultat = installer ? moteur.installer (nom) : p != nullptr && p->estUnSet() ? moteur.ouvrirSet (nom) : moteur.desinstaller (nom);
+                },
                 [this, nom, resultat]
                 {
                     occupes.removeString (nom);
@@ -856,7 +869,7 @@ private:
         changer.setEnabled (! lecture && occupes.isEmpty());
     }
 
-    /** Refait les cartes a partir du dernier etat connu. Sections : a mettre a jour, publies, chantiers, hors catalogue. */
+    /** Refait les cartes a partir du dernier etat connu. Sections : a mettre a jour, Sets Live, publies, chantiers, hors catalogue. */
     /** Remplit un menu de filtre avec les valeurs du catalogue, en gardant le choix en cours s'il existe encore. */
     static void remplir (juce::ComboBox& menu, const juce::String& tous, const juce::StringArray& valeurs)
     {
@@ -924,11 +937,11 @@ private:
         remplirFiltres();
         const bool catalogueLu = ! etat.horsLigne || etat.catalogueAncien;
         // Ce qui demande un geste passe en tete.
-        const char* const titres[] = { "À mettre à jour", "Plugins", "En chantier", catalogueLu ? "Installés, absents du catalogue" : "Installés" };
-        for (int section = 0; section < 4; ++section)
+        const char* const titres[] = { "À mettre à jour", "Pour Ableton Live", "Plugins", "En chantier", catalogueLu ? "Installés, absents du catalogue" : "Installés" };
+        for (int section = 0; section < 5; ++section)
             for (const auto& p : etat.plugins)
             {
-                const int rang = ! p.dansCatalogue ? 3 : p.etat() == Etat::miseAJour ? 0 : p.chantier ? 2 : 1;
+                const int rang = ! p.dansCatalogue ? 4 : p.etat() == Etat::miseAJour ? 0 : p.estUnSet() ? 1 : p.chantier ? 3 : 2;
                 if (rang != section || ! montre (p))
                     continue;
                 auto* carte = grille.ajouter (fr (titres[section]));

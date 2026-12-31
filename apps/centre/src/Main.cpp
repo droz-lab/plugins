@@ -39,6 +39,8 @@ int capturer (const juce::StringArray& arguments)
         ok = ecrire (fenetre.captureAvecBulle (2.0f), sortie.getChildFile ("centre-bulle.png")) && ok;
         fenetre.filtrer ("", "Live");
         ok = ecrire (fenetre.capture (2.0f), sortie.getChildFile ("centre-filtre.png")) && ok;
+        fenetre.filtrer ("8 voix", ""); // le Set Live de Compost, seul
+        ok = ecrire (fenetre.capture (2.0f), sortie.getChildFile ("centre-set.png")) && ok;
     }
     {
         o.catalogue = sortie.getChildFile ("absent").getChildFile ("catalogue.json").getFullPathName();
