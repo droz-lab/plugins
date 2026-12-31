@@ -15426,6 +15426,83 @@ void macroDuree()
     }
 }
 
+// Demandes de Fx du 30/12 : un preset principal demarre sur le climax de sa forme, qui tourne en boucle (Enchainer
+// eteint) ; les presets electro tournent sur un seul accord.
+void climaxEtElectro()
+{
+    const auto lire = [] (PluginProcessor& q, const char* id) { return q.apvts.getRawParameterValue (id)->load(); };
+    const auto& b = PluginProcessor::banquePrincipale();
+    const auto attendue = [] (const juce::String& forme) -> juce::String
+    {
+        if (forme == "forme-electro") return "drop";
+        if (forme.startsWith ("forme-couplet-refrain") || forme == "forme-pre-refrain" || forme == "forme-aaba-composee") return "refrain";
+        if (forme == "forme-theme-solos") return "solo";
+        if (forme == "forme-strophique") return "couplet";
+        if (forme == "forme-blues") return "grille";
+        if (forme == "forme-aaba" || forme == "forme-rondo") return "a";
+        return "boucle";
+    };
+    PluginProcessor p;
+    juce::String fautes, plusieurs;
+    for (int k = 0; k < static_cast<int> (b.size()); ++k)
+    {
+        const auto& x = b[static_cast<size_t> (k)];
+        if (auto* q = p.apvts.getParameter ("enchainer"))
+            q->setValueNotifyingHost (1.0f);
+        juce::String e;
+        const bool pose = p.poserPrincipal (k, e);
+        const auto& plan = p.planDeForme();
+        const int emp = p.emplacementCourant();
+        const juce::String partie = juce::isPositiveAndBelow (emp, static_cast<int> (plan.parties.size())) ? plan.parties[static_cast<size_t> (emp)] : "?";
+        if (! pose || partie != attendue (x.forme) || lire (p, "enchainer") > 0.5f)
+            fautes << x.id << " (" << partie << ") ";
+        const bool electro = x.esthetique == "Electro" || x.esthetique == "Techno" || x.esthetique == "Psytrance et Goa" || x.esthetique == "Chillout et Downtempo";
+        auto accords = juce::StringArray::fromTokens (x.grille, "|", {});
+        accords.trim();
+        accords.removeDuplicates (false);
+        if (electro && x.id != "banque-synthwave" && accords.size() != 1) // synthwave : une chanson (couplet, refrain)
+            plusieurs << x.id << " ";
+    }
+    verifier (fautes.isEmpty(), "preset principal : demarre sur le climax, Enchainer eteint", fautes);
+    verifier (plusieurs.isEmpty(), "presets electro : un seul accord en boucle", plusieurs);
+
+    // Les autres parties se choisissent a la main et reprennent le preset ; le ton change au climax les suit.
+    {
+        juce::String e;
+        p.poserPrincipal (PluginProcessor::indicePrincipal ("banque-house"), e);
+        const float motif = lire (p, "motif");
+        if (auto* q = p.apvts.getParameter ("tonique"))
+            q->setValueNotifyingHost (q->convertTo0to1 (3.0f));
+        p.synchroniserEmplacement();
+        p.choisirPartie (0);
+        verifier (p.emplacementCourant() == 0 && std::abs (lire (p, "motif") - motif) < 0.01f && std::abs (lire (p, "tonique") - 3.0f) < 0.01f,
+                  "climax : l'intro choisie a la main reprend les reglages et le ton du climax");
+    }
+
+    // Une forme choisie dans son menu commence toujours par sa premiere partie.
+    p.choisirForme (8);
+    verifier (p.emplacementCourant() == 0, "forme choisie au menu : premiere partie");
+
+    // En lecture, le climax reste la partie jouee au-dela de son cycle.
+    {
+        Banc c;
+        c.regler ("enchainer", 1.0f); // le preset l'eteint
+        juce::String e;
+        c.plugin->poserPrincipal (PluginProcessor::indicePrincipal ("banque-psytrance"), e);
+        c.plugin->chef().attendre (20000);
+        const int depart = c.plugin->emplacementCourant();
+        c.departAvecTable();
+        bool reste = true;
+        for (int k = 0; k < 24; ++k)
+        {
+            c.secondes (1.0);
+            c.plugin->synchroniserForme();
+            reste = reste && c.plugin->emplacementCourant() == depart;
+        }
+        verifier (reste && depart > 0, "climax : la meme partie tourne en boucle en lecture", juce::String (depart));
+    }
+}
+
 int main()
 {
     juce::ScopedJuceInitialiser_GUI juce;
@@ -15498,6 +15575,7 @@ int main()
     lancer ("etapeDB", etapeDB);
     lancer ("lienHumus", lienHumus);
     lancer ("macroDuree", macroDuree);
+    lancer ("climaxEtElectro", climaxEtElectro);
 
     {
         Banc b;

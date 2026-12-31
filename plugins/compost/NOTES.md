@@ -3,6 +3,15 @@
 Responsable : fx
 
 
+> Climax en boucle et electro sur un accord (31/12, moteur inchange ; demandes de Fx du 30/12) : `poserPrincipal` eteint
+> Enchainer et choisit la partie la plus energique (`choisirForme (n, true)`, `rangDuClimax`). B et C ecartes : le A d'un
+> AABA ou d'un rondo est la partie principale (SUPPOSE). La premiere partie reste vide tant qu'on ne la visite pas, comme
+> les autres : elle reprend le ton et les reglages du climax. Dix presets passent sur un accord, meme nombre de cases
+> (la longueur du cycle, donc des FX, ne bouge pas) ; l'ancienne grille est notee dans leurs `liens`. Synthwave garde sa
+> suite. Test `climaxEtElectro`. Laisse : les FX lisent toujours les voisines de la forme, donc un drop qui tourne rejoue
+> son impact a chaque tour ; a juger par Fx. Laisse aussi : le ton principal reste celui de la premiere partie, donc une
+> partie mise en ton voisin (Relatif...) ne suit pas une Tonique changee ensuite au climax. Relu par un second agent.
+
 > Styles prioritaires (30/12, Compost 0.1.56, moteur inchange ; demande de Fx, sans liste a valider ni pre-ecoute : il fait
 > ses retours dans Live) : seize presets, numeros 46 a 61, dans son ordre. Psychill, Psybient, Chillgressive, Psy
 > progressive, Psy groovy (offbeat), Full-on, Forest, Hitech, Mentalcore, Acidcore, Tribe, Disco, Synthwave, Cloud rap,
