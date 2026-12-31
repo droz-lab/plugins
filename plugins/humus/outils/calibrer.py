@@ -1,6 +1,6 @@
 """Met les sons d'usine au meme niveau percu, role par role, et ecrit src/Niveaux.h, NiveauxVoix.h et NiveauxFrappes.h.
 
-usage : python outils/calibrer.py <outil Humus_demo> [--voir] [--roles accords,fx]     (numpy et scipy)
+usage : python outils/calibrer.py <outil Humus_demo> [--voir] [--roles accords,fx] [--presets psychill,tribe]     (numpy et scipy)
 Chaque son joue un vrai motif de Compost (recettes/banque/mid). Une nappe ou un accord est aussi mesure en accord tenu. Le niveau est mesure avec la ponderation K sur les 20 % les
 plus forts, puis corrige tout au bout de la chaine : le timbre ne bouge pas. La crete reste sous -6 dB. Recompiler l'outil et relancer une fois.
 """
@@ -18,11 +18,11 @@ CIBLE = {"basse": -24.0, "melodie": -19.5, "nappe": -20.5, "accords": -21.0, "ar
 PLAFOND = {"batterie": 7.0}  # la crete a ne pas depasser, en dB sous le maximum (6 pour les autres)
 FICHIER = {  # le motif le plus proche, quand le preset n'a pas le sien
     "01-classique": "classique classique-prelude classique-valse", "02-folk": "folk", "03-country": "country country-boom-chicka",
-    "04-pop-rock": "pop-rock pop-ballade pop-synthe", "05-punk": "punk pop-punk punk-hardcore", "06-metal": "metal metal-lent metal-six-huit",
+    "04-pop-rock": "pop-rock pop-ballade pop-synthe post-rock rock-psyche", "05-punk": "punk pop-punk punk-hardcore", "06-metal": "metal metal-lent metal-six-huit",
     "07-blues": "blues blues-lent blues-rock", "08-jazz": "jazz jazz-ballade", "09-jazz-valse": "jazz-valse", "10-bossa": "bossa",
-    "11-salsa": "salsa reggaeton", "12-soul-funk": "soul-funk soul-ballade afrobeat", "13-hip-hop": "hip-hop lofi trip-hop", "14-trap": "trap",
-    "15-reggae": "reggae ska", "16-dub": "dub", "17-chillout": "chillout ambient", "18-house": "house deep-house drum-and-bass",
-    "19-techno": "techno dub-techno", "20-techno-roulante": "techno-roulante acid", "21-goa": "goa", "22-psytrance": "psytrance dark-psy"}
+    "11-salsa": "salsa reggaeton", "12-soul-funk": "soul-funk soul-ballade afrobeat disco", "13-hip-hop": "hip-hop lofi trip-hop", "14-trap": "trap cloud",
+    "15-reggae": "reggae ska", "16-dub": "dub", "17-chillout": "chillout ambient psychill psybient", "18-house": "house deep-house drum-and-bass synthwave",
+    "19-techno": "techno dub-techno tribe mentalcore", "20-techno-roulante": "techno-roulante acid acidcore", "21-goa": "goa", "22-psytrance": "psytrance dark-psy chillgressive psy-progressive psy-groovy full-on forest hitech"}
 MOTIF = {p: f for f, ps in FICHIER.items() for p in ps.split()}
 PISTES = {"basse": ["Basse"], "melodie": ["Melodie", "Arpege"], "nappe": ["Nappe", "Accords"],
           "accords": ["Accords"], "arpege": ["Arpege"], "contrechant": ["Contrechant"],
@@ -60,6 +60,7 @@ def timbre(chemin):
 def main():
     demo, voir = sys.argv[1], "--voir" in sys.argv
     roles = sys.argv[sys.argv.index("--roles") + 1].split(",") if "--roles" in sys.argv else list(CIBLE)
+    presets = sys.argv[sys.argv.index("--presets") + 1].split(",") if "--presets" in sys.argv else list(MOTIF)  # les autres gardent leur niveau
     sons = [l.split("|") for l in subprocess.check_output([demo, "sons"], text=True, encoding="utf-8").splitlines()]
     entetes = [ICI / "src/Niveaux.h", ICI / "src/NiveauxVoix.h", ICI / "src/NiveauxFrappes.h"]  # dans l'ordre de `sons`
     parties = [[float(v) for v in re.findall(r"(-?[\d.]+)f,", e.read_text(encoding="utf-8"))] for e in entetes]
@@ -67,7 +68,7 @@ def main():
     assert len(avant) == len(sons), (len(avant), len(sons))
     with tempfile.TemporaryDirectory() as d:
         def un(i):
-            if sons[i][0].rsplit("-", 1)[1] not in roles:
+            if sons[i][0].rsplit("-", 1)[1] not in roles or sons[i][0][6:].rsplit("-", 1)[0] not in presets:
                 return None
             w = rendre(demo, sons[i][0], Path(os.environ.get("WAV", d)) / f"{sons[i][0]}.wav")
             l, t = niveau(w), timbre(w)

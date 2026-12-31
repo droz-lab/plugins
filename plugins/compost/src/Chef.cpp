@@ -163,7 +163,9 @@ const char* const patronsDuPlugin[] = {
     "batterie-steppers-simple", "batterie-steppers", "batterie-dembow", "batterie-bossa", "batterie-shuffle", "batterie-jazz",
     // Etape AL (regle batterie-mesures) : les patrons hors 4/4.
     "batterie-valse", "batterie-rock-trois-temps", "batterie-six-huit", "batterie-six-huit-roulee", "batterie-blues-douze-huit",
-    "batterie-douze-huit-triolets", "batterie-rock-cinq-temps", "batterie-cinq-temps-3-2", "batterie-sept-huit", "batterie-sept-huit-3-2-2"
+    "batterie-douze-huit-triolets", "batterie-rock-cinq-temps", "batterie-cinq-temps-3-2", "batterie-sept-huit", "batterie-sept-huit-3-2-2",
+    // Styles prioritaires de Fx (30/12).
+    "batterie-psytrance", "batterie-disco", "batterie-synthwave", "batterie-cloud"
 };
 const int nbPatrons = static_cast<int> (std::size (patronsDuPlugin));
 // Noms courts (les titres de la base sont des phrases ; deux commencent par "Rock"). Le simple d'un style d'abord, puis
@@ -173,7 +175,8 @@ const char* const nomsPatrons[] = {
     "Boom bap simple", "Hip-hop (NI)", "Trap simple", "Trap (NI)", "Drum and bass two-step", "Drum and bass (NI)",
     "Reggae one drop", "Reggae steppers simple", "Reggae steppers", "Dembow", "Bossa nova", "Blues shuffle", "Jazz swing",
     "Valse 3/4", "Rock 3/4", "Ballade 6/8", "Ballade 6/8 balancée", "Slow blues 12/8", "Triolets 12/8", "Rock 5/4",
-    "Jazz 5/4 (3 + 2)", "Rock 7/8", "Rock 7/8 (3 + 2 + 2)"
+    "Jazz 5/4 (3 + 2)", "Rock 7/8", "Rock 7/8 (3 + 2 + 2)",
+    "Psytrance", "Disco", "Synthwave", "Cloud rap"
 };
 static_assert (std::size (nomsPatrons) == std::size (patronsDuPlugin));
 static_assert (std::size (patronsDuPlugin) > static_cast<size_t> (patronDefaut));
@@ -195,7 +198,8 @@ std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base& base)
         { "house", "House" }, { "techno", "Techno" }, { "rock", "Rock" }, { "funk", "Funk" }, { "boom-bap", "Boom bap" },
         { "trap", "Trap" }, { "drum-and-bass", "Drum and bass" }, { "reggae", "Reggae" }, { "dembow", "Dembow" },
         { "bossa", "Bossa nova" }, { "shuffle", "Shuffle" }, { "jazz", "Jazz" },
-        { "valse", "Valse" }, { "ballade", "Ballade" }, { "blues", "Blues" } // etape AL
+        { "valse", "Valse" }, { "ballade", "Ballade" }, { "blues", "Blues" }, // etape AL
+        { "psytrance", "Psytrance" }, { "disco", "Disco" }, { "synthwave", "Synthwave" }
     };
     for (const auto& style : compost::stylesBatterie (base))
     {

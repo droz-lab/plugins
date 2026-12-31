@@ -188,7 +188,7 @@ public:
     void identifierPresetCourant (const juce::String& id);
 
     /** Etape CE2 (CHAINE-8.md, R4 ; paliers/CADRAGE-BANQUE.md) : la banque principale. Le repertoire
-        (recettes/banque/repertoire.json, embarque a part de la base) donne environ 45 presets principaux, chacun le jeu
+        (recettes/banque/repertoire.json, embarque a part de la base) donne 61 presets principaux, chacun le jeu
         coherent d'une esthetique : poids du style, tonalite, sons, duree d'un accord, motif de chaque role (meme muet),
         roles coupes, forme et grille. Tries par cran du curseur Morceau (tempo croissant, puis l'ordre du grand menu).
         "poserPrincipal" pose la forme, puis les reglages du morceau comme des gestes (chef seulement : ceux que le preset

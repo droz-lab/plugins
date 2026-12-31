@@ -571,6 +571,24 @@ void testerLaGrille (const juce::String& image)
     attendreLeSon (p, humus::rangDuSon (techno, humus::Role::basse));
     attendre (p, 300);
     verifier (p.sonCourant() == humus::rangDuSon (techno, humus::Role::basse) && nom->getButtonText().startsWith (nomDe (techno)), "une case pose son son et l'en-tete suit");
+    // Les fleches suivent le tempo, comme la grille, et pas le numero : les presets recents ont les plus grands.
+    if (auto* fleche = trouver (*fenetre, ">"))
+    {
+        std::set<int> passes { techno };
+        int tempo = humus::preset (techno).tempo;
+        bool monte = true;
+        for (int i = 0; i < 6; ++i)
+        {
+            fleche->onClick();
+            const int voulu = humus::sonsDUsine()[(size_t) p.sonVoulu()].preset;
+            monte = monte && humus::preset (voulu).tempo >= tempo && passes.insert (voulu).second;
+            tempo = humus::preset (voulu).tempo;
+        }
+        verifier (monte, "la fleche va vers le plus rapide, sans repasser au meme preset");
+        boite->onClick();
+        attendreLeSon (p, humus::rangDuSon (techno, humus::Role::basse));
+        attendre (p, 300);
+    }
     const auto photo = [&] (const juce::String& suite) {
         if (image.isEmpty())
             return;

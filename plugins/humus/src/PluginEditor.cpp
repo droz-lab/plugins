@@ -568,18 +568,30 @@ void GrilleSons::Case::paintButton (juce::Graphics& g, bool survol, bool appui)
 namespace
 {
 constexpr int hautTitreGrille = 34, hautFamille = 18, hautCase = 42, ecartGrille = 6;
+// Une colonne par famille, deux pour l'electronique (le double des autres). Dans une colonne, du plus lent au plus rapide.
+constexpr int colonnesDeGrille = humus::nombreDeFamilles + 1, derniereFamille = humus::nombreDeFamilles - 1, tempoDeCoupure = 135;
+struct PlaceDeGrille { int colonne, rangee; };
+PlaceDeGrille placeDeGrille (int numero)
+{
+    const auto colonneDe = [] (int n) { const auto& p = humus::preset (n); return p.famille + (p.famille == derniereFamille && p.tempo > tempoDeCoupure ? 1 : 0); };
+    PlaceDeGrille place { colonneDe (numero), 0 };
+    for (int n = 1; n <= humus::nombreDePresets; ++n)
+        if (colonneDe (n) == place.colonne && std::pair (humus::preset (n).tempo, n) < std::pair (humus::preset (numero).tempo, numero))
+            ++place.rangee;
+    return place;
+}
 int hauteurDeGrille()
 {
-    int rangees[humus::nombreDeFamilles] = {};
+    int rangees = 0;
     for (int n = 1; n <= humus::nombreDePresets; ++n)
-        ++rangees[humus::preset (n).famille];
-    return 2 * m::gap + hautTitreGrille + hautFamille + *std::max_element (std::begin (rangees), std::end (rangees)) * (hautCase + ecartGrille) - ecartGrille;
+        rangees = std::max (rangees, placeDeGrille (n).rangee + 1);
+    return 2 * m::gap + hautTitreGrille + hautFamille + rangees * (hautCase + ecartGrille) - ecartGrille;
 }
-juce::Rectangle<int> colonneDeGrille (juce::Rectangle<int> zone, int famille)
+juce::Rectangle<int> colonneDeGrille (juce::Rectangle<int> zone, int colonne)
 {
     zone = zone.reduced (m::gap).withTrimmedTop (hautTitreGrille);
-    const int l = (zone.getWidth() - (humus::nombreDeFamilles - 1) * ecartGrille) / humus::nombreDeFamilles;
-    return { zone.getX() + famille * (l + ecartGrille), zone.getY(), l, zone.getHeight() };
+    const int l = (zone.getWidth() - (colonnesDeGrille - 1) * ecartGrille) / colonnesDeGrille;
+    return { zone.getX() + colonne * (l + ecartGrille), zone.getY(), l, zone.getHeight() };
 }
 }
 
@@ -601,20 +613,24 @@ void GrilleSons::paint (juce::Graphics& g)
     g.drawText (texte ("Les presets de Compost, avec leur tempo. Compost choisit ici quand il change de preset ; cadenas fermé, ton son reste."), titre.withTrimmedLeft (290).withTrimmedRight (90),
                 juce::Justification::centredLeft, true);
     g.setFont (droz::ui::policeLibelle (9.0f));
-    for (int f = 0; f < humus::nombreDeFamilles; ++f)
-        g.drawText (droz::ui::libelle (texte (humus::nomDeFamille (f))), colonneDeGrille (getLocalBounds(), f).removeFromTop (hautFamille - 4),
+    for (int c = 0; c < colonnesDeGrille; ++c)
+    {
+        auto nom = texte (humus::nomDeFamille (std::min (c, derniereFamille)));
+        if (c >= derniereFamille)
+            nom << (c == derniereFamille ? texte (", jusqu'à ") : texte (", au-dessus de ")) << tempoDeCoupure;
+        g.drawText (droz::ui::libelle (nom), colonneDeGrille (getLocalBounds(), c).removeFromTop (hautFamille - 4),
                     juce::Justification::centredLeft, true);
+    }
 }
 
 void GrilleSons::resized()
 {
     fermer.setBounds (getLocalBounds().reduced (m::gap).removeFromTop (m::row).removeFromRight (80));
-    int rangees[humus::nombreDeFamilles] = {};
     for (int i = 0; i < cases.size(); ++i)
     {
-        const int famille = humus::preset (i + 1).famille;
-        const auto colonne = colonneDeGrille (getLocalBounds(), famille).withTrimmedTop (hautFamille);
-        cases[i]->setBounds (colonne.getX(), colonne.getY() + rangees[famille]++ * (hautCase + ecartGrille), colonne.getWidth(), hautCase);
+        const auto place = placeDeGrille (i + 1);
+        const auto colonne = colonneDeGrille (getLocalBounds(), place.colonne).withTrimmedTop (hautFamille);
+        cases[i]->setBounds (colonne.getX(), colonne.getY() + place.rangee * (hautCase + ecartGrille), colonne.getWidth(), hautCase);
     }
 }
 
@@ -1115,10 +1131,20 @@ void PluginEditor::lier (int source, int cible)
 
 void PluginEditor::voisin (int sens)
 {
-    const int courant = processor.sonVoulu(), nombre = humus::nombreDePresets;
-    // Sans son pose : « suivant » commence au premier preset, « precedent » au dernier.
-    const int preset = courant >= 0 ? humus::sonsDUsine()[(size_t) courant].preset : (sens > 0 ? nombre : 1);
-    processor.demanderSon (rangPourLeRole (processor, (preset - 1 + sens + nombre) % nombre + 1));
+    // Du plus lent au plus rapide, comme dans la grille ; au bout, on repart de l'autre cote.
+    const auto cle = [] (int n) { return std::pair (humus::preset (n).tempo, n); };
+    const int courant = processor.sonVoulu();
+    const int depart = courant >= 0 ? humus::sonsDUsine()[(size_t) courant].preset : 0;
+    int voulu = 0, bout = 0;
+    for (int n = 1; n <= humus::nombreDePresets; ++n)
+    {
+        const auto avant = [&] (int a, int b) { return b == 0 || (sens > 0 ? cle (a) < cle (b) : cle (a) > cle (b)); };
+        if (avant (n, bout))
+            bout = n; // sans son pose : « suivant » commence au plus lent, « precedent » au plus rapide
+        if (depart != 0 && (sens > 0 ? cle (n) > cle (depart) : cle (n) < cle (depart)) && avant (n, voulu))
+            voulu = n;
+    }
+    processor.demanderSon (rangPourLeRole (processor, voulu != 0 ? voulu : bout));
 }
 
 void PluginEditor::rafraichirSon()
