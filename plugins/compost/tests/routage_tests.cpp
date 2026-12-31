@@ -15429,6 +15429,67 @@ void climaxEtElectro()
         }
         verifier (reste && depart > 0, "climax : la meme partie tourne en boucle en lecture", juce::String (depart));
     }
+
+    // L'entree du drop (impact, crash, descente) ne joue qu'une fois tant qu'il tourne ; un autre depart, ou un retour au
+    // drop apres une autre partie, la rejoue.
+    {
+        Banc c;
+        c.quatreVoix = false;
+        c.regler ("sortie", 1.0f); // tous les roles
+        juce::String e;
+        c.plugin->poserPrincipal (PluginProcessor::indicePrincipal ("banque-house"), e);
+        c.regler ("fx_descente", 1.0f);
+        c.plugin->synchroniserForme(); // les voisines du drop
+        c.plugin->rafraichirTableAffichee();
+        const int drop = c.plugin->emplacementCourant();
+        const auto compter = [&c] (int hauteur)
+        {
+            int nb = 0;
+            for (const auto& v : c.evenements)
+                nb += v.canal == PluginProcessor::roleFx + 1 && v.hauteur == hauteur && v.on ? 1 : 0;
+            return nb;
+        };
+        const double cycle = 8.0 * 4.0 * 60.0 / c.tete.bpm; // 8 cases d'une mesure
+        const auto jouer = [&c] (double s)
+        {
+            for (int k = 0; k < static_cast<int> (s / 0.25); ++k)
+            {
+                c.secondes (0.25);
+                c.plugin->synchroniserForme();
+            }
+        };
+        c.departAvecTable();
+        jouer (3.5 * cycle);
+        const int impacts = compter (compost::noteImpact), crashs = compter (compost::noteBruitDescendant), descentes = compter (compost::noteDescente);
+        int kicks = 0;
+        for (const auto& v : c.evenements)
+            kicks += v.canal == 10 && v.on ? 1 : 0;
+        // Un reglage tourne (nouvelle table, meme partie) ne la rejoue pas.
+        c.regler ("fx_jeu", 1.0f);
+        c.plugin->synchroniserEmplacement();
+        c.plugin->chef().attendre (20000);
+        jouer (1.5 * cycle);
+        const int apresReglage = compter (compost::noteImpact);
+        // Le break, puis le retour au drop.
+        c.plugin->choisirPartie (3);
+        c.plugin->synchroniserForme();
+        c.plugin->chef().attendre (20000);
+        jouer (1.5 * cycle);
+        const int auBreak = compter (compost::noteImpact);
+        c.plugin->choisirPartie (2);
+        c.plugin->synchroniserForme();
+        c.plugin->chef().attendre (20000);
+        jouer (2.5 * cycle);
+        const int retour = compter (compost::noteImpact);
+        // Un nouveau depart.
+        c.departAvecTable();
+        jouer (2.5 * cycle);
+        const int depart = compter (compost::noteImpact);
+        verifier (drop == 2 && impacts == 1 && crashs == 1 && descentes == 1 && kicks > 60 && apresReglage == 1 && auBreak == 1 && retour == 2 && depart == 1,
+                  "climax : l'entree du drop ne joue qu'une fois tant qu'il tourne",
+                  juce::String (drop) + " " + juce::String (impacts) + " " + juce::String (crashs) + " " + juce::String (descentes) + " " + juce::String (kicks) + " "
+                      + juce::String (apresReglage) + " " + juce::String (auBreak) + " " + juce::String (retour) + " " + juce::String (depart));
+    }
 }
 
 int main()

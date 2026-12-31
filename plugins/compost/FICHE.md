@@ -565,8 +565,9 @@ Details par etape :
   Climax en boucle (Fx, 30/12) : la partie de depart est la plus energique de la forme (`rangDuClimax`, energies de
   `profilsParties`) : drop, refrain, solo, couplet, grille ; A dans un AABA ou un rondo (SUPPOSE). Enchainer s'eteint : elle
   tourne, les autres parties se choisissent a la main. Une forme prise dans son menu commence toujours par sa premiere partie.
+  Tant que la partie tourne, son entree (impact, crash, descente de 808) ne joue qu'une fois, au premier debut de cycle (Fx, 31/12).
   Un seul accord (Fx, 30/12) : tous les presets de la famille Electronique tournent sur un accord, sauf Synthwave (couplet et
-  refrain : une chanson). SUPPOSE : Ambient, Trip-hop et Chillout compris. Les autres familles gardent leur suite.
+  refrain : une chanson). Ambient, Trip-hop et Chillout compris (confirme par Fx le 31/12). Les autres familles gardent leur suite.
 - Presets de l'utilisateur (etape BF, 0.1.41 ; dans le menu du titre depuis DG) : "Mes presets" (les fichiers du dossier,
   tries par nom ; la portee entre parentheses si c'est un role), puis "Sauver...", "Renommer << nom >>..."
   (preset de l'utilisateur courant seulement) et "Ouvrir le dossier des presets". Sauver et Renommer ouvrent un panneau

@@ -2043,6 +2043,11 @@ void PluginProcessor::toutCouper (int echantillon) noexcept
 void PluginProcessor::adopter() noexcept
 {
     tableJouee = tableRecue;
+    if (tableJouee.partieFormeFx != partieEntreeFx)
+    {
+        partieEntreeFx = tableJouee.partieFormeFx;
+        entreeFxFaite = false;
+    }
     if (tableJouee.auCycle)
         vuAdoptionsAuCycle.fetch_add (1); // etape X : la partie suivante est prise (la minuterie baisse le drapeau)
     compost_plugin::completerMotif (tableJouee);
@@ -2596,6 +2601,25 @@ void PluginProcessor::attaquerLigne (int canal, int hauteur, int velocite, doubl
         sortieMidi.addEvent (juce::MidiMessage::noteOn (canal, hauteur, static_cast<juce::uint8> (velocite)), echantillon);
 }
 
+bool PluginProcessor::entreeFxDejaJouee (const compost_plugin::NoteLigne* notes, int n, const compost_plugin::NoteLigne& note, double date) noexcept
+{
+    // Les frappes d'entree d'une partie plus forte : a la date 0 du cycle, avec un impact. Une retombee (bruit descendant
+    // sans impact), une montee ou un balayage qui commencent la restent a chaque tour.
+    if (note.debut > 1.0e-4f
+        || (note.hauteur != compost::noteImpact && note.hauteur != compost::noteBruitDescendant && note.hauteur != compost::noteDescente))
+        return false;
+    bool impact = false;
+    for (int i = 0; i < n && notes[i].debut <= 1.0e-4f; ++i)
+        impact = impact || notes[i].hauteur == compost::noteImpact;
+    if (! impact)
+        return false;
+    if (entreeFxFaite)
+        return std::abs (date - dateEntreeFx) > epsilonNoires;
+    entreeFxFaite = true;
+    dateEntreeFx = date;
+    return false;
+}
+
 void PluginProcessor::jouerNoteLigne (double date, int echantillon, int quelle) noexcept
 {
     // La note du curseur de la ligne "quelle" (prochaineNoteLigne vient de la dater a "date") : ce qui finit a cette date
@@ -2620,6 +2644,8 @@ void PluginProcessor::jouerNoteLigne (double date, int echantillon, int quelle) 
     ++indice;
     const double fin = origine + static_cast<double> (tour) * cycle + juce::jmin (note.fin * longueurCase, cycle);
     if (fin <= date + epsilonNoires || note.hauteur < 0 || note.hauteur > 127)
+        return;
+    if (ligne == compost_plugin::partieFx && entreeFxDejaJouee (notes, n, note, date))
         return;
     attaquerLigne (canalDeLigne (ligne), note.hauteur, velociteNote (ligne, note), fin, echantillon);
 }
@@ -3259,6 +3285,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             toutCouper (0);
             adopter();
+            if (! enLecture)
+                entreeFxFaite = false; // un depart rejoue l'entree de la partie (une boucle de l'hote, non)
             if (! enLecture) // a chaque depart, les numeros se redisent
                 std::fill (std::begin (jeuxEnvoyes), std::end (jeuxEnvoyes), 0);
             envoyerJeuxSons (tableJouee, 0);
