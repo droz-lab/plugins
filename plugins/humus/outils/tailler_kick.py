@@ -2,6 +2,7 @@
 
     python outils/tailler_kick.py plier "<dossier ou morceau>" ... [--dans kicks]      le kick moyen de chaque morceau (.npz)
     python outils/tailler_kick.py regler kicks/a.npz kicks/b.npz [--moteur Humus_tailler_kick]   un reglage commun a tous
+    python outils/tailler_kick.py poser reglages.json [--moteur Humus_tailler_kick]     les lignes de src/frappes/SaveursKick.h, toutes au meme niveau
 
 Plier : un morceau de teuf rejoue le meme kick et la meme basse a chaque temps. On cherche le tempo, le passage le plus regulier sur 32 temps,
 et on fait la moyenne des temps : ce qui ne se repete pas s'efface. Le kick et sa basse restent, sans separation de pistes.
@@ -253,7 +254,7 @@ def en_cpp(r):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("quoi", choices=["plier", "regler"]); p.add_argument("fichiers", nargs="+", type=Path)
+    p.add_argument("quoi", choices=["plier", "regler", "poser"]); p.add_argument("fichiers", nargs="+", type=Path)
     p.add_argument("--dans", type=Path, default=Path("kicks")); p.add_argument("--moteur", default="Humus_tailler_kick")
     p.add_argument("--coeurs", type=int, default=max(1, cpu_count() - 4))
     a = p.parse_args()
@@ -263,6 +264,12 @@ def main():
         with Pool(min(a.coeurs, len(tous))) as q:
             for ligne in q.imap_unordered(plier, [(f, a.dans) for f in tous]):
                 print(ligne, flush=True)
+    elif a.quoi == "poser":
+        tous = [x["reglages"] for x in json.loads(a.fichiers[0].read_text()).values()]
+        for r in tous:
+            r["grain"] = min(.35, r["grain"])  # un kick moyen garde un reste des autres sons : le calcul le prend pour du souffle
+        egaliser(tous, a.moteur)
+        print("\n".join(map(en_cpp, tous)))
     else:
         r = regler(a.fichiers, a.moteur, a.coeurs)
         print(json.dumps(r, ensure_ascii=False, indent=1)); print(en_cpp(r["reglages"]))
