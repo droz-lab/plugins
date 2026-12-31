@@ -2,8 +2,8 @@
 
 #include "PluginProcessor.h"
 #include "Portee.h"
+#include "Sol.h"
 
-#include <droz/fond.h>
 #include <droz/ui.h>
 
 #include <functional>
@@ -80,6 +80,8 @@ public:
     juce::Font getTextButtonFont (juce::TextButton&, int) override { return droz::ui::policeLibelle (12.0f); } // etape CB (P1) : 10 avant
     void drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool down) override
     {
+        if (button.getProperties().contains ("spore") && ! button.isOver() && ! down)
+            return;
         // Etape CB (P1) : comme droz::ui, en capitales 12 (10 avant) ; 11 puis 10 si le texte ne tient pas (jamais coupe).
         const bool on = button.getToggleState() || down;
         const auto texte = droz::ui::libelle (button.getButtonText());
@@ -101,6 +103,17 @@ public:
     // Etape BA3 (PALIER-5.md 8, "Bandeau des voix") : un curseur de motif marque "voix" (sa couleur, en ARGB) est cranté :
     // un petit trait par choix sous la piste, la part parcourue et la poignee dans la couleur de la voix (plus d'orange :
     // il est reserve a ce qui joue). Les autres curseurs gardent le dessin de droz::ui.
+    // Etape EA : le Clip d'une voix se tire de sa spore (le dessin est sous le bouton) ; survole, il dit son nom.
+    void drawButtonBackground (juce::Graphics& g, juce::Button& button, const juce::Colour& couleur, bool survole, bool enfonce) override
+    {
+        if (! button.getProperties().contains ("spore"))
+            droz::ui::LookAndFeel::drawButtonBackground (g, button, couleur, survole, enfonce);
+        else if (survole || enfonce)
+        {
+            g.setColour (droz::ui::colours::background.withAlpha (0.8f));
+            g.fillRoundedRectangle (button.getLocalBounds().toFloat().withSizeKeepingCentre (38.0f, 20.0f), droz::ui::metrics::corner);
+        }
+    }
     void drawLinearSlider (juce::Graphics& g, int x, int y, int width, int height, float sliderPos, float minSliderPos,
                            float maxSliderPos, juce::Slider::SliderStyle style, juce::Slider& slider) override
     {
@@ -289,7 +302,7 @@ class PanneauFlottant final : public juce::Component
 {
 public:
     juce::String titre;
-    bool fixe = false; // etape DG : pose dans la page (le bandeau d'une voix) : un cadre de droz::ui, sans ombre
+    bool fixe = false; // etape DG : pose dans la page (le bandeau d'une voix) : sans cadre ni ombre
     std::vector<std::pair<juce::String, juce::Component*>> libelles; // intitule centre au-dessus de chaque controle
     std::function<void (juce::Graphics&)> dessus; // etape BA4 : ce que son proprietaire y dessine (suggestions)
     void paint (juce::Graphics&) override;
@@ -314,6 +327,7 @@ public:
     explicit Cycle (PluginProcessor&);
     ~Cycle() override;
     void draw (juce::Graphics& g, juce::Rectangle<float> area, double seconds) override;
+    void paint (juce::Graphics& g) override { draw (g, getLocalBounds().toFloat(), 0.0); } // etape EA : pose sur la page, sans cadre
     void resized() override { actualiser(); }
     void mouseMove (const juce::MouseEvent&) override;
     void mouseExit (const juce::MouseEvent&) override;
@@ -448,27 +462,30 @@ public:
     bool estSolo (int role) const;
     void basculerSolo (int role);
     juce::Button& boutonSolo (int role) noexcept { return solos[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
-    // Etape BA2 : le bouton Clip de chaque voix, au bout de sa portee (l'editeur le place, il est a lui) : la zone dans le
-    // Cycle, vide si la voix n'a pas de portee.
-    std::function<void (int role, juce::Rectangle<int>)> placerClip;
-    // Etape DG (disposition C choisie par Fx le 30/12/2026) : a gauche de chaque portee, la ligne de la voix : son nom, son
-    // preset, M, S, le cadenas et "x" ; dessous la barre de motif ; puis ses reglages principaux. L'editeur place ce qui est
-    // a lui dans cette zone (dans le Cycle ; vide : voix repliee, retiree, ou portee trop basse), et dessine par-dessus les
-    // intitules de ses controles (dessus).
+    // Etape EA : le Clip d'une voix se tire de sa spore, a droite (l'editeur la place) ; cachee si la voix n'a pas de portee.
+    std::function<void (int role, bool posee)> placerClip;
+    // Etapes DG et EA : la rangee de chaque voix, sur toute la largeur. L'editeur y place ce qui est a lui (preset, motif,
+    // cadenas) ; vide : voix repliee, retiree, ou portee trop basse.
     std::function<void (int role, juce::Rectangle<int> ligne)> placerVoix;
-    std::function<void (juce::Graphics&)> dessus;
     static constexpr float hauteurDeuxLignes = 46.0f; // une portee plus basse garde le nom seul
     float yDuNom (const Rangee& r) const noexcept
     {
         return ! r.repliee && r.zone.getHeight() >= hauteurDeuxLignes ? r.zone.getCentreY() - 12.0f : r.zone.getCentreY();
     }
-    static constexpr int largeurTitre = 268; // le nom, le preset, les boutons ; dessous la barre de motif
-    static constexpr float largeurClip = 48.0f;
+    // Etape EA (Fx, 31/12/2026 : « laisser la plus grande largeur possible pour la portee », symetrique) : la portee au
+    // centre ; a gauche le nom et les boutons de la voix, a droite son preset et son motif, dans deux blocs egaux.
+    static constexpr int largeurBloc = 112, margeBloc = 8;
+    static constexpr float largeurDroite = 136.0f;
+    int xDroite() const noexcept { return getWidth() - margeBloc - largeurBloc; }
+    /** Ou en est la lecture, en cases du cycle ; -1 a l'arret. */
+    double positionEnCases() const;
+    /** Ce que la voix fait entendre a cet instant : 1 a l'attaque, puis moins, 0 quand elle se tait. Allume sa spore. */
+    float eclat (int role);
     // Etape BA2 : figures dessinees au dernier dessin (tests) : hampes, ligatures, crochets, points.
     int hampesDessinees = 0, ligaturesDessinees = 0, pointsDessines = 0;
     int chevauchementsBatterie = 0; // etape BA4 : frappes d'une meme voix dont les tetes se touchent (tests : 0)
-    static constexpr float largeurNoms = 640.0f, // etape DG : le titre de la voix et ses reglages (164 avant)
-                            hauteurChiffrages = 36.0f, hauteurAjout = 28.0f; // etape CB (R6) : 30 avant
+    static constexpr float largeurNoms = 124.0f, // etape EA : le bloc de gauche (640 avant, avec les reglages de la voix)
+                            hauteurChiffrages = 34.0f, hauteurAjout = 28.0f; // etape CB (R6) : 30 avant
     static constexpr float hauteurRepliee = 26.0f; // etape AB2 : une portee repliee d'un pupitre
     static constexpr float interligneMaxi = 8.0f;  // etape BA4 : plafond de l'interligne (6 avant)
     static constexpr float interligneSeule = 16.0f; // etape CB (P1) : plafond d'une voix seule (12 avant ; pupitre, voix seule du chef)
@@ -519,13 +536,14 @@ private:
     bool chef() const;
     const juce::String& affiche (const compost_plugin::Table&, int k); // chiffrage de la case k, ecriture choisie
     juce::String aideDeCase (int k);
-    static constexpr float largeurDuNom = 106.0f; // le nom d'une voix sur sa ligne, avant son preset
+    static constexpr float largeurDuNom = 122.0f; // le bloc de gauche : le nom de la voix
     int vientDOuvrir = -1; // le premier clic d'un double-clic a ouvert cette voix repliee
     juce::Rectangle<int> ligneSansTable() const; // etape DG : la ligne de la voix d'un pupitre sans chef
     void rafraichir (const compost_plugin::Table&); // lignes jouees refaites quand la table ou les reglages changent
     float xNote (const Geometrie&, float debutCases) const noexcept;
 
     PluginProcessor& processor;
+    juce::SharedResourcePointer<Teintes> teintes; // la graine devant chaque nom
     int survolee = -1;     // indice dans la table
     int roleSurvole = -1;
     int voyantSurvole = -1; // etape AJ : cle du voyant sous la souris
@@ -598,7 +616,9 @@ public:
     // voix affichee (accords pour les Accords et la Nappe, notes pour les voix chantantes et la basse, frappes pour la
     // batterie), puis a droite la duree, le motif et la saisie de la case ; dessous, la palette d'accords (dans la gamme,
     // hors gamme). Plus rien ne flotte sur la partition. 98 (52 avant, avec un panneau sur la partition).
-    static constexpr int hauteur = 98;
+    // Etape EA : une seule rangee sous ses intitules (98 avant). Case ouverte : les emprunts passent dans leur menu "+N", les
+    // suggestions et les reglages de la case prennent leur place.
+    static constexpr int hauteur = 44;
     // Etape CC : le panneau flottant de la case n'existe plus (garde vide et cache pour l'editeur et les tests).
     PanneauFlottant& panneauCase() noexcept { return panneau; }
     int hauteurVoulue (int) const { return hauteur; }
@@ -688,7 +708,6 @@ private:
     juce::TextButton autresPuces; // "+N" : les notes qui ne tiennent pas dans la tete
     juce::String cleDesLignes() const;
     void refairePuces();
-    juce::Rectangle<int> libelleTete, libelleCase;
     juce::String afficher (const juce::String& classique) const; // ecriture choisie (reglage "chiffrage")
     int modeAffiche = -1; // ecriture des boutons en place (reglage "chiffrage") : refaits quand elle change
 
@@ -712,7 +731,7 @@ private:
 
     void ecrireChoix (juce::Graphics&, const Choix&) const;    // le chiffrage d'un bouton, par-dessus
     juce::Rectangle<int> zoneEnTete, zoneDetail, zoneEmprunts;
-    juce::Rectangle<int> libelleEnTete, libelleMode, libelleEmprunts, libelleSaisie;
+    juce::Rectangle<int> libelleMode, libelleEmprunts;
 
     juce::ThreadPool calcul { juce::ThreadPoolOptions {}.withThreadName ("Compost suggestions").withNumberOfThreads (1) };
 
@@ -851,11 +870,8 @@ public:
     // Etape BA1 (PALIER-5.md 8, "Macros") : potard, nom d'une ligne et valeur dessous, sur 8 colonnes ; replie, une ligne
     // fine (les valeurs seules). Ouvert par defaut.
     // Etape BA4 (densite de la maquette) : 56 (76 avant), le nom et la valeur a droite du potard.
-    static constexpr int hauteur = 56, hauteurRepliee = 30;
-    int hauteurVoulue() const noexcept { return repliee ? hauteurRepliee : hauteur; }
-    bool estRepliee() const noexcept { return repliee; }
-    void replier (bool r);
-    std::function<void()> surRepli; // l'editeur refait sa mise en page
+    // Etape EA : quatre potards de chaque cote du menu des pages, sur 36 points ; elle ne se replie plus.
+    static constexpr int hauteur = 36, largeur = 1244;
     void ouvrir (int macro); // -1 : les potards
     int ouverte() const noexcept { return detail; }
     void actualiser();       // minuterie de l'editeur : textes, page, detail apres un apprentissage
@@ -885,13 +901,11 @@ private:
     // Etape BA1 : "Annuler" devient une fleche de retour a cote du de (annule le dernier tirage).
     juce::ShapeButton annuler { "annuler le tirage", droz::ui::colours::text, droz::ui::colours::valeur, droz::ui::colours::valeur };
     juce::TextButton assigner, fini;
-    bool repliee = false;
-    juce::Rectangle<int> zoneRepli; // "MACROS" et sa fleche : clic = replier / deplier
     std::array<juce::Slider, compost_plugin::Macros::ciblesMax> mins, maxs;
     std::array<juce::TextButton, compost_plugin::Macros::ciblesMax> retraits;
     std::array<juce::Rectangle<int>, compost_plugin::Macros::nb> cellules {};
     std::array<juce::Rectangle<int>, compost_plugin::Macros::ciblesMax> colonnes {};
-    juce::Rectangle<int> zoneTitre, zoneEntete;
+    juce::Rectangle<int> zoneEntete, zoneDetail;
     int detail = -1;
     int survolee = -1;
     juce::String vu; // ce que montre le bandeau (repeint quand ca change)
@@ -949,6 +963,8 @@ public:
     juce::Component& panneauPreferences() noexcept { return panneauPrefs; }
     void ouvrirPreferences (bool ouvrir);
     juce::Button& boutonAssigner() noexcept { return assignerMidi; }
+    Spores& colonneDeSpores (bool aDroite) noexcept { return aDroite ? sporesDroite : sporesGauche; }
+    juce::Button& boutonTermine() noexcept { return assignerFini; }
     void assigner (bool actif); // le mode Assigner : page Libre, chaque reglage clique va a la prochaine macro libre
     bool assignerActif() const noexcept { return modeAssigner; }
     juce::String texteAssigner() const; // la consigne du bandeau
@@ -1040,13 +1056,13 @@ public:
     // Taille (etape R, retour 1) : la page est dessinee a largeurBase x hauteurBase puis mise a l'echelle ; les paliers
     // 100, 125, 150 et 200 % et le coin (rapport fixe) entre echelleMin et echelleMax. Les controles caches (pupitre) ne
     // comptent pas.
-    // Etape DG (retour R1 de Fx) : une page au rapport d'un ecran, 16:9 (1100 x 880 avant). 85 % au depart : la fenetre tient
-    // alors sur un ecran de 1920 points regle a 125 %.
-    static constexpr int largeurBase = 1600, hauteurBase = 900;
+    // Etape EA (Fx, 31/12/2026) : un peu moins haute que 16:9 (1600 x 900 avant), la barre des taches de Windows prend sa
+    // part. 85 % au depart : la fenetre tient alors sur un ecran de 1920 points regle a 125 %.
+    static constexpr int largeurBase = 1600, hauteurBase = 820;
     static constexpr float echelleMin = 0.5f, echelleMax = 2.0f; // etape W (retour 1 du 04/12) : dezoom sous 100 %
     static constexpr float echelleDefaut = 0.85f;
-    static constexpr int largeurDefaut = 1360, hauteurDefaut = 765; // echelleDefaut
-    static constexpr int largeurMin = 800, hauteurMin = 450; // echelleMin
+    static constexpr int largeurDefaut = 1360, hauteurDefaut = 697; // echelleDefaut
+    static constexpr int largeurMin = 800, hauteurMin = 410; // echelleMin
     // Etape CB (R2 de Fx) : un menu de huit paliers, dont quatre sous 100 % (id = rang + 1).
     static constexpr int nbPaliers = 8;
     static constexpr float paliers[nbPaliers] = { 0.5f, 0.67f, 0.75f, 0.85f, 1.0f, 1.25f, 1.5f, 2.0f };
@@ -1083,6 +1099,7 @@ private:
     int joueVu = -1, porteesJoueVues = -1;
     juce::ComboBox taille; // etape CB (R2) : un menu, 50 a 200 % ; le coin regle entre les paliers
     juce::Rectangle<int> zoneEtat, zoneCasque;
+    std::vector<int> filets; // etape EA : ordonnees des filets qui separent les zones de la page
     // Etape BA1 : en-tete d'une ligne. La roue des Preferences (Port MIDI, Chiffrage, Critique, le mode
     // Assigner), un panneau flottant ; la bulle du nombre de pupitres sur "Pupitre".
     juce::ShapeButton preferences { "preferences", droz::ui::colours::dim, droz::ui::colours::text, droz::ui::colours::text };
@@ -1102,7 +1119,8 @@ private:
     Fermeur fermeur;
     juce::TextButton assignerMidi, assignerFini;
     Crans fondPartition; // etape BA2 : Noir | Papier (vue, processor.partitionPapier)
-    droz::ui::Fond fondTableau; // etape DG (Q5 de Fx) : le tableau de Clara, tel quel
+    Sol sol; // etape EA : la coupe de sol et les deux gaines de spores
+    Spores sporesGauche { false }, sporesDroite { true };
     // Etape BF (CHAINE-7.md, presets) : les presets de l'utilisateur, Sauver, Renommer, le dossier (dans le menu du titre
     // depuis l'etape DG) et le panneau flottant Sauver / Renommer (nom, portee : tous les roles ou le role affiche ; message).
     // Etape CE2 (CHAINE-8.md, R4) : la banque principale, ouverte par le titre (grand menu classe par familles) et
@@ -1189,7 +1207,7 @@ private:
     bool presetsDeLUtilisateur = false;
     bool enAvant = false; // le panneau de la case a ete passe devant a son ouverture
     void choisirPreset();
-    juce::Rectangle<int> zoneMorceau, zoneParties, zoneResume, zoneTextePresets, cadrePupitre;
+    juce::Rectangle<int> zoneMorceau, zoneResume, zoneTextePresets;
 
     Cycle cycle;
     bool survolClip = false;            // etape BE : un clip survole la fenetre (cadre orange)
@@ -1210,8 +1228,8 @@ private:
     void choisirExtraVoix (int role, int id);
     void choisirExtraForme (int id);
     std::vector<PluginProcessor::Preset> sousPresetsVus; // ceux du dernier menu ouvert (id - idExtras - 1)
-    // Etape DG (disposition C) : le preset de chaque voix (un preset de la banque pour elle seule), ses reglages principaux sur
-    // sa ligne, et le bandeau fixe sous la partition pour les autres reglages de la voix choisie.
+    // Etapes DG et EA : le preset de chaque voix (un preset de la banque pour elle seule) et, sous la partition, les reglages de
+    // la voix choisie, sur deux lignes.
     std::array<BoutonMenu, compost_plugin::nbRoles> presetsVoix;
     struct Reglage { juce::Component* controle = nullptr; int largeur = 0; }; // 0 : sa largeur naturelle
     std::vector<Reglage> reglagesDeLigne (int role);
@@ -1219,9 +1237,11 @@ private:
     void construireVoix();                                    // constructeur
     void placerVoix (int role, juce::Rectangle<int> ligne);   // la ligne d'une voix (coordonnees du Cycle)
     void placerBandeau (juce::Rectangle<int> zone);
-    void dessinerIntitules (juce::Graphics&);                 // ceux des lignes, par-dessus la partition
+    bool cotesDuBandeau();                                    // la valeur ecrite dans l'intitule d'un curseur a bouge
+    juce::StringArray cotesVues;
     juce::String texteDe (const juce::Component*) const;      // l'intitule d'un controle, avec sa valeur sur une ligne
     PanneauFlottant bandeau;
+    juce::Rectangle<int> zoneNomDuBandeau;
     int roleDuBandeau = 0; // la voix dont il porte les reglages (son titre et eux changent ensemble)
 public:
     BoutonMenu& presetDuRole (int role) noexcept { return presetsVoix[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
