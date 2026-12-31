@@ -16,7 +16,7 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[Derive](plugins/derive/FICHE.md)** | 0.3.0 | YoY | Pad XY geant de glitch | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Derive-Setup.exe) |
 | **[Droz Drum Machine](plugins/drum-machine/FICHE.md)** | 0.8.4 | Zomban | La boite a rythme complete du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Machine-Setup.exe) |
 | **[Droz Drum Sequencer](plugins/drum-sequencer/FICHE.md)** | 0.40.2 | Zomban | Boite a rythme generative | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Sequencer-Setup.exe) |
-| **[Humus](plugins/humus/FICHE.md)** | 0.8.0 | Fx | Synthé léger qui tient les huit voix de Compost | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Humus-Setup.exe) |
+| **[Humus](plugins/humus/FICHE.md)** | 0.9.0 | Fx | Synthé léger qui tient les huit voix de Compost | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Humus-Setup.exe) |
 | **[IDGems](plugins/idgems/FICHE.md)** | 0.1.0 | YoY | Machine a glitch randomisable : rack d'effets IDGems | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Setup.exe) |
 | **[Markov](plugins/markov/FICHE.md)** | 0.1.0 | YoY | Générateur MIDI markovien sur 8 pistes | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Markov-Setup.exe) |
 | **[Droz Orbiter](plugins/orbiter/FICHE.md)** | 0.23.1 | Zomban | Générateur MIDI du live à rôles (sub | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Orbiter-Setup.exe) |
