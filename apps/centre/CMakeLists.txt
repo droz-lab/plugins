@@ -15,6 +15,7 @@ target_sources(DrozSoftwareCenter PRIVATE
   src/Main.cpp
   src/Moteur.cpp
   src/Systeme.cpp
+  src/Vignettes.cpp
   src/Essai.cpp)
 target_include_directories(DrozSoftwareCenter PRIVATE src)
 target_compile_definitions(DrozSoftwareCenter PRIVATE
@@ -29,6 +30,7 @@ target_link_libraries(DrozSoftwareCenter
   PRIVATE
     droz::ui
     juce::juce_gui_basics
+    juce::juce_cryptography
     juce::juce_data_structures
   PUBLIC
     juce::juce_recommended_config_flags

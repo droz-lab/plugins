@@ -59,11 +59,13 @@ function(droz_add_plugin dir)
     JUCE_DISPLAY_SPLASH_SCREEN=0
     JUCE_REPORT_APP_USAGE=0
     DROZ_PLUGIN_DOSSIER="${dossier}")
-  # "habillage": "vegetal" : couleurs et formes de Humus et Compost (docs/HABILLAGE.md). Absent : habillage de base.
+  # "habillage": "vegetal" (Humus) ou "terre" (Compost) : couleurs et formes, docs/HABILLAGE.md. Absent : habillage de base.
   if(habillage STREQUAL "vegetal")
     target_compile_definitions(${cible} PUBLIC DROZ_UI_VEGETAL=1)
+  elseif(habillage STREQUAL "terre")
+    target_compile_definitions(${cible} PUBLIC DROZ_UI_VEGETAL=1 DROZ_UI_TERRE=1)
   elseif(NOT habillage STREQUAL "")
-    message(FATAL_ERROR "${dir}/plugin.json : habillage '${habillage}' inconnu (seul choix : vegetal)")
+    message(FATAL_ERROR "${dir}/plugin.json : habillage '${habillage}' inconnu (choix : vegetal, terre)")
   endif()
   target_link_libraries(${cible}
     PRIVATE
