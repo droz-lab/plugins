@@ -59,3 +59,9 @@ add_executable(${cible}_tailler EXCLUDE_FROM_ALL "${dir}/outils/tailler.cpp")
 target_include_directories(${cible}_tailler PRIVATE "${dir}/src")
 target_link_libraries(${cible}_tailler PRIVATE droz::dsp)
 set_target_properties(${cible}_tailler PROPERTIES FOLDER "plugins/${dossier}")
+
+# Le kick de teuf au bout d'un tuyau, pour outils/tailler_kick.py. Construit a la demande.
+add_executable(${cible}_tailler_kick EXCLUDE_FROM_ALL "${dir}/outils/tailler_kick.cpp" "${moteur_batterie}/Voix.cpp")
+target_include_directories(${cible}_tailler_kick PRIVATE "${dir}/src" "${CMAKE_SOURCE_DIR}/plugins" "${moteur_batterie}")
+target_link_libraries(${cible}_tailler_kick PRIVATE droz::live droz::dsp)
+set_target_properties(${cible}_tailler_kick PROPERTIES FOLDER "plugins/${dossier}")

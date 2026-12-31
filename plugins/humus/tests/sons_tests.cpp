@@ -206,7 +206,8 @@ void testerLePlugin()
         {
             const auto f = p.lireFrappes (p.lireReglages());
             bool ok = ! p.sonModifie() && std::abs (f.duree - son.reglages.duree) < 0.001f && std::abs (f.saturation - son.reglages.saturation) < 0.001f
-                      && (son.kit == nullptr || juce::roundToInt (valeur (p, "kit")) == humus::Batterie::rangDuKit (son.kit));
+                      && (son.kit == nullptr || juce::roundToInt (valeur (p, "kit")) == humus::Batterie::rangDuKit (son.kit))
+                      && (son.role != humus::Role::batterie || juce::roundToInt (valeur (p, "kick")) == son.saveur);
             for (size_t k = 0; k < f.pieces.size(); ++k)
                 ok = ok && std::abs (f.pieces[k].niveau - son.pieces[k].niveau) < 0.06f && std::abs (f.pieces[k].couleur - son.pieces[k].couleur) < 0.001f;
             if (! ok)
@@ -477,6 +478,30 @@ void testerLesFrappes()
         verifier (juce::roundToInt (valeur (q, "kit")) == humus::Batterie::rangDuKit ("hangar") && valeur (q, "p1_niveau") <= humus::niveauMuet + 0.01f
                       && std::max (bloc (q, &caisse), crete (q, 10)) > 0.01f,
                   "projet rouvert : le meme kit, et il sonne tout de suite");
+    }
+
+    // La saveur du kick : un preset de tekno l'apporte, le projet la garde, un projet d'avant garde le kick de son kit.
+    {
+        PluginProcessor q, r;
+        q.prepareToPlay (48000.0, 512);
+        regler (q, "role", 7.0f);
+        q.poserSon (humus::rangDuSon (54, humus::Role::batterie));
+        const int saveur = juce::roundToInt (valeur (q, "kick"));
+        juce::MemoryBlock neuf;
+        q.getStateInformation (neuf);
+        r.setStateInformation (neuf.getData(), (int) neuf.getSize());
+        verifier (saveur > 0 && juce::roundToInt (valeur (r, "kick")) == saveur && ! r.sonModifie(), "mentalcore apporte son kick, le projet le garde");
+        if (auto xml = juce::AudioProcessor::getXmlFromBinary (neuf.getData(), (int) neuf.getSize()))
+        {
+            xml->setAttribute ("version_etat", 9);
+            if (auto* e = xml->getChildByAttribute ("id", "kick"))
+                xml->removeChildElement (e, true);
+            juce::AudioProcessor::copyXmlToBinary (*xml, neuf);
+            r.setStateInformation (neuf.getData(), (int) neuf.getSize());
+        }
+        verifier (juce::roundToInt (valeur (r, "kick")) == 0, "un projet d'avant garde le kick du kit");
+        q.poserSon (humus::rangDuSon (techno, humus::Role::batterie));
+        verifier (juce::roundToInt (valeur (q, "kick")) == 0, "un preset sans saveur rend le kick du kit");
     }
 
     // FX : une montee suit la courbe, et la courbe ne deregle pas Eclat quand on revient a une voix.

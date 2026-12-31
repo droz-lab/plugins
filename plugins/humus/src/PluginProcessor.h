@@ -172,7 +172,7 @@ private:
             *moteurB, *formeB, *epaisseurB, *niveauB, *octaveB, *accordB, *finB,
             *grave, *graveOctave, *graveForme, *bruit, *bruitCouleur,
             *filtre2, *coupure2, *resonance2, *balayage2, *suivi2, *routage,
-            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace, *hauteur, *cadenas, *baffle, *niveauSon, *kit, *equilibre;
+            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace, *hauteur, *cadenas, *baffle, *niveauSon, *kit, *equilibre, *kick;
         struct { std::atomic<float>*forme, *calage, *pas, *hertz, *depart; } ondes[humus::nombreDOndes];
         struct { std::atomic<float>*source, *cible, *dose; } liens[humus::nombreDeLiens];
         struct { std::atomic<float>*hauteur, *longueur, *couleur, *niveau; } pieces[humus::nombreDePieces];

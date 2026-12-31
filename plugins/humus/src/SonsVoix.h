@@ -623,6 +623,9 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
         { "parquet", "Parquet néon", 0.54f, 0.1f, 0.75f }, { "bitume", "Bitume mouillé", 0.56f, 0.05f, 0.78f },
         { "laiton", "Laiton de nef", 0.58f, 0.05f, 0.82f }, { "feutre", "Feutre à fuzz", 0.52f, 0.2f, 0.62f },
         { "enclume", "Enclume", 0.46f, 0.2f, 0.5f } };
+    // Le kick de teuf (frappes/SaveursKick.h) de chaque style de tekno : 12 Mental, 11 Acide, 7 Roule.
+    struct UneSaveur { int preset; int saveur; };
+    static constexpr UneSaveur saveurs[] = { { 54, 12 }, { 55, 11 }, { 56, 7 } };
     // Les pieces d'un kit qu'un style veut autrement : hauteur (demi-tons), longueur, couleur, niveau (dB).
     struct UneRetouche { int preset; int piece; ReglagesPiece reglages; };
     enum : int { kick, caisse, clap, rim, charleys, toms, ride, crash };
@@ -633,9 +636,12 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
         { 52, kick, { 0.0f, 0.46f, 0.42f, 0.0f } },   { 52, caisse, { 0.0f, 0.5f, 0.4f, -4.0f } },
         { 52, charleys, { 0.0f, 0.45f, 0.4f, -2.0f } },
         { 53, kick, { 2.0f, 0.5f, 0.6f, 1.0f } },    { 53, caisse, { 2.0f, 0.4f, 0.6f, -1.0f } },
-        { 54, kick, { -1.0f, 0.62f, 0.5f, 2.0f } },   { 54, charleys, { 0.0f, 0.45f, 0.42f, -3.0f } },
-        { 55, kick, { 0.0f, 0.58f, 0.5f, 2.0f } },    { 55, charleys, { 0.0f, 0.45f, 0.45f, -2.0f } },
-        { 56, kick, { 1.0f, 0.54f, 0.55f, 2.0f } },   { 56, toms, { 0.0f, 0.5f, 0.5f, 1.0f } },
+        { 54, kick, { 0.0f, 0.48f, 0.5f, 0.0f } }, // la Duree du kit ne raccourcit pas le bloc kick et basse
+        { 54, charleys, { 0.0f, 0.45f, 0.42f, -3.0f } },
+        { 55, kick, { 0.0f, 0.52f, 0.5f, 0.0f } },
+        { 55, charleys, { 0.0f, 0.45f, 0.45f, -2.0f } },
+        { 56, kick, { 0.0f, 0.54f, 0.5f, 0.0f } },
+        { 56, toms, { 0.0f, 0.5f, 0.5f, 1.0f } },
         { 57, charleys, { 0.0f, 0.55f, 0.56f, 1.5f } },
         { 58, caisse, { -3.0f, 0.68f, 0.52f, 2.0f } }, { 58, toms, { -2.0f, 0.62f, 0.5f, 1.0f } }, // la caisse longue des annees 80
         { 59, kick, { -2.0f, 0.68f, 0.42f, 0.0f } },  { 59, charleys, { 0.0f, 0.45f, 0.45f, -2.0f } },
@@ -645,6 +651,10 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
     for (int n = 1; n <= nombreDePresets; ++n)
     {
         const auto& k = kits[n - 1];
+        int saveur = 0;
+        for (const auto& une : saveurs)
+            if (une.preset == n)
+                saveur = une.saveur;
         auto r = base (Role::batterie);
         r.duree = k.duree; r.saturation = k.saturation; r.espace = k.espace; r.liens = {};
         r.niveau = std::pow (10.0f, niveauxDesFrappes[n - 1] / 20.0f);
@@ -652,7 +662,7 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
         for (const auto& une : retouches)
             if (une.preset == n)
                 p[static_cast<size_t> (une.piece)] = une.reglages;
-        s.push_back ({ std::string ("humus-") + preset (n).id + "-" + suffixeDuRole (Role::batterie), k.nom, n, Role::batterie, r, k.kit, p });
+        s.push_back ({ std::string ("humus-") + preset (n).id + "-" + suffixeDuRole (Role::batterie), k.nom, n, Role::batterie, r, k.kit, p, saveur });
     }
 
     // --- FX : les memes effets, dans le caractere du preset.

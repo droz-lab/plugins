@@ -3,6 +3,7 @@
 #pragma once
 
 #include "Frappes.h"
+#include "SaveursKick.h"
 
 #include "drum-machine/src/moteur/Moteur.h"
 #include "drum-machine/src/moteur/Usine.h"
@@ -31,10 +32,13 @@ public:
     void poserKit (int rang);
     int kit() const noexcept { return rang.load(); }
 
+    /** La saveur du kick (saveursKick) : 0 joue celui du kit, les autres le kick de teuf, sur la meme note. */
+    void poserSaveur (int s) noexcept { saveur = std::clamp (s, 0, nombreDeSaveurs - 1); }
+
     void regler (const ReglagesFrappes&, const MessagesFrappes&) noexcept;
     /** Rend la piece frappee, -1 si la note n'a pas de son dans le kit. */
     int noteOn (int numero, float velocite) noexcept;
-    void toutCouper() noexcept { moteur.toutCouper(); }
+    void toutCouper() noexcept { moteur.toutCouper(); teuf.toutCouper(); }
     /** Les petites differences d'un coup a l'autre repartent du debut : meme passage, meme rendu. */
     void recommencer() noexcept { moteur.recommencer(); }
     void transport (double bpm) noexcept;
@@ -58,7 +62,10 @@ private:
     MessagesFrappes messages;
     std::array<ddm::ParamsPiste, ddm::nbPistes> pistes {};
     ddm::ParamsKit commun;
-    double secondesDelai = 0.375;
+    double secondesDelai = 0.375, tempo = 120.0;
+    KickTek teuf;
+    int saveur = 0;
+    float volumeTeuf = 0.0f, pasVolume = 1.0f; // le volume lisse, comme celui du kit
     std::atomic<const KitPret*> demande { nullptr }; // les kits prets ne sont jamais liberes : un pointeur suffit
     const KitPret* joue = nullptr;                   // fil audio
     std::atomic<int> rang { -1 };

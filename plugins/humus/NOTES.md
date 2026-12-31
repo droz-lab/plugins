@@ -10,6 +10,9 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.13.0 (31/12/2026) : douze kicks de teuf dans la voix Batterie, à la demande de Fx (« refaire toutes les saveurs des kicks de
+  mentalcore/acidcore/tekno/tribe »). Mentalcore arrive avec Mental, Acidcore avec Acide, Tribe avec Roule, et leur basse joue une octave
+  plus haut. Mesuré, pas encore écouté par Fx. Détail : « Les kicks de teuf ».
 - v0.12.0 (31/12/2026) : neuf presets psytrance et tekno réglés d'après les morceaux de référence de Fx. Basse refaite pour Chillgressive,
   Psy progressive, Psy groovy, Forest, Dark psy et Hitech ; accords, arpège, mélodie, nappe et contrechant en retrait dans ces six-là et dans
   Mentalcore, Acidcore et Tribe. Mesuré, pas encore écouté par Fx. Détail : « Références de Fx ».
@@ -412,6 +415,47 @@ Morceaux donnés par Fx, analysés chez lui (aucun audio ici). On en garde des m
 - Pas repris : les mélodies (mêlées à trop d'autres sons pour être lues) et la basse tekno (Akou, ZadernaS : la grosse caisse et la basse
   ne se séparent pas). Pas de référence pour Psytrance, Goa, Full-on ni Psychill : rien de changé, leurs mélodies restent donc plus devant que dans les neuf autres.
 - Vu, pas traité : la batterie de Psy progressive et de Psy groovy a environ 6 dB de médium (500 Hz à 2 kHz) de plus que les références.
+
+## Les kicks de teuf (0.13.0, 31/12/2026)
+
+Demande de Fx, avec sa piste : « en tekno souvent on est sur un kick+basse tous les temps, avec peut-être un sub en contretemps ».
+
+- Mesure, chez lui (aucun audio ici) : 435 morceaux de tekno, tribe, acidcore et mentalcore. Le même kick revient à chaque temps, alors on
+  replie 32 temps du passage le plus régulier et on fait la moyenne : le reste s'efface. 213 kicks assez nets, rangés en quatorze
+  groupes (Ward) selon leur forme et leur timbre dans le temps. Deux groupes mal calés écartés, restent douze saveurs.
+- Ce qu'on y lit : presque tous tiennent une note de 45 à 55 Hz tout le temps, à plat, sans trou entre deux coups. Dans cinq groupes sur
+  douze, la bande 110-700 Hz remonte pile au milieu du temps (de 10 dB environ) pendant que le grave ne bouge pas : c'est la basse à
+  contretemps, collée au kick. L'intuition de Fx est juste, et plus précise que prévu : ce n'est pas le sub qui revient, c'est le médium.
+- Le moteur (`src/frappes/KickTek.h`) : un oscillateur, ses bosses de volume, une saturation, un filtre, une seconde saturation. La Drum
+  Machine de Zomban n'est pas touchée : son kick a une seule saturation et pas de contretemps.
+- Le réglage (`outils/tailler_kick.py regler`) : un seul jeu de valeurs pour quatre morceaux d'un groupe, par CMA-ES. Le calage et la note
+  sont libres pour chaque morceau : ils ne comptent pas dans l'écart. Vérifié d'abord sur un kick connu, retrouvé à 3,4 dB près.
+
+| Saveur | Morceaux du groupe | Écart moyen |
+|---|---|---|
+| Rond | 17 | 5,2 dB |
+| Sourd | 18 | 5,1 |
+| Bloc | 14 | 4,8 |
+| Descente | 8 | 6,0 |
+| Râpe | 9 | 6,1 |
+| Rebond | 29 | 5,3 |
+| Roule | 24 | 5,4 |
+| Rebond sale | 31 | 5,7 |
+| Plongeon | 4 | 6,5 |
+| Plongeon riche | 8 | 5,5 |
+| Acide | 25 | 4,2 |
+| Mental | 19 | 5,0 |
+
+- Retouche à la main : `grain` (le souffle dans la queue) plafonné à 0,35. Le calcul montait jusqu'à 1 parce qu'un kick moyen garde un reste
+  des autres sons ; la forme ne change presque pas, le souffle baisse.
+- Au même niveau perçu en boucle à 165 BPM, un peu au-dessus du kick des kits.
+- Basse une octave plus haut dans les trois presets : à -1 octave elle tombait entre 27 et 55 Hz, sur la note du kick.
+- Au banc (34 s, avant puis après) : Mentalcore -15 puis -14,4 LUFS, Acidcore -15,3 puis -15, Tribe -14,7 puis -14,6 ; crêtes -3,4, -3,3 et
+  -3,2 dB. La batterie est à 3 dB environ sous le mélange.
+- Relecture par un second agent, corrigé avant la sortie : Longueur ne raccourcissait pas le contretemps, deux notes doublées à moins de 3 ms
+  claquaient, une longue queue restait sous le kit en revenant à « Du kit », Niveau n'agissait qu'au coup suivant.
+- Limites : ces écarts sont ceux d'un son face à quatre morceaux, un rapprochement de famille. Un kick moyen perd ce qui change d'un coup à
+  l'autre. La note du kick ne suit pas la tonalité. Techno et Techno roulante gardent le kick de leur kit.
 
 ## L'équilibre des huit voix (0.11.0, 31/12/2026)
 

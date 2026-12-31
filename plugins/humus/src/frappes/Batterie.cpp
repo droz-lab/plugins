@@ -147,6 +147,9 @@ const Batterie::KitPret& Batterie::preparerKit (int r)
 void Batterie::preparer (double frequence)
 {
     moteur.prepare (frequence);
+    teuf.preparer (frequence);
+    pasVolume = 1.0f - std::exp (static_cast<float> (-1.0 / (0.005 * frequence)));
+    volumeTeuf = commun.volume;
     if (kit() < 0)
         poserKit (0);
     joue = nullptr; // le rendu suivant reprend le kit
@@ -180,6 +183,7 @@ void Batterie::regler (const ReglagesFrappes& r, const MessagesFrappes& m) noexc
 void Batterie::transport (double bpm) noexcept
 {
     const double t = std::isfinite (bpm) && bpm > 0.0 ? std::clamp (bpm, 20.0, 999.0) : 120.0;
+    tempo = t;
     secondesDelai = 0.75 * 60.0 / t; // la croche pointee
 }
 
@@ -223,7 +227,25 @@ int Batterie::noteOn (int numero, float velocite) noexcept
     const int piste = moteur.pisteDeNote (numero, transpose);
     if (piste < 0)
         return -1;
-    const int piece = pieceDe (moteur.piste (piste).son);
+    const auto son = moteur.piste (piste).son;
+    const int piece = pieceDe (son);
+    if (son == Son::kick && saveur > 0) // les notes fantomes restent au kit : un kick de teuf couperait la basse du precedent
+    {
+        // Les macros du role gardent leur sens : Saturation pousse plus fort, Epaisseur ajoute la note pure, Couleur et Eclat
+        // ouvrent ou ferment les filtres.
+        const auto& r = reglages;
+        const auto& p = r.pieces[pKick];
+        auto k = saveursKick[static_cast<size_t> (saveur)].reglages;
+        k.pousse += 10.0f * r.saturation;
+        k.sub += 0.35f * r.epaisseur;
+        k.gain += 4.0f * r.saturation; // la premiere saturation rend moins fort quand on la pousse
+        const float eclat = 2.0f * (r.eclat - 0.5f) - (1.0f - messages.eclat);
+        teuf.jouer (k, tempo, frappes::forceDe (velocite, r, messages), transpose + p.hauteur + frappes::accordDe (r, messages),
+                    frappes::tempsDe (r, pKick), 3.0f * (p.couleur - 0.5f) + 1.5f * eclat);
+        return piece;
+    }
+    if (son == Son::kick)
+        teuf.toutCouper(); // on vient de revenir au kick du kit : la longue basse ne reste pas dessous
     moteur.jouer (piste, frappes::forceDe (velocite, reglages, messages),
                   transpose + reglages.pieces[static_cast<size_t> (piece)].hauteur + frappes::accordDe (reglages, messages),
                   frappes::tempsDe (reglages, piece));
@@ -239,5 +261,29 @@ void Batterie::rendre (float* gauche, float* droite, int nombre) noexcept
     sorties[0][0] = gauche;
     sorties[0][1] = droite;
     moteur.rendre (sorties, nombre, nullptr, -1.0, 0.0);
+    const float volume = commun.volume * frappes::gainDe (reglages.pieces[pKick].niveau); // suivi en direct, comme celui du kit
+    if (saveur == 0 && ! teuf.sonne())
+    {
+        volumeTeuf = volume;
+        return;
+    }
+    // Le kick de teuf s'ajoute au kit, au centre, puis un genou retient la somme sous 1.
+    constexpr int tranche = 64;
+    float mono[tranche];
+    for (int fait = 0; fait < nombre; fait += tranche)
+    {
+        const int n = std::min (tranche, nombre - fait);
+        std::fill_n (mono, n, 0.0f);
+        teuf.ajouter (mono, n);
+        for (int i = 0; i < n; ++i)
+        {
+            volumeTeuf += (volume - volumeTeuf) * pasVolume;
+            for (float* s : { gauche + fait + i, droite + fait + i })
+            {
+                const float x = *s + mono[i] * volumeTeuf, a = std::abs (x);
+                *s = a <= 0.8f ? x : std::copysign (0.8f + 0.2f * std::tanh ((a - 0.8f) * 5.0f), x);
+            }
+        }
+    }
 }
 } // namespace humus
