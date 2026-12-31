@@ -48,7 +48,7 @@ CHOIX = {
 # --- Ecouter ------------------------------------------------------------------------------------------------------------
 def banc_de_bandes():
     f = np.fft.rfftfreq(2048, 1 / FE)
-    centres = np.geomspace(35, 16000, BANDES + 2)
+    centres = np.geomspace(20, 16000, BANDES + 2)  # des 20 Hz : sinon la recherche peut cacher un grave inaudible
     b = np.stack([np.clip(np.minimum((f - a) / (c - a), (d - f) / (d - c)), 0, None) for a, c, d in zip(centres, centres[1:], centres[2:])])
     for i, ligne in enumerate(b):  # dans le grave une bande est plus etroite qu'une case : elle prend la case la plus proche
         if ligne.sum() < 1:
@@ -131,6 +131,18 @@ class Moteur:
 
 
 # --- Chercher -----------------------------------------------------------------------------------------------------------
+def elaguer(tache):
+    """Retire ce qui ne s'entend pas : une source, un filtre ou un effet dont l'absence coute moins de 0,06 dB."""
+    e, r = tache
+    for vide in ({"b_niveau": 0.0}, {"grave": 0.0}, {"bruit": 0.0}, {"routage": 0.0}, {"baffle": 0.0}, {"onde_dose": 0.0}, {"vibrato_dose": 0.0},
+                 {"tremble_dose": 0.0}, {"saule_dose": 0.0}, {"sequoia_dose": 0.0}, {"a_epaisseur": 0.0}, {"b_epaisseur": 0.0}):
+        if any(r[k] != v for k, v in vide.items()):
+            n = ecart({**r, **vide})
+            if n < e + 0.06:
+                e, r = n, {**r, **vide}
+    return e, r
+
+
 def vers_unite(nom, v):
     a, b, e = CONTINUS[nom]
     return float(np.clip(np.log(max(v, a) / a) / np.log(b / a) if e == "log" else (v - a) / (b - a), 0, 1))
@@ -244,6 +256,7 @@ def chercher(moteur, jeu, cible, poids, coeurs, rapide=False, dire=print):
             meilleurs = lancer([(r, 12, 14, 0.08, i) for i, (_, r) in enumerate(meilleurs)])
             dire(f"tour {tour + 1} : {meilleurs[0][0]:.2f} dB")
         meilleurs = lancer([(meilleurs[i % 3][1], 20 if rapide else 60, 18, 0.06, 100 + i) for i in range(max(3, min(coeurs, 9)))])
+        meilleurs = sorted(bassin.map(elaguer, meilleurs[:4], chunksize=1), key=lambda x: x[0])
         dire(f"fin : {meilleurs[0][0]:.2f} dB")
     return {"ecart": meilleurs[0][0], "reglages": meilleurs[0][1], "usine": proches}
 
