@@ -41,6 +41,7 @@ PISTES = [
     ("FX", "fx", 7, 8, 41),
 ]
 PARTIES = {"basse": 0, "accords": 1, "arpege": 2, "melodie": 3}
+A_PLAT = {"Volume": "1", "Pan": "0", "Speaker": "true"}  # 0 dB, centre, piste active ; tranche Main comprise
 A_PART = ("batterie", "nappe", "contrechant", "fx")  # un oui / non chacun, pas une valeur de "partie"
 
 ALPHABET = ".ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+"  # juce::MemoryBlock::toBase64Encoding
@@ -153,6 +154,11 @@ def fabriquer(racine, etats: dict) -> None:
         piste.find(".//Blob").text = hexa(blob_max(vc2(regler(chef if i == 0 else pupitre, valeurs))))
         piste.find(".//PluginDevice//ProcessorState").text = hexa(vc2(du_banc(etats["voix"][voix])) + PRIVE)
 
+    # Console a plat : le moule a ete enregistre avec les niveaux d'ecoute de quelqu'un.
+    for m in ls.iter("Mixer"):
+        for cle, valeur in A_PLAT.items():
+            m.find(f"{cle}/Manual").set("Value", valeur)
+
     # Deux retours (A Reverb, B Delay) : pas d'envoi en trop.
     retours = sum(t.tag == "ReturnTrack" for t in ls.find("Tracks"))
     for liste in [*ls.iter("Sends"), ls.find("SendsPre")]:
@@ -196,6 +202,9 @@ def verifier(racine) -> list[str]:
         fautes += [f"{nom} : {k} vaut {a}, attendu {float(b)}" for k, (a, b) in attendu.items() if a != float(b)]
         if not re.search(rb' son="humus-[a-z0-9-]+-%s"' % voix.encode(), synthe):
             fautes.append(f"{nom} : Humus n'a pas de son du role")
+    for m in ls.iter("Mixer"):
+        fautes += [f"console : {k} a {m.find(f'{k}/Manual').get('Value')}, attendu {v}" for k, v in A_PLAT.items()
+                   if m.find(f"{k}/Manual").get("Value") != v]
     ids = [e.get("Id") for e in racine.iter() if e.tag in ("AutomationTarget", "ModulationTarget", "Pointee")]
     if len(ids) != len(set(ids)) or max(map(int, ids)) >= int(ls.find("NextPointeeId").get("Value")):
         fautes.append("identifiants de Live en double ou hors borne")
