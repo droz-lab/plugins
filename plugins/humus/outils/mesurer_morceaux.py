@@ -1,0 +1,93 @@
+"""Mesure une liste de morceaux de reference sur la grille des doubles croches : pistes separees, notes, equilibre. Tout reste sur ce PC.
+
+usage : python outils/mesurer_morceaux.py <liste.json> <dossier de sortie> [part parts]      (numpy, librosa, torch, demucs)
+liste.json : [{"n": 1, "titre": "...", "f": "<fichier>", "temps": [secondes de chaque temps], "rang": [1, 2, 3, 4, ...]}]
+`temps` et `rang` (la place du temps dans la mesure) viennent d'une grille Rekordbox ; sans eux, le tempo est cherche ici.
+On ne garde que des nombres (<n>.npz), jamais les pistes : par double croche, l'energie de chaque piste en sept bandes et celle de ses notes ;
+par morceau, le timbre moyen de la basse et du reste. Relance, il reprend ou il s'est arrete.
+"""
+import json, os, sys, time, traceback
+FILS = 6
+for v in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
+    os.environ[v] = str(FILS)
+import numpy as np, torch, librosa
+from demucs.apply import apply_model
+from demucs.pretrained import get_model
+
+torch.set_num_threads(FILS)
+FE = 44100
+LIM = [20, 60, 120, 250, 500, 2000, 6000, 16000]
+
+
+def grille(e, x):
+    if e.get("temps") and len(e["temps"]) > 32:
+        return np.array(e["temps"]), np.array(e["rang"]), "rekordbox"
+    y = librosa.resample(x.mean(0), orig_sr=FE, target_sr=22050)
+    _, b = librosa.beat.beat_track(y=y, sr=22050, units="time", tightness=400)
+    return np.asarray(b), 1 + np.arange(len(b)) % 4, "librosa"
+
+
+def spectre(m, n=4096, h=1024):
+    y = np.pad(m, (n // 2, n))
+    N, w = 1 + len(m) // h, np.hanning(n).astype("f4")
+    S = np.empty((N, n // 2 + 1), "f4")
+    for i in range(0, N, 512):
+        S[i:i + 512] = np.abs(np.fft.rfft(np.stack([y[j * h:j * h + n] for j in range(i, min(N, i + 512))]) * w)) ** 2 / n
+    return S
+
+
+def cases(v, t16, h, fe=FE):
+    """La moyenne des trames de v dans chaque double croche."""
+    b = np.clip(np.round(t16 * fe / h).astype(int), 0, len(v) - 1)
+    d = np.maximum(b[1:], b[:-1] + 1)
+    c = np.cumsum(np.vstack([np.zeros_like(v[:1]), v]).astype("f8"), 0)
+    return ((c[d] - c[b[:-1]]) / (d - b[:-1])[:, None]).astype("f4")
+
+
+def mesurer(e, modele, ou):
+    x, _ = librosa.load(e["f"], sr=FE, mono=False, duration=600)
+    x = np.atleast_2d(x)
+    x = np.vstack([x, x]) if len(x) == 1 else x
+    T, rang, source = grille(e, x)
+    t16 = np.append((T[:-1, None] + np.diff(T)[:, None] * np.arange(4) / 4).ravel(), T[-1])
+    t16 = t16[t16 < x.shape[1] / FE]
+    X = torch.tensor(x, dtype=torch.float32)
+    mo, ec = X.mean(), X.std()
+    with torch.inference_mode():
+        S = apply_model(modele, ((X - mo) / ec)[None], split=True, overlap=.1, shifts=0, device="cpu")[0].numpy() * float(ec)
+    r = dict(t16=t16, rang=rang, source=source)
+    f = np.fft.rfftfreq(4096, 1 / FE)
+    B7 = np.stack([(f >= a) & (f < b) for a, b in zip(LIM, LIM[1:])]).astype("f4").T
+    o = np.geomspace(30, 16000, 49)
+    B48 = np.stack([(f >= a) & (f < max(b, a + 11)) for a, b in zip(o, o[1:])]).astype("f4").T
+    for nom, p in [("mix", x), *zip(modele.sources, S)]:
+        milieu, cote = spectre(p.mean(0)), spectre((p[0] - p[1]) / 2)
+        r[nom], r[nom + "_cote"] = cases(milieu @ B7, t16, 1024), cases(cote @ B7, t16, 1024)
+        if nom in ("bass", "other", "vocals"):
+            bas, haut = (24, 60) if nom == "bass" else (40, 100)
+            C = np.abs(librosa.cqt(librosa.resample(p.mean(0), orig_sr=FE, target_sr=11025), sr=11025, hop_length=256, fmin=librosa.midi_to_hz(bas),
+                                   n_bins=haut - bas, bins_per_octave=12, filter_scale=.7 if nom == "bass" else 1)).T
+            r[nom + "_notes"] = cases(C, t16, 256, 11025)
+        if nom in ("bass", "other"):
+            niveau = milieu.sum(1)
+            r[nom + "_timbre"] = (milieu[niveau > np.percentile(niveau, 60)] @ B48).mean(0)
+    np.savez_compressed(os.path.join(ou, f"{e['n']}.npz"), **r)
+    return source
+
+
+if __name__ == "__main__":
+    liste, ou = json.load(open(sys.argv[1], encoding="utf-8")), sys.argv[2]
+    k, n = (int(sys.argv[3]), int(sys.argv[4])) if len(sys.argv) > 4 else (0, 1)
+    os.makedirs(ou, exist_ok=True)
+    m = get_model("htdemucs")
+    m.eval()
+    for i, e in enumerate(liste):
+        if i % n != k or os.path.exists(os.path.join(ou, f"{e['n']}.npz")):
+            continue
+        d = time.time()
+        try:
+            print(e["n"], e["titre"], mesurer(e, m, ou), f"{time.time() - d:.0f} s", flush=True)
+        except Exception as x:
+            print(e["n"], "ECHEC", repr(x), flush=True)
+            traceback.print_exc()
+    print("FINI", flush=True)
