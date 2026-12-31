@@ -5,6 +5,8 @@
 
 #include "Cibles.h"
 #include "Sons.h"
+#include "frappes/Batterie.h"
+#include "frappes/Fx.h"
 
 #include <array>
 #include <atomic>
@@ -30,7 +32,7 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 4.0; } // le plus long relachement (Frotte, Duree a fond)
+    double getTailLengthSeconds() const override { return joueDesFrappes (role()) ? 12.0 : 4.0; } // la reverb d'un kit, ou le plus long relachement (Frotte)
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -43,6 +45,9 @@ public:
 
     /** Les reglages du moteur lus dans les parametres : sert au fil audio et au dessin de l'interface. */
     humus::Reglages lireReglages() const noexcept;
+    /** Pareil pour les roles Batterie et FX : les huit pieces, et les macros telles que le mouvement les deplace. */
+    humus::ReglagesFrappes lireFrappes (const humus::Reglages&) const noexcept;
+    static constexpr bool joueDesFrappes (humus::Role r) noexcept { return r == humus::Role::batterie || r == humus::Role::fx; }
 
     //==============================================================================
     // Les sons d'usine (src/Sons.h). Tout se passe sur le fil de l'interface, sauf la reception du numero envoye par
@@ -68,7 +73,7 @@ public:
     /** La valeur du CC 119 que Compost vient d'envoyer (humus::presetDuCode). N'agit que s'il est nouveau et si le cadenas est ouvert. */
     void suivreCompost (int code);
     bool cadenasFerme() const noexcept { return lu.cadenas->load() > 0.5f; }
-    humus::Role role() const noexcept { return lireReglages().role; }
+    humus::Role role() const noexcept { return static_cast<humus::Role> (juce::jlimit (0, humus::nombreDeRoles - 1, juce::roundToInt (lu.role->load()))); }
     /** La derniere chose a dire dans le pied de la fenetre ; `numeroAnnonce` change a chaque nouvelle. */
     juce::String annonce;
     int numeroAnnonce = 0;
@@ -86,6 +91,11 @@ public:
     std::array<std::atomic<float>, humus::nombreDeSources> sources {};
     std::array<std::atomic<float>, humus::nombreDeCibles> mouvements {};
 
+    // Batterie et FX : combien de fois chaque piece a ete frappee (pour l'eclair a l'ecran), et la piece qu'un clic fait
+    // sonner, -1 si aucune (le fil audio la prend et la remet a -1).
+    std::array<std::atomic<std::uint32_t>, humus::nombreDePieces> frappees {};
+    std::atomic<int> essai { -1 };
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void lireTransport() noexcept;
@@ -95,7 +105,8 @@ private:
     void timerCallback() override;
     /** Les reglages que porte un son, en unites des parametres. */
     using Valeurs = std::vector<std::pair<juce::RangedAudioParameter*, float>>;
-    Valeurs valeursDe (const humus::Reglages&) const;
+    Valeurs valeursDe (const humus::SonUsine&) const;
+    void poserLeKit(); // jamais depuis le fil audio : le premier appel pour un kit le pese
     Valeurs valeursDuMoment() const;
     void appliquer (const Valeurs&);
     static bool pareil (const Valeurs&);
@@ -123,12 +134,22 @@ private:
             *moteurB, *formeB, *epaisseurB, *niveauB, *octaveB, *accordB, *finB,
             *grave, *graveOctave, *graveForme, *bruit, *bruitCouleur,
             *filtre2, *coupure2, *resonance2, *balayage2, *suivi2, *routage,
-            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace, *hauteur, *cadenas, *baffle, *niveauSon;
+            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace, *hauteur, *cadenas, *baffle, *niveauSon, *kit;
         struct { std::atomic<float>*forme, *calage, *pas, *hertz, *depart; } ondes[humus::nombreDOndes];
         struct { std::atomic<float>*source, *cible, *dose; } liens[humus::nombreDeLiens];
+        struct { std::atomic<float>*hauteur, *longueur, *couleur, *niveau; } pieces[humus::nombreDePieces];
     } lu {};
     droz::Smoother volume;
     humus::Moteur moteur;
+    // Batterie et FX. Le moteur ci-dessus tourne toujours : il finit ses notes quand on change de role, et ses Ondes
+    // font bouger les macros des frappes.
+    humus::Batterie batterie;
+    humus::Fx fx;
+    int reposBatterie = 0, reposFx = 0; // echantillons de silence exact depuis le dernier son
+    int reposMax = 0; // quatre secondes, plus long que l'echo le plus lent (2,25 s a 20 BPM) : passe ce temps, plus de calcul
+    bool etaitEnFx = false;
+    int grille = 0; // le mouvement regle les frappes tous les 64 echantillons, quelle que soit la taille du bloc
+    bool enLecture = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };
