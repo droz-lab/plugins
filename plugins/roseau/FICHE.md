@@ -45,6 +45,17 @@ Page Profil (l'instrument et le joueur, gardée à part des sons, rappelable sur
 `souffle_courbe`, `souffle_lissage`, `glisse_min`, `glisse_courbe`, `roulis_repos`, `cc_glisse`, `tangage_zone`,
 `cc_timbre`, `molette`.
 
+## Interface
+
+Habillage végétal (Fx, 31/12/2026 : « végétalisons le roseau dès que possible »), 1100 x 640. Tout est symétrique.
+
+- De chaque côté, un vrai roseau d'herbier et son reflet. Le souffle les éclaire en montant de la base au plumet (0,4 s) ;
+  le tangage les écarte ou les redresse. Dans le silence ils restent visibles.
+- Au milieu, la colonne d'air : le souffle naît au centre, en orange, et s'en va vers les roseaux (3 s). Dessous, le roulis
+  avec le glissé qu'il donne, et le tangage.
+- Page Jouer : les trois sons en boutons, puis Le son (timbre, éclat, épaisseur, chaleur), Les gestes (ouverture, glissé,
+  tangage) et Sortie. Page Profil, à la même place : la source du souffle en boutons, puis Souffle, Tangage, Roulis, Hauteur.
+
 ## Cas limites
 
 - Silence en entree, puis reprise du son : pas de souffle = silence exact, même touches enfoncées. Aucun souffle reçu
