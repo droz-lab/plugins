@@ -589,7 +589,7 @@ std::vector<compost::NoteRythmee> notesDeLigne (const Table& t, int partie, doub
     const double l = noiresParCase (t, mesureNoires), cycle = t.cases * l;
     for (int k = 0; k < cycles; ++k)
         for (int i = 0; i < n; ++i)
-            if (ligne[i].debut * l < cycle - 1.0e-9)
+            if (ligne[i].debut * l < cycle - 1.0e-9 && ! (partie == partieFx && relanceFxMuette (t, ligne[i].hauteur, k)))
                 notes.push_back ({ k * cycle + ligne[i].debut * l, k * cycle + std::min (ligne[i].fin * l, cycle), 0, ligne[i].hauteur, ligne[i].force });
     return notes;
 }
@@ -974,6 +974,28 @@ void ecrireOrthographe (const compost::Base& base, const compost::Composition& c
 
 namespace
 {
+// 0.10.0 (demande de Fx du 31/12 : montee ou balayage discret) : dans une partie qui tourne sur elle-meme, apres l'impact
+// d'entree plus rien ne jouait. Toutes les "periode" mesures, un FX discret mene au tour suivant, sans impact : un bruit montant
+// en Plein, un balayage (aller-retour) sinon. Le cycle est souvent plus court que la periode : la table garde la frappe une
+// fois et la lecture ne la joue qu'un tour sur "relanceFxTours". Rien si la partie a deja un bruit montant ou un balayage.
+void relancerFx (Table& t, compost::ResultatFx& fx, std::vector<compost::RampeFx>& rampes, int periode, compost::JeuFx jeu, double mesure, double cycle)
+{
+    if (! fx.ligne || ! (mesure > 1.0e-6) || ! (cycle > 1.0e-6))
+        return;
+    for (const auto& n : fx.ligne.notes)
+        if (n.hauteur == compost::noteBruitMontant || n.hauteur == compost::noteBalayage)
+            return;
+    const bool plein = jeu == compost::JeuFx::plein;
+    const double debut = cycle - std::min (cycle, (plein ? 0.25 : 0.5) * periode * mesure);
+    t.relanceFxTours = std::max (1, static_cast<int> (std::lround (periode * mesure / cycle)));
+    t.relanceFxNote = plein ? compost::noteBruitMontant : compost::noteBalayage;
+    fx.ligne.notes.push_back ({ debut, cycle, 0, t.relanceFxNote, jeu == compost::JeuFx::discret ? 90 : 100 });
+    if (plein)
+        rampes = { { debut, cycle, 0.0, 0.6 } };
+    else
+        rampes = { { debut, 0.5 * (debut + cycle), 0.0, 0.6 }, { 0.5 * (debut + cycle), cycle, 0.6, 0.0 } };
+}
+
 // Copie une ligne du moteur dans un tableau de la table. Faux (avec le message) si elle n'y tient pas.
 template <int N>
 bool copierLigne (const compost::LigneRole& l, double noiresCase, NoteLigne (&dest)[N], int& n, const char* nom, std::string& erreur)
@@ -1572,13 +1594,22 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
         rf.coupure = r.fxCoupure != 0;
         rf.descente = r.fxDescente != 0;
         rf.balayage = r.fxBalayage != 0;
-        const auto fx = compost::composerFx (cx, rf);
+        auto fx = compost::composerFx (cx, rf);
+        std::vector<compost::RampeFx> relance;
+        t.relanceFxTours = t.relanceFxNote = 0;
+        if (r.fxEnBoucle && r.fxBalayage != 0)
+            relancerFx (t, fx, relance, r.fxBalayage == 2 ? 16 : 8, rf.jeu, cx.mesure, s.fin);
         if (std::string e6; ! copierLigne (fx.ligne, noiresCase, t.fx, t.nbFx, "fx", e6))
             erreur += (erreur.empty() ? "" : " ; ") + e6;
         for (const auto& x : fx.rampes)
             if (t.nbRampesFx < rampesFxMax)
                 t.rampesFx[t.nbRampesFx++] = { static_cast<float> (x.debut / noiresCase), static_cast<float> (x.fin / noiresCase),
                                                static_cast<float> (x.de), static_cast<float> (x.a) };
+        t.nbRampesRelance = 0;
+        for (const auto& x : relance)
+            if (t.nbRampesRelance < static_cast<int> (std::size (t.rampesRelance)))
+                t.rampesRelance[t.nbRampesRelance++] = { static_cast<float> (x.debut / noiresCase), static_cast<float> (x.fin / noiresCase),
+                                                         static_cast<float> (x.de), static_cast<float> (x.a) };
         // Etape DB (regle fx-coupure) : une partie n'a qu'une sortie, donc une coupure au plus (sa derniere mesure).
         t.coupureDebut = t.coupureFin = 0.0f;
         if (! fx.coupures.empty())

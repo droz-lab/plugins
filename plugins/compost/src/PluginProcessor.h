@@ -649,6 +649,13 @@ private:
     int courant = -1;
     // Jamais tenu pendant qu'on previent l'hote (risque d'interblocage avec un hote qui sauve depuis un autre fil).
     std::atomic<bool> chargement { false };   // setStateInformation en cours : la minuterie ne touche a rien
+    // 0.10.0 : le role choisi dans la fenetre de Compost (choisirRole), garde avec l'etat ; -1 : le role vient de l'hote (menu
+    // du device Max, automation). Le device renvoie son menu une fois le Set charge : ce rappel n'efface pas le choix fait
+    // dans la fenetre (synchroniserPartie). Fil de message, sauf l'ecriture de l'etat.
+    std::atomic<int> roleFenetre { -1 };
+    std::uint32_t rappelEcarte = 0;            // date du premier message de role ecarte (0 : aucun depuis le chargement)
+    static std::atomic<std::uint32_t> dernierChargement; // toutes instances : un Set se charge piste apres piste
+    std::atomic<bool> rappelAttendu { false }; // un etat vient d'etre relu
     std::atomic<bool> enApplication { false }; // un emplacement est remis : la sauvegarde garde ce qu'il range
     bool rappeler = false;                     // apres un chargement, l'emplacement courant fait foi (verrou tenu)
 

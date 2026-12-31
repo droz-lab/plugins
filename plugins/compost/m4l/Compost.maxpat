@@ -624,6 +624,79 @@
    },
    {
     "box": {
+     "id": "attente",
+     "maxclass": "newobj",
+     "text": "delay 1000",
+     "patching_rect": [
+      720,
+      50,
+      70,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      "bang"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "apres",
+     "maxclass": "newobj",
+     "text": "deferlow",
+     "patching_rect": [
+      720,
+      78,
+      60,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "tbb2",
+     "maxclass": "newobj",
+     "text": "t b b",
+     "patching_rect": [
+      720,
+      106,
+      40,
+      22
+     ],
+     "numinlets": 1,
+     "numoutlets": 2,
+     "outlettype": [
+      "bang",
+      "bang"
+     ]
+    }
+   },
+   {
+    "box": {
+     "id": "vider",
+     "maxclass": "message",
+     "text": "set -1",
+     "patching_rect": [
+      740,
+      134,
+      50,
+      22
+     ],
+     "numinlets": 2,
+     "numoutlets": 1,
+     "outlettype": [
+      ""
+     ]
+    }
+   },
+   {
+    "box": {
      "id": "msgopen",
      "maxclass": "newobj",
      "text": "t open",
@@ -974,6 +1047,114 @@
      ],
      "destination": [
       "mode",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "init",
+      0
+     ],
+     "destination": [
+      "attente",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "attente",
+      0
+     ],
+     "destination": [
+      "apres",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "apres",
+      0
+     ],
+     "destination": [
+      "tbb2",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "tbb2",
+      1
+     ],
+     "destination": [
+      "vider",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "vider",
+      0
+     ],
+     "destination": [
+      "chg",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "vider",
+      0
+     ],
+     "destination": [
+      "chgn",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "vider",
+      0
+     ],
+     "destination": [
+      "chgc",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "vider",
+      0
+     ],
+     "destination": [
+      "chgf",
+      0
+     ]
+    }
+   },
+   {
+    "patchline": {
+     "source": [
+      "tbb2",
+      0
+     ],
+     "destination": [
+      "role",
       0
      ]
     }

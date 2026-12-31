@@ -52,10 +52,13 @@ int PluginProcessor::roleAfficheVu() const noexcept
     return roleDeLaPiste();
 }
 
+std::atomic<std::uint32_t> PluginProcessor::dernierChargement { 0 };
+
 void PluginProcessor::choisirRole (int role)
 {
     role = juce::jlimit (0, compost_plugin::nbRoles - 1, role);
     roleAffiche = -1; // etape AA : la portee affichee suit le role qu'on vient de choisir
+    roleFenetre = role; // avant les gestes : synchroniserPartie reconnait ce choix
     const auto poser = [this] (const char* id, float valeur)
     {
         if (auto* param = apvts.getParameter (id); param != nullptr && std::abs (param->convertFrom0to1 (param->getValue()) - valeur) > 0.5f)
@@ -725,8 +728,8 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         juce::ParameterID { "fx_descente", 1 }, "FX : descente",
         juce::StringArray { juce::String::fromUTF8 ("Coupé"), juce::String::fromUTF8 ("Allumé") }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
-        juce::ParameterID { "fx_balayage", 1 }, "FX : balayage",
-        juce::StringArray { juce::String::fromUTF8 ("Coupé"), juce::String::fromUTF8 ("Allumé") }, 0));
+        juce::ParameterID { "fx_balayage", 1 }, "FX : balayage", // 0.10.0 : la valeur 1 (Allume) devient 8 mesures, 16 mesures s'ajoute
+        juce::StringArray { juce::String::fromUTF8 ("Coupé"), "8 mesures", "16 mesures" }, 0));
 
     return layout;
 }
@@ -875,7 +878,9 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.fxEcho = choix (pFxEcho, 1); // etape DB
     r.fxCoupure = choix (pFxCoupure, 1);
     r.fxDescente = choix (pFxDescente, 1);
-    r.fxBalayage = choix (pFxBalayage, 1);
+    r.fxBalayage = choix (pFxBalayage, 2);
+    // La partie tourne sur elle-meme : Enchainer coupe, ou une forme d'une seule partie (sa propre voisine).
+    r.fxEnBoucle = pEnchainer->load() <= 0.5f || (r.partiePrecedente == r.partie && r.partieSuivante == r.partie);
     // Etape AI : la tonalite de la partie depuis le ton principal (premiere partie de la forme, releve par la minuterie).
     r.tonalite = partiePrincipale() ? compost_plugin::tonaliteReglee : choix (pTonalite, compost_plugin::nbTonalites - 1);
     r.passage = choix (pPassage, compost_plugin::nbPassages - 1);
@@ -1867,6 +1872,27 @@ void PluginProcessor::synchroniserPartie()
             *vus[i] = v[i];
         return;
     }
+    // 0.10.0 : un role choisi dans la fenetre, et l'hote qui en regle un autre. Juste apres un chargement (10 s apres le
+    // dernier etat relu, toutes pistes confondues), c'est le device Max qui renvoie son menu : le choix de la fenetre reste.
+    // Le rappel arrive en plusieurs messages : ils sont ecartes pendant 300 ms, puis le geste suivant gagne, comme avant.
+    if (const int voulu = roleFenetre.load(); voulu >= 0 && roleDeLaPiste() != voulu)
+    {
+        const auto t = juce::jmax<std::uint32_t> (1u, juce::Time::getMillisecondCounter());
+        if (rappelAttendu.load() && t - dernierChargement.load() < 10000u && (rappelEcarte == 0 || t - rappelEcarte < 300u))
+        {
+            if (rappelEcarte == 0)
+                rappelEcarte = t;
+            choisirRole (voulu);
+            roleVu = choix (pRole, 1);
+            partieVue = choix (pPartie, compost_plugin::nbParties - 1);
+            batterieVue = choix (pBatterie, 1);
+            nappeVue = choix (pNappe, 1);
+            contrechantVu = choix (pContrechant, 1);
+            fxVu = choix (pFx, 1);
+            return;
+        }
+        roleFenetre = -1;
+    }
     const auto eteindre = [this] (const char* id)
     {
         if (auto* param = apvts.getParameter (id))
@@ -2081,7 +2107,8 @@ bool PluginProcessor::roleEnvoieMessages (int role) const noexcept
 bool PluginProcessor::fxParle() const noexcept
 {
     // Etape CF : une instance qui joue les FX (pupitre FX ou "Tous les roles"), non muets, sur une table qui a une courbe.
-    return ! muetAudio (roleFx) && (joueTout || roleJoue == roleFx) && contexteMessages.ccFx > 0 && contexteMessages.nbRampesFx > 0;
+    return ! muetAudio (roleFx) && (joueTout || roleJoue == roleFx) && contexteMessages.ccFx > 0
+           && (contexteMessages.nbRampesFx > 0 || contexteMessages.nbRampesRelance > 0);
 }
 
 bool PluginProcessor::prochainMessage (double& date) const noexcept
@@ -2645,7 +2672,8 @@ void PluginProcessor::jouerNoteLigne (double date, int echantillon, int quelle) 
     const double fin = origine + static_cast<double> (tour) * cycle + juce::jmin (note.fin * longueurCase, cycle);
     if (fin <= date + epsilonNoires || note.hauteur < 0 || note.hauteur > 127)
         return;
-    if (ligne == compost_plugin::partieFx && entreeFxDejaJouee (notes, n, note, date))
+    if (ligne == compost_plugin::partieFx
+        && (compost_plugin::relanceFxMuette (tableJouee, note.hauteur, tour) || entreeFxDejaJouee (notes, n, note, date)))
         return;
     attaquerLigne (canalDeLigne (ligne), note.hauteur, velociteNote (ligne, note), fin, echantillon);
 }
@@ -2668,7 +2696,9 @@ void PluginProcessor::reprendreLigne (double date, int echantillon) noexcept
         {
             const double fin = debutTour + juce::jmin ((notes[i].fin * longueurCase), cycle);
             if (fin > date + epsilonNoires && notes[i].hauteur >= 0 && notes[i].hauteur <= 127
-                && ! (ligne == compost_plugin::partieFx && entreeFxDejaJouee (notes, n, notes[i], debutTour + notes[i].debut * longueurCase)))
+                && ! (ligne == compost_plugin::partieFx
+                      && (compost_plugin::relanceFxMuette (tableJouee, notes[i].hauteur, toursLigne[l])
+                          || entreeFxDejaJouee (notes, n, notes[i], debutTour + notes[i].debut * longueurCase))))
                 attaquerLigne (canalDeLigne (ligne), notes[i].hauteur, velociteNote (ligne, notes[i]), fin, echantillon);
         }
     }
@@ -3543,6 +3573,8 @@ bool PluginProcessor::memeJeu (const compost_plugin::Table& a, const compost_plu
         int na = 0, nb = 0;
         const auto* la = compost_plugin::ligneDe (a, partie, na);
         const auto* lb = compost_plugin::ligneDe (b, partie, nb);
+        if (partie == compost_plugin::partieFx && a.relanceFxTours != b.relanceFxTours)
+            return false;
         return na == nb && (na == 0 || std::memcmp (la, lb, static_cast<size_t> (na) * sizeof (compost_plugin::NoteLigne)) == 0);
     };
     // Les voix d'un role jouees avec le motif d'accords : memes hauteurs, meme motif.
@@ -3727,11 +3759,13 @@ juce::MidiMessageSequence PluginProcessor::sequenceDuRole (const compost_plugin:
                 sequence.addEvent (juce::MidiMessage::controllerEvent (canal, r.numero, m.valeur), tick (m.date));
         }
     // Etape CF : la courbe des FX, comme a la lecture.
-    if (role == roleFx && table.ccFx > 0 && table.nbRampesFx > 0 && parCase > 0.0)
+    if (role == roleFx && table.ccFx > 0 && (table.nbRampesFx > 0 || table.relanceFxTours == 1) && parCase > 0.0)
     {
         auto contexte = std::make_unique<compost_plugin::ContexteTable>();
         contexte->remplir (table, parCase, mesure);
         std::vector<compost::RampeFx> rampes (contexte->rampesFx, contexte->rampesFx + contexte->nbRampesFx);
+        if (table.relanceFxTours == 1) // la relance ne va dans le clip (un cycle) que si elle joue a chaque tour
+            rampes.insert (rampes.end(), contexte->rampesRelance, contexte->rampesRelance + contexte->nbRampesRelance);
         for (const auto& m : compost::messagesFx (rampes, contexte->contexte.cycle))
             sequence.addEvent (juce::MidiMessage::controllerEvent (canal, contexte->ccFx, m.valeur), tick (m.date));
     }
