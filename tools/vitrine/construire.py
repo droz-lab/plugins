@@ -30,8 +30,8 @@ ICI = Path(__file__).resolve().parent
 RACINE = ICI.parents[1]
 DEPOT = "droz-lab/plugins"
 
-LARGEUR = 1440
-CIME, JOINT, SOL = 240, 210, 230  # hauteur laissee aux feuilles : au-dessus, entre deux plugins, en bas
+LARGEUR, HAUTEUR = 1440, 2880  # un ecran de telephone (1 sur 2), quel que soit le nombre de plugins (demande de Fx)
+CIME, JOINT, SOL = 130, 130, 150  # hauteur laissee aux feuilles : au-dessus, au moins entre deux plugins, en bas
 FONDU = 45                        # bord de chaque capture fondu dans le fond
 # Couleurs des feuilles (ombre, milieu, lumiere) et du fond derriere le plugin.
 PALETTES = {
@@ -39,15 +39,17 @@ PALETTES = {
     "litiere": {"feuille": ((22, 14, 8), (128, 84, 40), (226, 180, 112)), "fond": (17, 13, 9)},
 }
 # Bouquets : (arbre, taille, angle, miroir, lumiere, x, decalage en y). Places a la main, donc toujours les memes.
-BOUQUET_CIME = [("chene", 640, 165, 0, .80, 150, -90), ("sequoia", 560, 200, 1, .62, 520, -115),
-                ("tremble", 620, 170, 1, .72, 900, -115), ("chene", 680, -150, 1, .85, 1300, -90)]
+BOUQUET_CIME = [("chene", 540, 165, 0, .80, 110, -60), ("sequoia", 480, 200, 1, .62, 500, -110),
+                ("tremble", 500, 170, 1, .72, 890, -110), ("chene", 560, -150, 1, .85, 1335, -60)]
 BOUQUETS = {
     "feuillage": [("saule", 500, -96, 0, .75, 260, 0), ("sequoia", 330, 80, 1, .70, 1160, 15), ("tremble", 330, 90, 0, .62, 730, 0)],
     "litiere": [("chene", 500, 80, 0, .72, 210, -15), ("tremble", 480, -75, 1, .62, 640, -20),
                 ("chene", 460, -60, 0, .66, 1240, -20), ("sequoia", 340, -100, 0, .50, 940, -10)],
 }
-BOUQUET_SOL = [("sequoia", 470, 75, 0, .50, 420, 60), ("chene", 540, 95, 0, .70, 130, 40), ("tremble", 520, -70, 1, .62, 1310, 40),
-               ("chene", 520, -85, 1, .66, 850, 50)]
+BOUQUET_SOL = [("sequoia", 430, 75, 0, .50, 430, 70), ("chene", 500, 95, 0, .70, 120, 40), ("tremble", 480, -70, 1, .62, 1320, 40),
+               ("chene", 470, -85, 1, .66, 860, 65)]
+
+COTE = ("saule", .55)  # branche de part et d'autre de chaque interface : arbre, lumiere
 
 
 def lire(url):
@@ -137,33 +139,75 @@ def poser(image, bouquet, palette, y):
         image.paste(f, coin, f)
 
 
+def rangees(images, dispo):
+    """[[numeros]] de haut en bas et leur echelle : les plus grandes interfaces qui tiennent dans la hauteur disponible.
+    Une par rangee tant qu'elles restent assez larges ; au-dela, certaines vont par deux."""
+    n = len(images)
+    choix = [(0, [])]
+    finis = []
+    while choix:
+        pris, lot = choix.pop()
+        if pris == n:
+            place = dispo - JOINT * (len(lot) - 1)
+            largeurs = [[(1 / (images[k].height / images[k].width)) for k in r] for r in lot]
+            total = sum(LARGEUR / sum(r) for r in largeurs)
+            echelle = min(.9, place / total)  # toujours une marge sur les cotes : un ecran etroit la rogne
+            finis.append((min(LARGEUR * echelle * min(r) / sum(r) for r in largeurs), -len(finis), lot, echelle))
+            continue
+        for k in (1, 2):
+            if pris + k <= n:
+                choix.append((pris + k, lot + [list(range(pris, pris + k))]))
+    _, _, lot, echelle = max(finis)
+    return lot, echelle
+
+
+def fondu(taille, cote):
+    """Masque : les bords d'une capture se perdent dans le fond."""
+    h, v = (np.clip(np.minimum(np.arange(n), np.arange(n)[::-1]) / f, 0, 1) for n, f in zip(taille, (cote, FONDU)))
+    return Image.fromarray((v[:, None] * h[None] * 255).astype("uint8"))
+
+
 def collage(montres, reglages):
-    tranches = []
-    y = CIME
+    images, palettes, cotes = [], [], []
     for d, im in montres:
         r = reglages["plugins"].get(d, {})
-        im = im.crop((0, int(im.height * r.get("haut", .06)), im.width, int(im.height * (1 - r.get("bas", .04)))))
-        im = im.resize((LARGEUR, round(im.height * LARGEUR / im.width)), Image.LANCZOS)
-        tranches.append((im, y, r.get("palette", "feuillage")))
-        y += im.height + JOINT
-    hauteur = y - JOINT + SOL
+        images.append(im.crop((0, int(im.height * r.get("haut", .06)), im.width, int(im.height * (1 - r.get("bas", .04))))))
+        palettes.append(r.get("palette", "feuillage"))
+        cotes.append(r.get("cote", 12))
+    lot, echelle = rangees(images, HAUTEUR - CIME - SOL)
+    hauteurs = [LARGEUR * echelle / sum(images[k].width / images[k].height for k in r) for r in lot]
+    joint = (HAUTEUR - CIME - SOL - sum(hauteurs)) / max(1, len(lot) - 1)  # peu de plugins : la place en trop va aux feuilles
+    y = CIME if len(lot) > 1 else (HAUTEUR - hauteurs[0]) / 2
+    tranches = []
+    for r, h in zip(lot, hauteurs):
+        tranches.append((r, y, h, palettes[r[0]]))
+        y += h + joint
 
-    reperes = [(ty + im.height * p, PALETTES[pal]["fond"]) for im, ty, pal in tranches for p in (0, .85)]
-    reperes.append((hauteur, tuple(int(v * 1.7) for v in PALETTES[tranches[-1][2]]["fond"])))
-    lignes = np.stack([np.interp(np.arange(hauteur), [r[0] for r in reperes], [r[1][k] for r in reperes]) for k in range(3)], 1)
+    reperes = [(ty + h * p, PALETTES[pal]["fond"]) for _, ty, h, pal in tranches for p in (0, .85)]
+    reperes.append((HAUTEUR, tuple(int(v * 1.7) for v in PALETTES[tranches[-1][3]]["fond"])))
+    lignes = np.stack([np.interp(np.arange(HAUTEUR), [r[0] for r in reperes], [r[1][k] for r in reperes]) for k in range(3)], 1)
     image = Image.fromarray(np.repeat(lignes[:, None], LARGEUR, 1).astype("uint8"))
 
-    for im, ty, _ in tranches:
-        bord = np.minimum(np.arange(im.height), np.arange(im.height)[::-1]) / FONDU
-        masque = np.repeat((np.clip(bord, 0, 1) * 255)[:, None], LARGEUR, 1).astype("uint8")
-        image.paste(im, (0, ty), Image.fromarray(masque))
-    poser(image, BOUQUET_CIME, tranches[0][2], CIME / 2)
-    for i, (_, ty, palette) in enumerate(tranches[1:]):
+    marge = LARGEUR * (1 - echelle) / 2
+    for r, ty, h, palette in tranches:
+        if marge > 60:  # de part et d'autre des interfaces, une branche qui monte
+            arbre, lumiere = COTE
+            x = marge - feuille(arbre, int(h), 0, 0, lumiere, palette).width / 2  # touche l'interface, deborde de l'image
+            poser(image, [(arbre, int(h), 0, 0, lumiere, x, 0), (arbre, int(h), 0, 1, lumiere, LARGEUR - x, 0)], palette, ty + h / 2)
+        x = marge
+        for k in r:
+            l = h * images[k].width / images[k].height
+            im = images[k].resize((round(l), round(h)), Image.LANCZOS)
+            image.paste(im, (round(x), round(ty)), fondu(im.size, cotes[k]))
+            x += l
+    poser(image, BOUQUET_CIME, tranches[0][3], CIME / 2)
+    for i, (_, ty, _, palette) in enumerate(tranches[1:]):
         bouquet = BOUQUETS[palette]
-        if i and tranches[i][2] == palette:  # deux fois la meme palette de suite : le second bouquet en miroir
+        if i % 2 and tranches[i][3] == palette:  # la meme palette de suite : un bouquet sur deux en miroir
             bouquet = [(a, t, -angle, 1 - m, l, LARGEUR - x, dy) for a, t, angle, m, l, x, dy in bouquet]
-        poser(image, bouquet, palette, ty - JOINT / 2)
-    poser(image, BOUQUET_SOL, tranches[-1][2], hauteur - SOL / 2)
+        part = min(1, .3 + joint / 300)  # moins de place : des feuilles plus petites, pour ne pas couvrir les reglages
+        poser(image, [(a, int(t * part), *reste) for a, t, *reste in bouquet], palette, ty - joint / 2)
+    poser(image, BOUQUET_SOL, tranches[-1][3], HAUTEUR - SOL / 2)
     return image
 
 
