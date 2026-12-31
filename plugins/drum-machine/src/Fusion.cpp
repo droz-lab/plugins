@@ -70,9 +70,13 @@ void PluginProcessor::accorder()
         }
         muetsAttendus = (uint64_t) solos << 32 | muets;
     }
-    if (baseActive() && ++tourDeBase % 6 == 0) // le kit ou le pattern a pu changer
-        if (const auto b = masqueDeBase(); b != seq->baseMasque.load())
-            seq->baseMasque = b;
+    if (++tourDuBuild % 6 == 0) // le kit ou le pattern a pu changer
+    {
+        if (auto vu = seq->baseMasque.load(); vu != 0)
+            if (const auto b = masqueDuBuild(); b != vu)
+                seq->baseMasque.compare_exchange_strong (vu, b); // un drop a pu l'eteindre entre-temps
+        accorderRolls();
+    }
     seq->veiller (horsLigne || ! seqActif());
     if (auto* q = seq->apvts.getParameter ("canal_commandes"); q != nullptr && juce::roundToInt (q->convertFrom0to1 (q->getValue())) != canalCommandes.load())
         q->setValueNotifyingHost (q->convertTo0to1 ((float) canalCommandes.load()));
@@ -245,18 +249,60 @@ bool PluginProcessor::transformer (Geste g, juce::int64 graine)
 }
 
 //==============================================================================
-bool PluginProcessor::baseActive() const noexcept { return seq->baseMasque.load() != 0; }
-
-void PluginProcessor::basculerBase()
+// Build : cinq chemins, cinq etapes. Une etape garde toujours ce que la precedente jouait ; la derniere joue tout, sauf les crashs.
+namespace
 {
-    seq->baseMasque = baseActive() ? 0u : masqueDeBase();
+enum Element : uint8_t { eKick = 1, eSnare = 2, eHat = 4, eHats = 8, ePercs = 16, eClave = 32, eTout = 64 };
+struct Chemin
+{
+    const char* nom;
+    struct { const char* nom; uint8_t quoi; } etapes[PluginProcessor::nbEtapes];
+};
+constexpr Chemin chemins[PluginProcessor::nbChemins] = {
+    { "Classique", { { "Kick snare", eKick | eSnare }, { "+ hat", eKick | eSnare | eHat }, { "+ tous les hats", eKick | eSnare | eHat | eHats },
+                     { "+ percus", eKick | eSnare | eHat | eHats | ePercs }, { "Tout", eTout } } },
+    { "Tribal", { { "Kick percus", eKick | ePercs }, { "+ hat", eKick | ePercs | eHat }, { "+ snare clave", eKick | ePercs | eHat | eSnare | eClave },
+                  { "+ tous les hats", eKick | ePercs | eHat | eSnare | eClave | eHats }, { "Tout", eTout } } },
+    { "Techno", { { "Kick", eKick }, { "+ hat", eKick | eHat }, { "+ tous les hats", eKick | eHat | eHats }, { "+ snare", eKick | eHat | eHats | eSnare }, { "Tout", eTout } } },
+    { "Clave", { { "Kick clave", eKick | eClave }, { "+ hat", eKick | eClave | eHat }, { "+ percus", eKick | eClave | eHat | ePercs },
+                 { "+ snare", eKick | eClave | eHat | ePercs | eSnare }, { "Tout", eTout } } },
+    { "Kick en dernier", { { "Hat", eHat }, { "+ percus", eHat | ePercs }, { "+ tous les hats", eHat | ePercs | eHats }, { "+ snare", eHat | ePercs | eHats | eSnare }, { "Tout", eTout } } },
+};
+} // namespace
+
+const char* PluginProcessor::nomChemin (int c) noexcept { return chemins[juce::jlimit (0, nbChemins - 1, c)].nom; }
+const char* PluginProcessor::nomEtape (int c, int e) noexcept { return chemins[juce::jlimit (0, nbChemins - 1, c)].etapes[juce::jlimit (0, nbEtapes - 1, e)].nom; }
+
+bool PluginProcessor::buildActif() const noexcept { return seq->baseMasque.load() != 0; }
+
+void PluginProcessor::basculerBuild()
+{
+    seq->baseMasque = buildActif() ? 0u : masqueDuBuild();
 }
 
-/** Les pistes de « Base » : un kick, ce qui tient le contretemps (snare, sinon clap ou rim), un hat ferme ; au choix le hat
-    ouvert, la clave. Une piste qui ne joue rien ne prend pas la place d'une autre. */
-uint32_t PluginProcessor::masqueDeBase() const
+void PluginProcessor::reglerBuild (int chemin, int etape)
+{
+    cheminBuild = juce::jlimit (0, nbChemins - 1, chemin);
+    etapeBuild = juce::jlimit (0, nbEtapes - 1, etape);
+    // Un drop peut l'eteindre au meme moment (fil audio) : on ne remplace que ce qu'on a lu
+    if (auto vu = seq->baseMasque.load(); vu != 0)
+        seq->baseMasque.compare_exchange_strong (vu, masqueDuBuild());
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+}
+
+void PluginProcessor::reglerRouleur (int r)
+{
+    rouleur = juce::jlimit (0, (int) nbRouleurs - 1, r);
+    accorderRolls();
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+}
+
+/** Snare : la premiere piste qui joue parmi snare, clap et rim. Hat : pareil parmi hat ferme, pedale, shaker et ride, du haut
+    vers le bas de la liste. Une piste qui ne joue rien ne prend pas la place d'une autre. */
+PluginProcessor::Elements PluginProcessor::elements() const
 {
     using S = droz::kit::Son;
+    using namespace droz::kit;
     const auto m = modele();
     const auto ph = seq->phraseActuelle (0xffffu);
     auto joue = [&] (int v) { for (int s = 0; s < ph.pas; ++s) if (ph.a[v][s].on) return true; return false; };
@@ -268,13 +314,45 @@ uint32_t PluginProcessor::masqueDeBase() const
                         return 1u << v;
         return 0u;
     };
-    uint32_t b = premiere ({ S::kick }) | premiere ({ S::snare, S::clap, S::rim }) | premiere ({ S::hatFerme, S::hatPedale, S::shaker, S::ride });
-    const int choix = choixBase.load();
-    if (choix == baseHatOuvert)
-        b |= premiere ({ S::hatOuvert });
-    if (choix == baseClave)
-        b |= seq->pistesDuRole (dds::roles::clave) & 0xffffu;
-    return b != 0 ? b : 1u;
+    Elements e {};
+    for (int v = 0; v < nbPistes; ++v)
+        if (const auto& q = m.r.pistes[(size_t) v]; q.active != 0 && q.son != S::crash)
+        {
+            const uint32_t b = 1u << v;
+            e.tout |= b;
+            if (q.groupe == gHats || q.groupe == gCymbales)
+                e.hats |= b;
+            else if (q.groupe != gKick && q.groupe != gSnare)
+                e.percs |= b;
+        }
+    e.kick = premiere ({ S::kick });
+    e.snare = premiere ({ S::snare, S::clap, S::rim });
+    e.hat = premiere ({ S::hatFerme, S::hatPedale, S::shaker, S::ride });
+    e.clave = seq->pistesDuRole (dds::roles::clave) & e.tout;
+    if ((e.percs & ~e.clave) != 0) // la clave a sa propre entree, sauf si elle est la seule percussion
+        e.percs &= ~e.clave;
+    return e;
+}
+
+uint32_t PluginProcessor::masqueDuBuild() const
+{
+    const auto e = elements();
+    const int quoi = chemins[juce::jlimit (0, nbChemins - 1, cheminBuild.load())].etapes[juce::jlimit (0, nbEtapes - 1, etapeBuild.load())].quoi;
+    uint32_t b = 0;
+    for (auto [bit, pistes] : { std::pair { eKick, e.kick }, { eSnare, e.snare }, { eHat, e.hat }, { eHats, e.hats }, { ePercs, e.percs }, { eClave, e.clave }, { eTout, e.tout } })
+        if ((quoi & bit) != 0)
+            b |= pistes;
+    return b != 0 ? b : e.tout != 0 ? e.tout : 1u;
+}
+
+void PluginProcessor::accorderRolls()
+{
+    const auto e = elements();
+    const int r = rouleur.load();
+    uint32_t b = r == rSnare ? e.snare : r == rKick ? e.kick : r == rPercs ? (e.percs != 0 ? e.percs : e.clave) : r == rSnareHat ? e.snare | e.hat
+               : r == rTourne ? e.snare | e.hat | e.percs : e.hat;
+    seq->rollTourne = r == rPercs || r == rTourne;
+    seq->rollPistes = b != 0 ? b : e.hat;
 }
 
 PluginProcessor::PatternGarde PluginProcessor::patternGarde() const
@@ -396,7 +474,8 @@ void PluginProcessor::ecrireFusion (juce::XmlElement& etat)
         t.add (juce::String (i));
     etat.setAttribute ("live_pads", t.joinIntoString (" "));
     etat.setAttribute ("live_ressort", vueLive.ressort);
-    etat.setAttribute ("live_base", choixBase.load());
+    etat.setAttribute ("live_build", juce::String (cheminBuild.load()) + " " + juce::String (etapeBuild.load()));
+    etat.setAttribute ("live_roll", rouleur.load());
     etat.setAttribute ("swing_par_role", true); // depuis la 0.8
     etat.setAttribute ("pattern_cle", garde.cle);
     etat.setAttribute ("pattern_nom", garde.nom);
@@ -447,7 +526,10 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
         memoiresSons = std::move (lues);
         vueLive = v;
     }
-    choixBase = juce::jlimit (0, (int) nbBases - 1, etat.getIntAttribute ("live_base", 0));
+    const auto build = juce::StringArray::fromTokens (etat.getStringAttribute ("live_build"), " ", "");
+    cheminBuild = juce::jlimit (0, nbChemins - 1, build[0].getIntValue());
+    etapeBuild = juce::jlimit (0, nbEtapes - 1, build[1].getIntValue());
+    rouleur = juce::jlimit (0, (int) nbRouleurs - 1, etat.getIntAttribute ("live_roll", 0));
     seq->baseMasque = 0;
     sortieMidi = etat.getBoolAttribute ("sortie_midi", false);
     porteeMemoire = juce::jlimit (0, 2, etat.getIntAttribute ("portee_memoire", 0));

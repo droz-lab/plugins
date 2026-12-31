@@ -1,4 +1,7 @@
 #include "PageSon.h"
+#include "../Sequenceur.h"
+
+#include <numeric>
 
 #include <juce_dsp/juce_dsp.h>
 
@@ -50,7 +53,23 @@ double GrandVisuel::departCourbe() const
 juce::Point<float> GrandVisuel::placeDe (const Point& q) const
 {
     const auto z = zone().reduced (0.0f, 14.0f);
-    return { xDe (departCourbe() + q.x * dureeCourbe()), z.getBottom() - q.y * z.getHeight() };
+    return { xDe (departCourbe() + q.x * dureeCourbe()), z.getBottom() - q.y * parValeur() * z.getHeight() };
+}
+
+float GrandVisuel::etendueJouee() const { return std::max (0.01f, kickJoue (c.laPiste().kick, c.p.macros (c.piste)).etendue); }
+
+void GrandVisuel::poserHauteur (Kick& k, int point, float demiTons, float facteur)
+{
+    const int n = std::min<int> (k.hauteur.n, Courbe::maxPoints);
+    if (point < 0 || point >= n)
+        return;
+    std::array<float, Courbe::maxPoints> d {};
+    for (int i = 0; i < n; ++i)
+        d[(size_t) i] = k.hauteur.p[(size_t) i].y * k.etendue;
+    d[(size_t) point] = std::clamp (demiTons / std::max (0.01f, facteur), 0.0f, 72.0f);
+    k.etendue = std::clamp (*std::max_element (d.begin(), d.begin() + n), 1.0f, 72.0f);
+    for (int i = 0; i < n; ++i)
+        k.hauteur.p[(size_t) i].y = std::clamp (d[(size_t) i] / k.etendue, 0.0f, 1.0f);
 }
 
 int GrandVisuel::pointSous (juce::Point<float> p) const
@@ -99,6 +118,11 @@ void GrandVisuel::tic()
             t.resize ((size_t) n / 2);
             spectre = std::move (t);
         }
+        repaint();
+    }
+    if (const double b = c.p.seq->hostBpm.load(); std::abs (b - bpmVu) > 0.01) // la grille suit le tempo
+    {
+        bpmVu = b;
         repaint();
     }
     if (estKick() && basse && c.p.moteur.vues.basseVue.load())
@@ -154,6 +178,36 @@ void GrandVisuel::trace (juce::Graphics& g, const std::vector<float>& x, double 
     g.fillRectList (r);
 }
 
+void GrandVisuel::peindreTemps (juce::Graphics& g)
+{
+    const auto z = zone();
+    g.setFont (droz::ui::body (11.0f));
+    const auto trait = [&] (double t, const juce::String& texte, bool fort) {
+        g.setColour (couleurs::line.withAlpha (fort ? 1.0f : 0.6f));
+        g.fillRect (xDe (t), z.getY(), 1.0f, z.getHeight());
+        g.setColour (fort ? couleurs::text : couleurs::dim);
+        g.drawText (texte, juce::Rectangle<float> (xDe (t) + 3.0f, z.getBottom() + 2.0f, 60.0f, 14.0f), juce::Justification::centredLeft);
+    };
+    if (c.p.affichage().grilleEnMs)
+    {
+        const double pas = ms <= 60 ? 10 : ms <= 150 ? 20 : ms <= 500 ? 50 : ms <= 1000 ? 100 : 250;
+        for (double t = 0; t < ms; t += pas)
+            trait (t, juce::String ((int) t) + " ms", false);
+        return;
+    }
+    // En temps du morceau : la plus fine division qui laisse la place d'ecrire. Une position se dit en fraction de ronde (1/16, 3/16).
+    const double b = c.p.seq->hostBpm.load(), temps = 60000.0 / (b > 1.0 ? b : 120.0);
+    int parTemps = 32;
+    while (parTemps > 1 && temps / parTemps / ms * z.getWidth() < 56.0)
+        parTemps /= 2;
+    for (int k = 0; k * temps / parTemps < ms; ++k)
+    {
+        const int d = std::gcd (k, parTemps * 4);
+        const bool plein = k % parTemps == 0;
+        trait (k * temps / parTemps, k == 0 ? juce::String ("0") : plein ? juce::String (k / parTemps) + " temps" : juce::String (k / d) + "/" + juce::String (parTemps * 4 / d), plein && k > 0);
+    }
+}
+
 void GrandVisuel::paint (juce::Graphics& g)
 {
     g.setColour (couleurs::panel);
@@ -164,16 +218,7 @@ void GrandVisuel::paint (juce::Graphics& g)
     if (estKick() && vue == drive)
         return peindreDrive (g);
 
-    // Temps
-    const double pas = ms <= 60 ? 10 : ms <= 150 ? 20 : ms <= 500 ? 50 : ms <= 1000 ? 100 : 250;
-    g.setFont (droz::ui::body (11.0f));
-    for (double t = 0; t < ms; t += pas)
-    {
-        g.setColour (couleurs::line.withAlpha (0.6f));
-        g.fillRect (xDe (t), z.getY(), 1.0f, z.getHeight());
-        g.setColour (couleurs::dim);
-        g.drawText (juce::String ((int) t) + " ms", juce::Rectangle<float> (xDe (t) + 3.0f, z.getBottom() + 2.0f, 60.0f, 14.0f), juce::Justification::centredLeft);
-    }
+    peindreTemps (g);
 
     float plus = 0.05f;
     for (float x : total)
@@ -184,7 +229,7 @@ void GrandVisuel::paint (juce::Graphics& g)
         trace (g, total, 48000.0, couleurGroupe (c.m.r, c.laPiste().groupe), 1.5f, e);
         g.setColour (couleurs::dim);
         g.setFont (droz::ui::body (11.0f));
-        g.drawText (fr ("clic : écouter · molette : zoom"), z.reduced (10.0f, 4.0f), juce::Justification::topRight);
+        g.drawText (fr ("clic : écouter · molette : zoom"), z.reduced (10.0f, 4.0f).withTrimmedRight (164.0f), juce::Justification::topRight);
         return;
     }
     g.saveState();
@@ -216,7 +261,7 @@ void GrandVisuel::paint (juce::Graphics& g)
     g.restoreState();
 
     // Legende
-    float x = z.getRight() - 10.0f;
+    float x = z.getRight() - 174.0f; // les boutons de zoom et de grille sont a droite
     auto legende = [&] (const juce::String& t, juce::Colour couleur) {
         g.setFont (droz::ui::body (11.0f));
         const float l = juce::GlyphArrangement::getStringWidth (droz::ui::body (11.0f), t) + 18.0f;
@@ -254,7 +299,7 @@ void GrandVisuel::peindreCourbe (juce::Graphics& g)
     if (vue == hauteur)
     {
         // Les notes a droite : la queue, puis chaque do au-dessus
-        const double queue = queueHz(), haut = queue * std::pow (2.0, kickJoue (c.laPiste().kick, c.p.macros (c.piste)).etendue / 12.0);
+        const double queue = queueHz(), haut = queue * std::pow (2.0, demiTonsVus() / 12.0);
         g.setFont (droz::ui::body (11.0f));
         const auto repere = [&] (double hz, juce::Colour couleur, const juce::String& texte) {
             const float y = haut > queue ? cadre.getBottom() - (float) (std::log (hz / queue) / std::log (haut / queue)) * cadre.getHeight() : cadre.getBottom();
@@ -268,7 +313,7 @@ void GrandVisuel::peindreCourbe (juce::Graphics& g)
             g.drawText (texte, r, juce::Justification::centredRight);
         };
         for (int n = 12; n <= 120; n += 12)
-            if (const double hz = 440.0 * std::pow (2.0, (n - 69) / 12.0); hz > queue * 1.35 && hz < haut * 0.8) // la legende tient tout en haut
+            if (const double hz = 440.0 * std::pow (2.0, (n - 69) / 12.0); hz > queue * 1.35 && hz < haut * 0.62) // la legende et les boutons tiennent tout en haut
                 repere (hz, couleurs::dim, juce::MidiMessage::getMidiNoteName (n, true, true, 3));
         repere (queue, couleurs::accent, fr ("queue ") + nomNote (queue) + fr (" · ") + virgule (queue, 1) + " Hz");
     }
@@ -277,7 +322,7 @@ void GrandVisuel::peindreCourbe (juce::Graphics& g)
         const double u = (tempsDe (x) - t0) / duree;
         if (u > 1.0 && vue == volume)
             break;
-        const float y = cadre.getBottom() - k.valeur ((float) u) * cadre.getHeight();
+        const float y = cadre.getBottom() - k.valeur ((float) u) * parValeur() * cadre.getHeight();
         debut ? p.startNewSubPath (x, y) : p.lineTo (x, y);
         debut = false;
     }
@@ -427,9 +472,13 @@ void GrandVisuel::mouseDown (const juce::MouseEvent& e)
         return mouseDrag (e);
     if (vue == drive)
         return c.p.ecouter (c.piste);
-    point = pointSous (e.position);
-    if (point >= 0)
+    if (const int q = pointSous (e.position); q >= 0)
+    {
+        vusAuDepart = 0.0f;
+        vusAuDepart = demiTonsVus();
+        point = q;
         return;
+    }
     const auto& k = courbe();
     const double u = (tempsDe (e.position.x) - departCourbe()) / dureeCourbe();
     if (e.mods.isAltDown())
@@ -479,9 +528,17 @@ void GrandVisuel::mouseDrag (const juce::MouseEvent& e)
         auto& a = q.p[(size_t) point];
         if (point > 0 && point < q.n - 1)
             a.x = std::clamp (u, q.p[(size_t) point - 1].x + 0.002f, q.p[(size_t) point + 1].x - 0.002f);
-        if (point < q.n - 1 || vue == hauteur)
+        if (vue == volume && point < q.n - 1)
             a.y = y;
     });
+    if (vue == hauteur) // le depart monte seul : la queue et les autres points gardent leur note
+    {
+        const float demi = (z.getBottom() - e.position.y) / z.getHeight() * demiTonsVus();
+        c.p.modifier ([&] (Modele& m) {
+            auto& kick = m.r.pistes[(size_t) c.piste].kick;
+            poserHauteur (kick, point, demi, etendueJouee() / std::max (0.01f, c.laPiste().kick.etendue));
+        });
+    }
 }
 
 void GrandVisuel::mouseUp (const juce::MouseEvent& e)
@@ -513,7 +570,7 @@ void GrandVisuel::mouseDoubleClick (const juce::MouseEvent& e)
         if (u <= 0.0f || u >= 1.0f)
             return;
         const auto z = zone().reduced (0.0f, 14.0f);
-        const float y = std::clamp ((z.getBottom() - e.position.y) / z.getHeight(), 0.0f, 1.0f);
+        const float y = std::clamp ((z.getBottom() - e.position.y) / z.getHeight() / parValeur(), 0.0f, 1.0f);
         changerCourbe ([u, y] (Courbe& k) {
             int j = 1;
             while (j < k.n - 1 && k.p[(size_t) j].x < u)
@@ -529,8 +586,59 @@ void GrandVisuel::mouseDoubleClick (const juce::MouseEvent& e)
 
 void GrandVisuel::mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails& w)
 {
-    ms = std::clamp (ms * std::pow (2.0, -(double) w.deltaY * 1.5), 25.0, 2500.0);
-    repaint();
+    zoomer (std::pow (2.0, -(double) w.deltaY * 1.5));
+}
+
+//==============================================================================
+std::vector<Exclusions::Case> Exclusions::cases() const
+{
+    std::vector<int> autres;
+    for (int i : c.ordre())
+        if (const auto& q = c.m.r.pistes[(size_t) i]; i != c.piste && (q.groupe == droz::kit::gHats || q.groupe == droz::kit::gCymbales))
+            autres.push_back (i);
+    std::vector<Case> l;
+    const int n = (int) autres.size(), demi = getWidth() / 2, w = n == 0 ? 0 : std::min (96, (demi - titre - 8) / n);
+    for (int cote = 0; cote < 2; ++cote)
+        for (int k = 0; k < n; ++k)
+        {
+            const int i = autres[(size_t) k];
+            const bool oui = cote == 0 ? (c.laPiste().coupePar >> i & 1) != 0 : (c.m.r.pistes[(size_t) i].coupePar >> c.piste & 1) != 0;
+            l.push_back ({ { cote * demi + titre + k * w, 0, w - 4, getHeight() }, i, cote == 0, oui });
+        }
+    return l;
+}
+
+void Exclusions::paint (juce::Graphics& g)
+{
+    g.setColour (couleurs::dim);
+    g.setFont (droz::ui::body (12.0f));
+    g.drawText (fr ("Coupé par"), 0, 0, titre, getHeight(), juce::Justification::centredLeft);
+    g.drawText ("Il coupe", getWidth() / 2, 0, titre, getHeight(), juce::Justification::centredLeft);
+    const auto souris = getMouseXYRelative();
+    for (const auto& q : cases())
+    {
+        const auto r = q.r.toFloat().reduced (0.5f);
+        g.setColour (q.oui ? couleurs::accent : isMouseOver() && q.r.contains (souris) ? couleurs::line : couleurs::background);
+        g.fillRoundedRectangle (r, droz::ui::metrics::corner);
+        if (! q.oui)
+        {
+            g.setColour (couleurs::line);
+            g.drawRoundedRectangle (r, droz::ui::metrics::corner, 1.0f);
+        }
+        g.setColour (q.oui ? couleurs::surAccent : couleurs::text);
+        g.drawFittedText (fr (droz::kit::info (c.m.r.pistes[(size_t) q.autre].son).nom), q.r.reduced (3, 0), juce::Justification::centred, 1, 0.75f);
+    }
+}
+
+void Exclusions::mouseDown (const juce::MouseEvent& e)
+{
+    for (const auto& q : cases())
+        if (q.r.contains (e.getPosition()) && ! e.mods.isPopupMenu())
+        {
+            const int coupee = q.coupeMoi ? c.piste : q.autre, par = q.coupeMoi ? q.autre : c.piste;
+            c.p.modifier ([=] (Modele& m) { auto& p = m.r.pistes[(size_t) coupee]; p.coupePar = (uint16_t) (p.coupePar ^ (1u << par)); });
+            return;
+        }
 }
 
 //==============================================================================
@@ -632,7 +740,7 @@ void CarteCouche::mouseDoubleClick (const juce::MouseEvent&)
 }
 
 //==============================================================================
-PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
+PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte), exclusions (contexte)
 {
     choixPiste.cadre = choixSon.cadre = true;
     choixPiste.setTooltip (fr ("La piste affichée. Flèches : piste suivante ou précédente."));
@@ -693,8 +801,18 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
     for (auto* b : std::initializer_list<juce::Component*> { &choixPiste, &choixSon, &biblio, &de, &bProches, &infoMacros, &infoBas, &ecouter, &reglages, &importe, &retireSample, &aligner, &variante, &visuel })
         addAndMakeVisible (*b);
 
+    zoomMoins.setTooltip (fr ("Voir plus long. Aussi à la molette."));
+    zoomMoins.onClick = [this] { visuel.zoomer (1.5); };
+    zoomPlus.setTooltip (fr ("Voir l'attaque de plus près. Aussi à la molette."));
+    zoomPlus.onClick = [this] { visuel.zoomer (1.0 / 1.5); };
+    grille.setTooltip (fr ("La grille : en temps du morceau, ou en millisecondes."));
+    grille.onClick = [this] { c.p.changerAffichage ([] (Affichage& a) { a.grilleEnMs = ! a.grilleEnMs; }); };
+    exclusions.setTooltip (fr ("Les exclusions entre hats et cymbales. À gauche : quand l'un d'eux joue, ce son s'arrête. À droite : ceux que ce son arrête."));
+    for (auto* b : std::initializer_list<juce::Component*> { &zoomMoins, &zoomPlus, &grille, &exclusions })
+        addAndMakeVisible (*b);
+
     static constexpr const char* noms[] = { "Hauteur", "Volume", "Harmoniques", "Drive" };
-    static constexpr const char* aides[] = { "La hauteur du kick dans le temps. Double-clic : ajouter ou retirer un point. Alt + glisser entre deux points : plier la courbe.",
+    static constexpr const char* aides[] = { "La hauteur du kick dans le temps. Le premier point est l'entrée : il monte ou descend sans bouger la queue. Double-clic : ajouter ou retirer un point. Alt + glisser entre deux points : plier la courbe.",
                                              "Le volume du kick dans le temps. Mêmes gestes que la hauteur.", "Les harmoniques du corps : il s'entend mieux sur de petites enceintes. Double-clic : tout à zéro.",
                                              "La saturation et le spectre du kick" };
     for (int i = 0; i < 4; ++i)
@@ -704,7 +822,7 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte)
         b.setTooltip (fr (aides[i]));
         b.setClickingTogglesState (true);
         b.setRadioGroupId (41);
-        b.onClick = [this, i] { visuel.vue = (GrandVisuel::Vue) i; visuel.setTooltip (vues[(size_t) i].getTooltip()); visuel.repaint(); };
+        b.onClick = [this, i] { visuel.vue = (GrandVisuel::Vue) i; visuel.setTooltip (vues[(size_t) i].getTooltip()); visuel.repaint(); accorderGrille(); };
         addAndMakeVisible (b);
     }
     vues[0].setToggleState (true, juce::dontSendNotification);
@@ -977,6 +1095,14 @@ void PageSon::relier()
         k->sendLookAndFeelChange();
 }
 
+void PageSon::accorderGrille()
+{
+    grille.setButtonText (c.p.affichage().grilleEnMs ? "ms" : "temps");
+    const bool temps = ! kick() || visuel.vue <= GrandVisuel::volume;
+    for (auto* b : { &zoomMoins, &zoomPlus, &grille })
+        b->setVisible (temps);
+}
+
 void PageSon::rafraichir()
 {
     if (c.laPiste().active == 0)
@@ -1060,6 +1186,9 @@ void PageSon::rafraichir()
     typeClick.setSelectedId (p.kick.typeClick + 1, juce::dontSendNotification);
     typeDrive.setSelectedId (p.kick.typeDrive + 1, juce::dontSendNotification);
     tonalite.setToggleState (p.kick.suitTonalite != 0, juce::dontSendNotification);
+    accorderGrille();
+    exclusions.setVisible (cymbale());
+    exclusions.repaint();
     visuel.oublier();
     fantomeVu = 0;
     lieesVues = 0;
@@ -1104,8 +1233,11 @@ void PageSon::tic()
             {
                 std::vector<float> g, d;
                 c.rendreCoup (f, g, d, 0.4f);
-                ondeFantome = reduire (g, d, 120);
+                ondeFantome = reduire (g, d, 270);
             }
+            std::vector<float> g, d;
+            c.rendreCoup (c.piste, g, d, 0.4f);
+            ondeComplete = reduire (g, d, 270);
             repaint (rFantome);
         }
     }
@@ -1150,6 +1282,7 @@ void PageSon::resized()
         for (int i = 0; i < nbBase; ++i)
             macros[(size_t) i]->setBounds (xm + 8 + i * lk, rMacros.getY() + 34, lk, 108);
         rFantome = { 0, bas, 300, getHeight() - bas };
+        rFantomeBas = rFantome.withTrimmedTop (rFantome.getHeight() * 56 / 100);
         rForme = { 308, bas, w - 308, getHeight() - bas };
         typeClick.setBounds (rForme.getX() + 14, bas + 48, 168, 24);
         typeDrive.setBounds (rForme.getX() + 14, bas + 80, 168, 24);
@@ -1170,7 +1303,8 @@ void PageSon::resized()
     }
     else
     {
-        visuel.setBounds (0, 38, w, 216);
+        visuel.setBounds (0, 38, w, cymbale() ? 182 : 216);
+        exclusions.setBounds (8, 227, w - 16, 26);
         rMacros = { 0, 262, w, 260 };
         const int lk = 104, x0 = 14 + lk * nbBase + 18, la = (w - x0 - 20) / 2;
         for (int i = 0; i < nbMacros; ++i)
@@ -1193,6 +1327,10 @@ void PageSon::resized()
             mix[(size_t) i]->setBounds (rMix.getX() + 6 + i * lm, 562, lm - 2, 108);
         rForme = rFantome = {};
     }
+    const auto v = visuel.getBounds();
+    grille.setBounds (v.getRight() - 74, v.getY() + 8, 66, 22);
+    zoomPlus.setBounds (v.getRight() - 106, v.getY() + 8, 28, 22);
+    zoomMoins.setBounds (v.getRight() - 138, v.getY() + 8, 28, 22);
     infoMacros.setBounds (rMacros.getRight() - 24, rMacros.getY() + 8, 16, 16);
     const auto r = kick() ? rForme : rSample;
     auto large = [] (const juce::TextButton& b) { return 26 + juce::GlyphArrangement::getStringWidthInt (droz::ui::caps (10.0f), droz::ui::upper (b.getButtonText())); };
@@ -1230,14 +1368,22 @@ void PageSon::paint (juce::Graphics& g)
         droz::ui::drawPanel (g, rForme, {});
         if ((face == elanF) && c.laPiste().elan.type == 0)
             dessinerAideElan (g, rForme);
-        const auto z = droz::ui::drawPanel (g, rFantome, fr ("Kick fantôme"));
+        // Le kick entier (toutes ses couches ensemble), et son fantome dessous, sur la meme duree
+        auto z = droz::ui::drawPanel (g, rFantome, "Kick complet");
         const int f = pisteFantome();
+        const auto teinte = couleurGroupe (c.m.r, c.laPiste().groupe);
+        dessinerOnde (g, z.removeFromTop (rFantomeBas.getY() - z.getY() - 4).toFloat(), ondeComplete, teinte);
+        z.removeFromTop (4);
+        g.setColour (couleurs::line);
+        g.fillRect (z.removeFromTop (1));
+        g.setColour (couleurs::dim);
+        g.setFont (droz::ui::caps (9.0f));
+        g.drawText (droz::ui::upper (fr ("Kick fantôme")), z.removeFromTop (20), juce::Justification::centredLeft);
         g.setFont (droz::ui::body (11.0f));
         if (f >= 0)
         {
-            dessinerOnde (g, z.withWidth (130).withTrimmedBottom (10).toFloat(), ondeFantome, couleurGroupe (c.m.r, c.m.r.pistes[(size_t) f].groupe));
-            g.setColour (couleurs::dim);
-            g.drawFittedText (fr ("Il suit les retouches du kick. Clic : ouvrir sa page (douceur, longueur, lien)."), z.withTrimmedLeft (144), juce::Justification::centredLeft, 5);
+            g.drawText (fr ("clic : sa page"), z.withY (z.getY() - 20).withHeight (20), juce::Justification::centredRight);
+            dessinerOnde (g, z.toFloat(), ondeFantome, teinte);
         }
         else
         {
@@ -1294,7 +1440,9 @@ void PageSon::mouseUp (const juce::MouseEvent& e)
             c.p.ecouter (i);
             return;
         }
-    if (kick() && rFantome.contains (e.getPosition()))
+    if (kick() && rFantome.contains (e.getPosition()) && ! rFantomeBas.contains (e.getPosition()))
+        c.p.ecouter (c.piste);
+    else if (kick() && rFantomeBas.contains (e.getPosition()))
         if (const int f = pisteFantome(); f >= 0)
         {
             c.choisir (f);

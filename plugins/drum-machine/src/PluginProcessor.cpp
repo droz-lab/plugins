@@ -379,8 +379,7 @@ void PluginProcessor::retirerPiste (int piste)
         {
             if (p.varianteDe == piste)
                 p.varianteDe = -1;
-            if (p.coupePar == piste)
-                p.coupePar = -1;
+            p.coupePar = (uint16_t) (p.coupePar & ~(1u << piste));
         }
         k.relierVariantes();
     });
@@ -597,7 +596,8 @@ void PluginProcessor::traiterCommandes()
     Page Live (0.7) : 200+place / 208+place macro montree precedente / suivante, 216+place / 220+place pad precedent / suivant,
     230 / 231 fill tenu / lache, 232 / 233 roll tenu / lache, 234 sans kick, 235 sans hats, 236 varier (selon sa portee),
     237 avant, 238 macros au neutre, 239 pads a ressort, 240 a 242 « Agit sur » (tout, pattern, sons),
-    246 developper, 247 contraster, 248 depouiller, 249 Base, 250 / 251 ce que garde Base, 252 sans snares, 253 sans percus. */
+    246 developper, 247 contraster, 248 depouiller, 249 Build, 250 / 251 son etape
+    precedente / suivante, 252 sans snares, 253 sans percus, 254 / 255 son chemin precedent / suivant. */
 void PluginProcessor::commanderTablette (int note)
 {
     using C = droz::gestes::Commande;
@@ -652,12 +652,11 @@ void PluginProcessor::commanderTablette (int note)
         porteeVarier = porteeMemoire.load();
     }
     else if (note >= 246 && note <= 248) transformer ((Geste) (gDevelopper + note - 246));
-    else if (note == 249) basculerBase();
+    else if (note == 249) basculerBuild();
     else if (note == 250 || note == 251)
-    {
-        choixBase = (choixBase.load() + (note == 251 ? 1 : nbBases - 1)) % nbBases;
-        updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
-    }
+        reglerBuild (cheminBuild.load(), etapeBuild.load() + (note == 251 ? 1 : -1));
+    else if (note == 254 || note == 255)
+        reglerBuild ((cheminBuild.load() + (note == 255 ? 1 : nbChemins - 1)) % nbChemins, etapeBuild.load());
     else if (note == 252) couperGroupes (1u << droz::kit::gSnare);
     else if (note == 253) couperGroupes (~(1u << droz::kit::gKick | 1u << droz::kit::gSnare | 1u << droz::kit::gHats | 1u << droz::kit::gCymbales)); // tout le reste;
 }
@@ -698,7 +697,7 @@ void PluginProcessor::sonVoisin (int piste, int sens)
 /** Etiquettes : 0 a 15 les pistes (vide = libre), 16 a 31 leurs sons, 32 a 127 les six macros que montre leur page Kit
     (« m7|Clarte » : le reglage, son nom), 128 le kit, 129 la presence du sequenceur (vide = eteint), 130 a 145 la piste de
     chaque case de la page Kit (les 8 principales, puis les 8 secondaires). Page Live : 146 a 153 les macros montrees, 154 a
-    157 les pads (leur rang dans Live.h), 158 « ressort,memoire,varier,base,choix de base ». 159 : la couleur de chaque piste, un
+    157 les pads (leur rang dans Live.h), 158 « ressort,memoire,varier,build,son chemin,son etape ». 159 : la couleur de chaque piste, un
     chiffre par piste (droz::reperes::son). */
 void PluginProcessor::etiqueterTablette()
 {
@@ -715,7 +714,7 @@ void PluginProcessor::etiqueterTablette()
         for (size_t i = 0; i < v.p.size(); ++i)
             mappeur->etiqueter (154 + (int) i, juce::String ((int) v.p[i]));
         mappeur->etiqueter (158, juce::String (v.ressort ? 1 : 0) + "," + juce::String (porteeMemoire.load()) + "," + juce::String (porteeVarier.load())
-                                   + "," + juce::String (baseActive() ? 1 : 0) + "," + juce::String (choixBase.load()));
+                                   + "," + juce::String (buildActif() ? 1 : 0) + "," + juce::String (cheminBuild.load()) + "," + juce::String (etapeBuild.load()));
         mappeur->etiqueter (129, seqActif() ? juce::String::toHexString ((juce::int64) (seq->instancePresence() & 0xffffffffffffull)) : juce::String());
     }
     if (const auto r = revision.load(); r == revisionTablette) return;

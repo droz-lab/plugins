@@ -632,7 +632,7 @@ void PluginProcessor::appliquerVie (double vie, double vieFills, double vieCourb
         cq.varChangent = false;
 }
 
-/** « Base » : ce que devient ce reglage, -1 s'il ne bouge pas. */
+/** « Build » : ce que devient ce reglage, -1 s'il ne bouge pas. */
 static float valeurDeBase (int i) noexcept
 {
     using namespace dds;
@@ -3044,7 +3044,8 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
 {
     const auto& R = J.r;
     const auto& K = J.kit;
-    const bool fillsOn = fillsPermis && J.x.val[dds::vFills] > 0.5f;
+    // Un fill tenu a la main (Drum Machine) joue meme fills eteints ou en Build
+    const bool fillsOn = fillsPermis && (J.x.val[dds::vFills] > 0.5f || (J.leger && J.fillTenu));
     const int N = J.N;
     const double P = J.p; // duree d'un pas en noires (ternaire : un tiers)
     // swing des doubles-croches paires ; pas de swing en ternaire (le temps est deja divise en 3)
@@ -3078,13 +3079,18 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
     // 0.16 : on decide d'abord ce que joue chaque piste, puis les regles du pas (deux mains, kick + percus), puis on emet
     const uint32_t base = J.base;
     dds::Pas Xs[dds::maxPistes];
-    bool joueV[dds::maxPistes] {}, deFill[dds::maxPistes] {}, orneV[dds::maxPistes] {}, actifV[dds::maxPistes] {};
+    bool joueV[dds::maxPistes] {}, deFill[dds::maxPistes] {}, orneV[dds::maxPistes] {}, actifV[dds::maxPistes] {}, libreV[dds::maxPistes] {}, rouleV[dds::maxPistes] {};
     for (int v = 0; v < nbV; ++v)
     {
         const bool muet = v < dds::nbPistes ? J.x.val[dds::vMuet1 + v] > 0.5f : J.x.ed.muetLibre[v - dds::nbPistes] != 0;
-        if (muet || (soloActif && J.x.ed.solo[v] == 0) || (base != 0 && partieForcee < 0 && (base >> v & 1u) == 0))
+        if (muet || (soloActif && J.x.ed.solo[v] == 0))
             continue;
-        actifV[v] = true;
+        libreV[v] = true;
+        // « Build » ecarte cette piste : elle ne joue plus que dans un fill tenu, la montee d'un drop, et tout revient a l'impact
+        const bool ecartee = base != 0 && partieForcee < 0 && (base >> v & 1u) == 0 && ! (T != nullptr && T->impact);
+        if (ecartee && ! J.fillTenu && ! (T != nullptr && T->montee >= 0.0))
+            continue;
+        actifV[v] = ! ecartee;
         const bool libre = ! J.x.ed.verrou[v]; // piste verrouillee : ni variation ni fill
         dds::Pas x;
         if (partieForcee >= 0)
@@ -3099,6 +3105,10 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             x = cs.x;
             deFill[v] = cs.origine == dds::Origine::fill;
             orneV[v] = cs.origine != dds::Origine::base;
+            if (ecartee && ! deFill[v])
+                x = dds::Pas {};
+            else if (ecartee)
+                actifV[v] = true;
         }
         bool joue = x.on;
         if (! joue && (T == nullptr || (T->montee < 0.0 && ! T->impact)))
@@ -3231,14 +3241,27 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
                 joueV[v] = Xs[v].on;
             }
         }
-        if (T != nullptr && J.rollX >= 0.0f && nbV > 4 && actifV[4])
+        int aTour = -1; // a tour de role : une piste par temps
+        if (J.rollTourne)
         {
+            int nb = 0, k = 0;
+            for (int v = 0; v < nbV; ++v)
+                nb += libreV[v] && (J.rollPistes >> v & 1u) != 0;
+            const int64_t tour = n / std::max (1, dds::pasParTemps (N));
+            for (int v = 0; v < nbV && nb > 0; ++v)
+                if (libreV[v] && (J.rollPistes >> v & 1u) != 0 && k++ == (int) (tour % nb))
+                    aTour = v;
+        }
+        for (int v = 0; T != nullptr && J.rollX >= 0.0f && v < nbV; ++v)
+        {
+            if (! libreV[v] || (J.rollPistes >> v & 1u) == 0 || (J.rollTourne && v != aTour))
+                continue;
             const double f = s / static_cast<double> (std::max (1, N - 1));
             const double rampe = J.rollY >= 0.5f ? f : 1.0 - f;
             dds::Pas x = dds::note (55 + 65 * (0.3 + 0.7 * rampe * std::abs (J.rollY * 2.0f - 1.0f)));
             x.roll = static_cast<uint8_t> (2 + juce::roundToInt (J.rollX * 4.0f));
-            Xs[4] = x;
-            joueV[4] = true;
+            Xs[v] = x;
+            joueV[v] = rouleV[v] = true;
         }
     }
     if ((R.regles & (dds::regles::deuxMains | dds::regles::pasKickPercus)) != 0 && (T == nullptr || T->montee < 0.0))
@@ -3249,7 +3272,7 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         for (int v = 0; v < nbV; ++v)
         {
             rolls[v] = static_cast<uint8_t> (std::max<int> (1, Xs[v].roll));
-            garde[v] = v < dds::nbPistes && J.x.ed.def[dds::partieDe (R.forme, bc) == 'B' ? 1 : 0][v][s] != 0 && ! deFill[v];
+            garde[v] = rouleV[v] || (v < dds::nbPistes && J.x.ed.def[dds::partieDe (R.forme, bc) == 'B' ? 1 : 0][v][s] != 0 && ! deFill[v]);
         }
         dds::regles::filtrerPas (R.regles, joueV, rolls, garde, std::min (nbV, (int) dds::nbPistes));
     }
@@ -3667,6 +3690,15 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (forcage && synchroFaite.exchange (false, std::memory_order_acquire))
         forcage = false;
     // 0.12 : le freeze est aussi un cadenas general, rien de nouveau n'entre tant qu'il tient
+    if (! enPreparation.load (std::memory_order_acquire)) // meme sous Freeze
+        for (auto& j : jeux)
+        {
+            j.rollX = padRollX.load (std::memory_order_relaxed);
+            j.rollY = padRollY.load (std::memory_order_relaxed);
+            j.rollPistes = rollPistes.load (std::memory_order_relaxed);
+            j.rollTourne = rollTourne.load (std::memory_order_relaxed);
+            j.base = baseMasque.load (std::memory_order_relaxed); // une etape de Build peut changer les pistes sans changer les reglages
+        }
     if (! forcage && ! gelActif && ! enPreparation.load (std::memory_order_acquire))
     {
         const float vies[4] = { vieJouee(), pVieFills->load(), pVieCourbes->load(), pRetour->load() };
@@ -3684,11 +3716,6 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         {
             std::memcpy (vieVue, vies, sizeof (vies));
             aGenerer = true;
-        }
-        for (auto& j : jeux)
-        {
-            j.rollX = padRollX.load (std::memory_order_relaxed);
-            j.rollY = padRollY.load (std::memory_order_relaxed);
         }
         if (const bool ft = fillTenu.load (std::memory_order_relaxed); ft != jeu->fillTenu)
         {
@@ -4017,6 +4044,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             else if (drop.fin > 0 && n0 >= drop.fin && n0 < drop.fin + N)
                 ph = 3;
+            if (ph == 3 && dropPhase.load (std::memory_order_relaxed) != 3)
+                baseMasque.store (0); // l'impact d'un drop ouvre tout : Build s'eteint
             dropPhase.store (ph);
         }
         dropProgression.store (! drop.actif ? -1.0f

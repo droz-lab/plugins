@@ -206,12 +206,13 @@ inline constexpr const char* h2Rock[] = { "contre", "accent", "lineaire" };
 inline constexpr const char* h2Funk[] = { "lineaire", "contre", "echo", "lineaire" };
 inline constexpr const char* h2Sync[] = { "accent", "contre", "echo", "poly3", "eucl" };
 inline constexpr const char* h2Down[] = { "echo", "contre", "accent", "lineaire" };
+inline constexpr const char* h2Trib[] = { "accent", "contre", "echo" };
 inline constexpr const char* h2Def[] = { "contre", "accent", "echo" };
 inline constexpr ListeFamille H2M[] = {
     { "Trap / Drill", h2Trap, 4 }, { "Hip-hop", h2Hip, 4 },     { "House / Garage", h2House, 4 },
     { "Techno", h2Techno, 7 },     { "Trance / Psy", h2Trance, 4 }, { "Bass music", h2Bass, 5 },
     { "Rock / M\xc3\xa9tal", h2Rock, 3 }, { "Funk / Soul", h2Funk, 4 }, { "Syncopes", h2Sync, 5 },
-    { "Downtempo", h2Down, 4 }, { "", h2Def, 3 },
+    { "Downtempo", h2Down, 4 }, { "Tribal", h2Trib, 3 }, { "", h2Def, 3 },
 };
 
 // Profils d'accent des hats par famille (HACC).
@@ -238,7 +239,7 @@ struct ValeurFamille
 inline constexpr ValeurFamille PGL[] = { { "Trap / Drill", 0.75 }, { "Bass music", 0.35 }, { "Hip-hop", 0.25 } };
 inline constexpr ValeurFamille PMEL[] = { { "Trap / Drill", 0.35 }, { "Downtempo", 0.45 }, { "Afro / Amapiano", 0.85 }, { "House / Garage", 0.45 },
                                           { "Techno", 0.35 },       { "Syncopes", 0.6 },   { "Bass music", 0.3 },        { "Hip-hop", 0.25 },
-                                          { "Trance / Psy", 0.3 },  { "Funk / Soul", 0.3 }, { "Doum-tek", 0.4 } };
+                                          { "Trance / Psy", 0.3 },  { "Funk / Soul", 0.3 }, { "Doum-tek", 0.4 }, { "Tribal", 0.35 } };
 template <size_t N>
 inline double valeurFamille (const ValeurFamille (&t)[N], const char* f, double defaut) noexcept
 {
@@ -266,12 +267,13 @@ inline constexpr const char* fTechno[] = { "caisse", "coupure", "percus", "silen
 inline constexpr const char* fTrance[] = { "caisse", "caisse", "coupure", "silence", "batteur" };
 inline constexpr const char* fSync[] = { "caisse", "percus", "coupure", "break", "batteur", "batteur" };
 inline constexpr const char* fDown[] = { "coupure", "percus", "hats", "silence", "batteur" };
+inline constexpr const char* fTrib[] = { "percus", "toms", "percus", "coupure", "batteur", "batteur" };
 inline constexpr const char* fDef[] = { "caisse", "coupure", "silence", "batteur" };
 inline constexpr ListeFamille FTY[] = {
     { "Rock / M\xc3\xa9tal", fRock, 7 }, { "Funk / Soul", fFunk, 6 }, { "Hip-hop", fHip, 6 },
     { "Trap / Drill", fTrap, 6 },          { "Bass music", fBass, 5 }, { "House / Garage", fHouse, 5 },
     { "Techno", fTechno, 5 },              { "Trance / Psy", fTrance, 5 }, { "Syncopes", fSync, 6 },
-    { "Downtempo", fDown, 5 }, { "", fDef, 4 },
+    { "Downtempo", fDown, 5 }, { "Tribal", fTrib, 6 }, { "", fDef, 4 },
 };
 
 inline bool familleEuclide (const donnees::Style& st) noexcept

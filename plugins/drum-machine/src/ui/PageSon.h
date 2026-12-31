@@ -52,6 +52,9 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     double ms = 400.0; // largeur de la fenetre
+    void zoomer (double facteur) { ms = std::clamp (ms * facteur, 25.0, 2500.0); repaint(); }
+    /** Pose un point de la courbe de hauteur a tant de demi-tons au-dessus de la queue ; les autres ne bougent pas. */
+    static void poserHauteur (Kick& k, int point, float demiTons, float facteur);
 
 private:
     bool estKick() const { return c.laPiste().machine == Machine::kick; }
@@ -67,6 +70,12 @@ private:
     int pointSous (juce::Point<float> p) const;
     void trace (juce::Graphics& g, const std::vector<float>& x, double frequence, juce::Colour couleur, float epaisseur, float echelle) const;
     void peindreCourbe (juce::Graphics&);
+    void peindreTemps (juce::Graphics&);
+    float etendueJouee() const;
+    /** Demi-tons montres du bas en haut : de la place au-dessus du depart, et rien ne bouge tant qu'on tient un point. */
+    float demiTonsVus() const { return vue == volume ? 1.0f : point >= 0 && vusAuDepart > 0.0f ? vusAuDepart : std::max (6.0f, etendueJouee() * 1.2f); }
+    float parValeur() const { return vue == volume ? 1.0f : etendueJouee() / demiTonsVus(); }
+    float vusAuDepart = 0.0f;
     void peindreHarmoniques (juce::Graphics&);
     void peindreDrive (juce::Graphics&);
     juce::Rectangle<float> barre (int h) const;
@@ -77,7 +86,7 @@ private:
     std::vector<float> total, basseVue, spectre;
     int point = -1, survol = -1, segment = -1;
     float courbureDepart = 0.0f;
-    double msVus = 0.0;
+    double msVus = 0.0, bpmVu = 0.0;
 };
 
 /** Une couche du kick : son onde a glisser, son decalage, sa phase, son niveau. */
@@ -102,6 +111,21 @@ private:
     ReglageCouche depart;
     Lettre muette { "M", fr ("Couche muette") };
     juce::Slider niveau { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
+};
+
+/** Hats et cymbales : qui coupe ce son, et ce que ce son coupe. */
+class Exclusions : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    explicit Exclusions (Contexte& contexte) : c (contexte) { setRepaintsOnMouseActivity (true); }
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+
+private:
+    struct Case { juce::Rectangle<int> r; int autre; bool coupeMoi, oui; };
+    std::vector<Case> cases() const;
+    static constexpr int titre = 70;
+    Contexte& c;
 };
 
 /** Un pad sur deux macros de la piste ; le bouton au-dessus choisit les axes. */
@@ -139,11 +163,15 @@ private:
     std::array<juce::TextButton, 2> axes;
     void menuAxes (int pad);
     void accorderPads();
+    void accorderGrille();
     juce::TextButton ecouter { fr ("Écouter") }, reglages { fr ("Réglages de piste") }, importe { "Importer" }, retireSample { "Retirer" }, aligner { "Aligner les phases" };
     juce::ComboBox variante;
     std::array<juce::TextButton, 4> vues;
     juce::TextButton voirCouches { "Couches" }, voirSomme { "Somme" }, voirBasse { "Basse" };
     GrandVisuel visuel;
+    juce::TextButton zoomMoins { fr ("−") }, zoomPlus { "+" }, grille;
+    Exclusions exclusions;
+    bool cymbale() const { const int g = c.laPiste().groupe; return ! kick() && (g == droz::kit::gHats || g == droz::kit::gCymbales); }
     std::array<std::unique_ptr<CarteCouche>, nbCouches> cartes;
     std::array<std::unique_ptr<droz::ui::Knob>, nbMacros> macros;
     juce::ComboBox typeClick, typeDrive;
@@ -158,12 +186,12 @@ private:
     std::vector<std::unique_ptr<KnobModele>> knobsElan; // niveau, timbre, creux, coups
     std::array<std::unique_ptr<droz::ui::Knob>, 4> mix; // niveau, pan, delai, reverb
     std::vector<std::unique_ptr<AttacheSlider>> liens; // apres les potards : detruites avant eux
-    Onde ondeFantome;
+    Onde ondeFantome, ondeComplete;
     uint64_t fantomeVu = 0;
     int pisteReliee = -1;
     Machine machineReliee = Machine::nb;
     std::unique_ptr<juce::FileChooser> choix;
-    juce::Rectangle<int> rMacros, rSample, rMix, rForme, rFantome;
+    juce::Rectangle<int> rMacros, rSample, rMix, rForme, rFantome, rFantomeBas;
     int pisteFantome() const;
     // Les pistes liees a celle-ci (hors page Kick) : l'originale d'abord, puis ses autres variantes
     std::vector<int> famille() const;

@@ -35,11 +35,22 @@ juce::String aideMacro (const live::Macro& m)
     return fr (m.aide) + fr ("\nElle bouge : ") + l.joinIntoString (", ") + fr (".\nDouble-clic : au neutre.");
 }
 
-/** Une ligne de la bibliotheque de macros : le nom, ce qu'elle fait, et de quel cote elle agit (jeu, son). */
+/** Ce qu'une macro bouge, avec sa pastille : cyan pour le jeu, orange pour le son. Couleur transparente : un titre de rangee. */
+using Effet = std::pair<juce::String, juce::Colour>;
+std::vector<Effet> effetsDe (const live::Macro& m)
+{
+    std::vector<Effet> l;
+    for (const auto& q : m.cibles)
+        if (q.but < live::nbButs && (q.plus != 0.0f || q.moins != 0.0f))
+            l.push_back ({ texteCible (q), q.but < live::nbJeu ? couleurs::variation : couleurs::accent });
+    return l;
+}
+
+/** Une ligne de la bibliotheque de macros : le nom et ce qu'elle bouge ; sous la souris, ce qu'on entend. */
 struct LigneMacro final : juce::PopupMenu::CustomComponent
 {
-    LigneMacro (juce::String n, juce::String a, bool j, bool s, bool ici) : juce::PopupMenu::CustomComponent (true), nom (std::move (n)), aide (std::move (a)), jeu (j), son (s), choisie (ici) {}
-    void getIdealSize (int& w, int& h) override { w = 330; h = 50; }
+    LigneMacro (juce::String n, juce::String a, std::vector<Effet> l, bool ici) : juce::PopupMenu::CustomComponent (true), nom (std::move (n)), aide (std::move (a)), effets (std::move (l)), choisie (ici) {}
+    void getIdealSize (int& w, int& h) override { w = 350; h = 50; }
     void paint (juce::Graphics& g) override
     {
         auto r = getLocalBounds().reduced (4, 1);
@@ -53,18 +64,36 @@ struct LigneMacro final : juce::PopupMenu::CustomComponent
         g.setColour (couleurs::text);
         g.setFont (droz::ui::body (13.5f));
         g.drawText (nom, l, juce::Justification::centredLeft, true);
-        for (auto [oui, teinte] : { std::pair { son, couleurs::accent }, { jeu, couleurs::variation } })
-            if (oui)
+        const auto police = droz::ui::body (11.0f);
+        g.setFont (police);
+        g.setColour (couleurs::dim.brighter (0.15f));
+        if (isItemHighlighted())
+            return g.drawFittedText (aide, r, juce::Justification::topLeft, 2, 1.0f);
+        int x = r.getX(), y = r.getY();
+        for (const auto& [t, teinte] : effets)
+        {
+            const bool tete = teinte.isTransparent();
+            const int w = juce::GlyphArrangement::getStringWidthInt (police, t) + (tete ? 6 : 18);
+            if (x > r.getX() && (tete || x + w > r.getRight() + 8))
+            {
+                x = r.getX();
+                y += 13;
+            }
+            if (y + 13 > r.getBottom() + 1)
+                break;
+            if (! tete)
             {
                 g.setColour (teinte);
-                g.fillEllipse (l.removeFromRight (12).toFloat().withSizeKeepingCentre (6.0f, 6.0f));
+                g.fillEllipse ((float) x, (float) y + 4.0f, 5.0f, 5.0f);
             }
-        g.setColour (couleurs::dim.brighter (0.15f));
-        g.setFont (droz::ui::body (11.0f));
-        g.drawFittedText (aide, r, juce::Justification::topLeft, 2, 1.0f);
+            g.setColour (tete ? couleurs::text : couleurs::dim.brighter (0.15f));
+            g.drawText (t, x + (tete ? 0 : 8), y, w, 13, juce::Justification::centredLeft, false);
+            x += w;
+        }
     }
     juce::String nom, aide;
-    bool jeu, son, choisie;
+    std::vector<Effet> effets;
+    bool choisie;
 };
 
 bool toucheJeu (const live::Macro& m) { return std::any_of (std::begin (m.cibles), std::end (m.cibles), [] (const live::Cible& q) { return q.but < live::nbJeu; }); }
@@ -313,12 +342,19 @@ void ChoixMacro::mouseDown (const juce::MouseEvent&)
             ++n;
             const auto& q = live::padsLive[i];
             if (i == live::padRolls)
-                m.addCustomItem (i + 1, std::make_unique<LigneMacro> (fr (q.nom), fr ("Tant que tu tiens, le hat roule. À droite : plus vite. En haut : il monte."), true, false, i == vu), nullptr, fr (q.nom));
+                m.addCustomItem (i + 1, std::make_unique<LigneMacro> (fr (q.nom), fr ("Tant que tu tiens, la piste choisie à côté de « Roll » roule. À droite : plus vite. En haut : ça monte."), std::vector<Effet> { { "Rolls", couleurs::variation } }, i == vu), nullptr, fr (q.nom));
             else
             {
                 const auto &x = live::macros[live::rangMacro (q.x)], &y = live::macros[live::rangMacro (q.y)];
+                std::vector<Effet> l;
+                for (const auto& [fleche, macro] : { std::pair { "→ ", &x }, { "↑ ", &y } })
+                {
+                    l.push_back ({ fr (fleche) + fr (macro->nom), juce::Colours::transparentBlack });
+                    for (auto& t : effetsDe (*macro))
+                        l.push_back (std::move (t));
+                }
                 m.addCustomItem (i + 1, std::make_unique<LigneMacro> (fr (q.nom), fr ("→ ") + fr (x.nom) + fr (" : ") + fr (x.aide).upToFirstOccurrenceOf (".", false, false) + fr (".\n↑ ") + fr (y.nom) + fr (" : ") + fr (y.aide).upToFirstOccurrenceOf (".", false, false) + ".",
-                                                                      toucheJeu (x) || toucheJeu (y), toucheSon (x) || toucheSon (y), i == vu), nullptr, fr (q.nom));
+                                                                      std::move (l), i == vu), nullptr, fr (q.nom));
             }
         }
     }
@@ -339,7 +375,7 @@ void ChoixMacro::mouseDown (const juce::MouseEvent&)
                 if (id != nullptr)
                 {
                     const int i = live::rangMacro (id);
-                    m.addCustomItem (i + 1, std::make_unique<LigneMacro> (fr (live::macros[i].nom), fr (live::macros[i].aide), toucheJeu (live::macros[i]), toucheSon (live::macros[i]), i == vu), nullptr, fr (live::macros[i].nom));
+                    m.addCustomItem (i + 1, std::make_unique<LigneMacro> (fr (live::macros[i].nom), fr (live::macros[i].aide), effetsDe (live::macros[i]), i == vu), nullptr, fr (live::macros[i].nom));
                 }
         }
     }
@@ -379,23 +415,33 @@ void PageLive::Potard::resized()
 {
     choix.setBounds (5, 0, getWidth() - 10, 26);
     bouton.setTextBoxStyle (juce::Slider::TextBoxBelow, false, 70, 16);
-    bouton.setBounds (0, 32, getWidth(), 98);
+    bouton.setBounds (0, 30, getWidth(), 88);
 }
 
 void PageLive::Potard::paint (juce::Graphics& g)
 {
     if (macro < 0)
         return;
-    g.setColour (couleurs::dim);
+    // Ce qu'elle bouge ; la phrase est dans l'info-bulle
+    const auto effets = effetsDe (live::macros[macro]);
     g.setFont (droz::ui::body (11.0f));
-    g.drawFittedText (fr (live::macros[macro].aide), 8, 136, getWidth() - 16, getHeight() - 136, juce::Justification::centredTop, 3, 1.0f);
+    const float pas = std::min (13.0f, ((float) getHeight() - 128.0f) / (float) std::max<size_t> (1, effets.size()));
+    float y = 128.0f;
+    for (const auto& [t, teinte] : effets)
+    {
+        g.setColour (teinte);
+        g.fillEllipse (14.0f, y + pas * 0.5f - 2.5f, 5.0f, 5.0f);
+        g.setColour (couleurs::dim.brighter (0.15f));
+        g.drawText (t, juce::Rectangle<float> (24.0f, y, (float) getWidth() - 28.0f, pas), juce::Justification::centredLeft, true);
+        y += pas;
+    }
     // Ce que le drop ou un fill y ajoute en ce moment
     const float voulue = (float) bouton.getValue() * 0.01f;
     if (std::abs (entendue - voulue) > 0.02f)
     {
         const float cx = (float) getWidth() * 0.5f, demi = 34.0f;
         g.setColour (couleurs::fill);
-        g.fillRect (juce::Rectangle<float>::leftTopRightBottom (cx + demi * std::min (voulue, entendue), 131.0f, cx + demi * std::max (voulue, entendue), 133.0f));
+        g.fillRect (juce::Rectangle<float>::leftTopRightBottom (cx + demi * std::min (voulue, entendue), 120.0f, cx + demi * std::max (voulue, entendue), 122.0f));
     }
 }
 
@@ -421,7 +467,7 @@ void PageLive::PadRolls::paint (juce::Graphics& g)
     else
     {
         g.setFont (droz::ui::body (12.0f));
-        g.drawText (fr ("Tenir : le hat roule"), r, juce::Justification::centred);
+        g.drawText (fr ("Tenir : ça roule"), r, juce::Justification::centred);
     }
 }
 
@@ -546,7 +592,7 @@ PageLive::PageLive (Contexte& contexte)
     : Page (contexte), seq (*contexte.p.seq), drop ("Drop", couleurs::accent, repere (droz::reperes::Repere::drop), false),
       freeze ("Freeze", couleurs::variation, [] (juce::Graphics& g, juce::Rectangle<float> r, juce::Colour t) { droz::ui::dessinerFlocon (g, r, t); }, false),
       fill ("Fill", couleurs::fill, repere (droz::reperes::Repere::fill), true), roll ("Roll", couleurs::evolution, repere (droz::reperes::Repere::roll), true),
-      base ("Base", couleurs::text, repere (droz::reperes::Repere::base), false)
+      build ("Build", couleurs::text, repere (droz::reperes::Repere::base), false)
 {
     using R = droz::reperes::Repere;
     auto& ds = seq.apvts;
@@ -554,25 +600,31 @@ PageLive::PageLive (Contexte& contexte)
     drop.onClick = [this] { seq.demanderDrop(); };
     freeze.setTooltip (fr ("Fige et boucle ce qui vient de jouer. Rien de nouveau n'entre tant qu'il tient."));
     freeze.onClick = [this] { auto* p = seq.apvts.getParameter ("freeze"); poser (p, p->getValue() > 0.5f ? 0.0f : 1.0f); };
-    fill.setTooltip (fr ("Tant que tu tiens, le batteur part en fill."));
+    fill.setTooltip (fr ("Tant que tu tiens, le batteur part en fill, avec toutes les pistes, même pendant un Build."));
     fill.tenir = [this] (bool oui) { seq.fillTenu = oui; };
-    roll.setTooltip (fr ("Tant que tu tiens, le hat roule. Le pad « Rolls » en règle la vitesse."));
+    roll.setTooltip (fr ("Tant que tu tiens, ça roule : sur le hat, ou sur la piste choisie dessous. Marche aussi pendant un Build. Le pad « Rolls » règle la vitesse."));
     roll.tenir = [this] (bool oui) {
         if (oui)
             seq.padRollY.store (0.75f);
         seq.padRollX.store (oui ? 0.5f : -1.0f);
     };
-    base.setTooltip (fr ("Retour à la base : quelques sons, la partie A, ni fill ni variation. Un second appui rend tout comme avant."));
-    base.onClick = [this] {
-        c.p.basculerBase();
-        c.dire (fr (c.p.baseActive() ? "Base : l'essentiel en boucle. Un second appui rend tout." : "Tout est revenu comme avant."));
+    build.setTooltip (fr ("Quelques sons seulement, la partie A, sans fill, variation, arc ni crash. Monte les étapes pour faire entrer les autres. Un second appui, ou l'impact d'un drop, rend les séquences complètes."));
+    build.onClick = [this] {
+        c.p.basculerBuild();
+        c.dire (c.p.buildActif() ? "Build : " + fr (PluginProcessor::nomEtape (c.p.cheminBuild.load(), c.p.etapeBuild.load())) + fr (". Un second appui rend les séquences complètes.") : fr ("Séquences complètes."));
     };
     montee.relier (ds.getParameter ("drop_montee"), fr ("Montée"), 72, { { 0, "1 mesure" }, { 1, "2 mesures" }, { 2, "4 mesures" }, { 3, "8 mesures" }, { 4, "16 mesures" }, { 5, "32 mesures" } }, fr ("Longueur de la montée du drop."), couleurs::accent);
     respiration.relier (ds.getParameter ("drop_respiration"), "Respiration", 72, { { 0, "Aucune" }, { 1, fr ("½ temps") }, { 2, "1 temps" }, { 3, "2 temps" }, { 4, "1 mesure" } }, fr ("Le trou juste avant l'impact. Se change pendant la montée."), couleurs::accent);
     intensite.relier (ds.getParameter ("drop_intensite"), fr ("Intensité"), 72, { { 1, fr ("1 · on le devine") }, { 2, fr ("2 · léger") }, { 3, fr ("3 · net") }, { 4, fr ("4 · fort") }, { 5, fr ("5 · abusé") } }, fr ("Force du drop."), couleurs::accent);
-    longueurFreeze.relier (ds.getParameter ("freeze_longueur"), "Freeze", 50, { { 4, fr ("½ temps") }, { 5, "1 temps" }, { 6, "2 temps" }, { 0, fr ("½ mesure") }, { 1, "1 mesure" }, { 2, "2 mesures" }, { 3, "4 mesures" } }, fr ("Longueur de la boucle du freeze."), couleurs::variation);
-    choixBase.relier ([this] { return c.p.choixBase.load(); }, [this] (int v) { c.p.choixBase = v; c.p.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true)); }, "Base", 50,
-                      { { PluginProcessor::baseKSH, "Kick snare hat" }, { PluginProcessor::baseHatOuvert, "+ hat ouvert" }, { PluginProcessor::baseClave, "+ clave" } }, fr ("Ce que garde le bouton Base."));
+    longueurFreeze.relier (ds.getParameter ("freeze_longueur"), "Freeze", 72, { { 4, fr ("½ temps") }, { 5, "1 temps" }, { 6, "2 temps" }, { 0, fr ("½ mesure") }, { 1, "1 mesure" }, { 2, "2 mesures" }, { 3, "4 mesures" } }, fr ("Longueur de la boucle du freeze."), couleurs::variation);
+    std::vector<std::pair<int, juce::String>> l;
+    for (int i = 0; i < PluginProcessor::nbChemins; ++i)
+        l.push_back ({ i, fr (PluginProcessor::nomChemin (i)) });
+    chemin.relier ([this] { return c.p.cheminBuild.load(); }, [this] (int v) { c.p.reglerBuild (v, c.p.etapeBuild.load()); relierEtapes(); }, "Chemin", 50, l, fr ("L'ordre dans lequel les sons entrent pendant un Build."));
+    relierEtapes();
+    rouleur.relier ([this] { return c.p.rouleur.load(); }, [this] (int v) { c.p.reglerRouleur (v); }, "Roll", 50,
+                    { { PluginProcessor::rHat, "Hat" }, { PluginProcessor::rSnare, "Snare" }, { PluginProcessor::rKick, "Kick" }, { PluginProcessor::rPercs, "Percus" }, { PluginProcessor::rSnareHat, "Snare + hat" }, { PluginProcessor::rTourne, fr ("Tour à tour") } },
+                    fr ("Ce que Roll fait rouler. Percus et Tour à tour changent de piste à chaque temps."), couleurs::evolution);
 
     varier.setTooltip (fr ("Une autre idée : le pattern, les sons, ou les deux (« Agit sur »)."));
     varier.onClick = [this] { inventer (PluginProcessor::gVarier); };
@@ -600,6 +652,8 @@ PageLive::PageLive (Contexte& contexte)
     memoires.kitDe = [this] (int i) { return c.p.memoireAvecSons (i); };
     memoires.setTooltip (fr ("Case vide : y ranger le pattern et le kit. Pleine : la rappeler. Maj + clic : écraser. Alt + clic : vider. Clic droit : nom et couleur."));
 
+    layouts.setTooltip (fr ("Les huit macros, les quatre pads et le ressort de cette page : charger un layout, ou garder celui-ci. Les réglages ne bougent pas."));
+    layouts.onClick = [this] { menuLayouts(); };
     neutre.setButtonText ("Neutre");
     neutre.setTooltip (fr ("Toutes les macros de la page au neutre, même celles qui ne sont pas montrées."));
     neutre.onClick = [this] { c.p.neutreLive(); c.dire ("Macros au neutre."); };
@@ -609,7 +663,7 @@ PageLive::PageLive (Contexte& contexte)
     ressort.setTooltip (fr ("Allumé : un pad lâché revient au neutre. Éteint : il reste où tu l'as laissé."));
     ressort.onClick = [this] { c.p.changerMontre ([this] (live::Montre& m) { m.ressort = ressort.getToggleState(); }); };
 
-    for (auto* q : std::initializer_list<juce::Component*> { &drop, &freeze, &fill, &roll, &base, &montee, &respiration, &intensite, &longueurFreeze, &choixBase, &varier, &biblio, &avant, &memoires, &portee, &bascule,
+    for (auto* q : std::initializer_list<juce::Component*> { &drop, &freeze, &fill, &roll, &build, &montee, &respiration, &intensite, &longueurFreeze, &chemin, &etape, &rouleur, &layouts, &varier, &biblio, &avant, &memoires, &portee, &bascule,
                                                               &neutre, &ressort, &dropMacro, &fillMacro, &dropDose, &fillDose })
         addAndMakeVisible (*q);
 
@@ -658,7 +712,7 @@ PageLive::PageLive (Contexte& contexte)
         addChildComponent (pad);
         auto& pr = padsRolls[(size_t) k];
         pr = std::make_unique<PadRolls> (seq);
-        pr->setTooltip (fr ("Tenir : le hat roule. À droite : plus vite. En haut : il monte, en bas il descend."));
+        pr->setTooltip (fr ("Tenir : la piste choisie à côté de « Roll » roule. À droite : plus vite. En haut : ça monte, en bas ça descend."));
         addChildComponent (*pr);
     }
     for (int i = 0; i < nbPistes; ++i)
@@ -676,6 +730,112 @@ PageLive::PageLive (Contexte& contexte)
         t->setTooltip (fr (aidesGroupes[i]) + fr (". Toucher : couper ou rendre. Tenir : seuls tant que tu tiens."));
         addAndMakeVisible (*t);
     }
+}
+
+void PageLive::relierEtapes()
+{
+    cheminVu = c.p.cheminBuild.load();
+    std::vector<std::pair<int, juce::String>> l;
+    for (int i = 0; i < PluginProcessor::nbEtapes; ++i)
+        l.push_back ({ i, juce::String (i + 1) + fr (" · ") + fr (PluginProcessor::nomEtape (cheminVu, i)) });
+    etape.relier ([this] { return c.p.etapeBuild.load(); }, [this] (int v) { c.p.reglerBuild (c.p.cheminBuild.load(), v); }, fr ("Étape"), 50, l, fr ("Où en est le Build : chaque étape ajoute des sons. La cinquième joue toutes les pistes, sans crash, fill ni variation."));
+}
+
+//==============================================================================
+// Un layout tient dans une ligne : les macros par leur nom stable, les pads par leur rang, le ressort
+juce::String PageLive::layoutEnCours() const
+{
+    const auto v = c.p.montre();
+    juce::StringArray t;
+    for (const int m : v.m)
+        t.add (m >= 0 ? live::macros[m].id : "-");
+    for (const int q : v.p)
+        t.add (juce::String (q));
+    t.add (v.ressort ? "1" : "0");
+    return t.joinIntoString (" ");
+}
+
+void PageLive::poserLayout (const juce::String& texte)
+{
+    const auto t = juce::StringArray::fromTokens (texte, " ", "");
+    live::Montre v;
+    if (t.size() != nbM + nbP + 1)
+        return c.dire (fr ("Ce layout ne se lit pas : rien n'a changé."));
+    for (int i = 0; i < nbM; ++i)
+        if (const int r = live::macroActuelle (live::rangMacro (t[i].toRawUTF8())); r >= 0)
+            v.m[(size_t) i] = (int8_t) r;
+    for (size_t i = 0; i < v.m.size(); ++i) // jamais deux fois la meme
+        while (std::find (v.m.begin(), v.m.begin() + (int) i, v.m[i]) != v.m.begin() + (int) i)
+            v.m[i] = (int8_t) live::macroVoisine (v.m[i], 1);
+    for (int i = 0; i < nbP; ++i)
+        v.p[(size_t) i] = live::padActuel[juce::jlimit (0, live::nbPadsLive - 1, t[nbM + i].getIntValue())];
+    v.ressort = t[nbM + nbP] == "1";
+    c.p.changerMontre ([&v] (live::Montre& m) { m = v; });
+    rafraichir();
+}
+
+bool PageLive::garderLayout (const juce::String& nom)
+{
+    const auto t = layoutEnCours();
+    return rangement.changer ([&] (Rangement& r) { r.noms[nom] = t; });
+}
+
+void PageLive::menuLayouts()
+{
+    rangement.lire();
+    juce::StringArray noms;
+    for (const auto& [nom, t] : rangement.noms)
+        noms.add (nom);
+    const auto ici = layoutEnCours();
+    juce::PopupMenu m, retirer;
+    m.addSectionHeader ("Layouts");
+    for (int i = 0; i < noms.size(); ++i)
+    {
+        m.addItem (100 + i, noms[i], true, rangement.noms[noms[i]] == ici);
+        retirer.addItem (10000 + i, noms[i]);
+    }
+    m.addItem (1, fr ("Layout de départ"));
+    m.addSeparator();
+    m.addItem (2, fr ("Garder celui-ci…"));
+    if (! noms.isEmpty())
+        m.addSubMenu ("Supprimer", retirer);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (layouts), [moi = juce::Component::SafePointer<PageLive> (this), noms] (int r) {
+        if (moi == nullptr || r <= 0)
+            return;
+        auto& p = *moi;
+        if (r == 1)
+        {
+            p.c.p.changerMontre ([] (live::Montre& v) { v = {}; });
+            p.rafraichir();
+        }
+        else if (r == 2)
+            p.nommerLayout();
+        else if (r >= 10000)
+            p.rangement.changer ([&] (Rangement& q) { q.noms.erase (noms[r - 10000]); });
+        else
+        {
+            p.poserLayout (p.rangement.noms[noms[r - 100]]);
+            p.c.dire ("Layout : " + noms[r - 100]);
+        }
+    });
+}
+
+void PageLive::nommerLayout()
+{
+    if (fenetreNom != nullptr)
+        return;
+    auto* f = new juce::AlertWindow (fr ("Garder ce layout"), fr ("Un nom déjà pris est remplacé."), juce::MessageBoxIconType::NoIcon, this);
+    f->setLookAndFeel (&getLookAndFeel());
+    f->addTextEditor ("nom", {});
+    f->addButton ("OK", 1, juce::KeyPress (juce::KeyPress::returnKey));
+    f->addButton ("Annuler", 0, juce::KeyPress (juce::KeyPress::escapeKey));
+    fenetreNom = f;
+    f->enterModalState (true, juce::ModalCallbackFunction::create ([moi = juce::Component::SafePointer<PageLive> (this), fen = juce::Component::SafePointer<juce::AlertWindow> (f)] (int r) {
+        if (moi == nullptr || fen == nullptr || r != 1)
+            return;
+        if (const auto nom = fen->getTextEditorContents ("nom").trim(); nom.isNotEmpty())
+            moi->c.dire (moi->garderLayout (nom) ? fr ("Layout gardé : ") + nom : fr ("Le layout n'a pas pu être écrit sur le disque."));
+    }), true);
 }
 
 void PageLive::inventer (PluginProcessor::Geste g)
@@ -779,8 +939,10 @@ void PageLive::tic()
     freeze.etat (seq.apvts.getRawParameterValue ("freeze")->load() > 0.5f);
     fill.etat (seq.fillTenu.load());
     roll.etat (seq.padRollX.load() >= 0.0f);
-    base.etat (c.p.baseActive());
-    for (auto* q : { &montee, &respiration, &intensite, &longueurFreeze, &choixBase })
+    build.etat (c.p.buildActif());
+    if (c.p.cheminBuild.load() != cheminVu)
+        relierEtapes();
+    for (auto* q : { &montee, &respiration, &intensite, &longueurFreeze, &chemin, &etape, &rouleur })
         q->tic();
     for (auto* q : { &portee, &bascule })
         q->tic();
@@ -797,7 +959,7 @@ void PageLive::tic()
             if (const float v = c.p.valeursLive[(size_t) q->macro].load(); std::abs (v - q->entendue) > 0.01f)
             {
                 q->entendue = v;
-                q->repaint (0, 128, q->getWidth(), 6);
+                q->repaint (0, 118, q->getWidth(), 6);
             }
     for (auto& p : pads)
         if (p.isVisible())
@@ -814,9 +976,9 @@ void PageLive::resized()
     // Trois rangees : pousser et choisir, tourner, toucher
     auto r = getLocalBounds();
     const int e = 12;
-    auto haut = r.removeFromTop (250);
+    auto haut = r.removeFromTop (274);
     r.removeFromTop (e);
-    zMacros = r.removeFromTop (214);
+    zMacros = r.removeFromTop (252);
     r.removeFromTop (e);
     zPistes = r.removeFromRight (590);
     r.removeFromRight (e);
@@ -829,17 +991,17 @@ void PageLive::resized()
     d.removeFromTop (18);
     auto l = d.removeFromTop (104);
     int k = 0;
-    for (auto* q : { &drop, &freeze, &fill, &roll, &base })
+    for (auto* q : { &drop, &freeze, &fill, &roll, &build })
         q->setBounds (l.getX() + 90 * k++, l.getY(), 86, l.getHeight());
     d.removeFromTop (12);
     auto g = d.removeFromLeft (222);
     d.removeFromLeft (16);
     k = 0;
-    for (auto* q : { &montee, &respiration, &intensite })
-        q->setBounds (g.getX(), g.getY() + 31 * k++, g.getWidth(), 26);
+    for (auto* q : { &montee, &respiration, &intensite, &longueurFreeze })
+        q->setBounds (g.getX(), g.getY() + 30 * k++, g.getWidth(), 26);
     k = 0;
-    for (auto* q : { &longueurFreeze, &choixBase })
-        q->setBounds (d.getX(), d.getY() + 31 * k++, d.getWidth(), 26);
+    for (auto* q : { &chemin, &etape, &rouleur })
+        q->setBounds (d.getX(), d.getY() + 30 * k++, d.getWidth(), 26);
 
     auto m = zMem.reduced (e, 10);
     l = m.removeFromTop (32);
@@ -855,6 +1017,7 @@ void PageLive::resized()
 
     auto z = zMacros.reduced (e, 8);
     auto t = z.removeFromTop (26);
+    layouts.setBounds (t.getX() + 212, t.getY(), 104, 26);
     neutre.setBounds (t.removeFromRight (100));
     t.removeFromRight (24);
     fillDose.setBounds (t.removeFromRight (100));

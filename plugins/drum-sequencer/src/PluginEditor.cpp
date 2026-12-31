@@ -4115,7 +4115,9 @@ void TuilesRoles::paint (juce::Graphics& g)
             const bool lie = st.lien[i] != 0;
             g.setColour (lie ? (processor.lienEntendu (ro) ? colours::accent : colours::accent.withAlpha (0.55f)) : (rl.contains (souris.toFloat()) ? colours::text : colours::dim.withAlpha (0.6f)));
             if (ici)
-                droz::reperes::dessinerRepere (g, rl.withSizeKeepingCentre (15.0f, 15.0f), droz::reperes::Repere::lien, lie || rl.contains (souris.toFloat()) ? colours::text.withAlpha (1.0f) : colours::dim);
+                droz::reperes::dessinerRepere (g, rl.withSizeKeepingCentre (15.0f, 15.0f), droz::reperes::Repere::lien,
+                                               lie || processor.swingGroupe (i) != 0 || processor.placeGroupe (i) != 0 ? colours::accent // un lien, un swing ou un placement a lui
+                                               : rl.contains (souris.toFloat()) ? colours::text.withAlpha (1.0f) : colours::dim);
             else
                 g.drawText (lie ? fr ("↔ ") + juce::String::fromUTF8 (st.lienNom[i]) : fr ("↔ lier"), rl, juce::Justification::centredRight, true);
         }

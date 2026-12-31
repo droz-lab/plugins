@@ -183,11 +183,20 @@ public:
     juce::String photoDe (const droz::biblio::Preset& p) const;
     juce::String photoDuKit() const { return texteDuKit(); }
 
-    /** « Base » (page Live) : kick, snare et hat seulement, partie A, ni fill ni variation. Un second appui rend tout. */
-    enum ChoixBase { baseKSH = 0, baseHatOuvert, baseClave, nbBases };
-    std::atomic<int> choixBase { baseKSH };
-    void basculerBase();
-    bool baseActive() const noexcept;
+    /** « Build » (page Live, ex-Base) : quelques sons, partie A, ni fill, ni variation, ni arc, ni crash. Les elements entrent
+        etape par etape, dans l'ordre du chemin (Fusion.cpp). Un second appui rend les sequences completes ; un drop aussi. */
+    static constexpr int nbChemins = 5, nbEtapes = 5;
+    std::atomic<int> cheminBuild { 0 }, etapeBuild { 0 };
+    void basculerBuild();
+    void reglerBuild (int chemin, int etape);
+    bool buildActif() const noexcept;
+    static const char* nomChemin (int chemin) noexcept;
+    static const char* nomEtape (int chemin, int etape) noexcept;
+
+    /** Ce que le bouton Roll (et le pad Rolls) fait rouler. */
+    enum Rouleur { rHat = 0, rSnare, rKick, rPercs, rSnareHat, rTourne, nbRouleurs };
+    std::atomic<int> rouleur { rHat };
+    void reglerRouleur (int r);
     /** Accorde le sequenceur au kit : pistes, noms, muets, canal des commandes. 25 fois par seconde (public : tests). */
     void accorder();
     droz::kit::Kit kitPartage() const;
@@ -230,7 +239,7 @@ public:
 
 private:
     std::vector<PatternGarde> gardes; // sous verrou ; le plus recent a la fin
-    int tourDeBase = 0;
+    int tourDuBuild = 0;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void timerCallback() override;
     void parameterValueChanged (int, float) override {} // peut venir du fil audio (automation) : ce n'est pas un geste
@@ -380,7 +389,11 @@ private:
     juce::String kitTransforme (Geste g, juce::int64 graine) const;
     juce::String texteDe (const ddm::Modele& m, const std::array<ddm::Macros, ddm::nbPistes>& macros) const;
     bool tirer (const std::vector<int>& pistes, juce::int64 graine, ddm::Modele& k, std::array<ddm::Macros, ddm::nbPistes>& mac, std::vector<int>& changees) const;
-    uint32_t masqueDeBase() const;
+    uint32_t masqueDuBuild() const;
+    void accorderRolls();
+    /** Les pistes (bits) de chaque famille d'elements, dans le kit et le pattern du moment. */
+    struct Elements { uint32_t kick, snare, hat, hats, percs, clave, tout; };
+    Elements elements() const;
     static void poserKit (ddm::Modele& m, const ddm::usine::Kit& k, const ddm::KitPret& pret);
     struct Prets
     {

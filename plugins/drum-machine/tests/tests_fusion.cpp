@@ -532,13 +532,16 @@ void testTablette()
         p.commanderTablette (note);
     verifier (coupees() == 0, "tablette : tout est rendu");
     p.commanderTablette (249);
-    const bool base = p.baseActive();
+    const bool base = p.buildActif();
     p.commanderTablette (249);
-    verifier (base && ! p.baseActive(), "tablette : Base, puis tout revient");
+    verifier (base && ! p.buildActif(), "tablette : Build, puis tout revient");
     p.commanderTablette (250);
-    verifier (p.choixBase.load() == PluginProcessor::nbBases - 1, "tablette : ce que garde Base fait le tour");
+    verifier (p.etapeBuild.load() == 0, "tablette : l'etape s'arrete a la premiere");
     p.commanderTablette (251);
-    verifier (p.choixBase.load() == 0, "tablette : ce que garde Base, suivant");
+    p.commanderTablette (254);
+    verifier (p.etapeBuild.load() == 1 && p.cheminBuild.load() == PluginProcessor::nbChemins - 1, "tablette : etape suivante, chemin precedent");
+    p.commanderTablette (255);
+    p.commanderTablette (250);
     for (int g = 0; g < 3; ++g)
     {
         const auto kit = p.photo()->toString();
@@ -826,7 +829,7 @@ std::vector<std::array<int, 3>> notesDe (Banc& h, double noires)
     return n;
 }
 
-/** « Base » : trois sons, la meme mesure en boucle, puis exactement ce qu'il y avait. */
+/** « Build » : chaque etape ajoute des sons, sans crash ni fill, la meme mesure en boucle ; puis exactement ce qu'il y avait. */
 void testBase()
 {
     const auto tas_p = std::make_unique<PluginProcessor>();
@@ -834,28 +837,73 @@ void testBase()
     regler (p.seq->apvts, "variation", 60.0f);
     p.accorder();
     const auto jouer = [&p] { Banc h (p); return notesDe (h, 32.0); };
+    const auto sonsDe = [] (const auto& l) { std::set<int> s; for (const auto& n : l) s.insert (n[1]); return s; };
+    uint32_t crashs = 0;
+    for (int v = 0; v < nbPistes; ++v)
+        if (const auto& q = p.modele().r.pistes[(size_t) v]; q.active != 0 && q.son == droz::kit::Son::crash)
+            crashs |= 1u << v;
     const auto avant = jouer();
-    p.basculerBase();
+    p.basculerBuild();
+    for (int ch = 0; ch < PluginProcessor::nbChemins; ++ch)
+    {
+        uint32_t precedent = 0;
+        bool monte = true, sansCrash = true;
+        for (int e = 0; e < PluginProcessor::nbEtapes; ++e)
+        {
+            p.reglerBuild (ch, e);
+            const uint32_t m = p.seq->baseMasque.load();
+            monte = monte && m != 0 && (m & precedent) == precedent;
+            sansCrash = sansCrash && (m & crashs) == 0;
+            precedent = m;
+        }
+        verifier (monte && sansCrash, "build : " + juce::String::fromUTF8 (PluginProcessor::nomChemin (ch)) + ", chaque etape garde les sons d'avant, jamais de crash");
+    }
+    p.reglerBuild (0, 1);
     p.accorder();
     const auto base = jouer();
-    std::set<int> sons;
+    const auto sons = sonsDe (base);
     bool boucle = true;
     std::array<std::vector<std::array<int, 2>>, 8> mesures;
     for (const auto& n : base)
-    {
-        sons.insert (n[1]);
         if (n[0] / 16 < 8)
             mesures[(size_t) (n[0] / 16)].push_back ({ n[0] % 16, n[1] });
-    }
-    verifier (p.baseActive() && ! base.empty() && sons.size() <= 3 && base.size() < avant.size(), "base : " + juce::String ((int) sons.size()) + " sons, " + juce::String ((int) base.size()) + " coups au lieu de " + juce::String ((int) avant.size()));
+    verifier (p.buildActif() && ! base.empty() && sons.size() <= 3 && base.size() < avant.size(), "build, kick snare hat : " + juce::String ((int) sons.size()) + " sons, " + juce::String ((int) base.size()) + " coups au lieu de " + juce::String ((int) avant.size()));
     for (auto& m : mesures) // le placement humain croise deux coups du meme pas
         std::sort (m.begin(), m.end());
     for (int k = 2; k < 7; ++k)
         boucle = boucle && mesures[(size_t) k] == mesures[1];
-    verifier (boucle, "base : la meme mesure, sans fill ni variation");
-    p.basculerBase();
-    p.accorder();
-    verifier (! p.baseActive() && jouer() == avant, "base : un second appui rend exactement ce qu'il y avait");
+    verifier (boucle, "build : la meme mesure, sans fill ni variation");
+    p.seq->fillTenu = true;
+    const auto rempli = jouer();
+    p.seq->fillTenu = false;
+    verifier (p.buildActif() && rempli.size() > 0 && rempli != base, "build : un fill tenu joue quand meme");
+    // Roll sur la snare, alors que l'etape ne la garde pas
+    p.reglerBuild (4, 0);
+    p.reglerRouleur (PluginProcessor::rSnare);
+    const auto hatSeul = jouer();
+    p.seq->padRollY = 0.75f;
+    p.seq->padRollX = 0.5f;
+    const auto roule = jouer();
+    p.reglerRouleur (PluginProcessor::rTourne);
+    const auto tourne = sonsDe (jouer());
+    p.seq->padRollX = -1.0f;
+    p.reglerRouleur (PluginProcessor::rHat);
+    verifier (sonsDe (hatSeul).size() == 1 && sonsDe (roule).size() == 2 && roule.size() > 2 * hatSeul.size(), "roll : la snare roule, meme absente de l'etape");
+    verifier (tourne.size() >= 3, "roll : a tour de role, " + juce::String ((int) tourne.size()) + " sons");
+    // Un drop : la montee part de l'etape, l'impact ouvre tout et eteint Build
+    p.reglerBuild (0, 0);
+    regler (p.seq->apvts, "drop_montee", 0.0f);
+    p.seq->demanderDrop();
+    jouer();
+    verifier (! p.buildActif(), "build : l'impact d'un drop rend les sequences completes");
+    p.basculerBuild();
+    juce::MemoryBlock etat;
+    p.reglerBuild (3, 2);
+    p.getStateInformation (etat);
+    p.basculerBuild();
+    const auto tas_q = std::make_unique<PluginProcessor>();
+    tas_q->setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (! tas_q->buildActif() && tas_q->cheminBuild.load() == 3 && tas_q->etapeBuild.load() == 2, "build : le chemin et l'etape sont dans le projet, le bouton revient eteint");
 }
 
 /** Crashs rares et drops legers. */
@@ -1329,7 +1377,7 @@ void testDessin()
     p.porteeVarier = PluginProcessor::pTout;
     for (int i = 0; i < 3; ++i)
         chrono ("varier (tout)", [&] { p.transformer (PluginProcessor::gVarier, 3 + i); });
-    chrono ("base", [&] { p.basculerBase(); });
+    chrono ("base", [&] { p.basculerBuild(); });
     e->ouvrir (PluginEditor::live); page ("live, base");
     chrono ("sauver l'etat", [&] { juce::MemoryBlock m; p.getStateInformation (m); std::printf ("%d octets\n", (int) m.getSize()); });
     for (int o = 0; o < PluginEditor::nbOnglets; ++o)

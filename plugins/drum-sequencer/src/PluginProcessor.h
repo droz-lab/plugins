@@ -305,7 +305,7 @@ public:
     bool desarmer();
     /** Applique tout de suite ce qui attend (le sequenceur s'est arrete avant la bascule). */
     void tomberMaintenant();
-    /** « Base » : seules ces pistes jouent (un bit chacune), partie A, sans fill, variation, evolution ni arc. 0 : tout
+    /** « Build » (Drum Machine) : seules ces pistes jouent (un bit chacune), partie A, sans fill, variation, evolution ni arc. 0 : tout
         revient, rien n'a ete ecrit dans le pattern. */
     std::atomic<uint32_t> baseMasque { 0 };
     int memoireArmee() const noexcept { return memoireEnAttente.load(); } // rappelee, pas encore tombee (-1 : aucune)
@@ -615,6 +615,9 @@ private:
     std::array<std::atomic<uint64_t>, 32> instancesVues {};
 public:
     std::atomic<float> padRollX { -1.0f }, padRollY { 0.5f }; // 0.22 : pad Rolls (fil de l'interface -> audio)
+    /** Les pistes que les rolls font rouler (Drum Machine) ; tourne : une seule a la fois, a tour de role a chaque temps. */
+    std::atomic<uint32_t> rollPistes { 1u << 4 };
+    std::atomic<bool> rollTourne { false };
     std::atomic<bool> fillTenu { false }; // 0.39 : tant qu'il est vrai, la mesure joue son fill entier (page Live de la Drum Machine)
 private: // autres plugins Droz entendus (presence), pour « Joue avec »
     std::atomic<uint32_t> versionEditions { 1 };
@@ -655,9 +658,10 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         dds::Structure st;  // 0.22 : structure dessinee et interactions (copie de l'interface)
         const MasqueLien* liens = nullptr; // 0.22 : attaques des pistes liees (lecture seulement, pas l'export)
         float rollX = -1.0f, rollY = 0.5f;  // 0.22 : pad Rolls tenu (x = vitesse, y = montee de velocite), -1 = relache
-        bool fillTenu = false;
+        uint32_t rollPistes = 1u << 4;
+        bool rollTourne = false, fillTenu = false;
         bool leger = false;  // dans la Drum Machine : crashs rares, drops plus legers
-        uint32_t base = 0; // « Base » : les pistes gardees (0 : tout joue)
+        uint32_t base = 0; // « Build » : les pistes gardees (0 : tout joue)
         int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
         int N = 16;        // pas par mesure
         double p = 0.25;   // duree d'un pas en noires

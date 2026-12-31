@@ -118,7 +118,7 @@ Groove groove (const juce::String& famille, const juce::String& id)
     if (famille == "Rock / Métal")
         return { 132.0, 4, 4, 0.0,
                  { { 36, "x   ..  x x     x x     x xxxx  " }, { 38, "    x       x       x       x x " }, { 42, "x x x x x x x x                 " }, { 51, "                x x x x x x x x " }, { 45, "                              x " }, { 49, "x               o               " } } };
-    if (famille == "Doum-tek" || famille == "Syncopes")
+    if (famille == "Doum-tek" || famille == "Syncopes" || famille == "Tribal")
         return { 108.0, 4, 4, 0.06,
                  { { 36, "x       x       x     x x       " }, { 38, "      x     x         x     x   " }, { 40, "   . .   .     .   . .   .    .." }, { 63, "x  o  x   o x . x  o  x   o x o " }, { 60, "  .  o   .  o   . o   .  o   .  " },
                    { 45, "        x               x       " }, { 56, "x  o  o   o o   x  o  o   o o   " }, { 70, "o . o . o . o . o . o . o . o . " }, { 42, "  o   o   o   o   o   o   o   o " } } };

@@ -58,7 +58,7 @@ inline int modeleDuStyle (const donnees::Style& st, uint32_t graine) noexcept
         { "Trap / Drill", { 11, 5, 4 } },  { "Hip-hop", { 3, 4, 11 } },     { "Downtempo", { 6, 8, 3 } },
         { "House / Garage", { 2, 4, 5 } }, { "Techno", { 2, 5, 4 } },       { "Trance / Psy", { 2, 4, 1 } },
         { "Bass music", { 9, 3, 5 } },     { "Rock / Métal", { 3, 1, 3 } }, { "Funk / Soul", { 3, 6, 4 } },
-        { "Syncopes", { 6, 7, 12 } },
+        { "Syncopes", { 6, 7, 12 } },    { "Tribal", { 12, 4, 7 } },
     };
     if (std::strcmp (st.nom, "UK garage") == 0 || std::strcmp (st.nom, "UK bass") == 0)
         return 10;

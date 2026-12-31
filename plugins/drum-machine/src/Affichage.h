@@ -16,6 +16,7 @@ struct Affichage
         std::array<Pad, 2> pads {};
     };
     std::array<Machine1, nbMachines> m {};
+    bool grilleEnMs = false; // la grille de temps de la page Son : en temps du morceau, ou en millisecondes
 
     Affichage() noexcept
     {
@@ -72,12 +73,15 @@ struct Affichage
             if (ecrire (q) != ecrire (d))
                 t.add (juce::String (info ((Machine) i).id) + "=" + ecrire (q));
         }
+        if (grilleEnMs)
+            t.add ("grille=ms");
         return t.joinIntoString (";");
     }
     /** Lecture tolerante : une machine illisible garde ses valeurs de depart. */
     static Affichage depuisTexte (const juce::String& texte)
     {
         Affichage r;
+        r.grilleEnMs = juce::StringArray::fromTokens (texte, ";", {}).contains ("grille=ms");
         for (const auto& ligne : juce::StringArray::fromTokens (texte, ";", {}))
             for (int i = 0; i < nbMachines; ++i)
                 if (ligne.upToFirstOccurrenceOf ("=", false, false) == info ((Machine) i).id)

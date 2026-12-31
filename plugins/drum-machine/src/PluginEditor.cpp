@@ -158,7 +158,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         b.setClickingTogglesState (true);
         b.setRadioGroupId (32);
         b.onClick = [this, i] { ouvrir (i); };
-        b.setBounds (x, 8, b.moteur != nullptr ? 146 : 100, 28);
+        b.setBounds (x, 8, 146, 28);
         x = b.getRight() + 4;
         entete.addAndMakeVisible (b);
     }
@@ -557,15 +557,9 @@ void PluginEditor::OngletPage::paintButton (juce::Graphics& g, bool survol, bool
         g.strokePath (p, juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         r.removeFromLeft (8);
     }
-    g.setColour (c.withMultipliedAlpha (allume() ? 1.0f : 0.45f));
+    g.setColour (c.withMultipliedAlpha (allume() ? 1.0f : 0.4f)); // eteint : grise, pas barre
     g.setFont (lf.getTextButtonFont (*this, getHeight()));
-    const auto texte = droz::ui::upper (getButtonText());
-    g.drawText (texte, r, juce::Justification::centred, false);
-    if (! allume())
-    {
-        const float l = juce::GlyphArrangement::getStringWidth (lf.getTextButtonFont (*this, getHeight()), texte) + 6.0f;
-        g.fillRect (juce::Rectangle<float> (l, 1.2f).withCentre (r.toFloat().getCentre()));
-    }
+    g.drawText (droz::ui::upper (getButtonText()), r, juce::Justification::centred, false);
 }
 
 void PluginEditor::OngletPage::mouseUp (const juce::MouseEvent& e)

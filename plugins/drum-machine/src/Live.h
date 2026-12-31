@@ -115,6 +115,8 @@ inline constexpr Macro macros[] = {
       { { jVie, 60, -50 }, { jVariation, 45, -40 }, { jHumain, 20, -20 }, { jEvolution, 60, -60 }, { sVivant, 1.0f, 0 } } },
     { "balance", "Balance", "À gauche, les hats et les percussions seuls. À droite, le kick et la snare seuls.", true,
       { { sNiveau, 2, -45, K | S }, { sNiveau, -45, 2, H | C | P } } },
+    { "claque", "Claque", "Nerf et Sec ensemble : pointu, court, sans pièce. À gauche, rond et long.", true,
+      { { kPunch, 0.7f, -0.7f }, { kCourt, 0.7f, 0 }, { sClarte, 0.12f, -0.1f }, { sReverb, -0.6f, 0.12f }, { sLongueur, -0.05f, 0.45f }, { kTaille, -0.3f, 0.15f } } },
 };
 constexpr int nbLive = (int) std::size (macros);
 
@@ -150,10 +152,10 @@ inline constexpr int8_t padActuel[] = { 0, 1, 2, 17, 4, 5, 21, 19, 19, 19, 18, 2
 static_assert (std::size (padActuel) == (size_t) nbPadsLive);
 
 /** La bibliotheque de macros : par famille, dans l'ordre du menu. */
-struct Rayon { const char* nom; const char* ids[7]; };
+struct Rayon { const char* nom; const char* ids[8]; };
 inline constexpr Rayon rayons[] = {
     { "Jeu", { "energie", "densite", "complexite", "vivant", "swing" } },
-    { "Son", { "poids", "salete", "ecrase", "ouverture", "nerf", "sec", "largeur" } },
+    { "Son", { "poids", "salete", "ecrase", "ouverture", "claque", "nerf", "sec", "largeur" } },
     { "Espace", { "espace", "dub", "hauteur" } },
     { "Moments", { "tension", "vide", "plongee", "radio", "tribal", "metal" } },
     { "Mix", { "balance" } },
@@ -270,7 +272,7 @@ struct Montre
     bool ressort = false; // un pad lache revient au neutre
     Montre() noexcept
     {
-        constexpr const char* depart[nbM] = { "energie", "vivant", "poids", "ouverture", "sec", "salete", "dub", "tension" };
+        constexpr const char* depart[nbM] = { "energie", "vivant", "hauteur", "ouverture", "claque", "salete", "dub", "tension" };
         for (int i = 0; i < nbM; ++i)
             m[(size_t) i] = (int8_t) rangMacro (depart[i]);
     }
