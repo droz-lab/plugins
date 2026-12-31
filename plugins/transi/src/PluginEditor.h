@@ -203,7 +203,7 @@ private:
     juce::TextButton retour, bJouer, bBoucle { "Boucle" }, bVarier, bAutomations { "Automations" }, bSources { "Sources" }, nomPreset, avant { "<" }, apres { ">" }, bVerrou { "Verrou" };
     juce::ComboBox duree, grille;
     PotardPitch hauteur;
-    Icone points { Icone::Icone::selection }, crayon { Icone::Icone::crayon }, samples { Icone::Icone::pistes }, rayons { Icone::Icone::bibliotheque }, de { Icone::Icone::de, "Tout varier" }, annuler { Icone::Icone::annuler }, retablir { Icone::Icone::retablir }, aide { Icone::Icone::aide };
+    Icone points { Icone::Icone::selection }, crayon { Icone::Icone::crayon }, samples { Icone::Icone::samples }, rayons { Icone::Icone::bibliotheque }, de { Icone::Icone::de, "Tout varier" }, annuler { Icone::Icone::annuler }, retablir { Icone::Icone::retablir }, aide { Icone::Icone::aide };
     JaugeDose dose;
     BoutonWav wav;
     Regle regle;
