@@ -69,7 +69,7 @@ juce::Image reduire (const juce::Image& image, int largeur)
 
 bool intacte (const juce::MemoryBlock& contenu, const juce::String& adresse)
 {
-    const auto empreinte = adresse.fromLastOccurrenceOf ("?v=", false, false);
+    const auto empreinte = adresse.contains ("?v=") ? adresse.fromLastOccurrenceOf ("?v=", false, false) : juce::String();
     return empreinte.isEmpty() || juce::SHA256 (contenu).toHexString().startsWithIgnoreCase (empreinte);
 }
 
