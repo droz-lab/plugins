@@ -119,7 +119,7 @@ Responsable : fx
 > frappes (100, 100, 110, 90) a regler a l'oreille. Pas teste : Windows, Mac, Live.
 > Suite : DD (PR `commun:`, droz::ui).
 > Set de test (30/12, pas de code) : `Compost test 0.1.50.als` sur M2 joue Humus 0.3.0 sur les pistes Basse, Melodie et
-> Nappe, a la place des sons de Live (huit pistes) ; voir `ESSAI-LIVE.md`, "Sur M2 depuis la 0.1.50".
+> Nappe, a la place des sons de Live (huit pistes) ; voir `ESSAI-LIVE.md`, "Le Set a jour" (31/12 : Humus sur les huit pistes, sur Backup).
 > Etape DT faite (30/12, chaine 9, tranche 1, version inchangee 0.1.50, moteur inchange) : temoins musicaux du moteur
 > (`docs/METHODE.md` 4.1 et 6.12, regle 26 de `paliers/CHAINE-9.md`). `moteur/tests/temoins.cpp` compose les 165
 > recettes du depot (`recettes/*.json`, `recettes/ecoute/**`) et compare ligne a ligne a `recettes/temoins/*.notes.txt`
