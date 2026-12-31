@@ -4,7 +4,8 @@
 namespace
 {
 // Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
-constexpr int stateVersion = 1;
+// 2 : la fenetre passe de 820 x 480 a 1100 x 640 (0.2.0).
+constexpr int stateVersion = 2;
 
 juce::String texte (const char* utf8) { return juce::String::fromUTF8 (utf8); }
 
@@ -253,8 +254,12 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         return; // etat illisible : on garde les reglages courants plutot que de planter
 
     auto state = juce::ValueTree::fromXml (*xml);
-    editorWidth = juce::jlimit (656, 1640, static_cast<int> (state.getProperty ("largeur", 820)));
-    editorHeight = juce::jlimit (384, 960, static_cast<int> (state.getProperty ("hauteur", 480)));
+    // La taille d'une fenetre d'avant la 0.2.0 ne vaut plus rien : ses proportions ont change. Elle repart a neuf.
+    const bool ancienne = static_cast<int> (state.getProperty ("version_etat", 1)) < 2;
+    const int largeur = ancienne ? 0 : static_cast<int> (state.getProperty ("largeur", 0)), hauteur = ancienne ? 0 : static_cast<int> (state.getProperty ("hauteur", 0));
+    const bool connue = largeur > 0 && hauteur > 0;
+    editorWidth = connue ? juce::jlimit (largeurDeBase * 3 / 4, largeurDeBase * 2, largeur) : 0;
+    editorHeight = connue ? juce::jlimit (hauteurDeBase * 3 / 4, hauteurDeBase * 2, hauteur) : 0;
     page = juce::jlimit (0, 1, static_cast<int> (state.getProperty ("page", 0)));
     // Un reglage absent de l'etat (projet d'une version plus ancienne) reprend sa valeur par defaut.
     juce::StringArray presents;
