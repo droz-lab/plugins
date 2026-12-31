@@ -10,6 +10,8 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.13.1 (31/12/2026) : corrigé : après la fermeture, Live pouvait rester en mémoire et occuper un cœur (logo de l'en-tête, PR `commun:` 468, docs/PIEGES.md).
+  Même son, même fenêtre. Pas encore essayé dans Live.
 - v0.13.0 (31/12/2026) : douze kicks de teuf dans la voix Batterie, à la demande de Fx (« refaire toutes les saveurs des kicks de
   mentalcore/acidcore/tekno/tribe »). Mentalcore arrive avec Mental, Acidcore avec Acide, Tribe avec Roule, et leur basse joue une octave
   plus haut. Mesuré, pas encore écouté par Fx. Détail : « Les kicks de teuf ».
