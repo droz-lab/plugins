@@ -1915,15 +1915,6 @@ void PadXY::paint (juce::Graphics& g)
             }
         }
     }
-    // Drum Machine : ou les macros de Live poussent ces deux reglages en ce moment
-    if (const float a = processor.pousseVers (px), b = processor.pousseVers (py); a >= 0.0f || b >= 0.0f)
-    {
-        const auto la = point (a < 0.0f ? vx : a, b < 0.0f ? vy : inverserY ? 1.0f - b : b);
-        g.setColour (colours::variation.withAlpha (0.6f));
-        g.drawLine ({ p, la }, 1.2f);
-        g.setColour (colours::variation);
-        g.drawEllipse (juce::Rectangle<float> (9.0f, 9.0f).withCentre (la), 1.8f);
-    }
     g.setColour (colours::accent.withAlpha (tire ? 0.35f : 0.2f));
     g.fillEllipse (juce::Rectangle<float> (22.0f, 22.0f).withCentre (p));
     g.setColour (colours::accent);
@@ -4412,17 +4403,18 @@ void PadJeu::paint (juce::Graphics& g)
     float x = 0.5f, y = 0.5f;
     lire (x, y);
     const auto texte = z.reduced (7.0f, 4.0f);
-    const auto axe = [&g, texte] (const juce::String& nom, float v, juce::Justification j) {
+    const auto axe = [&g, texte] (const juce::String& nom, float v, juce::Justification j, float bas = 0.0f, float haut = 100.0f) {
         juce::AttributedString as;
         as.append (nom + "  ", droz::ui::caps (9.0f), colours::dim);
-        as.append (juce::String (juce::roundToInt (v * 100.0f)), droz::ui::body (12.0f), colours::text);
+        as.append (juce::String (juce::roundToInt (bas + v * (haut - bas))), droz::ui::body (12.0f), colours::text);
         as.setWordWrap (juce::AttributedString::none);
         as.setJustification (j);
         as.draw (g, texte);
     };
     const bool repos = m == 2 && processor.padRollX.load() < 0.0f;
     axe (fr ("↑ ") + fr (axesPads[m][1]), y, juce::Justification::topLeft);
-    axe (fr (axesPads[m][0]) + fr (" →"), repos ? 0.0f : x, juce::Justification::bottomRight);
+    const bool swing = m == 4 && processor.sons() != nullptr; // comme sur Live
+    axe (fr (axesPads[m][0]) + fr (" →"), repos ? 0.0f : x, juce::Justification::bottomRight, swing ? 50.0f : 0.0f, swing ? 75.0f : 100.0f);
     if (repos)
     {
         g.setColour (colours::dim);
@@ -4431,6 +4423,20 @@ void PadJeu::paint (juce::Graphics& g)
         return;
     }
     const auto r = z.reduced (9.0f);
+    if (m == 0 || m == 1 || m == 4) // Drum Machine : ou les macros de Live poussent ces deux reglages en ce moment
+    {
+        static const char* const ids[][2] = { { "complexite", "symetrie" }, { "densite", "energie" }, {}, {}, { "swing", "humain" } };
+        const float a = processor.pousseVers (ids[m][0]), b = processor.pousseVers (ids[m][1]);
+        if (a >= 0.0f || b >= 0.0f)
+        {
+            const auto place = [&r] (float u, float v) { return juce::Point<float> (r.getX() + u * r.getWidth(), r.getBottom() - v * r.getHeight()); };
+            const auto la = place (a < 0.0f ? x : a, b < 0.0f ? y : m == 0 ? 1.0f - b : b);
+            g.setColour (colours::variation.withAlpha (0.6f));
+            g.drawLine ({ place (x, y), la }, 1.2f);
+            g.setColour (colours::variation);
+            g.drawEllipse (juce::Rectangle<float> (9.0f, 9.0f).withCentre (la), 1.8f);
+        }
+    }
     droz::ui::dessinerPoint (g, { r.getX() + x * r.getWidth(), r.getBottom() - y * r.getHeight() }, colours::accent, isEnabled() ? 1.0f : 0.35f,
                              tire || isMouseOver(), 14.0f);
 }
@@ -4499,6 +4505,8 @@ juce::String PadJeu::getTooltip()
         "Groove : swing (à droite) et humain (en haut).",
         "Son : decay (à droite) et hauteur (en haut) de tous les coups, par Boson ou en MIDI comme les fills.",
         "Clave : influence de la clave (à droite) et part des ornements (en haut)." };
+    if (processor.sons() != nullptr && mode() == 0)
+        return fr ("Complexité, vers la droite : à quel point le rythme est imprévisible, du tout droit au très tordu. Asymétrie, vers le haut : la seconde moitié de la mesure répète la première, puis lui répond, puis s'en éloigne. Un rond cyan montre où une macro de Live les pousse. Double-clic : départ.");
     return fr (aides[mode()]);
 }
 

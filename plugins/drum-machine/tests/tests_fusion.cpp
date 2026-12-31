@@ -8,6 +8,7 @@
 
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <functional>
 
 using namespace ddm;
@@ -792,6 +793,44 @@ int rendreDemo (const juce::File& f)
         for (int c = 0; c < 2; ++c)
             tout.copyFrom (c, n, s, c, 0, s.getNumSamples());
     };
+    if (f.getFileName().contains ("tribal")) // les styles et les kits tribaux, l'un apres l'autre, puis un Build ; les niveaux face aux autres kits
+    {
+        const auto jouer = [&] (int style, const usine::Kit& k, double noires) {
+            p.seq->choisirStyle (style);
+            p.chargerKit (k);
+            p.accorder();
+            h.t.bpm = dds::styleDuRang (style).bpm > 0 ? dds::styleDuRang (style).bpm : 120.0;
+            h.avancer (1.0);
+            const int n = tout.getNumSamples();
+            ajouter (noires);
+            printf ("%-16s %-18s bpm %.0f crete %.2f efficace %.1f dB\n", dds::styleDuRang (style).nom, k.nom, h.t.bpm, (double) tout.getMagnitude (n, tout.getNumSamples() - n),
+                    juce::Decibels::gainToDecibels ((double) tout.getRMSLevel (0, n, tout.getNumSamples() - n)));
+        };
+        const auto style = [] (const char* nom) {
+            for (int s = 0; s < dds::donnees::nbStyles; ++s)
+                if (std::strcmp (dds::styleDuRang (s).nom, nom) == 0)
+                    return s;
+            return 0;
+        };
+        for (const char* autre : { "Techno", "Trap", "House", "Breakbeat" }) // le repere, coupe ensuite
+            jouer (style (autre), usine::kits()[(size_t) style (autre) % 12], 8.0);
+        tout.setSize (2, 0);
+        static constexpr const char* six[][2] = { { "Djembé", "djembe" }, { "Taïko", "taiko" }, { "Chamane", "chamane" }, { "Derbouka", "derbouka" }, { "Tribal techno", "tribaltek" }, { "Batucada", "batucada" } };
+        for (const auto& q : six)
+            jouer (style (q[0]), *usine::trouverKit (q[1]), 16.0);
+        regler (p.apvts, "live_drop_macro", 0.0f); // puis un Build, chemin tribal
+        for (int e = 0; e < PluginProcessor::nbEtapes; ++e)
+        {
+            p.reglerBuild (1, e);
+            if (e == 0 && ! p.buildActif())
+                p.basculerBuild();
+            ajouter (8.0);
+        }
+        p.basculerBuild();
+        ajouter (8.0);
+    }
+    else
+    {
     ajouter (16.0);
     regler (p.apvts, "live_poids", 60.0f);
     regler (p.apvts, "live_salete", 45.0f);
@@ -805,6 +844,7 @@ int rendreDemo (const juce::File& f)
     p.neutreLive();
     p.seq->demanderDrop();
     ajouter (28.0);
+    }
     f.deleteFile();
     juce::WavAudioFormat w;
     std::unique_ptr<juce::OutputStream> flux = f.createOutputStream();

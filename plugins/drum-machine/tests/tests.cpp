@@ -775,8 +775,16 @@ int captures (const juce::File& dossier, const juce::String& idKit)
         image ("0-synthese");
         for (const char* id : { "live_vivant", "live_poids", "live_espace", "live_energie", "live_salete" })
             regler (p, id, 40.0f);
+        juce::AudioBuffer<float> son (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), 256);
+        juce::MidiBuffer midi;
+        son.clear();
+        p.processBlock (son, midi); // ce que les macros poussent se calcule la
         e->ouvrir (PluginEditor::live);
         image ("0-live");
+        e->montrer (PluginEditor::kit);
+        image ("0-kit-macros"); // les points cyan : ou Live pousse les effets
+        e->ouvrir (PluginEditor::sequences);
+        image ("0-sequences-macros");
         p.neutreLive();
         p.setPlayHead (nullptr);
         if (idKit == "pages") // les trois pages seulement

@@ -481,7 +481,7 @@ void PageKit::paint (juce::Graphics& g)
     g.setFont (droz::ui::caps (9.0f));
     g.drawText ("EFFETS DU KIT", barre.getX() + 12, y + 10, 104, 14, juce::Justification::centredLeft);
     g.setFont (droz::ui::body (11.0f));
-    g.drawFittedText (fr ("effets de live, sur tout le kit"), barre.getX() + 12, y + 28, 96, 30, juce::Justification::topLeft, 2);
+    g.drawFittedText (fr ("sur tout le kit"), barre.getX() + 12, y + 28, 96, 30, juce::Justification::topLeft, 2);
 }
 
 void PageKit::paintOverChildren (juce::Graphics& g)

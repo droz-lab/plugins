@@ -1037,7 +1037,7 @@ void PageLive::resized()
 
     auto z = zMacros.reduced (e, 8);
     auto t = z.removeFromTop (26);
-    layouts.setBounds (t.getX() + 212, t.getY(), 104, 26);
+    layouts.setBounds (t.getX() + 288, t.getY(), 104, 26);
     neutre.setBounds (t.removeFromRight (100));
     t.removeFromRight (24);
     fillDose.setBounds (t.removeFromRight (100));
