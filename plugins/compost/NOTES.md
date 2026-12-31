@@ -8,7 +8,8 @@ Responsable : fx
 > Psytrance. Retenu : un Template, parce que le meme fichier s'ouvre comme nouveau Set et se glisse dans un Set ouvert. Ecartes :
 > un rack (une chaine par voix, mais plus de volume, d'envoi ni de clip par piste), un Pack (.alp, a installer a la main, hors du
 > Software Center). `m4l/fabriquer_set.py` y met les etats sortis du banc d'essai et controle les roles. A relancer quand le preset de
-> depart change. LIMITES : Live 12.4 et plus ; desinstaller Compost par le Software Center laisse le device et le Set.
+> depart change. Essaye dans Live 12.4.17 sur Backup (31/12) : s'ouvre sans titre, device retrouve sans chemin absolu, roles justes, les
+> huit voix sonnent, silence a l'arret. Pas essaye : le glisser dans un Set ouvert. LIMITES : Live 12.4 et plus ; desinstaller Compost par le Software Center laisse le device et le Set.
 >
 > Compost 0.10.0 (31/12, moteur inchange ; demandes de Fx du 31/12 : "accords et fx ne semblent pas jouer", "toutes les 8 voix
 > jouent toujours par defaut, c'est moi qui les coupe", "pour fx, montee/balayage discret").
