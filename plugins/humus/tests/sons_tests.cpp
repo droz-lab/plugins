@@ -617,7 +617,12 @@ void testerLEquilibre()
 
     {
         const auto plein = [&rendu] (float decibels) { return rendu (humus::Role::basse, 40, decibels, 0.0f); };
-        verifier (plein (0.0f) == plein (6.0f), "equilibre : Volume a 0 dB, il ne pousse pas la sortie plus haut");
+        const auto sans = plein (0.0f), avec = plein (6.0f);
+        float ecart = 0.0f;
+        for (size_t i = 0; i < sans.size(); ++i)
+            ecart = juce::jmax (ecart, std::abs (avec[i] - sans[i]));
+        // Pas au bit pres : 0 dB relu d'un parametre donne 1 a un arrondi pres, selon le compilateur.
+        verifier (ecart < 1.0e-4f, "equilibre : Volume a 0 dB, il ne pousse pas la sortie plus haut", std::to_string (ecart));
     }
 
     // Un projet de la 0.10.1 ne porte pas ce reglage : 0 dB, meme ouvert par-dessus un son qui en a un.
