@@ -1,0 +1,307 @@
+// Tests de Canopee dans le plugin : le role devine, les presets, « Avant », la piste de retour, le kick recu par Boson, l'etat.
+// Les effets eux-memes sont verifies dans plugins/humus/tests/canopee_tests.cpp. Lances par ctest : canopee_plugin.
+#include "PluginEditor.h"
+#include "PluginProcessor.h"
+
+#include <cstdio>
+#include <memory>
+#include <string>
+
+namespace
+{
+int echecs = 0;
+void verifier (bool condition, const std::string& quoi, double mesure = 0.0)
+{
+    std::printf ("%s  %s (%.4g)\n", condition ? "ok   " : "ECHEC", quoi.c_str(), mesure);
+    if (! condition)
+        ++echecs;
+}
+
+float valeur (PluginProcessor& p, const char* id) { return p.apvts.getRawParameterValue (id)->load(); }
+void regler (PluginProcessor& p, const char* id, float v)
+{
+    auto* parametre = p.apvts.getParameter (id);
+    parametre->setValueNotifyingHost (parametre->convertTo0to1 (v));
+}
+int numero (const char* id)
+{
+    for (int n = 1; n <= humus::nombreDePresets; ++n)
+        if (juce::String (humus::preset (n).id) == id)
+            return n;
+    return 0;
+}
+
+struct Hote final : public juce::AudioPlayHead
+{
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo i;
+        i.setBpm (120.0);
+        i.setPpqPosition (noires);
+        i.setIsPlaying (true);
+        return i;
+    }
+    double noires = 0.0;
+};
+
+constexpr int taille = 512;
+constexpr double sr = 48000.0;
+
+/** Un bloc de son continu a 440 Hz, qui avance l'hote. Rend la crete de sortie. */
+float bloc (PluginProcessor& p, Hote& h, float niveau, int canaux = 2)
+{
+    juce::AudioBuffer<float> b (canaux, taille);
+    for (int i = 0; i < taille; ++i)
+        for (int c = 0; c < canaux; ++c)
+            b.setSample (c, i, niveau * (float) std::sin (juce::MathConstants<double>::twoPi * 440.0 * (h.noires * 0.5 + i / sr)));
+    juce::MidiBuffer midi;
+    p.processBlock (b, midi);
+    h.noires += taille * 120.0 / (60.0 * sr);
+    return b.getMagnitude (0, taille);
+}
+
+void testerLesRoles()
+{
+    using R = canopee::Role;
+    const auto devine = [] (const char* nom, R r) {
+        verifier (PluginProcessor::roleDuNom (juce::String::fromUTF8 (nom)) == r, std::string ("role de la piste « ") + nom + " »");
+    };
+    devine ("3-Basse acide", R::basse);
+    devine ("SUB BASS", R::basse);
+    devine ("Contrebasse", R::basse);
+    devine ("Contrechant", R::contrechant);
+    devine ("Arpège 2", R::arpege);
+    devine ("Mélodie", R::melodie);
+    devine ("Lead", R::melodie);
+    devine ("Pad large", R::nappe);
+    devine ("Drum Rack", R::batterie);
+    devine ("Accords dub", R::accords);
+    devine ("FX", R::fx);
+    devine ("4-Humus", R::libre);
+}
+
+void testerLesPresets()
+{
+    const auto tasP = std::make_unique<PluginProcessor>(); // sur le tas : la pile de Windows ne fait que 1 Mo
+    auto& p = *tasP;
+    verifier (p.presetCourant() == 0 && ! p.presetModifie() && ! p.peutRevenir(), "tout neuf : aucun preset");
+    regler (p, "role", 1.0f); // Accords
+    p.poserPreset (numero ("dub"));
+    const auto dub = canopee::dosage ("dub", canopee::Role::accords);
+    verifier (std::abs (valeur (p, "saule_dose") - 100.0f * dub.saule.dose) < 0.11f, "Dub : le saule des accords", valeur (p, "saule_dose"));
+    verifier (! p.presetModifie(), "pose, il n'est pas « modifie »");
+    p.roleChoisi (canopee::Role::accords); // rien n'a change de role
+    regler (p, "role", 4.0f);
+    p.roleChoisi (canopee::Role::accords);
+    verifier (valeur (p, "saule_dose") < 0.01f && ! p.presetModifie(), "role Nappe : le preset suit", valeur (p, "saule_dose"));
+    regler (p, "sequoia_dose", 77.0f);
+    verifier (p.presetModifie(), "un potard tourne : « modifie »");
+    regler (p, "role", 1.0f);
+    p.roleChoisi (canopee::Role::nappe);
+    verifier (std::abs (valeur (p, "sequoia_dose") - 77.0f) < 0.11f, "retouche : un changement de role n'ecrase rien", valeur (p, "sequoia_dose"));
+    regler (p, "m_espace", 80.0f);
+    p.poserPreset (numero ("techno"));
+    verifier (std::abs (valeur (p, "m_espace") - 80.0f) < 0.11f && juce::roundToInt (valeur (p, "role")) == 1, "un preset laisse Espace et le role");
+    p.revenir();
+    verifier (std::abs (valeur (p, "sequoia_dose") - 77.0f) < 0.11f && p.presetCourant() == numero ("dub"), "« Avant » rend la retouche", valeur (p, "sequoia_dose"));
+    p.revenir();
+    verifier (p.presetCourant() == numero ("techno") && ! p.presetModifie(), "un second « Avant » revient");
+
+    // L'etat : preset, role fixe, reglages.
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    const auto tasQ = std::make_unique<PluginProcessor>();
+    auto& q = *tasQ;
+    q.setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (q.presetCourant() == numero ("techno") && ! q.presetModifie() && juce::roundToInt (valeur (q, "role")) == 1, "projet rouvert : meme preset, meme role");
+    int connus = 0;
+    for (int n = 1; n <= humus::nombreDePresets; ++n)
+        for (int r = 0; r < PluginProcessor::nombreDeRoles; ++r)
+        {
+            const auto e = canopee::dosage (humus::preset (n).id, static_cast<canopee::Role> (r));
+            connus += e.sequoia.dose <= 1.0f && e.saule.retours < 0.7f ? 1 : 0;
+        }
+    verifier (connus == humus::nombreDePresets * PluginProcessor::nombreDeRoles, "chaque preset dose chaque role", connus);
+}
+
+void testerLeSon()
+{
+    for (const int canaux : { 1, 2 })
+    {
+        const auto tasP = std::make_unique<PluginProcessor>();
+        auto& p = *tasP;
+        const auto voies = canaux == 1 ? juce::AudioChannelSet::mono() : juce::AudioChannelSet::stereo();
+        p.setBusesLayout ({ { voies }, { voies } });
+        p.prepareToPlay (sr, taille);
+        juce::AudioBuffer<float> b (canaux, taille), avant;
+        juce::Random hasard (3);
+        for (int c = 0; c < canaux; ++c)
+            for (int i = 0; i < taille; ++i)
+                b.setSample (c, i, hasard.nextFloat() * 2.0f - 1.0f);
+        avant.makeCopyOf (b);
+        juce::MidiBuffer midi;
+        p.processBlock (b, midi);
+        bool pareil = true;
+        for (int c = 0; c < canaux; ++c)
+            for (int i = 0; i < taille; ++i)
+                pareil = pareil && juce::exactlyEqual (b.getSample (c, i), avant.getSample (c, i));
+        verifier (pareil, canaux == 1 ? "sans reglage, le son ressort au bit pres (mono)" : "sans reglage, le son ressort au bit pres (stereo)");
+    }
+
+    // Une piste de retour : pas de son direct, seulement les queues.
+    Hote h;
+    const auto tasP = std::make_unique<PluginProcessor>();
+    auto& p = *tasP;
+    p.setPlayHead (&h);
+    regler (p, "sortie", 1.0f);
+    p.prepareToPlay (sr, taille);
+    float crete = 0.0f;
+    for (int i = 0; i < 20; ++i)
+        crete = juce::jmax (crete, bloc (p, h, 0.5f));
+    verifier (crete < 1.0e-6f, "queues seules, doses a zero : silence", crete);
+    regler (p, "sequoia_dose", 80.0f);
+    for (int i = 0; i < 60; ++i)
+        crete = bloc (p, h, 0.5f);
+    verifier (crete > 0.01f && crete < 0.5f, "queues seules : la reverbe sort", crete);
+    // Retour au son complet : ni saut, ni perte.
+    regler (p, "sequoia_dose", 0.0f);
+    regler (p, "sortie", 0.0f);
+    for (int i = 0; i < 1500; ++i)
+        crete = bloc (p, h, 0.5f);
+    verifier (std::abs (crete - 0.5f) < 0.002f, "son et queues : le son direct revient entier", crete);
+    p.setPlayHead (nullptr);
+}
+
+void testerLeKick()
+{
+    Hote h;
+    const auto tasP = std::make_unique<PluginProcessor>();
+    auto& p = *tasP;
+    p.setPlayHead (&h);
+    regler (p, "pompe_dose", 100.0f);
+    regler (p, "pompe_cible", 1.0f);
+    p.prepareToPlay (sr, taille);
+    droz::boson::Lien lien;
+    const auto jouer = [&] (droz::boson::Source source, bool frapper) {
+        float mini = 1.0f;
+        for (int i = 0; i < 24; ++i)
+        {
+            if (frapper && i == 0)
+            {
+                droz::boson::Evenement e;
+                e.type = droz::boson::TypeEvenement::frappe;
+                e.source = source;
+                e.note = 36;
+                e.valeur = 110;
+                e.positionNoires = h.noires;
+                lien.envoyer (e);
+            }
+            bloc (p, h, 0.3f);
+            mini = juce::jmin (mini, p.ouverturePompe.load());
+        }
+        return mini;
+    };
+    float mini = jouer (droz::boson::Source::drumSequencer, false);
+    verifier (mini > 0.99f, "sans kick, pas de pompe", mini);
+    mini = jouer (droz::boson::Source::drumSequencer, true);
+    verifier (mini < 0.4f && p.sourceDuKick.load() == canopee::Live::drumSequencer, "le kick du Drum Sequencer fait pomper", mini);
+    mini = jouer (droz::boson::Source::compost, true);
+    verifier (mini < 0.4f && p.sourceDuKick.load() == canopee::Live::compost, "celui de Compost aussi", mini);
+    mini = jouer (droz::boson::Source::drumSequencer, true);
+    verifier (mini > 0.99f, "Compost joue : le Drum Sequencer ne compte plus", mini);
+    p.setPlayHead (nullptr);
+}
+
+/** L'ecran : les anneaux se remplissent seulement fenetre ouverte, et chaque arbre montre ce qu'il ajoute. */
+void testerLEcran()
+{
+    Hote h;
+    const auto tasP = std::make_unique<PluginProcessor>();
+    auto& p = *tasP;
+    p.setPlayHead (&h);
+    regler (p, "chene_dose", 60.0f);
+    p.prepareToPlay (sr, taille);
+    bloc (p, h, 0.5f);
+    verifier (p.teteEcoute.load() == 0, "fenetre fermee : rien ne s'ecrit pour l'ecran");
+    {
+        std::unique_ptr<juce::AudioProcessorEditor> fenetre (p.createEditor());
+        for (int i = 0; i < 10; ++i)
+            bloc (p, h, 0.5f);
+        const auto crete = [&p] (size_t arbre) {
+            float c = 0.0f;
+            for (const auto& x : p.ecoute[arbre][0])
+                c = juce::jmax (c, std::abs (x.load()));
+            return c;
+        };
+        verifier (crete (0) > 0.001f && crete (1) < 1.0e-6f && crete (3) < 1.0e-6f, "le chene seul s'eclaire", crete (0));
+    }
+    verifier (p.ecoutes.load() == 0, "fenetre fermee : l'ecoute s'arrete");
+    p.setPlayHead (nullptr);
+}
+
+/** canopee_plugin captures <dossier> : l'ecran en train de jouer, et la grille ouverte. Pour regarder, pas un test. */
+void capturer (const juce::File& dossier)
+{
+    Hote h;
+    const auto tasP = std::make_unique<PluginProcessor>();
+    auto& p = *tasP;
+    p.setPlayHead (&h);
+    regler (p, "role", 1.0f);
+    p.poserPreset (numero ("dub-techno"));
+    regler (p, "chene_dose", 40.0f);
+    regler (p, "tremble_dose", 50.0f);
+    p.prepareToPlay (sr, taille);
+    std::unique_ptr<juce::AudioProcessorEditor> fenetre (p.createEditor());
+    const auto capture = [&] (const char* nom) {
+        const auto image = fenetre->createComponentSnapshot (fenetre->getLocalBounds(), true, 2.0f);
+        const auto fichier = dossier.getChildFile (nom);
+        fichier.deleteFile();
+        juce::FileOutputStream sortie (fichier);
+        juce::PNGImageFormat().writeImageToStream (image, sortie);
+    };
+    capture ("repos.png");
+    for (int i = 0; i < 400; ++i)
+    {
+        juce::AudioBuffer<float> b (2, taille);
+        const float force = i % 23 < 6 ? 0.25f : 0.0f; // un accord bref, a la noire
+        for (int k = 0; k < taille; ++k)
+            for (int c = 0; c < 2; ++c)
+            {
+                float x = 0.0f;
+                for (const double f : { 220.0, 261.6, 329.6, 392.0 })
+                    x += (float) (2.0 * std::fmod ((i * taille + k) * f * (1.0 + 0.002 * c) / sr, 1.0) - 1.0) * force * 0.4f;
+                b.setSample (c, k, x);
+            }
+        juce::MidiBuffer midi;
+        p.processBlock (b, midi);
+        h.noires += taille * 120.0 / (60.0 * sr);
+        if (i % 3 == 0)
+            dynamic_cast<PluginEditor&> (*fenetre).rafraichir();
+    }
+    capture ("joue.png");
+    for (auto* enfant : fenetre->getChildren())
+        for (auto* petit : enfant->getChildren())
+            if (dynamic_cast<Grille*> (petit) != nullptr)
+                petit->setVisible (true);
+    capture ("grille.png");
+    fenetre.reset();
+    p.setPlayHead (nullptr);
+}
+}
+
+int main (int argc, char** argv)
+{
+    juce::ScopedJuceInitialiser_GUI gui;
+    if (argc > 2 && juce::String (argv[1]) == "captures")
+    {
+        capturer (juce::File::getCurrentWorkingDirectory().getChildFile (argv[2]));
+        return 0;
+    }
+    testerLesRoles();
+    testerLesPresets();
+    testerLeSon();
+    testerLeKick();
+    testerLEcran();
+    std::printf (echecs == 0 ? "Tous les tests passent.\n" : "%d echec(s).\n", echecs);
+    return echecs == 0 ? 0 : 1;
+}

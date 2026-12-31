@@ -30,6 +30,7 @@ struct Reglages
 {
     Role role = Role::libre;
     float ouverture = 0.0f; // 0 a 1 : une montee (Cosmogony) ouvre les queues, jusqu'au double
+    bool direct = true; // faux sur une piste de retour : seules les queues sortent
     float espace = 0.5f; // la macro Espace : 0 = pas de queue, 0,5 = les doses telles quelles, 1 = le double
 
     struct { float dose = 0.0f, couleur = 0.5f; int sorte = Chene::chaude; } chene;
@@ -85,6 +86,14 @@ private:
     droz::Smoother gain;
 };
 
+/** Ce que chaque arbre ajoute au son, pour un ecran : le chene et le tremble ce qu'ils changent, le saule et le sequoia
+    leur queue telle qu'elle sort. Quatre tampons stereo d'un bloc. */
+struct Prises
+{
+    static constexpr int nombre = 4;
+    Stereo* arbres[nombre] {};
+};
+
 class Canopee
 {
 public:
@@ -102,6 +111,7 @@ public:
         presence.preparer (sr);
         doseTout.reset (sr, 15.0f);
         doseQueues.reset (sr, 15.0f);
+        partDirecte.reset (sr, 15.0f);
         position = 0.0;
         grille = calme = 0;
         calmeMax = static_cast<int> (0.1 * sr);
@@ -116,6 +126,7 @@ public:
     {
         const auto garder = [] (float neuf, float& vieux, float bas, float haut) { if (std::isfinite (neuf)) vieux = std::clamp (neuf, bas, haut); };
         cible.role = r.role;
+        cible.direct = r.direct;
         garder (r.espace, cible.espace, 0.0f, 1.0f);
         garder (r.ouverture, cible.ouverture, 0.0f, 1.0f);
         garder (r.chene.dose, cible.chene.dose, 0.0f, 1.0f);
@@ -175,11 +186,15 @@ public:
     }
 
     /** Traite sur place. */
-    void rendre (float* g, float* d, int n) noexcept
+    void rendre (float* g, float* d, int n, const Prises* prises = nullptr) noexcept
     {
         const double parEchantillon = bpm / (60.0 * sr);
+        const auto montrer = [prises] (int arbre, int i, Stereo v) { if (prises != nullptr) prises->arbres[arbre][i] = v; };
         if (dort())
         {
+            for (int a = 0; a < Prises::nombre; ++a)
+                for (int i = 0; prises != nullptr && i < n; ++i)
+                    montrer (a, i, {});
             position += n * parEchantillon;
             grille = (grille + n) % tranche;
             return;
@@ -193,6 +208,8 @@ public:
             const bool entend = std::abs (x.g) + std::abs (x.d) > 1.0e-9f;
             if (! entend && calme >= calmeMax)
             {
+                for (int a = 0; a < Prises::nombre; ++a)
+                    montrer (a, i, {});
                 g[i] = d[i] = 0.0f; // plus rien n'entre ni ne sonne : silence exact, sans calcul
                 position += parEchantillon;
                 continue;
@@ -203,14 +220,20 @@ public:
                 tremble.vider();
             }
             presence.avancer (enService, 0);
-            const auto direct = tremble.traiter (chene.traiter (x));
+            const auto sature = chene.traiter (x);
+            const auto direct = tremble.traiter (sature);
             const auto e = saule.traiter (direct);
             const auto r = sequoia.traiter ({ direct.g + 0.5f * e.g, direct.d + 0.5f * e.d });
             const float p = pompe.traiter (position, 1.0f, static_cast<double> (cible.pompe.retour), cible.pompe.chaqueTemps && joue);
             const float queues = 1.0f - doseQueues.next() * (1.0f - p), tout = 1.0f - doseTout.next() * (1.0f - p);
             gainPompe = queues;
             position += parEchantillon;
-            const float sg = arrondir (direct.g * tout + (e.g + r.g) * queues), sd = arrondir (direct.d * tout + (e.d + r.d) * queues);
+            const float part = partDirecte.next(), son = tout * part;
+            montrer (0, i, { sature.g - x.g, sature.d - x.d });
+            montrer (1, i, { direct.g - sature.g, direct.d - sature.d });
+            montrer (2, i, { e.g * queues, e.d * queues });
+            montrer (3, i, { r.g * queues, r.d * queues });
+            const float sg = arrondir (direct.g * son + (e.g + r.g) * queues), sd = arrondir (direct.d * son + (e.d + r.d) * queues);
             if (! std::isfinite (sg) || ! std::isfinite (sd))
             {
                 poser(); // tout repart a neuf, sur un silence
@@ -233,7 +256,7 @@ public:
 private:
     bool veut() const noexcept
     {
-        return cible.chene.dose > 0.0f || cible.tremble.dose > 0.0f || envoi (cible.saule.dose) > 0.0f || envoi (cible.sequoia.dose) > 0.0f
+        return ! cible.direct || cible.chene.dose > 0.0f || cible.tremble.dose > 0.0f || envoi (cible.saule.dose) > 0.0f || envoi (cible.sequoia.dose) > 0.0f
                || (cible.pompe.dose > 0.0f && cible.pompe.tout);
     }
     float envoi (float dose) const noexcept { return std::min (1.0f, dose * 2.0f * cible.espace * (1.0f + cible.ouverture)); }
@@ -264,6 +287,7 @@ private:
         saule.regler (envoi (c.saule.dose), c.saule.sorte, noires (c.saule.pas) * 60.0 / bpm, c.saule.retours, c.saule.couleur, place.saule);
         sequoia.regler (envoi (c.sequoia.dose), c.sequoia.taille, c.sequoia.couleur, c.sequoia.recul, place.sequoia);
         pompe.viser (position + tranche * bpm / (60.0 * sr));
+        partDirecte.setTarget (c.direct ? 1.0f : 0.0f);
         doseQueues.setTarget (c.pompe.dose);
         doseTout.setTarget (c.pompe.tout ? c.pompe.dose : 0.0f);
     }
@@ -282,6 +306,7 @@ private:
         tremble.poser (cible.tremble.dose, cible.tremble.sorte);
         saule.poser (envoi (cible.saule.dose), cible.saule.sorte);
         sequoia.poser (envoi (cible.sequoia.dose));
+        partDirecte.snap (cible.direct ? 1.0f : 0.0f);
         doseQueues.snap (cible.pompe.dose);
         doseTout.snap (cible.pompe.tout ? cible.pompe.dose : 0.0f);
         enService = veut();
@@ -299,6 +324,6 @@ private:
     Sequoia sequoia;
     Pompe pompe;
     Bascule presence;
-    droz::Smoother doseQueues, doseTout;
+    droz::Smoother doseQueues, doseTout, partDirecte;
 };
 } // namespace canopee

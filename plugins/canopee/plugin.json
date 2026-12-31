@@ -1,0 +1,10 @@
+{
+  "nom": "Canopee",
+  "cible": "Canopee",
+  "habillage": "vegetal",
+  "code": "Can1",
+  "type": "effet",
+  "version": "0.1.0",
+  "auteur": "fx",
+  "description": "Quatre effets de la forêt pour une piste : chêne (saturation), tremble (chœur, trémolo, phaser), saule (délai), séquoia (réverbe). Les 62 presets de Compost et Humus, dosés pour chaque voix, et une pompe qui suit le kick du live."
+}
