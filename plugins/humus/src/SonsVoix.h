@@ -433,12 +433,162 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
     ajouter (45, A, "Guitare hardcore", [] (Reglages& r) { murDeGuitares (r, 0.95f); r.duree = 0.32f; r.f1.coupure = 3800.0f; });
     ajouter (45, R, "Guitare hachée", [] (Reglages& r) { paume (r, 0.85f, 0.2f); });
     ajouter (45, C, "Guitare qui grince", [] (Reglages& r) { guitareSaturee (r, 0.9f, 0.6f); r.b.octave = 0; r.b.accord = 1.0f; r.b.niveau = 0.3f; });
-    // --- 46. Acid
-    ajouter (46, A, "Accord acide", [] (Reglages& r) { accordBref (r, 480.0f, 0.66f, 0.34f); r.saturation = 0.45f; promener (r, p8mes, 0.15f); });
-    ajouter (46, R, "Séquence acide", [] (Reglages& r) { pinceSynthe (r, 380.0f, 0.78f, 0.34f); r.b.niveau = 0.0f; r.saturation = 0.5f; r.accent = 0.85f; promener (r, p8mes, 0.18f); });
-    ajouter (46, C, "Sirène acide", [] (Reglages& r) { chantDeSynthe (r, 520.0f, 0.75f, 1.0f); r.glisse = 0.1f; r.modeGlisse = ModeGlisse::toujours; promener (r, p4mes, 0.16f); });
+    // --- 46. Psychill
+    ajouter (46, A, "Accord en écho", [] (Reglages& r) {
+        accordBref (r, 560.0f, 0.24f, 0.56f); r.bruit = 0.05f; r.espace = 0.8f; promener (r, p8mes, 0.13f);
+        r.ondes[1] = { FormeOnde::rampe, true, p8p, 1.0f, false }; lier (r, sOnde2, cSouffle, -0.3f);
+    });
+    ajouter (46, R, "Pincé cristallin", [] (Reglages& r) {
+        pinceSynthe (r, 700.0f, 0.32f, 0.52f); r.b = { fmCloche, 0.16f, 0.0f, 0.5f, 0, 0.0f, 4.0f }; r.saturation = 0.15f; r.espace = 0.82f; promener (r, p8mes, 0.15f);
+    });
+    ajouter (46, C, "Flûte des dunes", [] (Reglages& r) { fluteGrave (r, 0.6f, 1100.0f); r.glisse = 0.08f; r.espace = 0.82f; vibrato (r, 5.2f, 0.009f); });
+    // --- 47. Psybient
+    ajouter (47, A, "Accord suspendu", [] (Reglages& r) {
+        r.a = { analogique, 0.0f, 0.4f, 0.7f, 0, 0.0f, 0.0f }; r.b = { fmDouce, 0.2f, 0.2f, 0.8f, 0, 0.0f, 6.0f };
+        r.f1 = { passeBas, 520.0f, 0.2f, 0.26f, 0.5f }; r.geste = souffle; r.duree = 0.72f; r.saturation = 0.1f; r.espace = 0.86f; r.phaseZero = false; promener (r, p8mes, 0.15f);
+    });
+    ajouter (47, R, "Perles de lune", [] (Reglages& r) {
+        petiteCloche (r, 0.3f, 0, 0.62f); r.f1.coupure = 1400.0f; r.a.epaisseur = 0.1f; r.espace = 0.88f;
+        r.ondes[0] = { FormeOnde::derive, true, p2, 1.0f, false }; lier (r, sOnde1, cFormeA, 0.12f);
+    });
+    ajouter (47, C, "Chant lointain", [] (Reglages& r) { vocalise (r, 0.5f, 0.66f); r.glisse = 0.12f; r.espace = 0.88f; });
+    // --- 48. Chillgressive
+    ajouter (48, A, "Accord feutré", [] (Reglages& r) { accordBref (r, 600.0f, 0.18f, 0.44f); r.espace = 0.75f; promener (r, p8mes, 0.14f); });
+    ajouter (48, R, "Séquence claire", [] (Reglages& r) { pinceSynthe (r, 560.0f, 0.36f, 0.36f); r.saturation = 0.25f; r.espace = 0.75f; promener (r, p8mes, 0.17f); });
+    ajouter (48, C, "Voix de velours", [] (Reglages& r) { vocalise (r, 0.35f, 0.46f); r.glisse = 0.09f; r.espace = 0.8f; });
+    // --- 49. Psy progressive
+    ajouter (49, A, "Accord creux", [] (Reglages& r) { accordBref (r, 680.0f, 0.34f, 0.34f); r.a = { creuse, 0.45f, 0.2f, 1.0f, 0, 0.0f, 0.0f }; r.saturation = 0.35f; promener (r, p8mes, 0.15f); });
+    ajouter (49, R, "Séquence à pivot", [] (Reglages& r) {
+        pinceSynthe (r, 480.0f, 0.46f, 0.3f); r.b = { fmCreuse, 0.3f, 0.0f, 0.5f, 0, 0.0f, 3.0f }; r.saturation = 0.42f; r.accent = 0.7f; promener (r, p8mes, 0.2f);
+    });
+    ajouter (49, C, "Voix découpée", [] (Reglages& r) {
+        vocalise (r, 0.25f, 0.46f); r.saturation = 0.25f; r.f1.resonance = 0.3f; r.ondes[0] = { FormeOnde::rampe, true, p8, 1.0f, false }; lier (r, sOnde1, cSouffle, -0.3f);
+    });
+    // --- 50. Psy groovy (offbeat)
+    ajouter (50, A, "Accord sec", [] (Reglages& r) { accordBref (r, 760.0f, 0.4f, 0.26f); r.saturation = 0.42f; promener (r, p4mes, 0.14f); });
+    ajouter (50, R, "Séquence élastique", [] (Reglages& r) {
+        pinceSynthe (r, 560.0f, 0.56f, 0.27f); r.saturation = 0.5f; r.accent = 0.75f; promener (r, p4mes, 0.16f);
+        r.ondes[1] = { FormeOnde::sinus, true, p8p, 1.0f, false }; lier (r, sOnde2, cCoupure1, 0.08f);
+    });
+    ajouter (50, C, "Réponse qui se tord", [] (Reglages& r) {
+        chantDeSynthe (r, 640.0f, 0.55f, 0.6f); r.saturation = 0.45f; r.glisse = 0.1f; r.modeGlisse = ModeGlisse::toujours; r.duree = 0.5f; promener (r, p2, 0.12f);
+    });
+    // --- 51. Full-on
+    ajouter (51, A, "Accord en porte", [] (Reglages& r) {
+        accordBref (r, 950.0f, 0.34f, 0.5f); r.a.epaisseur = 0.5f; r.saturation = 0.35f; r.espace = 0.75f; promener (r, p4mes, 0.14f);
+        r.ondes[1] = { FormeOnde::rampe, true, p16, 1.0f, false }; lier (r, sOnde2, cSouffle, -0.3f);
+    });
+    ajouter (51, R, "Arpège full-on", [] (Reglages& r) {
+        pinceSynthe (r, 700.0f, 0.5f, 0.26f); r.a.epaisseur = 0.2f; r.saturation = 0.5f; r.accent = 0.75f; r.espace = 0.7f; promener (r, p4mes, 0.18f);
+    });
+    ajouter (51, C, "Réponse métallique", [] (Reglages& r) {
+        r.a = { fmCreuse, 0.4f, 0.0f, 1.0f, 0, 0.0f, 0.0f }; r.b = { analogique, 0.0f, 0.2f, 0.5f, 0, 0.0f, 6.0f };
+        r.f1 = { echelle, 620.0f, 0.44f, 0.36f, 0.4f }; r.geste = tenu; r.duree = 0.46f; r.saturation = 0.5f; r.glisse = 0.06f; r.espace = 0.7f; r.accent = 0.6f; promener (r, p2mes, 0.15f);
+    });
+    // --- 52. Forest
+    ajouter (52, A, "Bois creux", [] (Reglages& r) {
+        r.a = { resonance, 0.2f, 0.1f, 1.0f, 0, 0.0f, 0.0f }; r.b = { fmCloche, 0.2f, 0.0f, 0.5f, 0, 0.0f, 9.0f };
+        r.f1 = { passeBande, 480.0f, 0.42f, 0.26f, 0.4f }; r.geste = frappe; r.duree = 0.36f; r.saturation = 0.4f; r.espace = 0.84f; promener (r, p2mes, 0.2f);
+    });
+    ajouter (52, R, "Grouillement", [] (Reglages& r) {
+        r.a = { resonance, 0.3f, 0.0f, 1.0f, 0, 0.0f, 0.0f }; r.b = { fmCreuse, 0.5f, 0.0f, 0.5f, 0, 0.0f, 7.0f };
+        r.f1 = { passeBande, 520.0f, 0.46f, 0.28f, 0.4f }; r.geste = frappe; r.duree = 0.22f; r.saturation = 0.45f; r.espace = 0.88f; r.accent = 0.7f;
+        r.ondes[0] = { FormeOnde::hasard, true, p16, 1.0f, false }; lier (r, sOnde1, cCoupure1, 0.18f); lier (r, sOnde1, cFormeA, 0.3f); lier (r, sOnde1, cHauteur, 0.03f);
+    });
+    ajouter (52, C, "Hululement", [] (Reglages& r) {
+        vocalise (r, 0.8f, 0.5f); r.saturation = 0.35f; r.glisse = 0.16f; r.modeGlisse = ModeGlisse::toujours; r.espace = 0.88f;
+        r.ondes[0] = { FormeOnde::derive, true, p4, 1.0f, false }; lier (r, sOnde1, cHauteur, 0.03f);
+    });
+    // --- 53. Hitech
+    ajouter (53, A, "Impact de circuit", [] (Reglages& r) {
+        r.a = { fmCloche, 0.5f, 0.0f, 1.0f, 0, 0.0f, 0.0f }; r.b = { analogique, 0.5f, 0.1f, 0.6f, 0, 0.0f, 8.0f };
+        r.f1 = { echelle, 620.0f, 0.5f, 0.42f, 0.4f }; r.geste = frappe; r.duree = 0.24f; r.saturation = 0.55f; r.accent = 0.7f; r.espace = 0.7f; promener (r, p1mes, 0.14f);
+    });
+    ajouter (53, R, "Rafale", [] (Reglages& r) {
+        pinceSynthe (r, 640.0f, 0.58f, 0.18f); r.b = { fmCreuse, 0.5f, 0.0f, 0.6f, 0, 0.0f, 0.0f }; r.saturation = 0.58f; r.accent = 0.8f; promener (r, p2mes, 0.16f);
+        r.ondes[1] = { FormeOnde::hasard, true, p16, 1.0f, false }; lier (r, sOnde2, cCoupure1, 0.12f); lier (r, sOnde2, cFormeB, 0.3f);
+    });
+    ajouter (53, C, "Robot bavard", [] (Reglages& r) {
+        vocalise (r, 0.1f, 0.34f); r.saturation = 0.5f; r.f1.resonance = 0.4f; r.glisse = 0.03f;
+        r.ondes[0] = { FormeOnde::hasard, true, p16, 1.0f, false }; lier (r, sOnde1, cFormeA, 0.4f);
+    });
+    // --- 54. Mentalcore
+    ajouter (54, A, "Accord broyé", [] (Reglages& r) {
+        accordBref (r, 520.0f, 0.42f, 0.36f); r.b = { fmCreuse, 0.4f, 0.0f, 0.6f, 0, 0.0f, 12.0f }; r.saturation = 0.7f; r.espace = 0.75f; promener (r, p8mes, 0.18f);
+    });
+    ajouter (54, R, "Boucle mentale", [] (Reglages& r) {
+        r.a = { resonance, 0.4f, 0.0f, 1.0f, -1, 0.0f, 0.0f }; r.b = { analogique, 0.0f, 0.0f, 0.7f, -1, 0.0f, 6.0f };
+        r.f1 = { echelle, 420.0f, 0.6f, 0.36f, 0.3f }; r.geste = frappe; r.duree = 0.32f; r.saturation = 0.72f; r.accent = 0.7f; r.espace = 0.7f; promener (r, p8mes, 0.22f);
+        r.ondes[1] = { FormeOnde::sinus, true, p8p, 1.0f, false }; lier (r, sOnde2, cFormeA, 0.25f); // jamais deux temps pareils
+    });
+    ajouter (54, C, "Voix d'usine", [] (Reglages& r) {
+        vocalise (r, 0.9f, 0.56f); r.saturation = 0.65f; r.f1.resonance = 0.35f; r.glisse = 0.14f; r.modeGlisse = ModeGlisse::toujours; r.espace = 0.8f;
+    });
+    // --- 55. Acidcore
+    ajouter (55, A, "Accord décapant", [] (Reglages& r) { accordBref (r, 440.0f, 0.64f, 0.3f); r.saturation = 0.68f; promener (r, p8mes, 0.18f); });
+    ajouter (55, R, "303 saturée", [] (Reglages& r) {
+        r.a = { analogique, 0.0f, 0.0f, 1.0f, -1, 0.0f, 0.0f };
+        r.f1 = { echelle, 340.0f, 0.84f, 0.48f, 0.2f }; r.geste = frappe; r.duree = 0.42f; r.saturation = 0.85f; r.accent = 0.9f; r.glisse = 0.05f; promener (r, p8mes, 0.2f);
+        r.ondes[1] = { FormeOnde::hasard, true, p8, 1.0f, false }; lier (r, sOnde2, cBalayage1, 0.14f);
+    });
+    ajouter (55, C, "Acide tenue", [] (Reglages& r) {
+        chantDeSynthe (r, 460.0f, 0.78f, 0.0f); r.b.niveau = 0.0f; r.saturation = 0.75f; r.glisse = 0.12f; r.modeGlisse = ModeGlisse::toujours; promener (r, p4mes, 0.2f);
+    });
+    // --- 56. Tribe
+    ajouter (56, A, "Accord de sono", [] (Reglages& r) { accordBref (r, 470.0f, 0.36f, 0.3f); r.saturation = 0.58f; r.baffle = 0.2f; promener (r, p4mes, 0.15f); });
+    ajouter (56, R, "Boucle tribe", [] (Reglages& r) {
+        r.a = { analogique, 0.5f, 0.0f, 1.0f, -1, 0.0f, 0.0f }; r.b = { fmCloche, 0.3f, 0.0f, 0.5f, 0, 0.0f, 0.0f };
+        r.f1 = { echelle, 480.0f, 0.5f, 0.42f, 0.3f }; r.geste = frappe; r.duree = 0.28f; r.saturation = 0.6f; r.accent = 0.75f; promener (r, p4mes, 0.18f);
+        r.ondes[1] = { FormeOnde::sinus, true, p8p, 1.0f, false }; lier (r, sOnde2, cCoupure1, 0.09f);
+    });
+    ajouter (56, C, "Sirène de sono", [] (Reglages& r) {
+        chantDeSynthe (r, 640.0f, 0.35f, 1.0f); r.saturation = 0.5f; r.glisse = 0.14f; r.modeGlisse = ModeGlisse::toujours;
+        r.ondes[0] = { FormeOnde::sinus, true, p2, 1.0f, false }; lier (r, sOnde1, cHauteur, 0.05f);
+    });
+    // --- 57. Disco
+    ajouter (57, A, "Guitare cocotte", [] (Reglages& r) { skank (r, 0.95f, 0.16f); r.accent = 0.6f; r.espace = 0.55f; });
+    ajouter (57, R, "Clavinet disco", [] (Reglages& r) {
+        r.a = { analogique, 0.72f, 0.0f, 1.0f, 0, 0.0f, 0.0f }; r.b = { harmoniques, 0.65f, 0.0f, 0.6f, 0, 0.0f, 4.0f };
+        r.f1 = { passeBas, 760.0f, 0.2f, 0.42f, 0.5f }; r.geste = pince; r.duree = 0.24f; r.saturation = 0.35f; r.baffle = 0.45f; r.accent = 0.6f;
+    });
+    ajouter (57, C, "Cuivres disco", [] (Reglages& r) { cuivre (r, 0.7f, 0.0f); r.a.epaisseur = 0.22f; r.duree = 0.3f; r.espace = 0.65f; });
+    // --- 58. Synthwave
+    ajouter (58, A, "Polysynthé de nuit", [] (Reglages& r) { accordBref (r, 880.0f, 0.12f, 0.6f); r.geste = tenu; r.a.epaisseur = 0.42f; r.espace = 0.75f; });
+    ajouter (58, R, "Arpège analogique", [] (Reglages& r) { pinceSynthe (r, 640.0f, 0.24f, 0.34f); r.a.epaisseur = 0.18f; r.saturation = 0.28f; r.espace = 0.7f; promener (r, p8mes, 0.15f); });
+    ajouter (58, C, "Cuivre analogique", [] (Reglages& r) {
+        chantDeSynthe (r, 560.0f, 0.1f, 0.0f); r.a.epaisseur = 0.3f; r.b.octave = 0; r.geste = souffle; r.duree = 0.46f; r.f1.balayage = 0.36f; r.espace = 0.7f;
+    });
+    // --- 59. Cloud rap
+    ajouter (59, A, "Piano noyé", [] (Reglages& r) {
+        pianoFeutre (r, 640.0f, 0.68f); r.a.epaisseur = 0.14f; r.espace = 0.85f; r.bruit = 0.05f; r.bruitCouleur = 0.7f;
+        r.ondes[0] = { FormeOnde::derive, false, p1mes, 0.8f, false }; lier (r, sOnde1, cHauteur, 0.005f);
+    });
+    ajouter (59, R, "Gouttes de coton", [] (Reglages& r) { petiteCloche (r, 0.15f, 0, 0.56f); r.f1.coupure = 1200.0f; r.a.epaisseur = 0.16f; r.espace = 0.88f; });
+    ajouter (59, C, "Voix éthérée", [] (Reglages& r) { vocalise (r, 0.4f, 0.6f); r.a.epaisseur = 0.35f; r.glisse = 0.1f; r.espace = 0.9f; });
+    // --- 60. Post-rock
+    ajouter (60, A, "Guitare claire", [] (Reglages& r) { guitareSeche (r, 0.7f, 0.68f); r.a.epaisseur = 0.16f; r.saturation = 0.2f; r.baffle = 0.35f; r.espace = 0.8f; });
+    ajouter (60, R, "Guitare en trémolo", [] (Reglages& r) {
+        guitareSaturee (r, 0.3f, 0.4f); r.f1.coupure = 1700.0f; r.a.epaisseur = 0.14f; r.b.niveau = 0.2f; r.espace = 0.84f;
+    });
+    ajouter (60, C, "Violoncelle", [] (Reglages& r) { archetGrave (r, 0.6f); r.f1.coupure = 720.0f; r.espace = 0.75f; });
+    // --- 61. Rock psyche
+    ajouter (61, A, "Guitare à trémolo", [] (Reglages& r) {
+        guitareSeche (r, 0.75f, 0.5f); r.saturation = 0.45f; r.baffle = 0.55f; r.espace = 0.65f;
+        r.ondes[1] = { FormeOnde::sinus, true, p8t, 1.0f, false }; lier (r, sOnde2, cSouffle, 0.2f);
+    });
+    ajouter (61, R, "Sitar électrique", [] (Reglages& r) {
+        guitareSeche (r, 0.9f, 0.52f); r.b = { resonance, 0.5f, 0.0f, 0.6f, 0, 0.0f, 9.0f }; r.f1.coupure = 1300.0f; r.saturation = 0.35f; r.baffle = 0.3f; r.espace = 0.65f;
+    });
+    ajouter (61, C, "Flûtes sur bande", [] (Reglages& r) {
+        fluteGrave (r, 0.3f, 1300.0f); r.a.epaisseur = 0.22f; r.saturation = 0.28f; r.baffle = 0.35f;
+        r.ondes[0] = { FormeOnde::derive, false, p1mes, 2.2f, false }; lier (r, sOnde1, cHauteur, 0.007f);
+    });
+    // --- 62. Acid
+    ajouter (nombreDePresets, A, "Accord acide", [] (Reglages& r) { accordBref (r, 480.0f, 0.66f, 0.34f); r.saturation = 0.45f; promener (r, p8mes, 0.15f); });
+    ajouter (nombreDePresets, R, "Séquence acide", [] (Reglages& r) { pinceSynthe (r, 380.0f, 0.78f, 0.34f); r.b.niveau = 0.0f; r.saturation = 0.5f; r.accent = 0.85f; promener (r, p8mes, 0.18f); });
+    ajouter (nombreDePresets, C, "Sirène acide", [] (Reglages& r) { chantDeSynthe (r, 520.0f, 0.75f, 1.0f); r.glisse = 0.1f; r.modeGlisse = ModeGlisse::toujours; promener (r, p4mes, 0.16f); });
 
-    // --- Batterie : un kit de la Drum Machine par preset, tel quel. Seuls la duree, l'espace et la saturation bougent.
+    // --- Batterie : un kit de la Drum Machine par preset. La duree, l'espace et la saturation bougent, et quelques pieces (`retouches`).
     struct UnKit { const char* kit; const char* nom; float duree, saturation, espace; };
     static constexpr UnKit kits[nombreDePresets] = {
         { "ronde", "Ronde", 0.5f, 0.0f, 0.5f },          { "ronde", "Ronde, tout doux", 0.46f, 0.0f, 0.6f },
@@ -463,14 +613,47 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
         { "circuit", "Court-circuit", 0.46f, 0.15f, 0.7f }, { "grenier", "Grenier", 0.46f, 0.0f, 0.55f },
         { "ressort", "Ressort 174", 0.48f, 0.1f, 0.55f }, { "parpaing", "Parpaing", 0.44f, 0.15f, 0.5f },
         { "vieux-break", "Vieux break", 0.46f, 0.1f, 0.5f }, { "racines", "Racines claires", 0.42f, 0.0f, 0.5f },
-        { "fonderie", "Fonderie", 0.42f, 0.25f, 0.5f },  { "enclume", "Enclume", 0.46f, 0.2f, 0.5f } };
+        { "fonderie", "Fonderie", 0.42f, 0.25f, 0.5f },
+        // les styles prioritaires : psychill a rock psyche
+        { "aes", "Rosée du soir", 0.52f, 0.05f, 0.72f }, { "pluie", "Averse lente", 0.62f, 0.0f, 0.82f },
+        { "parquet", "Parquet feutré", 0.5f, 0.05f, 0.65f }, { "orbite", "Orbite basse", 0.5f, 0.05f, 0.55f },
+        { "orbite", "Orbite sèche", 0.44f, 0.1f, 0.42f }, { "orbite", "Orbite franche", 0.48f, 0.12f, 0.55f },
+        { "orbite", "Orbite noire", 0.46f, 0.15f, 0.75f }, { "circuit", "Circuit éclair", 0.38f, 0.2f, 0.5f },
+        { "fonderie", "Fonderie mentale", 0.52f, 0.45f, 0.65f }, { "enclume", "Enclume acide", 0.48f, 0.4f, 0.5f },
+        { "hangar", "Hangar de teuf", 0.46f, 0.3f, 0.45f }, { "feutre", "Feutre à paillettes", 0.46f, 0.05f, 0.55f },
+        { "parquet", "Parquet néon", 0.54f, 0.1f, 0.75f }, { "bitume", "Bitume mouillé", 0.56f, 0.05f, 0.78f },
+        { "laiton", "Laiton de nef", 0.58f, 0.05f, 0.82f }, { "feutre", "Feutre à fuzz", 0.52f, 0.2f, 0.62f },
+        { "enclume", "Enclume", 0.46f, 0.2f, 0.5f } };
+    // Les pieces d'un kit qu'un style veut autrement : hauteur (demi-tons), longueur, couleur, niveau (dB).
+    struct UneRetouche { int preset; int piece; ReglagesPiece reglages; };
+    enum : int { kick, caisse, clap, rim, charleys, toms, ride, crash };
+    static constexpr UneRetouche retouches[] = {
+        { 46, kick, { 0.0f, 0.5f, 0.42f, 0.0f } },    { 46, charleys, { 0.0f, 0.5f, 0.45f, -2.0f } },
+        { 49, charleys, { 0.0f, 0.5f, 0.5f, -1.0f } }, { 50, charleys, { 0.0f, 0.42f, 0.55f, 1.0f } },
+        { 51, clap, { 0.0f, 0.55f, 0.55f, 1.0f } },   { 51, charleys, { 0.0f, 0.5f, 0.56f, 1.0f } },
+        { 52, kick, { 0.0f, 0.46f, 0.42f, 0.0f } },   { 52, caisse, { 0.0f, 0.5f, 0.4f, -4.0f } },
+        { 52, charleys, { 0.0f, 0.45f, 0.4f, -2.0f } },
+        { 53, kick, { 2.0f, 0.36f, 0.6f, 1.0f } },    { 53, caisse, { 2.0f, 0.4f, 0.6f, -1.0f } },
+        { 54, kick, { -1.0f, 0.62f, 0.5f, 2.0f } },   { 54, charleys, { 0.0f, 0.45f, 0.42f, -3.0f } },
+        { 55, kick, { 0.0f, 0.58f, 0.5f, 2.0f } },    { 55, charleys, { 0.0f, 0.45f, 0.45f, -2.0f } },
+        { 56, kick, { 1.0f, 0.54f, 0.55f, 2.0f } },   { 56, toms, { 0.0f, 0.5f, 0.5f, 1.0f } },
+        { 57, charleys, { 0.0f, 0.55f, 0.56f, 1.5f } },
+        { 58, caisse, { -3.0f, 0.68f, 0.52f, 2.0f } }, { 58, toms, { -2.0f, 0.62f, 0.5f, 1.0f } }, // la caisse longue des annees 80
+        { 59, kick, { -2.0f, 0.68f, 0.42f, 0.0f } },  { 59, charleys, { 0.0f, 0.45f, 0.45f, -2.0f } },
+        { 60, crash, { 0.0f, 0.68f, 0.45f, 2.0f } },  { 60, caisse, { -1.0f, 0.58f, 0.46f, 0.0f } },
+        { 61, toms, { 0.0f, 0.6f, 0.46f, 1.0f } },    { 61, charleys, { 0.0f, 0.5f, 0.42f, 0.0f } } };
+
     for (int n = 1; n <= nombreDePresets; ++n)
     {
         const auto& k = kits[n - 1];
         auto r = base (Role::batterie);
         r.duree = k.duree; r.saturation = k.saturation; r.espace = k.espace; r.liens = {};
         r.niveau = std::pow (10.0f, niveauxDesFrappes[n - 1] / 20.0f);
-        s.push_back ({ std::string ("humus-") + preset (n).id + "-" + suffixeDuRole (Role::batterie), k.nom, n, Role::batterie, r, k.kit, {} });
+        std::array<ReglagesPiece, nombreDePieces> p {};
+        for (const auto& une : retouches)
+            if (une.preset == n)
+                p[static_cast<size_t> (une.piece)] = une.reglages;
+        s.push_back ({ std::string ("humus-") + preset (n).id + "-" + suffixeDuRole (Role::batterie), k.nom, n, Role::batterie, r, k.kit, p });
     }
 
     // --- FX : les memes effets, dans le caractere du preset.
@@ -484,12 +667,18 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
         { "Montées franches",         0.5f,  0.1f,  0.6f,  0.55f,  0.0f,  1.0f,   0.0f },
         { "Tunnel",                   0.56f, 0.25f, 0.7f,  0.46f,  1.0f,  0.0f,   1.0f },
         { "Décollage",                0.5f,  0.2f,  0.75f, 0.62f,  0.0f,  2.0f,   1.0f },
-        { "Descente de grave",        0.58f, 0.2f,  0.55f, 0.44f,  3.0f, -1.0f,  -1.0f } };
-    enum : int { discret, voile, bande, echo, eboulement, franc, tunnel, decollage, descente };
+        { "Descente de grave",        0.58f, 0.2f,  0.55f, 0.44f,  3.0f, -1.0f,  -1.0f },
+        { "Forêt qui grouille",       0.6f,  0.3f,  0.85f, 0.42f, -1.0f,  1.0f,   2.0f },
+        { "Coupures nettes",          0.34f, 0.3f,  0.5f,  0.62f, -2.0f,  1.0f,  -1.0f },
+        { "Spirale",                  0.6f,  0.45f, 0.7f,  0.5f,   2.0f,  1.0f,   3.0f },
+        { "Néons",                    0.6f,  0.1f,  0.8f,  0.55f,  1.0f,  0.0f,   1.0f } };
+    enum : int { discret, voile, bande, echo, eboulement, franc, tunnel, decollage, descente, foret, coupures, spirale, neons };
     static constexpr int lequel[nombreDePresets] = {
         discret, discret, discret, discret, eboulement, voile, discret, echo, bande, echo, bande, discret, bande, voile, descente, discret,
         discret, eboulement, discret, discret, franc, franc, franc, discret, franc, voile, echo, franc, discret, tunnel, tunnel, decollage,
-        eboulement, discret, descente, franc, decollage, discret, tunnel, discret, descente, eboulement, franc, discret, eboulement, tunnel };
+        eboulement, discret, descente, franc, decollage, discret, tunnel, discret, descente, eboulement, franc, discret, eboulement,
+        voile, voile, voile, decollage, decollage, decollage, foret, coupures, spirale, spirale, tunnel, discret, neons, voile, voile, echo,
+        tunnel };
     for (int n = 1; n <= nombreDePresets; ++n)
     {
         const auto& c = caracteres[lequel[n - 1]];

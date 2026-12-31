@@ -244,7 +244,7 @@ void PluginEditor::placer()
         // Progression : la grille en cours (ouvre la banque), les Presets en crans "n / N", le de.
         {
             // La place qui reste borne le bouton (son texte finit alors par "...") : Presets, son texte et le de restent.
-            constexpr int fixe = 8 + 120 + 6 + 170 + 6 + m::row; // etape CE2 : 45 crans, "12 / 45 Bossa nova"
+            constexpr int fixe = 8 + 120 + 6 + 170 + 6 + m::row; // etape CE2 : 61 crans, "12 / 61 Bossa nova"
             const int lProg = juce::jmax (0, juce::jmin (ligne.getWidth() - fixe, juce::jlimit (120, 260, progression.largeurVoulue())));
             auto z = ligne.removeFromLeft (lProg + fixe);
             libelleDe (&progression) = z.withHeight (14).withWidth (lProg);

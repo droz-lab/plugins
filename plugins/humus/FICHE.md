@@ -9,9 +9,9 @@ Une ligne "A REMPLIR" encore presente = fiche incomplete. Ce que l'assistant a d
 ## Intention
 
 Un synthé qui tient chaque rôle de Compost (basse, accords, arpège, mélodie, nappe, contrechant, batterie, FX), aussi complet que les grands mais léger, et dont chaque réglage porte un nom qui dit ce qu'on va entendre.
-Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. Cette version 0.7.0
-donne à Humus les huit voix de Compost, à la demande de Fx (30/12/2026) : un Humus par piste, et tout le morceau sonne.
-Les presets sont ceux de Compost : ses 45 presets principaux, mêmes noms, même rangement, et Acid en plus.
+Pour composer et jouer en live, par quelqu'un qui ne connaît pas le vocabulaire du sound design. La version 0.7.0
+a donné à Humus les huit voix de Compost, à la demande de Fx (30/12/2026) : un Humus par piste, et tout le morceau sonne.
+Les presets sont ceux de Compost : ses 61 presets principaux, mêmes noms, même rangement, et Acid en plus.
 Chacun a huit sons, un par voix. La batterie joue les kits de la Droz Drum Machine de Zomban, les FX sont fabriqués ici. Quand Compost change de preset, pour tout le morceau ou pour une seule
 voix, chaque Humus prend tout seul le son de son rôle ; un cadenas le retient. Pour que le rock, le metal et le punk
 sonnent comme des guitares, un réglage Baffle s'ajoute après la saturation. À la
@@ -121,14 +121,14 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
 - Les sons d'usine (`src/Sons.h`, `src/SonsVoix.h`). Un son porte tous les réglages du timbre et du mouvement, avec les macros Mouvement
   et Espace. Il ne touche ni au Rôle, ni au Volume, ni au cadenas, ni aux macros Énergie, Souffle, Éclat, Timbre et
   Épaisseur : ce sont celles qu'on joue ou que Compost pilote. Il se range dans un preset et un
-  rôle. Les 45 presets principaux de Compost, numéros stables à vie (l'ordre de son `repertoire.json`, du plus lent au
-  plus rapide), puis Acid, que Compost ne connaît pas et qui se choisit à la main. Un preset a un son
-  pour chacune des huit voix : 368 sons.
+  rôle. Les 61 presets principaux de Compost, numéros stables à vie (le champ `numero` de son `repertoire.json`, les plus
+  récents à la fin), puis Acid, que Compost ne connaît pas et qui se choisit à la main. Un preset a un son
+  pour chacune des huit voix : 496 sons.
 - Tous les sons d'un rôle sortent au même niveau perçu (basse -24, mélodie -19,5, nappe -20,5, accords et contrechant -21, arpège -21,5, batterie -21, FX -20 LUFS sur un motif de
   Compost, et sur un accord tenu pour les nappes, à 3 dB près), par leur réglage Niveau : il agit tout au bout, la saturation ne change pas.
 - Baffle : le haut-parleur d'un ampli, après la saturation. Il retire ce qui est sous 80 Hz et au-dessus de 4 kHz
   (24 dB par octave en haut), avec une bosse à 2,5 kHz. À zéro, il n'est pas calculé.
-- Le lien avec Compost : CC 119, sur n'importe quel canal. Valeur 21 à 65 : 20 + le numéro du preset. Valeur 1 à 15 :
+- Le lien avec Compost : CC 119, sur n'importe quel canal. Valeur 21 à 81 : 20 + le numéro du preset. Valeur 1 à 15 :
   l'esthétique qu'envoyait Compost 0.1.52, elle désigne le preset qui a remplacé son jeu (16 : Acid). Humus pose le son
   de ce preset pour son rôle, si le cadenas est ouvert et si le preset est nouveau. Le même preset renvoyé (à chaque
   départ de lecture) ne fait rien : les retouches restent.
@@ -160,7 +160,7 @@ FM ; les deux lignes règlent le même paramètre. Les réglages du filtre 2 son
 Dans l'en-tête, à droite du nom Humus, le son :
 
 - Le nom du preset, suivi de « (modifié) » dès qu'un réglage a bougé, ou « Choisir un preset ». Un clic ouvre la grille, posée
-  sur le haut de la fenêtre : une colonne par famille de Compost, une case par preset (son nom, son tempo), avec le nom du son pour le rôle en
+  sur le haut de la fenêtre : une colonne par famille de Compost (deux pour l'électronique, coupée à 135 BPM), du plus lent au plus rapide, une case par preset (son nom, son tempo), avec le nom du son pour le rôle en
   cours. Elle reste ouverte pendant qu'on essaie ; un second clic sur le nom, ou Fermer, la referme.
 - Les deux flèches : le preset précédent (plus lent), le suivant (plus rapide), pour le même rôle.
 - Avant : rend le son précédent avec ses retouches. Un second clic revient, pour comparer.
@@ -293,7 +293,7 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   Sans tempo ni position (hôte qui n'en donne pas) : 120, et l'Onde tourne seule. Changement de tempo : la vitesse
   suit au bloc suivant. Tempo hors de 20 à 999 : borné. Une note tenue quand l'hôte s'arrête sonne jusqu'à son note
   off, ou jusqu'à un CC 123 ou 120.
-- Valeur de CC 119 inconnue (0, 17 à 20, 66 et plus) : ignorée. Rôle Libre : Compost ne change pas le son ; la grille montre les sons de nappe.
+- Valeur de CC 119 inconnue (0, 17 à 20, 82 et plus) : ignorée. Rôle Libre : Compost ne change pas le son ; la grille montre les sons de nappe.
 - Kit d'un projet disparu ou renommé dans la Drum Machine : le premier kit de la liste prend sa place, rien ne plante.
 - Passer d'un rôle à notes à Batterie ou FX, et retour : les réglages de l'autre côté restent en place. Les notes en
   cours se relâchent, les coups et la réverbe finissent. CC 120 : les coups s'effacent, la réverbe finit seule.
@@ -375,7 +375,7 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   identique, chaque réglage de pièce s'entend, une montée suit sa courbe. Empreintes : le niveau, la brillance et la
   longueur de chaque son des 36 kits sont dans `tests/empreintes_batterie.txt`. Si Zomban change un son, le run le dit dans
   son résumé sans rien bloquer ; seul un kit disparu ou un son devenu muet est un échec.
-- Les sons d'usine (`humus_sons`) : 368 sons, chacun sonne sans toucher le maximum et se tait, les presets de la
+- Les sons d'usine (`humus_sons`) : 496 sons, chacun sonne sans toucher le maximum et se tait, les presets de la
   banque de Compost sont tous là (nom, numéro, tempo, famille), les deux codes du CC 119, un son posé se relit tel quel, retouche, Avant, cadenas, numéro de Compost, rôle, projet
   rouvert, projets de la 0.5.0 et de la 0.4.0, changement de son sans saut sur une note tenue, grille.
 - `Humus_demo son <identifiant> <fichier.mid> <piste> <sortie.wav>` joue un son d'usine sur les notes de Compost. À
@@ -425,7 +425,7 @@ garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à cha
   sons de la Drum Machine de Zomban, plutôt qu'un plugin de plus. Zomban est prévenu par la PR.
 - SUPPOSE : huit pièces à quatre réglages, les mêmes en Batterie et en FX. Les deux charleys et les toms se règlent ensemble.
 - SUPPOSE : le contrechant ne joue qu'une note à la fois, comme dans Compost.
-- SUPPOSE : les 230 nouveaux sons sont réglés à la mesure, pas encore écoutés. À trier par Fx.
+- SUPPOSE : les 230 sons de la 0.7.0 et les 128 de la 0.8.0 sont réglés à la mesure, pas encore écoutés. À trier par Fx.
 - SUPPOSE : seize jeux et pas quinze, l'acid en plus, parce que Fx le vise et que Compost ne l'a pas.
 - SUPPOSE : les sons sont réglés à la mesure, au même niveau sur les notes de Compost. À trier par Fx à l'oreille.
 - SUPPOSE : un son ne change ni le Volume ni les macros jouées, pour garder le mixage et les courbes en place.
