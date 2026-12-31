@@ -3,75 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Les plugins du Droz</title>
-<meta name="claude:search" content="Vitrine pour téléphone des plugins audio VST3 du Droz Lab. Une mosaïque montre toutes les interfaces d'un coup, puis chaque plugin en grand avec son nom, sa version et une phrase. On touche une image pour l'agrandir. Fond peint bleu nuit, captures réelles. Galerie, portfolio, infographie.">
+<title>Les plugins de {{AUTEURS}}</title>
+<meta name="claude:search" content="Affiche pour téléphone des plugins audio VST3 de Fx au Droz Lab : Compost, Humus, Canopée, Roseau. Captures réelles des interfaces, avec nom, version et une phrase. On touche une image pour l\'agrandir. Fond peint bleu nuit. Galerie, portfolio, infographie.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500&family=Lexend+Exa:wght@600&display=swap">
 <style>
 /* Charte Droz : docs/HABILLAGE.md. Une seule ambiance, sombre, dans les deux themes. */
 *{box-sizing:border-box;min-width:0}
-html{scroll-behavior:smooth}
 body{margin:0;color-scheme:dark;background:#0E0F11;color:#ECEFF1;font:500 16px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3,p,figure{margin:0}
-h1,h2,h3{font-family:"Lexend Exa","Hanken Grotesk",sans-serif;font-weight:600;letter-spacing:-.04em;line-height:1.1}
+h1,h2,p,figure{margin:0}
+h1,h2{font-family:"Lexend Exa","Hanken Grotesk",sans-serif;font-weight:600;letter-spacing:-.04em;line-height:1.1}
 img{display:block;width:100%;height:auto}
 a{color:inherit}
 :focus-visible{outline:2px solid #FF5B1F;outline-offset:2px}
 
-header{background:#01030d url(img/fond.webp) 0 0/auto 118% no-repeat;padding:16px 12px 20px}
-header>*{max-width:900px;margin-inline:auto}
-.titre{padding:4px 4px 14px;text-align:center}
-.titre img{width:104px;margin:0 auto 12px}
+main{min-height:100svh;background:#01030d url(img/fond.webp) 0 0/auto 100% no-repeat;padding:16px 10px 14px}
+main>*{max-width:900px;margin-inline:auto}
+.titre{padding:2px 4px 14px;text-align:center}
+.titre img{width:96px;margin:0 auto 10px}
 h1{font-size:clamp(23px,6.6vw,44px)}
-.titre p{margin-top:6px}
-.rang{display:flex;gap:4px;margin-bottom:4px}
-.rang a{flex:var(--r) 1 0;aspect-ratio:var(--r);overflow:hidden;border-radius:2px;background:#0E0F11}
-.rang img{height:100%}
-
-h2{height:132px;display:grid;place-items:center;font-size:clamp(30px,9vw,52px);background:#01030d url(img/fond.webp) no-repeat}
-h2.b0{background-size:260% auto;background-position:4% 30%}
-h2.b1{background-size:240% auto;background-position:100% 4%}
-h2.b2{background-size:220% auto;background-position:12% 88%}
-h2 span{padding:6px 18px 9px;background:#0E0F11}
-.liste{display:grid;gap:40px;padding:0 0 56px;max-width:1240px;margin-inline:auto}
-figure{scroll-margin-top:12px}
+.rang{display:flex;gap:8px;margin-bottom:8px}
+figure{flex:var(--r) 1 0;background:#0E0F11;border-radius:3px;overflow:hidden}
 figure button{display:block;width:100%;padding:0;border:0;background:none;cursor:zoom-in}
-figcaption{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:baseline;padding:12px 16px 0}
-h3{font-size:20px}
-small{font-size:14px;color:#8E979F}
-figcaption p{grid-column:1/-1;max-width:60ch;color:#C3CACF;font-weight:400}
-footer{padding:28px 16px 40px;border-top:1px solid #3A4047;text-align:center;color:#8E979F;font-size:15px}
-footer a{display:inline-block;padding:10px 8px;color:#ECEFF1}
-@media(min-width:760px){
-  .liste{grid-template-columns:1fr 1fr;gap:44px 28px;padding:36px 28px 72px;align-items:end}
-  figcaption{padding-inline:0}
-  header{background-size:cover;padding-bottom:36px}
-  h2{height:180px;background-size:cover!important}
-}
+figcaption{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:2px 10px;padding:9px 12px 11px}
+h2{font-size:17px}
+small{font-size:13px;color:#8E979F}
+figcaption p{flex:1 0 100%;font-size:15px;line-height:1.35;color:#C3CACF;font-weight:400}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 16px;padding:0 12px;background:#0E0F11;border-radius:3px;color:#8E979F;font-size:14px}
+footer a{padding:12px 0;color:#ECEFF1}
+@media(min-width:760px){main{background-size:cover;padding-block:28px}h2{font-size:22px}.rang,figure{gap:12px}.rang{margin-bottom:12px}}
 
 dialog{width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#000;color:#ECEFF1}
 dialog .vue{position:absolute;inset:0;overflow:auto;display:flex;overscroll-behavior:contain}
 dialog img{flex:none;width:auto;max-width:none;height:min(76dvh,150vw);margin:auto}
 dialog button{position:fixed;right:12px;bottom:16px;min-height:48px;padding:0 20px;border:1px solid #3A4047;border-radius:4px;background:#22262B;color:inherit;font:inherit}
 @media(orientation:landscape){dialog img{height:auto;width:100vw}}
-@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
 <body>
-<header>
+<main>
   <div class="titre">
     <img src="img/logo.png" alt="Droz">
-    <h1>{{NOMBRE}} plugins</h1>
-    <p>par {{AUTEURS}}</p>
+    <h1>Les plugins de {{AUTEURS}}</h1>
   </div>
-  <div>
-{{MOSAIQUE}}  </div>
-</header>
-<main>
-{{SECTIONS}}</main>
-<footer>
-  <p>Interfaces au {{DATE}}. Peinture de Clara.</p>
-  <a href="https://github.com/droz-lab/plugins">Installer les plugins (Windows)</a>
-</footer>
+{{PLUGINS}}  <footer>
+    <span>{{DATE}}. Peinture de Clara.</span>
+    <a href="https://github.com/droz-lab/plugins">Installer</a>
+  </footer>
+</main>
 <dialog aria-label="Interface agrandie"><div class="vue" tabindex="0"><img alt=""></div><button>Fermer</button></dialog>
 <script>
 {

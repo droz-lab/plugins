@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Vitrine du Droz Lab : une page pour telephone avec l'interface de chaque plugin publie.
+"""Vitrine du Droz Lab : une page pour telephone avec l'interface des plugins publies.
 
   python tools/vitrine/construire.py <sortie>
 
 Lit les Releases du depot : la capture est celle que le Verdict a prise pour la derniere version de chaque plugin
-(<dossier>.png). Un nouveau plugin apparait donc tout seul, a la suite de ceux de son auteur, avec la description
-de son plugin.json. Ordre, noms accentues et phrases courtes : vitrine.json.
+(<dossier>.png). Seuls les plugins des "auteurs" de vitrine.json sont montres (Fx pour l'instant, sa demande du
+31/12/2026). Un nouveau plugin d'un de ces auteurs apparait tout seul, a la fin, avec la description de son plugin.json.
+Ordre, noms accentues et phrases courtes : vitrine.json.
 captures/<dossier>-<version>.webp, facultatif, passe devant la Release :
   - meme version que la derniere publiee : remplace sa capture (ex. un plugin capture derriere son tutoriel) ;
   - version plus recente : montree avec la mention "bientot" ;
@@ -62,14 +63,9 @@ def dernieres_captures():
         page += 1
 
 
-def rangees(tuiles):
-    """Mosaique : 1 grande, 2 moyennes, puis des rangees de 4 (de 3 pour le reste), sans trou."""
-    sortie, reste = [tuiles[:1], tuiles[1:3]], tuiles[3:]
-    while reste:
-        n = 3 if len(reste) % 4 else 4
-        sortie.append(reste[:n])
-        reste = reste[n:]
-    return [r for r in sortie if r]
+def rangees(fiches):
+    """Un plugin en pleine largeur, puis des paires ; le dernier seul reprend toute la largeur. Aucun trou."""
+    return [r for r in [fiches[:1], *(fiches[i:i + 2] for i in range(1, len(fiches), 2))] if r]
 
 
 def main():
@@ -92,10 +88,13 @@ def main():
         d = meta.parent.name
         if d.startswith("_"):
             continue
+        p = json.loads(meta.read_text(encoding="utf-8"))
+        auteur = next((x for x in reglages["auteurs"] if x.lower() == p["auteur"].lower()), None)
+        if not auteur:
+            continue
         if d not in captures:
             print(d, ": aucune Release avec sa capture, absent de la vitrine")
             continue
-        p = json.loads(meta.read_text(encoding="utf-8"))
         version, adresse = captures[d]
         posee, source = posees.get(d, (version, None))
         bientot = numero(posee) > numero(version)
@@ -104,12 +103,10 @@ def main():
         elif bientot:
             version = posee
         im = Image.open(source if source else io.BytesIO(lire(adresse))).convert("RGB")
-        for suffixe, largeur in (("", 1800), ("-p", 760)):
-            petite = im.copy()
-            petite.thumbnail((largeur, largeur), Image.LANCZOS)
-            petite.save(images / f"{d}{suffixe}.webp", quality=82, method=6)
+        reduite = im.copy()
+        reduite.thumbnail((1800, 1800), Image.LANCZOS)
+        reduite.save(images / f"{d}.webp", quality=84, method=6)
         r = reglages["plugins"].get(d, {})
-        auteur = next((x for x in reglages["auteurs"] if x.lower() == p["auteur"].lower()), p["auteur"])
         fiches.append({
             "d": d, "auteur": auteur, "version": version, "bientot": bientot, "w": im.width, "h": im.height,
             "nom": r.get("nom") or re.sub(r"^Droz ", "", p["nom"]),
@@ -121,35 +118,24 @@ def main():
     fiches.sort(key=lambda f: ordre.index(f["d"]) if f["d"] in ordre else len(ordre))
     e = html.escape
 
-    une = [f for d in reglages["une"] for f in fiches if f["d"] == d]
-    mosaique = ""
-    for rangee in rangees(une + [f for f in fiches if f not in une]):
-        mosaique += '<div class="rang">' + "".join(
-            f'<a href="#{f["d"]}" style="--r:{f["w"] / f["h"]:.4f}"><img src="img/{f["d"]}-p.webp" alt="{e(f["nom"])}"></a>'
-            for f in rangee) + "</div>\n"
-
-    auteurs = reglages["auteurs"] + sorted({f["auteur"] for f in fiches} - set(reglages["auteurs"]))
-    sections = ""
-    for i, auteur in enumerate(auteurs):
-        siens = [f for f in fiches if f["auteur"] == auteur]
-        if not siens:
-            continue
-        sections += f'<section><h2 class="b{i % 3}"><span>{e(auteur)}</span></h2><div class="liste">\n'
-        for f in siens:
+    plugins = ""
+    for rangee in rangees(fiches):
+        plugins += '<div class="rang">\n'
+        for f in rangee:
             etat = f'{e(f["version"])}, bientôt' if f["bientot"] else e(f["version"])
-            sections += (
-                f'<figure id="{f["d"]}"><button aria-label="Agrandir {e(f["nom"])}"><img loading="lazy" src="img/{f["d"]}.webp" '
-                f'width="{f["w"]}" height="{f["h"]}" alt="Interface de {e(f["nom"])}"></button>'
-                f'<figcaption><h3>{e(f["nom"])}</h3><small>{etat}</small><p>{e(f["phrase"])}</p></figcaption></figure>\n')
-        sections += "</div></section>\n"
+            plugins += (
+                f'<figure id="{f["d"]}" style="--r:{f["w"] / f["h"]:.4f}"><button aria-label="Agrandir {e(f["nom"])}">'
+                f'<img src="img/{f["d"]}.webp" width="{f["w"]}" height="{f["h"]}" alt="Interface de {e(f["nom"])}"></button>'
+                f'<figcaption><h2>{e(f["nom"])}</h2><small>{etat}</small><p>{e(f["phrase"])}</p></figcaption></figure>\n')
+        plugins += "</div>\n"
 
     if not fiches:
         raise SystemExit("aucun plugin a montrer")
     j = datetime.date.today()
-    noms = [x for x in auteurs if any(f["auteur"] == x for f in fiches)]
+    noms = [x for x in reglages["auteurs"] if any(f["auteur"] == x for f in fiches)]
     page = (ICI / "page.html").read_text(encoding="utf-8")
     for cle, valeur in {
-        "{{NOMBRE}}": str(len(fiches)), "{{MOSAIQUE}}": mosaique, "{{SECTIONS}}": sections,
+        "{{PLUGINS}}": plugins,
         "{{AUTEURS}}": e(" et ".join(x for x in (", ".join(noms[:-1]), noms[-1]) if x)),
         "{{DATE}}": f"{'1er' if j.day == 1 else j.day} {MOIS[j.month - 1]} {j.year}",
     }.items():

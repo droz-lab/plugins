@@ -1,6 +1,6 @@
 name: Vitrine
 
-# Page publique pour telephone, avec l'interface de chaque plugin publie : https://droz-lab.github.io/plugins/
+# Page publique pour telephone, avec l'interface des plugins publies de Fx : https://droz-lab.github.io/plugins/
 # Refaite apres chaque sortie, a partir des captures des Releases (tools/vitrine/construire.py).
 # Tant que GitHub Pages n'est pas active (Settings > Pages > Source : GitHub Actions), la page est construite pour
 # verification mais rien n'est mis en ligne.

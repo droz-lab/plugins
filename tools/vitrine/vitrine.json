@@ -1,28 +1,9 @@
 {
-  "une": ["compost", "humus", "canopee"],
-  "auteurs": ["Fx", "Zomban", "YoY"],
+  "auteurs": ["Fx"],
   "plugins": {
     "compost": {"phrase": "Compose à huit voix et envoie les notes en MIDI."},
-    "humus": {"phrase": "Le synthé des huit voix de Compost. Chaque réglage dit ce qu'on va entendre."},
-    "canopee": {"nom": "Canopée", "phrase": "Quatre effets, quatre arbres : saturation, mouvement, délai, réverbe."},
-    "roseau": {"phrase": "Synthé à souffle, réglé pour le Sylphyo."},
-    "cosmogony": {"phrase": "Le chef du live : tonalité, grilles, énergie et drops, transmis aux autres plugins."},
-    "drum-machine": {"phrase": "Boîte à rythme complète : séquenceur génératif et seize pistes de synthèse."},
-    "orbiter": {"phrase": "Écrit les parties du live, un rôle par piste, sur l'harmonie de Cosmogony."},
-    "courbes": {"phrase": "Des courbes vivantes pilotent un synthé et ses effets."},
-    "biocycles-fx": {"phrase": "Les mêmes courbes, en effet, sur n'importe quelle piste."},
-    "drum-sequencer": {"phrase": "Invente des grooves par style et les envoie en MIDI."},
-    "oreille": {"phrase": "Écoute un musicien du live et le raconte à Cosmogony."},
-    "derive": {"phrase": "Grand pad de glitch : on promène un point, les effets se fondent."},
-    "transi": {"phrase": "Fabrique des transitions : whoosh, riser, downfall."},
-    "ccb-shaper": {"phrase": "Dessine le volume au tempo : pompe, gate, stutter."},
-    "ccb-rack": {"phrase": "Huit effets en console et trois LFO dessinés."},
-    "patafill": {"phrase": "Breaks de batterie tirés d'un lot de samples, calés au tempo."},
-    "idgems": {"phrase": "Machine à glitch : un rack de 27 effets à tirer au hasard."},
-    "snare": {"phrase": "Fabrique des snares : attaque, corps et queue."},
-    "breath-one": {"phrase": "Fait de la place entre les pistes, seulement là où elles se gênent."},
-    "ccb-granular": {"phrase": "Instrument granulaire à trois couches de samples."},
-    "stretch": {"phrase": "Gèle le son en rythme, un grain à la fois."},
-    "markov": {"phrase": "Mélodies MIDI pour huit synthés, tirées par probabilités."}
+    "humus": {"phrase": "Le synthé des huit voix de Compost."},
+    "canopee": {"nom": "Canopée", "phrase": "Quatre effets, un arbre pour chacun."},
+    "roseau": {"phrase": "Synthé à souffle, réglé pour le Sylphyo."}
   }
 }
