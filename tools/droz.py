@@ -1055,23 +1055,143 @@ def cmd_depassees(a) -> int:
     return 0
 
 
-def cmd_modifies(a) -> int:
+def plugins_touches(diff: list[str]) -> list[str]:
+    """Les plugins que ces fichiers changes obligent a recompiler."""
     plugins = metas()
     tous = sorted(plugins)
+    if any(f.startswith(COMMUN) for f in diff):
+        return tous
+    touches = {dossier_de_fichier(f, plugins) for f in diff}
+    # Un moteur partage touche ses utilisateurs aussi : leurs tests tournent avec le nouveau code.
+    for f in diff:
+        touches |= emprunteurs(f)
+    return [d for d in tous if d in touches]
+
+
+def cmd_modifies(a) -> int:
+    tous = sorted(metas())
     try:
-        diff = subprocess.run(["git", "diff", "--name-only", "--no-renames", f"{a.base}...HEAD"], cwd=RACINE,
-                              capture_output=True, text=True, check=True).stdout.split()  # renomme : l'ancien chemin compte aussi
+        diff = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", f"{a.base}...HEAD"], cwd=RACINE,
+                              capture_output=True, text=True, encoding="utf-8", check=True).stdout.split("\0")  # renomme : l'ancien chemin compte aussi
     except subprocess.CalledProcessError:
         diff = None  # base introuvable : dans le doute, tout
-    if diff is None or any(f.startswith(COMMUN) for f in diff):
-        choisis = tous
-    else:
-        touches = {dossier_de_fichier(f, plugins) for f in diff}
-        # Un moteur partage touche ses utilisateurs aussi : leurs tests tournent avec le nouveau code.
-        for f in diff:
-            touches |= emprunteurs(f)
-        choisis = [d for d in tous if d in touches]
-    print(json.dumps(choisis))
+    print(json.dumps(tous if diff is None else plugins_touches(diff)))
+    return 0
+
+
+# --- Reprise : a la sortie, l'installeur deja compile et teste sur la branche, quand rien n'a change depuis. ---
+
+def _version_du_zip(zip_windows: Path) -> str:
+    """La version que le plugin compile annonce lui-meme (moduleinfo.json du .vst3)."""
+    import zipfile
+    with zipfile.ZipFile(zip_windows) as z:
+        for nom in z.namelist():
+            if nom.replace("\\", "/").endswith("Contents/Resources/moduleinfo.json"):
+                # Pas json.loads : JUCE y laisse des virgules en trop.
+                m = re.search(r'"Version"\s*:\s*"(\d+\.\d+\.\d+)"', z.read(nom).decode("utf-8", errors="replace"))
+                return m[1] if m else ""
+    return ""
+
+
+def _fusions_recentes(limite: int = 15) -> list[dict]:
+    """Les PR fusionnees dans les derniers commits de main, la plus recente d'abord."""
+    vues, out = set(), []
+    for commit in _git("log", "--first-parent", f"-n{limite}", "--format=%H", "HEAD").split():
+        for pr in _api(f"repos/droz-lab/plugins/commits/{commit}/pulls") or []:
+            depot = ((pr.get("head") or {}).get("repo") or {}).get("full_name")
+            if pr.get("merged_at") and pr["number"] not in vues and depot == "droz-lab/plugins":
+                vues.add(pr["number"])
+                out.append(pr)
+    return out
+
+
+def _preteurs(dossier: str) -> set[str]:
+    """Les plugins dont celui-ci utilise du code, de proche en proche. Plus large que `emprunts` (qui ne suit pas les
+    #include des fichiers empruntes) : ici, se tromper publierait un vieux moteur."""
+    plugins, vus, a_voir = metas(), set(), [dossier]
+    while a_voir:
+        for c in emprunts(a_voir.pop()):
+            chez = dossier_de_fichier(c + "/", plugins)
+            if chez and chez != dossier and chez not in vus:
+                vus.add(chez)
+                a_voir.append(chez)
+    return vus
+
+
+def _run_vert(pr: dict) -> int | None:
+    """Le run Compilation vert du dernier commit de cette PR, tire de sa branche dans ce depot."""
+    import time
+    for _ in range(7):
+        runs = _api(f"repos/droz-lab/plugins/actions/runs?head_sha={pr['head']['sha']}&event=push&per_page=50") or {}
+        siens = [r for r in runs.get("workflow_runs", [])
+                 if r.get("path") == ".github/workflows/compilation.yml" and r.get("head_branch") == pr["head"]["ref"]
+                 and r.get("head_sha") == pr["head"]["sha"]
+                 and (r.get("head_repository") or {}).get("full_name") == "droz-lab/plugins"]
+        for r in siens:
+            if r.get("status") == "completed" and r.get("conclusion") == "success":
+                return int(r["id"])
+        # La fusion automatique part au Verdict vert, quelques secondes avant que GitHub ne close le run.
+        if not any(r.get("status") != "completed" for r in siens):
+            return None
+        time.sleep(10)
+    return None
+
+
+def _reprendre(dossiers: list[str], vers: Path) -> tuple[list[str], list[str]]:
+    import tempfile
+    plugins, restants, dits = metas(), list(dossiers), []
+    for pr in _fusions_recentes():
+        if not restants:
+            break
+        sha = pr["head"]["sha"]
+        # La branche est souvent deja supprimee : GitHub garde le commit sous refs/pull. Un fetch rate se voit juste apres.
+        _git("fetch", "--quiet", "origin", f"refs/pull/{pr['number']}/head")
+        try:
+            diff = subprocess.run(["git", "diff", "--name-only", "--no-renames", "-z", sha, "HEAD"], cwd=RACINE,
+                                  capture_output=True, text=True, encoding="utf-8", check=True).stdout.split("\0")
+        except subprocess.CalledProcessError:
+            continue
+        if any(f == "tools/installeur.iss" for f in diff):
+            continue
+        # Memes fichiers des deux cotes, commun et moteurs empruntes compris : meme plugin.
+        touches = set(plugins_touches(diff))
+        changes = {dossier_de_fichier(f, plugins) for f in diff}
+        pareils = [d for d in restants if d not in touches and not (_preteurs(d) & changes)]
+        run = _run_vert(pr) if pareils else None
+        if not run:
+            continue
+        with tempfile.TemporaryDirectory() as t:
+            code, _ = _commande("gh", "run", "download", str(run), "--repo", "droz-lab/plugins", "--dir", t,
+                                "-n", "pour-la-sortie-Windows", "-n", "pour-la-sortie-Linux", "-n", "apercu", delai=300)
+            if code != 0:
+                continue  # fichiers effaces (30 jours) ou run sans plugin
+            for d in pareils:
+                nom, version = str(plugins[d]["nom"]).replace(" ", "-"), str(plugins[d]["version"])
+                fichiers = [f"pour-la-sortie-Windows/{nom}-Setup.exe", f"pour-la-sortie-Windows/{nom}-Windows.zip",
+                            f"pour-la-sortie-Linux/{nom}-Linux.zip", f"apercu/{d}.png"]
+                if not all((Path(t) / f).is_file() for f in fichiers) or _version_du_zip(Path(t) / fichiers[1]) != version:
+                    continue
+                for f in fichiers:
+                    (vers / f).parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(Path(t) / f, vers / f)
+                restants.remove(d)
+                dits.append(f"{d} {version} : repris de la PR #{pr['number']}, run {run}, commit {sha[:7]}")
+    return restants, dits
+
+
+def cmd_reprendre(a) -> int:
+    """Parmi <dossiers> (a publier, separes par des virgules), range dans <vers> les fichiers de ceux dont la branche
+    a deja donne un run vert avec exactement les memes sources, et ecrit sur la sortie standard ceux a compiler.
+    Au moindre doute, un plugin est a compiler : une panne ici rallonge la sortie, elle ne la fausse pas."""
+    dossiers, vers = [d for d in a.dossiers.split(",") if d], Path(a.vers)
+    try:
+        restants, dits = _reprendre(dossiers, vers)
+    except Exception as e:  # noqa: BLE001  tout compiler est toujours juste
+        shutil.rmtree(vers, ignore_errors=True)
+        restants, dits = dossiers, [f"reprise abandonnee : {type(e).__name__} {e}"]
+    for ligne in dits + [f"{d} : a compiler" for d in restants]:
+        print(ligne, file=sys.stderr)
+    print(",".join(restants))
     return 0
 
 
@@ -1112,6 +1232,10 @@ def main() -> int:
     m = sub.add_parser("modifies")
     m.add_argument("base")
     m.set_defaults(f=cmd_modifies)
+    re_ = sub.add_parser("reprendre")
+    re_.add_argument("dossiers")
+    re_.add_argument("vers")
+    re_.set_defaults(f=cmd_reprendre)
     bi = sub.add_parser("bilan")
     bi.add_argument("--prenom", default="")
     bi.set_defaults(f=cmd_bilan)

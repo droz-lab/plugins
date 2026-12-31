@@ -30,7 +30,7 @@ Trois endroits, du plus leger au plus lourd. On va dans Live quand il est le seu
 |---|---|
 | l'interface : disposition, noms, gestes | une maquette cliquable, avant de coder |
 | les presets, les sons, l'equilibre des voix | le banc d'essai (`tools/banc/LISEZMOI.md`) : le vrai moteur dans une page, depuis la branche en cours, avant toute sortie |
-| le tempo, l'automation, la charge du processeur, la reouverture d'un Set | Live, avec la version a l'essai du Droz Software Center |
+| le tempo, l'automation, la charge du processeur, la reouverture d'un Set | Live, avec la version sortie. Un plugin pas encore dans `main` y est aussi a l'essai, par le Droz Software Center |
 
 Le banc d'essai couvre Compost et Humus. Pour un autre plugin, les rendus WAV de l'etape 5 en tiennent lieu tant qu'il n'y est pas.
 
