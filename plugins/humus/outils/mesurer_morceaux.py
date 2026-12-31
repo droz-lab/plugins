@@ -1,14 +1,16 @@
 """Mesure une liste de morceaux de reference sur la grille des doubles croches : pistes separees, notes, equilibre. Tout reste sur ce PC.
 
-usage : python outils/mesurer_morceaux.py <liste.json> <dossier de sortie> [part parts]      (numpy, librosa, torch, demucs)
+usage : python outils/mesurer_morceaux.py <liste.json> <dossier de sortie> [fils coeurs]      (numpy, librosa, torch, demucs, psutil)
 liste.json : [{"n": 1, "titre": "...", "f": "<fichier>", "temps": [secondes de chaque temps], "rang": [1, 2, 3, 4, ...]}]
 `temps` et `rang` (la place du temps dans la mesure) viennent d'une grille Rekordbox ; sans eux, le tempo est cherche ici.
 On garde des nombres (<n>.npz) : par double croche, l'energie de chaque piste en sept bandes et celle de ses notes ;
 par morceau, le timbre moyen de la basse et du reste. MESURER_PISTES=<dossier> garde aussi les pistes (<n>-bass.flac, ...),
 pour d'autres mesures sans refaire la separation : une centaine de Mo par morceau, a effacer apres. Relance, il reprend ou il s'est arrete.
+Plusieurs a la fois : chacun reserve son morceau par un fichier <n>.pris (a effacer avant de relancer apres un arret brutal).
+`fils` et `coeurs` (0,2,4) : sur un processeur a coeurs inegaux, un calcul par sorte de coeur va plus vite qu'un seul sur tous.
 """
 import json, os, sys, time, traceback
-FILS = 6
+FILS = int(sys.argv[3]) if len(sys.argv) > 3 else 6
 for v in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ[v] = str(FILS)
 import numpy as np, torch, librosa
@@ -82,12 +84,19 @@ def mesurer(e, modele, ou):
 
 if __name__ == "__main__":
     liste, ou = json.load(open(sys.argv[1], encoding="utf-8")), sys.argv[2]
-    k, n = (int(sys.argv[3]), int(sys.argv[4])) if len(sys.argv) > 4 else (0, 1)
+    if len(sys.argv) > 4:
+        import psutil
+        psutil.Process().cpu_affinity([int(c) for c in sys.argv[4].split(",")])
     os.makedirs(ou, exist_ok=True)
     m = get_model("htdemucs")
     m.eval()
-    for i, e in enumerate(liste):
-        if i % n != k or os.path.exists(os.path.join(ou, f"{e['n']}.npz")):
+    for e in liste:
+        pris = os.path.join(ou, f"{e['n']}.pris")
+        if os.path.exists(os.path.join(ou, f"{e['n']}.npz")):
+            continue
+        try:
+            os.close(os.open(pris, os.O_CREAT | os.O_EXCL))
+        except FileExistsError:
             continue
         d = time.time()
         try:
