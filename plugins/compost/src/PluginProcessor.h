@@ -193,7 +193,7 @@ public:
         roles coupes, forme et grille. Tries par cran du curseur Morceau (tempo croissant, puis l'ordre du grand menu).
         "poserPrincipal" pose la forme, puis les reglages du morceau comme des gestes (chef seulement : ceux que le preset
         nomme, tout autre reglage d'emplacement a son defaut), vide les autres parties, les cases, notes imposees et
-        retouches, puis pose la grille (lue en classique) sur la premiere partie : le resultat ne depend pas de ce qui
+        retouches, puis pose la grille (lue en classique) sur le climax de la forme (Enchainer eteint) : le resultat ne depend pas de ce qui
         etait la avant. Faux, avec le message, sur un pupitre (rien ne change) ou si la grille ne se lit pas (le reste est
         deja pose, le preset n'est pas nomme). Le preset courant est garde dans l'etat ("principal", son identifiant
         stable). Fil de message ; rien dans processBlock. */
@@ -380,7 +380,10 @@ public:
     bool formeEnBoucle() const;                     // la forme est la Boucle (une seule partie, 8 emplacements)
     int partieDansLaForme() const noexcept { return positionSuite.load(); } // rang dans la suite, -1 : aucune
     void choisirPartie (int rang); // la partie de ce rang dans la suite devient la partie jouee (geste sur "emplacement")
-    void choisirForme (int numero); // geste sur "forme", la premiere partie devient la partie jouee
+    // Geste sur "forme" ; la partie jouee devient la premiere, ou le climax de la forme (preset principal, demande de Fx
+    // du 30/12).
+    void choisirForme (int numero, bool auClimax = false);
+    int rangDuClimax() const; // rang, dans la suite de la forme, de sa partie la plus energique
     void synchroniserForme();       // minuterie : suit l'emplacement ; enchaine les parties en lecture
 
     // Reglages des roles (etape R) : un chef meneur les publie et applique les demandes des pupitres ; un pupitre en fait
