@@ -19,6 +19,36 @@ Macro une (const char* nom, std::initializer_list<CibleMacro> cibles)
 }
 } // namespace
 
+ReglageMacro::ReglageMacro (int k)
+    : juce::AudioParameterFloat (juce::ParameterID { Macros::ids[k], 1 }, "Macro " + juce::String (k + 1),
+                                 juce::NormalisableRange<float> (0.0f, 1.0f), 0.0f)
+{
+}
+
+void ReglageMacro::nommer (const juce::String& n)
+{
+    const juce::ScopedLock garde (verrouNom);
+    if (nom != n)
+        nom = n;
+}
+
+juce::String ReglageMacro::getText (float v, int longueurMax) const
+{
+    juce::String texte = juce::String (juce::roundToInt (v * 100.0f)) + " %";
+    {
+        const juce::ScopedLock garde (verrouNom);
+        if (nom.isNotEmpty())
+            texte = nom + " : " + texte;
+    }
+    return longueurMax > 0 ? texte.substring (0, longueurMax) : texte;
+}
+
+float ReglageMacro::getValueForText (const juce::String& t) const
+{
+    // "45", "45 %" ou "Nom : 45 %" : ce qui suit le dernier deux-points.
+    return juce::jlimit (0.0f, 1.0f, t.fromLastOccurrenceOf (":", false, false).trim().getFloatValue() * 0.01f);
+}
+
 PageMacros Macros::pageParDefaut (int page)
 {
     // Trois pages proposees (CHAINE-5.md, etape XM : "Jeu", "Rythme", "Melodie") et une page libre. Chaque macro prend un
@@ -316,6 +346,14 @@ void Macros::publierPlan()
     }
 }
 
+void Macros::publierNoms()
+{
+    for (int k = 0; k < nb; ++k)
+        if (const int r = rangsMacros[static_cast<size_t> (k)]; r >= 0)
+            if (auto* p = dynamic_cast<ReglageMacro*> (processor.getParameters()[r]))
+                p->nommer (macro (k).cibles.empty() ? juce::String() : nomDe (k));
+}
+
 void Macros::suivreHorsTempsReel() noexcept
 {
     const auto& parametres = processor.getParameters();
@@ -352,6 +390,7 @@ void Macros::suivreHorsTempsReel() noexcept
 void Macros::suivre()
 {
     publierPlan();
+    publierNoms();
     // Rendu hors temps reel : processBlock applique les macros (suivreHorsTempsReel) ; la minuterie ne s'en mele pas
     // (deux fils qui ecrivent les memes reglages rendraient l'export non deterministe).
     if (processor.isNonRealtime())

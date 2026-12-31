@@ -44,6 +44,22 @@ struct PageMacros
     std::array<Macro, 8> macros;
 };
 
+/** Une macro vue par l'hote. Son texte porte le nom de ce qu'elle pilote ("Densité de mélodie : 45 %"), sinon "45 %" :
+    c'est par ce texte que le device Max montre le nom sous son potard (m4l/build.py). Le nom vient du fil de message
+    (Macros::suivre) ; l'hote lit le texte d'ou il veut, jamais processBlock. */
+class ReglageMacro final : public juce::AudioParameterFloat
+{
+public:
+    explicit ReglageMacro (int k);
+    void nommer (const juce::String& n);
+    juce::String getText (float v, int longueurMax) const override;
+    float getValueForText (const juce::String&) const override;
+
+private:
+    juce::String nom;
+    mutable juce::CriticalSection verrouNom;
+};
+
 class Macros final : private juce::AudioProcessorParameter::Listener
 {
 public:
@@ -168,6 +184,7 @@ private:
     static float parEchelle (const Echelle& e, float x) noexcept;
     std::array<std::array<PlanCible, ciblesMax>, nb> plan;
     void publierPlan(); // fil de message
+    void publierNoms(); // fil de message : le nom de chaque macro qui a des cibles, dans son texte
 
     struct Instantane
     {
