@@ -3,8 +3,9 @@
 usage : python outils/mesurer_morceaux.py <liste.json> <dossier de sortie> [part parts]      (numpy, librosa, torch, demucs)
 liste.json : [{"n": 1, "titre": "...", "f": "<fichier>", "temps": [secondes de chaque temps], "rang": [1, 2, 3, 4, ...]}]
 `temps` et `rang` (la place du temps dans la mesure) viennent d'une grille Rekordbox ; sans eux, le tempo est cherche ici.
-On ne garde que des nombres (<n>.npz), jamais les pistes : par double croche, l'energie de chaque piste en sept bandes et celle de ses notes ;
-par morceau, le timbre moyen de la basse et du reste. Relance, il reprend ou il s'est arrete.
+On garde des nombres (<n>.npz) : par double croche, l'energie de chaque piste en sept bandes et celle de ses notes ;
+par morceau, le timbre moyen de la basse et du reste. MESURER_PISTES=<dossier> garde aussi les pistes (<n>-bass.flac, ...),
+pour d'autres mesures sans refaire la separation : une centaine de Mo par morceau, a effacer apres. Relance, il reprend ou il s'est arrete.
 """
 import json, os, sys, time, traceback
 FILS = 6
@@ -55,6 +56,10 @@ def mesurer(e, modele, ou):
     mo, ec = X.mean(), X.std()
     with torch.inference_mode():
         S = apply_model(modele, ((X - mo) / ec)[None], split=True, overlap=.1, shifts=0, device="cpu")[0].numpy() * float(ec)
+    if os.environ.get("MESURER_PISTES"):
+        import soundfile
+        for nom, p in zip(modele.sources, S):
+            soundfile.write(os.path.join(os.environ["MESURER_PISTES"], f"{e['n']}-{nom}.flac"), np.clip(p.T, -1, 1), FE, subtype="PCM_16")
     r = dict(t16=t16, rang=rang, source=source)
     f = np.fft.rfftfreq(4096, 1 / FE)
     B7 = np.stack([(f >= a) & (f < b) for a, b in zip(LIM, LIM[1:])]).astype("f4").T
