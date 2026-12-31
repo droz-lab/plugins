@@ -10,6 +10,7 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.10.1 (31/12/2026) : une vraie graine et ses racines sous chaque plante, à la demande de Fx. Même son.
 - v0.10.0 (31/12/2026) : palier 4, Canopée. Quatre arbres et une pompe, vingt réglages à zéro par défaut, deux colonnes de
   plus à l'écran, des effets pour chaque son d'usine. Pas encore écouté par Fx. Détail : « Canopée ». Suite : Canopée en plugin seul.
 - v0.9.0 (31/12/2026) : l'écran végétal, même son, mêmes identifiants. Une vraie plante au centre sert d'analyseur, une
@@ -387,11 +388,16 @@ suit en est l'application, à juger par Fx.
   *Adiantum capillus-veneris* 03465021, *Vicia cracca* 02446097, *Rhinanthus groenlandicus* 03920766,
   *Taraxacum ceratophorum* 02171750.
 - Ce qui est retouché : adhésifs effacés, planche détourée, une seule fronde de capillaire, tiges du trèfle rapprochées,
-  trois rhinanthes réunies, hampe du pissenlit allongée. La graine, le rhizome et le bas de la tige sont les mêmes
-  partout ; la graine est fabriquée dans la matière d'une foliole.
+  trois rhinanthes réunies, hampe du pissenlit allongée. La graine, les racines et le bas de la tige sont les mêmes
+  partout.
+- La graine et les racines (0.10.1) : une vraie germination, *Hernandia nymphaeifolia*, plantule échouée sur une plage de
+  Micronésie, NMNH-03808354 (CC0). La graine tient encore à la tige. La première, fabriquée dans la matière d'une foliole,
+  a été refusée par Fx (« la graine diffère du reste, qui est très beau ») : ne plus rien fabriquer, chercher la planche.
+  Deux radicelles retirées, racine principale raccourcie en pointe.
+  Hors de la forme, clarté et numéro suivent le point le plus proche : sinon un liseré vert s'allume autour des racines.
 - Chaque image de `plantes/` (640 x 1536) porte trois mesures par point : rouge = clarté, vert = numéro de partie, bleu = opacité.
   Numéros : feuilles de gauche 0 à 104, de droite 120 à 224 (huit par bande, de la pointe vers le bas, les valeurs
-  entre deux fondent une paire dans l'autre), tige 240, rhizome 244, graine 248.
+  entre deux fondent une paire dans l'autre), tige 240, collet 241 à 243 (du vert au bois), racines 244, graine 248.
 - `Plante` : la planche est mise à la taille des points de l'écran une fois par taille de fenêtre, puis chaque image
   n'est qu'une lecture de table (partie, clarté) vers une couleur. Rien ne se redessine quand rien ne bouge.
   Seuls le feuillage et la graine se redessinent, pas les potards autour : 2,6 ms par image à 100 %, 8,8 ms à 200 %

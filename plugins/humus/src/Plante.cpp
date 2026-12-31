@@ -34,7 +34,7 @@ const ImageDePlante& planteDuRole (humus::Role role) noexcept
         case humus::Role::fx: return pissenlit;          // ses graines partent au vent
         case humus::Role::libre: break;
     }
-    return graine; // rien n'a encore pousse
+    return graine; // une pousse, rien de plus
 }
 
 Plante::Plante (PluginProcessor& p)
@@ -171,8 +171,8 @@ void Plante::colorer (juce::Rectangle<int> zone)
             float force = 1.0f;
             if (partie >= 248)
             {
-                t = meler (bois, accent, 0.75f * graine);
-                force = (0.3f + 0.8f * l) * (1.0f + 0.35f * graine);
+                t = meler (bois, accent, 0.55f * graine);
+                force = (0.25f + 0.75f * l) * (1.0f + 0.3f * graine);
             }
             else if (partie >= 244)
             {
@@ -188,6 +188,11 @@ void Plante::colorer (juce::Rectangle<int> zone)
                 t.v = t.v * force + (feuilleClaire.v - feuilleVive.v) * clair;
                 t.b = t.b * force + (feuilleClaire.b - feuilleVive.b) * clair;
                 force = 1.0f;
+                if (partie > 240)
+                {   // 241 a 243 : le collet, la tige verte passe au bois
+                    const float b = (float) (partie - 240) / 4.0f, f = 0.18f + l;
+                    t = { t.r + (terre.r * f - t.r) * b, t.v + (terre.v * f - t.v) * b, t.b + (terre.b * f - t.b) * b };
+                }
             }
             const auto octet = [force] (float v) { return (juce::uint8) juce::jlimit (0, 255, juce::roundToInt (v * force)); };
             table[(size_t) partie][(size_t) c] = juce::PixelARGB (255, octet (t.r), octet (t.v), octet (t.b));
