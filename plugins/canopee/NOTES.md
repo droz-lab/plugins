@@ -26,6 +26,8 @@ le kick du live. Fiche : `FICHE.md`.
 - Relecture par un second agent avant la PR : rien de bloquant. Corrigé : un rôle posé par l'hôte pouvait être écrasé par le
   nom de la piste ; « Avant » survivait au chargement d'un autre état ; les queues figées ressortaient après une
   désactivation. Laissé, écrit dans la fiche : un rôle automatisé ne redose pas le preset.
+- 0 dB peut arriver du réglage à un millionième près selon le compilateur : le gain se calcule au centième de dB, sinon le
+  son ne ressort plus au bit près (vu sur le Linux du dépôt, pas en local).
 
 ## Les arbres
 

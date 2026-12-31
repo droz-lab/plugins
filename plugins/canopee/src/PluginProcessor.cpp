@@ -65,6 +65,13 @@ double PluginProcessor::getTailLengthSeconds() const
     return queue;
 }
 
+float PluginProcessor::gainDeSortie() const noexcept
+{
+    // Au centieme de dB, le pas du reglage : selon la machine, 0 dB arrive ici a un millionieme pres, et le son ne
+    // ressortirait plus au bit pres.
+    return droz::dbToGain (0.01f * std::round (100.0f * volumeLu->load()), -60.0f);
+}
+
 void PluginProcessor::prepareToPlay (double sampleRate, int)
 {
     frequence = sampleRate > 0.0 ? sampleRate : 48000.0;
@@ -72,7 +79,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     effets.regler (lire());
     live.preparer (boson);
     volume.reset (frequence, 20.0f);
-    volume.snap (droz::dbToGain (volumeLu->load(), -60.0f));
+    volume.snap (gainDeSortie());
     noires = 0.0;
     ouverturePompe = 1.0f;
     ouvertureDuLive = 0.0f;
@@ -135,7 +142,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         return;
 
     suivre (numSamples);
-    volume.setTarget (droz::dbToGain (volumeLu->load(), -60.0f));
+    volume.setTarget (gainDeSortie());
 
     const bool montrer = ecoutes.load (std::memory_order_relaxed) > 0;
     canopee::Prises p;

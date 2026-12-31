@@ -180,6 +180,7 @@ void testerLeSon()
         auto& p = *tasP;
         const auto voies = canaux == 1 ? juce::AudioChannelSet::mono() : juce::AudioChannelSet::stereo();
         p.setBusesLayout ({ { voies }, { voies } });
+        p.apvts.getRawParameterValue ("volume")->store (-1.34110451e-06f); // 0 dB, tel qu'il arrive sur certaines machines
         p.prepareToPlay (sr, taille);
         juce::AudioBuffer<float> b (canaux, taille), avant;
         juce::Random hasard (3);

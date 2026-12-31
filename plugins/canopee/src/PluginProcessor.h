@@ -91,6 +91,7 @@ private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void handleAsyncUpdate() override; // le nom de la piste est arrive
     canopee::Reglages lire() const noexcept;
+    float gainDeSortie() const noexcept;
     void suivre (int numSamples); // le transport, Boson et les reglages, au debut d'un bloc
     using Valeurs = std::vector<std::pair<juce::RangedAudioParameter*, float>>; // en unites des parametres
     Valeurs valeursDe (int numero, canopee::Role) const;
