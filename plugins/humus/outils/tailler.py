@@ -295,12 +295,13 @@ def separer(x):
     from demucs.apply import apply_model
     from demucs.pretrained import get_model
     from scipy.signal import resample_poly
-    torch.set_num_threads(max(1, (os.cpu_count() or 2) // 2))
+    coeurs = max(1, (os.cpu_count() or 2) // 2)
+    torch.set_num_threads(2)  # Demucs coupe le morceau en bouts de 8 s : un bout par paire de coeurs va plus vite que tous sur le meme
     modele = get_model("htdemucs").eval()
     y = torch.tensor(resample_poly(x, 147, 160, axis=1).astype(np.float32))
     moyenne, force = y.mean(), y.std() + 1e-9
     with torch.no_grad():
-        s = apply_model(modele, ((y - moyenne) / force)[None], device="cpu", shifts=1, overlap=0.25, split=True)[0] * force + moyenne
+        s = apply_model(modele, ((y - moyenne) / force)[None], device="cpu", shifts=1, overlap=0.25, split=True, num_workers=coeurs // 2)[0] * force + moyenne
     return {n: resample_poly(p.numpy(), 160, 147, axis=1)[:, :x.shape[1]].astype(np.float32) for n, p in zip(modele.sources, s)}
 
 
@@ -381,6 +382,18 @@ def notes_seules(x, grave):
     for n in notes:
         n[2] = int(round(n[2] - tour))
     return notes, 1.0 - float(np.median(defauts)), float(tour)
+
+
+def pistes_du_morceau(morceau, large, dossier):
+    """Le morceau entier separe une fois pour toutes : les roles suivants repartent de ces fichiers."""
+    import soundfile as sf
+    ou = dossier / "_pistes" / re.sub(r"[^a-z0-9]+", "-", morceau.stem.lower()).strip("-")
+    if not all((ou / f"{n}.flac").exists() for n in STEMS.values()):
+        ou.mkdir(parents=True, exist_ok=True)
+        for n, x in separer(large).items():
+            sf.write(ou / f"{n}.tmp.flac", np.clip(x.T, -1, 1), FE, subtype="PCM_24", format="FLAC")
+            (ou / f"{n}.tmp.flac").replace(ou / f"{n}.flac")
+    return {n: sf.read(ou / f"{n}.flac", dtype="float32", always_2d=True)[0].T for n in STEMS.values()}
 
 
 def notes_en_accord(x):
@@ -542,7 +555,7 @@ def main():
     debut = None if o.a == "auto" else secondes(o.a)
     marge = 0.0 if debut is None else min(debut, 8.0)  # Demucs et le tempo ont besoin d'entendre autour
     large = lire(o.morceau) if debut is None else lire(o.morceau, debut - marge, marge + o.duree + 12.0)
-    pistes = {piste: large} if o.piste == "tout" else separer(large)
+    pistes = {piste: large} if o.piste == "tout" else pistes_du_morceau(o.morceau, large, o.sortie) if debut is None else separer(large)
     if debut is None:
         debut = marge = reperer(pistes, large, piste, o.role, o.duree, lambda t: print(t, flush=True))
     bpm = o.bpm or float(np.atleast_1d(librosa.feature.tempo(y=librosa.resample(large[:, :90 * FE].mean(0), orig_sr=FE, target_sr=22050), sr=22050, start_bpm=120))[0])
