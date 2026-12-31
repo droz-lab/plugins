@@ -202,7 +202,7 @@ struct PlancheSerie final : juce::Component
         curseurs[13]->setEnabled (false);
         allume.setToggleState (true, juce::dontSendNotification);
         pad.setAxes (&x, fr ("ÉNERGIE"), &y, "VIE");
-        for (auto* c : std::initializer_list<juce::Component*> { &eteint, &allume, &pad, &grandes, &reduites, &info, &annuler, &retablir, &engrenage, &de, &biblio, &flocon })
+        for (auto* c : std::initializer_list<juce::Component*> { &eteint, &allume, &pad, &grandes, &reduites, &info, &annuler, &retablir, &engrenage, &de, &biblio, &flocon, &samples })
             addAndMakeVisible (*c);
         const auto lire = [] (int i) {
             static const char* noms[] = { "Intro sombre", "Groove", "Montée", "Drop A" };
@@ -260,12 +260,12 @@ struct PlancheSerie final : juce::Component
         l.removeFromLeft (4);
         allume.setBounds (l.removeFromLeft (64));
         l.removeFromLeft (16);
-        for (auto* b : { &de, &biblio, &flocon })
+        for (auto* b : { &de, &biblio, &flocon, &samples })
         {
-            b->setBounds (l.removeFromLeft (b == &flocon ? 28 : 92));
+            b->setBounds (l.removeFromLeft (b == &flocon || b == &samples ? 28 : 92));
             l.removeFromLeft (6);
         }
-        l.removeFromLeft (14);
+        l.removeFromLeft (8);
         info.setBounds (l.removeFromLeft (16).withSizeKeepingCentre (16, 16));
         for (auto* b : { &engrenage, &retablir, &annuler })
         {
@@ -286,7 +286,7 @@ struct PlancheSerie final : juce::Component
     GrilleMemoires grandes, reduites;
     PointInfo info;
     BoutonIcone annuler { BoutonIcone::Icone::annuler }, retablir { BoutonIcone::Icone::retablir }, engrenage { BoutonIcone::Icone::engrenage };
-    BoutonIcone de { BoutonIcone::Icone::de, "Varier" }, biblio { BoutonIcone::Icone::bibliotheque, "Choisir" }, flocon { BoutonIcone::Icone::flocon };
+    BoutonIcone de { BoutonIcone::Icone::de, "Varier" }, biblio { BoutonIcone::Icone::bibliotheque, "Choisir" }, flocon { BoutonIcone::Icone::flocon }, samples { BoutonIcone::Icone::samples };
 };
 
 // Le fond tire des tableaux, avec de vrais controles dessus, le sable parmi les couleurs de pistes et la paire papier / encre.
