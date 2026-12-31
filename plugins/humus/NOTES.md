@@ -368,7 +368,8 @@ sont les morceaux : rien ne sort, et ni audio ni extrait n'entrent dans le dép�
    `-Iplugins/humus/src -Ilibs/droz_dsp/include -std=c++20 -O3`).
 2. `python outils/tailler.py "<morceau>" --role basse --a 3:20 --moteur <chemin de Humus_tailler>` ; sans `--a`, il cherche le passage où le son est le plus seul.
 3. Lire `fiche.json` (écart, sûreté des notes, mesures des deux sons) puis poser `reglages.txt` dans `Sons.h` ou `SonsVoix.h`.
-4. L'octave est celle de la note entendue : la recaler sur celle que Compost écrit pour ce rôle. Puis `calibrer.py --presets`,
+4. L'octave est celle de la note entendue : la recaler sur celle que Compost écrit pour ce rôle (monter la
+   note de k octaves et baisser l'Octave de k : diviser aussi la Coupure par 2^(k x Suivi), sinon le filtre s'ouvre). Puis `calibrer.py --presets`,
    `equilibrer.py` si l'équilibre bouge, et l'avis de Fx dans Live.
 
 - Ce qu'il compare : l'énergie par bande (72, de 20 Hz à 16 kHz) toutes les 10 ms, le spectre moyen et la largeur, en dB. Le niveau ne compte pas.

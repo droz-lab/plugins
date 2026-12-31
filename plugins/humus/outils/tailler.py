@@ -36,6 +36,8 @@ CONTINUS = {
     "tremble_dose": (0, 0.8, "lin"), "tremble_hertz": (0.05, 6, "log"),
     "saule_dose": (0, 0.7, "lin"), "saule_retours": (0, 0.8, "lin"), "saule_couleur": (0, 1, "lin"),
     "sequoia_dose": (0, 0.8, "lin"), "sequoia_taille": (0, 1, "lin"), "sequoia_couleur": (0, 1, "lin"),
+    # Pas des reglages de Humus : l'oreille se trompe un peu sur le debut (attaque douce) et la duree (queue) des notes.
+    "decalage": (-0.06, 0.03, "lin"), "tenue": (0.4, 1.2, "lin"),
 }
 SANS_EFFET = ("tremble_dose", "saule_dose", "sequoia_dose")  # la basse reste au centre et sans queue (Dosages.h)
 CHOIX = {
@@ -91,7 +93,7 @@ def comparer(cible, essai, poids):
     trop = np.maximum(v - np.maximum(cible.get("plafond", a), a) - 3, 0) * (1 + v / PLANCHER)
     p = poids.sum(0)
     lt = np.maximum(essai["ltas"] - essai["ltas"].max(), -PLANCHER) - np.maximum(cible["ltas"] - cible["ltas"].max(), -PLANCHER)
-    return float(((np.abs(e) * poids).sum() + trop.sum()) / poids.sum() + 0.3 * (np.abs(lt) * p).sum() / p.sum()
+    return float((np.abs(e) * poids).sum() / poids.sum() + trop.mean() + 0.3 * (np.abs(lt) * p).sum() / p.sum()
                  + 0.15 * (np.abs(essai["largeur"] - cible["largeur"]) * p).sum() / p.sum())
 
 
@@ -161,10 +163,18 @@ ici = {}
 
 
 def ouvrier(moteur, jeu, cible, poids, libres):
-    ici.update(m=Moteur(moteur, jeu), cible=cible, poids=poids, libres=libres)
+    ici.update(m=Moteur(moteur), jeu=jeu, cible=cible, poids=poids, libres=libres)
+
+
+def deplacer(notes, r):
+    return [(max(0.0, a + r["decalage"]), max(0.02, d * r["tenue"]), n, v) for a, d, n, v in notes]
 
 
 def ecart(r):
+    cle = (r["decalage"], r["tenue"])
+    if ici.get("cle") != cle:
+        ici["m"].jeu(**{**ici["jeu"], "notes": deplacer(ici["jeu"]["notes"], r)})
+        ici["cle"] = cle
     return comparer(ici["cible"], mesurer(*ici["m"].joue(r)), ici["poids"])
 
 
@@ -226,6 +236,8 @@ def chercher(moteur, jeu, cible, poids, coeurs, rapide=False, dire=print):
     usine = m.usine()
     m.p.stdin.close()
     libres = [k for k in CONTINUS if not (role == "basse" and k in SANS_EFFET + ("tremble_hertz", "saule_retours", "saule_couleur", "sequoia_taille", "sequoia_couleur"))]
+    for r in usine.values():
+        r.update(decalage=0.0, tenue=1.0)
     if role == "basse":
         for r in usine.values():
             r.update({k: 0.0 for k in SANS_EFFET})
@@ -496,6 +508,7 @@ def tailler(x, melange, role, bpm, noires, moteur, coeurs, rapide, dossier, info
     jeu = dict(role=role, bpm=bpm, noires=noires, secondes=x.shape[1] / FE, notes=notes)
     resultat = chercher(moteur, jeu, cible, ponderer(cible, part), coeurs, rapide, lambda t: print(t, flush=True))
     dossier.mkdir(parents=True, exist_ok=True)
+    notes = jeu["notes"] = deplacer(notes, resultat["reglages"])
     y = Moteur(moteur, jeu).joue(resultat["reglages"])
     y = y * min(0.9 / (np.abs(y).max() + 1e-9), np.sqrt((x**2).mean() / ((y**2).mean() + 1e-12)))
     sf.write(dossier / "cible.wav", x.T, FE)
