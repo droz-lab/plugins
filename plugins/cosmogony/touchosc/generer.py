@@ -90,14 +90,14 @@ class Page:
                              'outline': ('b', 1), 'outlineStyle': ('i', 1), 'tag': ('s', tag(k='x', p=px, q=py, d=d, res=res)), 'script': ('s', SCRIPT_PAD)}, [('x', 0.5), ('y', 0.5), ('touch', 'false')]))
         self.label(x + 8, y + 38, w - 16, 18, ny and '↑ ' + ny, 11, GRIS, aligne=1, **ey)
         self.label(x + 8, y + h - 22, w - 16, 18, nx and nx + ' →', 11, GRIS, aligne=3, **ex)
-    def menu(self, x, y, w, h, texte, p, moins=None, plus=None, val=None, ordre=None):
+    def menu(self, x, y, w, h, texte, p, moins=None, plus=None, val=None, ordre=None, taille=None):
         """- valeur + : tenir pour avancer. ordre : les choix du parametre dans l'ordre de l'ecran, quand il differe."""
         b = min(h + 6, 52, w * .24)
         self.touche(x, y, b, h, '−', 20, **(moins or dict(a=p, pas=-1, ord=ordre)))
         self.touche(x + w - b, y, b, h, '+', 20, **(plus or dict(a=p, pas=1, ord=ordre)))
         if texte:
             self.label(x + b, y, w - 2 * b, h * .42, texte, 11, GRIS)
-            self.label(x + b, y + h * .38, w - 2 * b, h * .6, '', 14 if w > 200 else 12, **(val or dict(p=p, i=2)))
+            self.label(x + b, y + h * .38, w - 2 * b, h * .6, '', taille or (14 if w > 200 else 12), **(val or dict(p=p, i=2)))
         else:
             self.label(x + b, y, w - 2 * b, h, '', 14, **(val or dict(p=p, i=2)))
     def groupe(self, x, y, w, h, contenu, **t):
@@ -189,15 +189,16 @@ def machine():
     p.bascule(872, 8, 74, 46, 'Pattern', D + 'seq_actif', taille=12); p.bascule(952, 8, 74, 46, 'Sons', D + 'son_actif', taille=12)
     p.etat(1032, 8, 160, 46, 'dm', s=1)
     x, w = 8, 196
-    p.touche(x, 62, w, 88, 'DROP', 24, etiq=dict(fn='drop', m=S), a=S + 'cmd/drop')
-    p.touche(x, 156, w, 30, 'Annuler le drop', 13, a=S + 'cmd/annuler')
-    p.menu(x, 192, w, 42, 'Montée', S + 'drop_montee')
-    a, b = cases(x, 240, w, 80, 2, 1)
+    p.touche(x, 62, w, 72, 'DROP', 24, etiq=dict(fn='drop', m=S), a=S + 'cmd/drop')
+    p.touche(x, 140, w, 30, 'Annuler le drop', 13, a=S + 'cmd/annuler')
+    p.menu(x, 176, w, 42, 'Montée', S + 'drop_montee')
+    a, b = cases(x, 224, w, 64, 2, 1)
     p.touche(*a, 'FILL\n(tenir)', 14, fond='3A2C66', a=note, v=230, rel=231); p.touche(*b, 'ROLL\n(tenir)', 14, fond='5A4312', a=note, v=232, rel=233)
-    a, b = cases(x, 326, w, 70, 2, 1)
-    p.bascule(*a, 'FREEZE', S + 'freeze', c=CYAN, encre='0E0F11'); p.touche(*b, 'BASE', 14, etiq=dict(fn='choix_live', n=4, v=1), a=note, v=249)
-    p.menu(x, 402, w, 42, 'Longueur du freeze', S + 'freeze_longueur', ordre='4.5.6.0.1.2.3') # de ½ temps a 4 mesures
-    p.menu(x, 450, w, 42, 'Base garde', None, dict(a=note, v=250), dict(a=note, v=251), dict(fn='base'))
+    a, b = cases(x, 294, w, 54, 2, 1)
+    p.bascule(*a, 'FREEZE', S + 'freeze', c=CYAN, encre='0E0F11'); p.touche(*b, 'BUILD', 14, etiq=dict(fn='choix_live', n=4, v=1), a=note, v=249)
+    p.menu(x, 354, w, 42, 'Longueur du freeze', S + 'freeze_longueur', ordre='4.5.6.0.1.2.3') # de ½ temps a 4 mesures
+    p.menu(x, 402, w, 42, 'Chemin', None, dict(a=note, v=254), dict(a=note, v=255), dict(fn='chemin'), taille=11)
+    p.menu(x, 450, w, 42, 'Étape', None, dict(a=note, v=250), dict(a=note, v=251), dict(fn='etape'), taille=10)
     a, b = cases(x, 498, w, 34, 2, 1)
     p.touche(*a, 'Neutre', 13, a=note, v=238); p.touche(*b, 'Ressort', 13, etiq=dict(fn='choix_live', n=1, v=1), a=note, v=239)
     for n, r in enumerate(cases(212, 62, 980, 226, 4, 1, 8), 1):
@@ -358,7 +359,10 @@ def tables_live():
     table = h[h.index('macros[] = {'):]; table = table[:table.index('\n};')]
     assert len(macros) == len(re.findall(r'^    \{ "', table, re.M)) and len(pads) == bloc.count('{') - 1 and all(not x or (x in ids and y in ids) for _, x, y in pads), 'Live.h a change : revoir tables_live'
     lua = lambda l: '{ ' + ', '.join('{ ' + ', '.join(v if v in ('true', 'false') else f'"{v}"' for v in x) + ' }' for x in l) + ' }'
-    return f'local MACROS = {lua(macros)}\nlocal PADS = {lua(pads)}'
+    f = (ICI / '../../drum-machine/src/Fusion.cpp').read_text('utf8'); f = f[f.index(' chemins['):]; f = f[:f.index('\n};')]
+    chemins = [(n, re.findall(r'\{ "([^"]+)", e', x)) for n, x in re.findall(r'^    \{ "([^"]+)", \{(.*?)\} \},?$', f, re.M | re.S)] # Build : chaque chemin et ses etapes
+    assert len(chemins) == 5 and all(len(e) == 5 for _, e in chemins), 'Fusion.cpp a change : revoir les chemins de Build'
+    return f'local MACROS = {lua(macros)}\nlocal PADS = {lua(pads)}\nlocal CHEMINS = {lua([[n, *e] for n, e in chemins])}'
 
 # Chaque page : ses places (ce que Cosmogony doit envoyer quand elle est a l'ecran)
 PAGES = {'live': (live, 'cosmo'), 'pistes': (pistes, 'cosmo'), 'machine': (machine, 'cosmo,{dm},{ds}'), 'kit': (kit, 'cosmo,{dm}'), 'orbiter': (orbiter, 'cosmo,{orb}'),
