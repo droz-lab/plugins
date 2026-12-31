@@ -45,6 +45,9 @@ public:
     static juce::Rectangle<int> zone (int rangee, bool aDroite, int largeurPage);
     int rangeeSous (juce::Point<int>) const; // -1 : aucune
 
+    /** Relit la lumiere des huit spores ; si l'une a change, toute la colonne se redessine. Vrai alors. */
+    bool relever();
+
     void paint (juce::Graphics&) override;
     bool hitTest (int x, int y) override { return clic != nullptr && rangeeSous ({ x, y }) >= 0; }
     void mouseUp (const juce::MouseEvent&) override;
@@ -54,10 +57,11 @@ public:
 
 private:
     void suivre();
-    void timerCallback() override;
+    void timerCallback() override { relever(); }
     juce::SharedResourcePointer<Teintes> teintes;
     bool droite = false;
-    std::array<float, nb> vues {};
+    std::array<float, nb> vues {}; // la lumiere dessinee ; seul relever() la change
+    bool relevees = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Spores)
 };

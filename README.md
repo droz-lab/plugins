@@ -10,8 +10,8 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[CCB Shaper](plugins/CCB/ccb-shaper/FICHE.md)** | 0.1.0 | YoY | Shaper de volume rythmique cale au tempo, avec un generateur de patterns musicaux. | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Shaper-Setup.exe) |
 | **[Droz Biocycles FX](plugins/biocycles-fx/FICHE.md)** | 0.18.1 | Zomban | Biocycles en effet | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-FX-Setup.exe) |
 | **[Breath One](plugins/breath-one/FICHE.md)** | 0.4.0 | YoY | Priorite entre pistes | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Breath-One-Setup.exe) |
-| **[Canopee](plugins/canopee/FICHE.md)** | 0.1.0 | Fx | Quatre effets de la forêt pour une piste | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Canopee-Setup.exe) |
-| **[Compost](plugins/compost/FICHE.md)** | 0.12.0 | Fx | Essai de routage MIDI dans Live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Compost-Setup.exe) |
+| **[Canopee](plugins/canopee/FICHE.md)** | 0.2.0 | Fx | Huit effets de la forêt | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Canopee-Setup.exe) |
+| **[Compost](plugins/compost/FICHE.md)** | 0.12.1 | Fx | Essai de routage MIDI dans Live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Compost-Setup.exe) |
 | **[Droz Cosmogony](plugins/cosmogony/FICHE.md)** | 0.13.1 | Zomban | Chef du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Cosmogony-Setup.exe) |
 | **[Droz Biocycles](plugins/courbes/FICHE.md)** | 0.18.1 | Zomban | Biotope de courbes calees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-Setup.exe) |
 | **[Derive](plugins/derive/FICHE.md)** | 0.3.0 | YoY | Pad XY geant de glitch | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Derive-Setup.exe) |

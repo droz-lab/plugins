@@ -9,11 +9,17 @@
 #include <cstring>
 
 // Etape BA3 (PALIER-5.md 8) ----------------------------------------------------------------------------------------
+int PluginEditor::presetMontre() const
+{
+    // Etape EC : pendant qu'on glisse le curseur, le cran vise ; sinon le preset pose.
+    return presetsDeLUtilisateur ? juce::roundToInt (presets.getValue()) - 1 : PluginProcessor::indicePrincipal (processor.principalCourant());
+}
+
 juce::String PluginEditor::textePresets() const
 {
     // Etape CE2 : le cran du preset principal pose ("12 / 61") ; aucun : "– / 61". Etape EB : le titre, juste a cote, le nomme.
     const auto& b = PluginProcessor::banquePrincipale();
-    const int k = PluginProcessor::indicePrincipal (processor.principalCourant());
+    const int k = presetMontre();
     if (k < 0)
         return utf8 ("– / ") + juce::String (static_cast<int> (b.size()));
     return juce::String (k + 1) + " / " + juce::String (static_cast<int> (b.size()));
@@ -57,10 +63,14 @@ void PluginEditor::releverPresets()
     }
     if (nom.isEmpty() || (chef && k >= 0 && ! courantEntier))
         nom = chef && k >= 0 ? PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].nom : juce::String ("Compost");
+    if (chef && presetsDeLUtilisateur) // etape EC (retour de Fx) : le titre suit le curseur qu'on glisse
+        if (const int vise = presetMontre(); vise >= 0 && vise < static_cast<int> (PluginProcessor::banquePrincipale().size()))
+            nom = PluginProcessor::banquePrincipale()[static_cast<size_t> (vise)].nom;
     if (titre.getButtonText() != nom)
     {
         titre.setButtonText (nom);
-        placer();
+        if (! presetsDeLUtilisateur) // un autre preset pose : la ligne du morceau reprend ses largeurs
+            placer();
         contenu.repaint (titre.getBounds().expanded (40, 20));
     }
     if (presetsDeLUtilisateur || presets.isMouseButtonDown())
@@ -68,9 +78,7 @@ void PluginEditor::releverPresets()
     presets.setEnabled (PluginProcessor::banquePrincipale().size() > 1);
     if (k >= 0 && juce::roundToInt (presets.getValue()) != k + 1)
     {
-        presetsDeLUtilisateur = true; // ce n'est pas un geste : rien a poser
-        presets.setValue (static_cast<double> (k + 1), juce::dontSendNotification);
-        presetsDeLUtilisateur = false;
+        presets.setValue (static_cast<double> (k + 1), juce::dontSendNotification); // ce n'est pas un geste : rien a poser
     }
     const auto texte = textePresets() + messagePrincipal;
     if (texte != presetsVus)
@@ -89,6 +97,17 @@ void PluginEditor::choisirPreset()
     releverPresets();
 }
 
+void PluginEditor::suivreCurseurPresets (double maintenant)
+{
+    // Etape EC : le curseur tenu sans bouger sur un cran pose ce preset, sans attendre qu'on le lache. En passant vite, rien
+    // n'est pose : chaque preset recharge les huit voix.
+    if (! presetsDeLUtilisateur || presetViseDepuis <= 0.0 || maintenant - presetViseDepuis < attentePreset)
+        return;
+    presetViseDepuis = 0.0;
+    if (valeur (processor, "mode") == 0) // passe en pupitre entre-temps : rien a poser
+        choisirPreset();
+}
+
 void PluginEditor::choisirPrincipal (int indice)
 {
     juce::String erreur;
@@ -96,6 +115,7 @@ void PluginEditor::choisirPrincipal (int indice)
     if (messagePrincipal.isNotEmpty())
         processor.nommerPrincipal ({}); // un preset a moitie pose n'est pas nomme
     releverPresets();
+    placer(); // le titre l'a deja nomme pendant le glisser : la ligne du morceau, elle, change maintenant
     if (banquePresets.isVisible()) // la coche suit
         banquePresets.montrer (listePresets (cibleBanque));
     contenu.repaint();

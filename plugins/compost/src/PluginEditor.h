@@ -463,7 +463,7 @@ public:
             return nullptr;
         }
     };
-    Geometrie geometrie (const compost_plugin::Table&);
+    Geometrie geometrie (const compost_plugin::Table&, bool huitVoix = false); // huitVoix : comme si toutes etaient posees
     /** Le son de l'accord de la case k de la table le plus proche de "y" sur la portee Accords (tests : la geometrie de
         la prise). */
     int cibleSous (const compost_plugin::Table&, const Geometrie&, int k, int hauteur, float y) const;
@@ -511,6 +511,10 @@ public:
     static constexpr int largeurBloc = 112, margeBloc = 8;
     static constexpr float largeurDroite = 136.0f;
     int xDroite() const noexcept { return getWidth() - margeBloc - largeurBloc; }
+    /** Etape EC : la portee de la voix choisie, a la largeur de la partition, au milieu de "zone" (sous la vue Reglages). */
+    void dessinerPortee (juce::Graphics&, juce::Rectangle<int> zone);
+    /** Ce dont ce dessin depend : change, il se refait. */
+    std::array<double, 6> etatDePortee() const;
     /** Ou en est la lecture, en cases du cycle ; -1 a l'arret. */
     double positionEnCases() const;
     /** Ce que la voix fait entendre a cet instant : 1 a l'attaque, puis moins, 0 quand elle se tait. Allume sa spore. */
@@ -1067,6 +1071,8 @@ public:
     // Etape BA3 (PALIER-5.md 8) : ligne Morceau (Tonalite, Progression, Presets, de ; repliable) et ligne Parties (Forme a
     // gauche, cases a la largeur de leur nom, Energie, Enchainer) ; la banque en panneau flottant, ouverte par Progression.
     juce::Button& boutonProgression() noexcept { return progression; }
+    static constexpr double attentePreset = 250.0; // etape EC : l'arret (ms) qui pose le preset vise
+    void suivreCurseurPresets (double maintenant);
     juce::Slider& curseurPresets() noexcept { return presets; }
     juce::String textePresets() const; // etape CE2 : "12 / 61 Bossa nova" (le preset principal pose)
     void releverPresets();
@@ -1256,6 +1262,8 @@ private:
     juce::String grilleVue, presetsVus, resumeVu;
     bool presetsDeLUtilisateur = false;
     bool enAvant = false; // le panneau de la case a ete passe devant a son ouverture
+    double presetViseDepuis = 0.0; // etape EC : quand le curseur tenu a change de cran (ms) ; 0 : rien a poser
+    int presetMontre() const;      // l'indice que montrent le rang, le titre et le tempo ; -1 : aucun
     void choisirPreset();
     juce::Rectangle<int> zoneMorceau, zoneResume, zoneTextePresets, zoneTempoPreset;
 
@@ -1298,6 +1306,26 @@ private:
         std::function<void (juce::Graphics&)> dessin;
         void paint (juce::Graphics& g) override { if (dessin) dessin (g); }
     } tableReglages;
+    // Etape EC (retour de Fx : la vue Reglages « grossit l'interface ») : les voix gardent leur place d'une vue a l'autre ; a
+    // la place du bandeau, ce que joue la voix choisie.
+    struct Apercu final : public juce::Component, private juce::Timer
+    {
+        explicit Apercu (Cycle& x) : partition (x) { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics& g) override { partition.dessinerPortee (g, getLocalBounds()); }
+        void visibilityChanged() override { if (isVisible()) startTimerHz (30); else stopTimer(); }
+
+    private:
+        void timerCallback() override
+        {
+            if (const auto e = partition.etatDePortee(); e != vu)
+            {
+                vu = e;
+                repaint();
+            }
+        }
+        Cycle& partition;
+        std::array<double, 6> vu {};
+    } apercu { cycle };
     Crans vueReglages; // Portees | Reglages
     static constexpr int nbColonnesTable = 13;
     std::array<juce::Component*, nbColonnesTable> colonnesDeVoix (int role);

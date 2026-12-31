@@ -143,10 +143,11 @@ void Spores::paint (juce::Graphics& g)
 {
     g.setImageResamplingQuality (juce::Graphics::mediumResamplingQuality);
     const auto pose = poseGaine (droite, static_cast<float> (getParentWidth())).translated (-getPosition().toFloat());
+    if (! relevees) // avant le premier battement (fenetre qui s'ouvre, capture)
+        relever();
     for (int i = 0; i < nb; ++i)
     {
-        const float e = lumiere ? juce::jlimit (0.0f, 1.0f, lumiere (i)) : 0.45f;
-        vues[static_cast<size_t> (i)] = e;
+        const float e = juce::jlimit (0.0f, 1.0f, vues[static_cast<size_t> (i)]);
         const auto& b = spores[i];
         g.setOpacity (e);
         g.drawImageTransformed (teintes->spore[static_cast<size_t> (i)],
@@ -174,14 +175,23 @@ void Spores::suivre()
         stopTimer();
 }
 
-void Spores::timerCallback()
+bool Spores::relever()
 {
+    // Etape EC (retour de Fx sur la 0.12.0) : le dessin ne releve plus la lumiere lui-meme. La page ne redessine souvent qu'un
+    // morceau de la colonne (un bouton pose devant) : le reste passait pour a jour et gardait son ancien etat.
     if (! lumiere)
-        return;
+        return false;
+    bool change = ! relevees;
+    std::array<float, nb> neuves {};
     for (int i = 0; i < nb; ++i)
-        if (std::abs (lumiere (i) - vues[static_cast<size_t> (i)]) > 0.02f)
-        {
-            repaint();
-            return;
-        }
+    {
+        neuves[static_cast<size_t> (i)] = lumiere (i);
+        change = change || std::abs (neuves[static_cast<size_t> (i)] - vues[static_cast<size_t> (i)]) > 0.02f;
+    }
+    if (! change)
+        return false;
+    vues = neuves;
+    relevees = true;
+    repaint();
+    return true;
 }

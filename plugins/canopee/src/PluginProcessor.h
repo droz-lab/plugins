@@ -4,8 +4,8 @@
 #include <droz/boson.h>
 #include <droz/dsp.h>
 
-// Par leur chemin, dans plugins/humus/src.
-#include "EffetsParametres.h"
+// Presets.h et canopee/ : par leur chemin, dans plugins/humus/src.
+#include "Huit.h"
 #include "Presets.h"
 #include "canopee/Canopee.h"
 #include "canopee/Dosages.h"
@@ -17,11 +17,11 @@
 #include <utility>
 #include <vector>
 
-class PluginProcessor final : public juce::AudioProcessor, private juce::AsyncUpdater
+class PluginProcessor final : public juce::AudioProcessor, private juce::AsyncUpdater, private juce::AudioProcessorValueTreeState::Listener
 {
 public:
     PluginProcessor();
-    ~PluginProcessor() override { cancelPendingUpdate(); }
+    ~PluginProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -57,8 +57,8 @@ public:
     static canopee::Role roleDuNom (const juce::String& nomDePiste);
 
     //==============================================================================
-    // Les presets, sur le fil de l'interface. Un preset pose les vingt reglages des arbres et de la pompe ; le role, Espace,
-    // Sortie et Volume restent.
+    // Les presets, sur le fil de l'interface. Un preset pose les reglages du mode Piste, les huit arbres et la pompe ; le role,
+    // Espace, Sortie, Volume et tout le mode Mix restent.
 
     /** 1 a humus::nombreDePresets, 0 si aucun. */
     int presetCourant() const noexcept { return preset.load(); }
@@ -70,12 +70,18 @@ public:
     /** A appeler quand la personne vient de choisir un role : un preset non retouche le suit. */
     void roleChoisi (canopee::Role ancien);
 
+    // Le mode Mix : un morceau entier, un geste par arbre, rien au repos.
+    bool enMix() const noexcept { return arbres.enMix(); }
+    /** Tous les gestes du mode Mix a zero. Sur le fil de l'interface. Les queues finissent seules. */
+    void toutRelacher();
+
     juce::AudioProcessorValueTreeState apvts;
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture. Zero : pas encore choisie.
     std::atomic<int> editorWidth { 0 }, editorHeight { 0 };
 
     // Pour l'ecran.
+    std::atomic<double> lieu { 0.0 };           // la position du morceau, en noires
     std::atomic<float> ouverturePompe { 1.0f }; // ce que la pompe laisse passer
     std::atomic<float> ouvertureDuLive { 0.0f }; // ou en est la montee de Cosmogony
     std::atomic<int> sourceDuKick { 0 };         // canopee::Live::Kick
@@ -83,13 +89,15 @@ public:
     // l'ecoute. `teteEcoute` est la prochaine case, donc la plus ancienne.
     static constexpr int tailleEcoute = 4096;
     using Anneau = std::array<std::array<std::atomic<float>, tailleEcoute>, 2>;
-    std::array<Anneau, canopee::Prises::nombre> ecoute {};
+    std::array<Anneau, canopee::Prises::nombre> ecoute {}; // dans l'ordre du signal
     std::atomic<std::uint32_t> teteEcoute { 0 };
     std::atomic<int> ecoutes { 0 };
 
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
-    void handleAsyncUpdate() override; // le nom de la piste est arrive
+    void handleAsyncUpdate() override; // le nom de la piste est arrive, ou « Tout relacher » vient de l'hote
+    void parameterChanged (const juce::String&, float) override;
+    void suivreLeNom();
     canopee::Reglages lire() const noexcept;
     float gainDeSortie() const noexcept;
     void suivre (int numSamples); // le transport, Boson et les reglages, au debut d'un bloc
@@ -100,7 +108,7 @@ private:
     static bool pareil (const Valeurs&);
 
     std::atomic<float>*roleLu = nullptr, *espaceLu = nullptr, *sortieLue = nullptr, *volumeLu = nullptr;
-    canopee::Parametres arbres;
+    canopee::ParametresHuit arbres;
     std::atomic<int> preset { 0 };
     std::atomic<bool> roleFixe { false }; // quelqu'un a choisi le role : le nom de la piste ne compte plus
     Valeurs avant;
@@ -110,13 +118,16 @@ private:
     juce::String nomDePiste;
 
     static constexpr int tranche = 256;
+    std::atomic<bool> aRelacher { false }, nomArrive { false };
     canopee::Canopee effets;
+    canopee::JeunesArbres jeunes;
     canopee::Live live;
     droz::boson::Lien boson;
     droz::Smoother volume;
     std::array<float, tranche> gauche {}, droite {};
     std::array<std::array<canopee::Stereo, tranche>, canopee::Prises::nombre> prises {};
     double frequence = 48000.0, noires = 0.0;
+    std::atomic<double> bpm { 120.0 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

@@ -409,7 +409,8 @@ Cette section fait foi ; plus bas, les details des etapes d'avant valent la ou i
   duree, motif et saisie de cette case (un emprunt se pose alors par le menu ; pour le glisser, fermer la case).
 - En-tete : a gauche Instance et Joue ; au centre le titre, qui nomme le preset pose et ouvre le panneau des presets.
   Sur un chef, une fleche de chaque cote pose le preset precedent ou suivant (dans l'ordre du tempo, en boucle), et le
-  curseur de la banque est dessous, entre son rang ("12 / 61") et le tempo conseille ; il se pose quand on le lache.
+  curseur de la banque est dessous, entre son rang ("12 / 61") et le tempo conseille. En glissant, le titre, le rang et le tempo
+  suivent ; le preset se pose quand on s'arrete un quart de seconde sur un cran, ou quand on lache.
 - Panneau des presets (`src/BanquePresets.*`), centre sous le titre : une colonne par famille, la plus fournie au milieu sur deux
   colonnes, les autres en miroir de part et d'autre ; dessous Mes presets, puis Sauver, Renommer, Dossier. Un clic pose le
   preset et laisse le panneau ouvert, pour comparer en ecoutant ; double-clic, Echap ou un clic ailleurs le ferme. Les
@@ -427,7 +428,9 @@ Cette section fait foi ; plus bas, les details des etapes d'avant valent la ou i
 - Portees | Reglages, en haut du bloc de droite (chef ; bouton garde par Fx le 31/12, "bien visible") : les portees laissent la
   place aux reglages des huit voix, tous, chacun sur la ligne de sa voix. Treize colonnes, les memes pour toutes les voix, en
   miroir autour du centre ; Courbe CC, N° de CC et Ducking toujours dans les trois de droite, une graine la ou il n'y a rien ; un
-  curseur y est une case remplie jusqu'a sa valeur. Une vue, pas gardee : la fenetre s'ouvre toujours sur les portees.
+  curseur y est une case remplie jusqu'a sa valeur. Rien d'autre ne bouge ni ne change de taille (Fx, 31/12 ; une
+  voix seule en grand s'y replie) ; sous les voix, a la
+  place du bandeau, la portee de la voix choisie. Une vue, pas gardee : la fenetre s'ouvre toujours sur les portees.
 - Clavier : le dernier reglage clique est encadre d'un filet, les fleches le font bouger d'un cran (un centieme de la course
   pour un curseur continu), Maj + fleche de dix. Echap le lache. Toute autre touche va a l'hote (espace lance la lecture).
   SUPPOSE : Live laisse passer les fleches a la fenetre du plugin (a verifier).
