@@ -1,22 +1,20 @@
 #!/usr/bin/env python3
-"""Vitrine du Droz Lab : une page pour telephone avec l'interface des plugins publies.
+"""Vitrine des plugins : un collage de leurs interfaces dans des feuilles d'herbier, pour telephone.
 
-  python tools/vitrine/construire.py <sortie>
+  python tools/vitrine/construire.py <sortie>      ecrit index.html, collage.webp et affiche.jpg (a envoyer)
 
-Lit les Releases du depot : la capture est celle que le Verdict a prise pour la derniere version de chaque plugin
-(<dossier>.png). Seuls les plugins des "auteurs" de vitrine.json sont montres (Fx pour l'instant, sa demande du
-31/12/2026), et seulement ceux qui portent son "habillage" : Roseau attend le sien. Un plugin qui remplit les deux
-apparait tout seul, a la fin, avec la description de son plugin.json.
-Ordre, noms accentues et phrases courtes : vitrine.json.
-captures/<dossier>-<version>.webp, facultatif, passe devant la Release :
-  - meme version que la derniere publiee : remplace sa capture (ex. un plugin capture derriere son tutoriel) ;
-  - version plus recente : montree avec la mention "bientot" ;
-  - version depassee : ignoree. Rien a nettoyer pour que la page reste juste.
-Demande Pillow. GITHUB_TOKEN facultatif (limite d'appels plus haute).
+Demandes de Fx (31/12/2026) : ses plugins seulement, a l'habillage vegetal ; pas de tableau, pas de mention du Droz, pas de
+texte autour. Le collage va de la canopee au sol, dans l'ordre de vitrine.json.
+Evolutif : la capture est celle que le Verdict a prise pour la derniere Release de chaque plugin (<dossier>.png). Un plugin
+d'un des "auteurs" qui porte l'"habillage" apparait tout seul, en haut s'il n'est pas dans la liste. Par plugin, vitrine.json
+dit la part de la capture coupee en haut (en-tete, logo) et en bas, et la palette des feuilles posees au-dessus de lui.
+
+captures/<dossier>-<version>.webp, facultatif, passe devant la Release tant qu'aucune version plus recente n'est sortie.
+
+Feuilles : plugins/canopee/arbres/, herbier du Smithsonian, domaine public (sources dans plugins/canopee/NOTES.md).
+Demande Pillow et numpy. GITHUB_TOKEN facultatif (limite d'appels plus haute).
 """
 import argparse
-import datetime
-import html
 import io
 import json
 import os
@@ -25,16 +23,35 @@ import shutil
 import urllib.request
 from pathlib import Path
 
-from PIL import Image
+import numpy as np
+from PIL import Image, ImageFilter, ImageOps
 
 ICI = Path(__file__).resolve().parent
 RACINE = ICI.parents[1]
 DEPOT = "droz-lab/plugins"
-MOIS = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
+
+LARGEUR = 1440
+CIME, JOINT, SOL = 240, 210, 230  # hauteur laissee aux feuilles : au-dessus, entre deux plugins, en bas
+FONDU = 45                        # bord de chaque capture fondu dans le fond
+# Couleurs des feuilles (ombre, milieu, lumiere) et du fond derriere le plugin.
+PALETTES = {
+    "feuillage": {"feuille": ((12, 20, 12), (62, 98, 56), (176, 205, 146)), "fond": (11, 18, 12)},
+    "litiere": {"feuille": ((22, 14, 8), (128, 84, 40), (226, 180, 112)), "fond": (17, 13, 9)},
+}
+# Bouquets : (arbre, taille, angle, miroir, lumiere, x, decalage en y). Places a la main, donc toujours les memes.
+BOUQUET_CIME = [("chene", 640, 165, 0, .80, 150, -90), ("sequoia", 560, 200, 1, .62, 520, -115),
+                ("tremble", 620, 170, 1, .72, 900, -115), ("chene", 680, -150, 1, .85, 1300, -90)]
+BOUQUETS = {
+    "feuillage": [("saule", 500, -96, 0, .75, 260, 0), ("sequoia", 330, 80, 1, .70, 1160, 15), ("tremble", 330, 90, 0, .62, 730, 0)],
+    "litiere": [("chene", 500, 80, 0, .72, 210, -15), ("tremble", 480, -75, 1, .62, 640, -20),
+                ("chene", 460, -60, 0, .66, 1240, -20), ("sequoia", 340, -100, 0, .50, 940, -10)],
+}
+BOUQUET_SOL = [("sequoia", 470, 75, 0, .50, 420, 60), ("chene", 540, 95, 0, .70, 130, 40), ("tremble", 520, -70, 1, .62, 1310, 40),
+               ("chene", 520, -85, 1, .66, 850, 50)]
 
 
 def lire(url):
-    entetes = {"User-Agent": "droz-vitrine"}
+    entetes = {"User-Agent": "vitrine"}
     if os.environ.get("GITHUB_TOKEN") and url.startswith("https://api.github.com/"):
         entetes["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
     with urllib.request.urlopen(urllib.request.Request(url, headers=entetes), timeout=60) as r:
@@ -64,89 +81,98 @@ def dernieres_captures():
         page += 1
 
 
-def rangees(fiches):
-    """Un plugin en pleine largeur, puis des paires ; le dernier seul reprend toute la largeur. Aucun trou."""
-    return [r for r in [fiches[:1], *(fiches[i:i + 2] for i in range(1, len(fiches), 2))] if r]
-
-
-def main():
-    a = argparse.ArgumentParser()
-    a.add_argument("sortie", type=Path)
-    o = a.parse_args()
-    reglages = json.loads((ICI / "vitrine.json").read_text(encoding="utf-8"))
+def plugins_montres(reglages):
+    """[(dossier, image)] de haut en bas."""
     posees = {}
     for f in (ICI / "captures").glob("*.webp"):
         d, v = f.stem.rsplit("-", 1)
         if d not in posees or numero(v) > numero(posees[d][0]):
             posees[d] = (v, f)
-    images = o.sortie / "img"
-    shutil.rmtree(images, ignore_errors=True)
-    images.mkdir(parents=True)
-
     captures = dernieres_captures()
-    fiches = []
-    for meta in [*RACINE.glob("plugins/*/plugin.json"), *RACINE.glob("plugins/*/*/plugin.json")]:
+    montres = []
+    for meta in sorted([*RACINE.glob("plugins/*/plugin.json"), *RACINE.glob("plugins/*/*/plugin.json")]):
         d = meta.parent.name
-        if d.startswith("_"):
-            continue
         p = json.loads(meta.read_text(encoding="utf-8"))
-        auteur = next((x for x in reglages["auteurs"] if x.lower() == p["auteur"].lower()), None)
-        if not auteur or p.get("habillage") != reglages["habillage"]:
+        if p["auteur"].lower() not in [x.lower() for x in reglages["auteurs"]] or p.get("habillage") != reglages["habillage"]:
             continue
         if d not in captures:
             print(d, ": aucune Release avec sa capture, absent de la vitrine")
             continue
-        version, adresse = captures[d]
-        posee, source = posees.get(d, (version, None))
-        bientot = numero(posee) > numero(version)
-        if numero(posee) < numero(version):
-            source = None
-        elif bientot:
-            version = posee
-        im = Image.open(source if source else io.BytesIO(lire(adresse))).convert("RGB")
-        reduite = im.copy()
-        reduite.thumbnail((1800, 1800), Image.LANCZOS)
-        reduite.save(images / f"{d}.webp", quality=84, method=6)
-        r = reglages["plugins"].get(d, {})
-        fiches.append({
-            "d": d, "auteur": auteur, "version": version, "bientot": bientot, "w": im.width, "h": im.height,
-            "nom": r.get("nom") or re.sub(r"^Droz ", "", p["nom"]),
-            "phrase": r.get("phrase") or re.split(r"(?<=[.])\s", p["description"])[0],
-        })
-        print(d, version, "(bientot)" if bientot else "")
-
+        version, source = captures[d]
+        if d in posees and numero(posees[d][0]) >= numero(version):
+            version, source = posees[d]
+        else:
+            source = io.BytesIO(lire(source))
+        montres.append((d, Image.open(source).convert("RGB")))
+        print(d, version)
     ordre = list(reglages["plugins"])
-    fiches.sort(key=lambda f: ordre.index(f["d"]) if f["d"] in ordre else len(ordre))
-    e = html.escape
+    return sorted(montres, key=lambda m: ordre.index(m[0]) if m[0] in ordre else -1)
 
-    plugins = ""
-    for rangee in rangees(fiches):
-        plugins += '<div class="rang">\n'
-        for f in rangee:
-            etat = f'{e(f["version"])}, bientôt' if f["bientot"] else e(f["version"])
-            plugins += (
-                f'<figure id="{f["d"]}" style="--r:{f["w"] / f["h"]:.4f}"><button aria-label="Agrandir {e(f["nom"])}">'
-                f'<img src="img/{f["d"]}.webp" width="{f["w"]}" height="{f["h"]}" alt="Interface de {e(f["nom"])}"></button>'
-                f'<figcaption><h2>{e(f["nom"])}</h2><small>{etat}</small><p>{e(f["phrase"])}</p></figcaption></figure>\n')
-        plugins += "</div>\n"
 
-    if not fiches:
+def feuille(arbre, taille, angle, miroir, lumiere, palette):
+    im = Image.open(RACINE / f"plugins/canopee/arbres/{arbre}.png").convert("RGBA")
+    im = im.crop(im.getchannel("A").getbbox())
+    alpha = im.getchannel("A")
+    ombre, milieu, clair = (tuple(int(v * lumiere) for v in c) for c in PALETTES[palette]["feuille"])
+    im = ImageOps.colorize(ImageOps.autocontrast(im.convert("L"), mask=alpha), ombre, clair, mid=milieu).convert("RGBA")
+    im.putalpha(alpha)
+    if miroir:
+        im = ImageOps.mirror(im)
+    im = im.resize((round(im.width * taille / im.height), taille), Image.LANCZOS)
+    return im.rotate(angle, Image.BICUBIC, expand=True)
+
+
+def poser(image, bouquet, palette, y):
+    for arbre, taille, angle, miroir, lumiere, x, dy in bouquet:
+        f = feuille(arbre, taille, angle, miroir, lumiere, palette)
+        coin = (int(x - f.width / 2), int(y + dy - f.height / 2))
+        ombre = Image.new("L", image.size, 0)
+        ombre.paste(f.getchannel("A").point(lambda v: v * 7 // 10), (coin[0] + 8, coin[1] + 16))
+        image.paste((0, 0, 0), (0, 0), ombre.filter(ImageFilter.GaussianBlur(14)))
+        image.paste(f, coin, f)
+
+
+def collage(montres, reglages):
+    tranches = []
+    y = CIME
+    for d, im in montres:
+        r = reglages["plugins"].get(d, {})
+        im = im.crop((0, int(im.height * r.get("haut", .06)), im.width, int(im.height * (1 - r.get("bas", .04)))))
+        im = im.resize((LARGEUR, round(im.height * LARGEUR / im.width)), Image.LANCZOS)
+        tranches.append((im, y, r.get("palette", "feuillage")))
+        y += im.height + JOINT
+    hauteur = y - JOINT + SOL
+
+    reperes = [(ty + im.height * p, PALETTES[pal]["fond"]) for im, ty, pal in tranches for p in (0, .85)]
+    reperes.append((hauteur, tuple(int(v * 1.7) for v in PALETTES[tranches[-1][2]]["fond"])))
+    lignes = np.stack([np.interp(np.arange(hauteur), [r[0] for r in reperes], [r[1][k] for r in reperes]) for k in range(3)], 1)
+    image = Image.fromarray(np.repeat(lignes[:, None], LARGEUR, 1).astype("uint8"))
+
+    for im, ty, _ in tranches:
+        bord = np.minimum(np.arange(im.height), np.arange(im.height)[::-1]) / FONDU
+        masque = np.repeat((np.clip(bord, 0, 1) * 255)[:, None], LARGEUR, 1).astype("uint8")
+        image.paste(im, (0, ty), Image.fromarray(masque))
+    poser(image, BOUQUET_CIME, tranches[0][2], CIME / 2)
+    for _, ty, palette in tranches[1:]:
+        poser(image, BOUQUETS[palette], palette, ty - JOINT / 2)
+    poser(image, BOUQUET_SOL, tranches[-1][2], hauteur - SOL / 2)
+    return image
+
+
+def main():
+    a = argparse.ArgumentParser()
+    a.add_argument("sortie", type=Path)
+    sortie = a.parse_args().sortie
+    reglages = json.loads((ICI / "vitrine.json").read_text(encoding="utf-8"))
+    montres = plugins_montres(reglages)
+    if not montres:
         raise SystemExit("aucun plugin a montrer")
-    j = datetime.date.today()
-    noms = [x for x in reglages["auteurs"] if any(f["auteur"] == x for f in fiches)]
-    page = (ICI / "page.html").read_text(encoding="utf-8")
-    for cle, valeur in {
-        "{{PLUGINS}}": plugins,
-        "{{AUTEURS}}": e(" et ".join(x for x in (", ".join(noms[:-1]), noms[-1]) if x)),
-        "{{DATE}}": f"{'1er' if j.day == 1 else j.day} {MOIS[j.month - 1]} {j.year}",
-    }.items():
-        page = page.replace(cle, valeur)
-    (o.sortie / "index.html").write_text(page, encoding="utf-8")
-    fond = Image.open(RACINE / "apps/centre/fond.jpg").convert("RGB")
-    fond.thumbnail((1800, 1800), Image.LANCZOS)
-    fond.save(images / "fond.webp", quality=82, method=6)
-    shutil.copy(RACINE / "libs/droz_ui/images/droz-logo.png", images / "logo.png")
-    print(len(fiches), "plugins,", round(sum(f.stat().st_size for f in images.iterdir()) / 1e6, 1), "Mo")
+    image = collage(montres, reglages)
+    sortie.mkdir(parents=True, exist_ok=True)
+    image.save(sortie / "collage.webp", quality=86, method=6)
+    image.save(sortie / "affiche.jpg", quality=90)
+    shutil.copy(ICI / "page.html", sortie / "index.html")
+    print(len(montres), "plugins,", image.size, round((sortie / "collage.webp").stat().st_size / 1e6, 1), "Mo")
 
 
 main()

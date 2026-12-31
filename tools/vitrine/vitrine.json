@@ -2,9 +2,8 @@
   "auteurs": ["Fx"],
   "habillage": "vegetal",
   "plugins": {
-    "compost": {"phrase": "Compose à huit voix et envoie les notes en MIDI."},
-    "humus": {"phrase": "Le synthé qui joue les huit voix de Compost."},
-    "canopee": {"nom": "Canopée", "phrase": "Quatre effets, un arbre pour chacun."},
-    "roseau": {"phrase": "Synthé à souffle, réglé pour le Sylphyo."}
+    "canopee": {"haut": 0.112, "bas": 0.035, "palette": "feuillage"},
+    "humus": {"haut": 0.084, "bas": 0.045, "palette": "feuillage"},
+    "compost": {"haut": 0.054, "bas": 0.095, "palette": "litiere"}
   }
 }
