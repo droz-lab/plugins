@@ -1134,7 +1134,7 @@ juce::Point<int> PluginEditor::tailleDepart (int largeur, int hauteur) noexcept
     {
         const double rapport = static_cast<double> (largeur) / static_cast<double> (hauteur);
         const double voulu = static_cast<double> (largeurBase) / static_cast<double> (hauteurBase);
-        if (std::abs (rapport - voulu) < 0.02) // un hote qui ajoute quelques points garde sa taille
+        if (std::abs (rapport - voulu) < 0.05) // un hote qui ajoute quelques points a une petite fenetre garde sa taille
         {
             e = static_cast<float> (largeur) / static_cast<float> (largeurBase);
             if (e >= echelleMin && e <= echelleMax)
