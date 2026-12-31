@@ -18,6 +18,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import shutil
 import stat
 from pathlib import Path
 
@@ -25,11 +26,15 @@ FAUX = """#!/bin/sh
 # Faux installeur d'essai : pose un paquet vide dans le dossier donne par /DIR=, comme tools/installeur.iss.
 for a in "$@"; do case "$a" in /DIR=*) dir="${a#/DIR=}" ;; esac; done
 [ -n "$dir" ] || exit 3
+ici="$(cd "$(dirname "$0")" && pwd)"
 paquet="$dir/@NOM@.vst3"
 mkdir -p "$paquet/Contents/Resources" "$paquet/Contents/x86_64-linux" || exit 4
 : > "$paquet/Contents/x86_64-linux/@NOM@.so"
 printf '[droz]\\nversion=@VERSION@\\nbuild=@BUILD@\\n' > "$paquet/Contents/Resources/droz.ini"
+: > "$ici/@SET@.als"
+printf '%s\\n' "$ici/@SET@.als" > "$paquet/Contents/Resources/live.txt"
 """
+SET = "Set d'essai"
 
 
 def catalogue(plugins: list[dict], atelier: dict | None = None, centre: str = "0.1.0") -> dict:
@@ -45,13 +50,17 @@ def plugin(nom: str, version: str, build: str, installeur: str, **plus) -> dict:
     return base
 
 
+def set_live(nom: str, avec: list[str], carte: str = "", description: str = "Set d'essai.") -> dict:
+    return {"nom": nom, "description": description, "avec": avec, "carte": carte}
+
+
 def ecrire(chemin: Path, contenu: dict) -> None:
     chemin.write_text(json.dumps(contenu, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
 def faux_installeur(chemin: Path, nom: str, version: str, build: str) -> str:
     chemin.parent.mkdir(parents=True, exist_ok=True)
-    chemin.write_text(FAUX.replace("@NOM@", nom).replace("@VERSION@", version).replace("@BUILD@", build), encoding="utf-8", newline="\n")
+    chemin.write_text(FAUX.replace("@NOM@", nom).replace("@SET@", SET).replace("@VERSION@", version).replace("@BUILD@", build), encoding="utf-8", newline="\n")
     chemin.chmod(chemin.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     return str(chemin.resolve())
 
@@ -73,13 +82,22 @@ def main() -> int:
     sortie = Path(a.sortie)
     sortie.mkdir(parents=True, exist_ok=True)
 
+    # Les illustrations viennent du depot : l'essai lit une vraie carte.jpg, et les captures montrent les vraies cartes.
+    depot_local = Path(__file__).resolve().parents[3]
+    cartes = {}
+    for d in ("compost", "humus", "canopee", "roseau"):
+        if (depot_local / "plugins" / d / "carte.jpg").exists():
+            shutil.copy(depot_local / "plugins" / d / "carte.jpg", sortie / f"carte-{d}.jpg")
+            cartes[d] = f"carte-{d}.jpg"
+    carte = cartes.get("compost", "")
+
     v1, v2 = a.v1, a.v2
     if a.faux and os.name != "nt":
         v1 = faux_installeur(sortie / "v1" / "installeur.sh", a.nom, "0.0.1", "essai01")
         v2 = faux_installeur(sortie / "v2" / "installeur.sh", a.nom, "0.0.2", "essai02")
     if v1 and v2:
-        ecrire(sortie / "a.json", catalogue([plugin(a.nom, "0.0.1", "essai01", str(Path(v1).resolve()))]))
-        ecrire(sortie / "b.json", catalogue([plugin(a.nom, "0.0.2", "essai02", str(Path(v2).resolve()))]))
+        ecrire(sortie / "a.json", catalogue([plugin(a.nom, "0.0.1", "essai01", str(Path(v1).resolve()), carte=carte, set_live=set_live(SET, []))]))
+        ecrire(sortie / "b.json", catalogue([plugin(a.nom, "0.0.2", "essai02", str(Path(v2).resolve()), carte=carte, set_live=set_live(SET, []))]))
         print(f"ecrit : {sortie / 'a.json'} et {sortie / 'b.json'}")
     elif not a.faux:
         p.error("donner --v1 et --v2, ou --faux")
@@ -100,12 +118,24 @@ def main() -> int:
                     fiche="Exemple : chantier à l'essai, installé, et une compilation plus récente existe.", reglages=["Grain", "Taille"]),
              plugin("Droz Exemple Cinq", "0.1.0", "e4f5a6b", "absent.exe", auteur="Zomban", famille="generateur MIDI", etat="essai", description="Exemple : chantier à l'essai, pas encore installé.")],
             centre="9.9.9")
+        # Les vrais plugins illustres, avec leur description : ce que voit quelqu'un qui ouvre l'appli.
+        for d, image in cartes.items():
+            m = json.loads((depot_local / "plugins" / d / "plugin.json").read_text(encoding="utf-8"))
+            exemple["plugins"].append(plugin(m["nom"], m["version"], "", "absent.exe", dossier=d, auteur="Fx", description=m["description"], carte=image,
+                                             famille="effet audio" if m["type"] == "effet" else "instrument"))
+            if "set_live" in m:
+                image_set = depot_local / "plugins" / d / "carte-set.jpg"
+                if image_set.exists():
+                    shutil.copy(image_set, sortie / f"carte-set-{d}.jpg")
+                exemple["plugins"][-1]["set_live"] = {**m["set_live"], "carte": f"carte-set-{d}.jpg" if image_set.exists() else ""}
         ecrire(sortie / "exemple.json", exemple)
         vst3 = sortie / "vst3-exemple"
         paquet_exemple(vst3, "Droz Exemple Un", "1.2.0")
         paquet_exemple(vst3, "Droz Exemple Deux", "0.3.1")
         paquet_exemple(vst3, "Droz Exemple Quatre", "0.1.0", "0000000")
         paquet_exemple(vst3, "Droz Ancien Plugin", "0.1.4")
+        paquet_exemple(vst3, "Humus", "0.0.1")
+        paquet_exemple(vst3, "Canopee", "9.0.0")
         print(f"ecrit : {sortie / 'exemple.json'} et {vst3}")
     return 0
 

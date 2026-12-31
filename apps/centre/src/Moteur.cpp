@@ -134,6 +134,7 @@ bool Moteur::analyser (const juce::String& texte)
     }
 
     plugins.clear();
+    std::vector<Plugin> sets;
     for (const auto& v : *liste)
     {
         Plugin p;
@@ -157,12 +158,34 @@ bool Moteur::analyser (const juce::String& texte)
         p.build = v["build"].toString();
         p.installeur = v["installeur"].toString();
         p.page = v["page"].toString();
+        p.carte = v["carte"].toString();
         p.essai = v["etat"].toString() == "essai";
         p.chantier = p.essai || (bool) v["chantier"];
         p.dansCatalogue = true;
-        if (p.nom.isNotEmpty() && trouver (p.nom) == nullptr)
-            plugins.push_back (p);
+        if (p.nom.isEmpty() || trouver (p.nom) != nullptr)
+            continue;
+        plugins.push_back (p);
+
+        const auto live = v["set_live"];
+        Plugin s;
+        s.nom = live["nom"].toString();
+        s.auteur = p.auteur;
+        s.version = p.version;
+        s.description = live["description"].toString();
+        s.famille = "set Ableton Live";
+        s.collections.add ("Live");
+        s.carte = live["carte"].toString();
+        s.dansCatalogue = true;
+        s.contenu.add (p.nom);
+        if (const auto* avec = live["avec"].getArray())
+            for (const auto& n : *avec)
+                s.contenu.addIfNotAlreadyThere (n.toString());
+        if (s.nom.isNotEmpty())
+            sets.push_back (s);
     }
+    for (const auto& s : sets) // apres tous les plugins : un Set ne prend jamais le nom de l'un d'eux
+        if (trouver (s.nom) == nullptr)
+            plugins.push_back (s);
 
     genere = racine["genere"].toString();
     versionCentre = racine["centre"]["version"].toString();
@@ -276,11 +299,25 @@ static bool lireInstalle (const juce::File& dossier, const juce::String& nom, ju
     return true;
 }
 
+// Ou l'installeur a pose ce Set (live.txt, un chemin par ligne). Vide s'il n'y est pas, ou plus.
+static juce::File setPose (const juce::File& dossier, const juce::String& porteur, const juce::String& nom)
+{
+    juce::StringArray lignes;
+    lignes.addLines (Moteur::paquet (dossier, porteur).getChildFile ("Contents").getChildFile ("Resources").getChildFile ("live.txt").loadFileAsString());
+    for (const auto& ligne : lignes)
+        if (juce::File::isAbsolutePath (ligne.trim()))
+            if (const juce::File f (ligne.trim()); f.getFileNameWithoutExtension() == nom && f.existsAsFile())
+                return f;
+    return {};
+}
+
 void Moteur::relireInstalles()
 {
     plugins.erase (std::remove_if (plugins.begin(), plugins.end(), [] (const Plugin& p) { return ! p.dansCatalogue; }), plugins.end());
     for (auto& p : plugins)
     {
+        if (p.estUnSet())
+            continue;
         bool droz = false;
         p.installe = lireInstalle (dossierVst3, p.nom, p.versionInstallee, p.buildInstalle, droz);
     }
@@ -298,17 +335,48 @@ void Moteur::relireInstalles()
         if (p.installe && droz)
             plugins.push_back (p);
     }
+
+    for (auto& s : plugins)
+    {
+        if (! s.estUnSet())
+            continue;
+        s.fichierSet = setPose (dossierVst3, s.contenu[0], s.nom);
+        s.installe = s.fichierSet != juce::File();
+        for (const auto& n : s.contenu)
+        {
+            const auto* p = trouver (n);
+            s.installe = s.installe && p != nullptr && p->installe;
+        }
+        s.versionInstallee = s.installe ? s.version : juce::String();
+    }
 }
 
 //==============================================================================
+// Chemin de fichier dans un catalogue d'essai : absolu, ou relatif au catalogue.
+static juce::File fichierLocal (const juce::String& source, const juce::String& chemin)
+{
+    const auto ici = juce::File::getCurrentWorkingDirectory();
+    return (estUneAdresse (source) ? ici : ici.getChildFile (source).getParentDirectory()).getChildFile (chemin);
+}
+
+bool lireContenu (const juce::String& source, const juce::String& adresse, juce::MemoryBlock& contenu)
+{
+    contenu.reset();
+    if (adresse.isEmpty())
+        return false;
+    if (! estUneAdresse (adresse))
+        return fichierLocal (source, adresse).loadFileAsData (contenu);
+    juce::String erreur;
+    const auto flux = ouvrir (adresse, erreur);
+    constexpr juce::int64 limite = 20 * 1024 * 1024; // une illustration pese moins de 500 Ko
+    return flux != nullptr && flux->readIntoMemoryBlock (contenu, (juce::pointer_sized_int) limite) > 0;
+}
+
 bool Moteur::obtenirInstalleur (const Plugin& p, juce::File& fichier, juce::String& erreur)
 {
     if (! estUneAdresse (p.installeur))
     {
-        // Chemin de fichier (essais) : absolu, ou relatif au catalogue.
-        const auto base = estUneAdresse (source) ? juce::File::getCurrentWorkingDirectory()
-                                                 : juce::File::getCurrentWorkingDirectory().getChildFile (source).getParentDirectory();
-        fichier = base.getChildFile (p.installeur);
+        fichier = fichierLocal (source, p.installeur);
         if (! fichier.existsAsFile())
             erreur = "fichier introuvable : " + fichier.getFullPathName();
         return fichier.existsAsFile();
@@ -348,6 +416,8 @@ static juce::String messageVerrou (const juce::String& nom, const juce::StringAr
 Resultat Moteur::installer (const juce::String& nom)
 {
     auto* p = trouver (nom);
+    if (p != nullptr && p->estUnSet())
+        return installerSet (Plugin (*p));
     if (p == nullptr || ! p->dansCatalogue || p->installeur.isEmpty())
         return { false, false, fr ("Pas d'installeur pour ce plugin dans le catalogue.") };
     const Plugin voulu = *p;
@@ -381,6 +451,34 @@ Resultat Moteur::installer (const juce::String& nom)
     if (p->versionInstallee != voulu.version || (voulu.build.isNotEmpty() && p->buildInstalle.isNotEmpty() && p->buildInstalle != voulu.build))
         return { false, false, fr ("Version posée : ") + p->versionInstallee + fr (", attendue : ") + voulu.version };
     return { true, false, nom + " " + voulu.version + fr (voulu.installe ? " mis à jour." : " installé.") };
+}
+
+Resultat Moteur::installerSet (const Plugin& set)
+{
+    // Seulement ce qui manque. Le porteur aussi quand le Set n'est pas pose : c'est son installeur qui le pose.
+    for (const auto& n : set.contenu)
+    {
+        const auto* p = trouver (n);
+        if (p != nullptr && p->installe && (n != set.contenu[0] || set.fichierSet != juce::File()))
+            continue;
+        const auto r = installer (n);
+        if (! r.ok)
+            return { false, r.verrouille, n + " : " + r.message };
+    }
+    const auto* pose = trouver (set.nom);
+    if (pose == nullptr || ! pose->installe)
+        return { false, false, set.contenu.joinIntoString (", ") + fr (" : installés. Mais Ableton Live n'a pas été trouvé sur ce PC, donc pas de Set. Ouvre Live une fois, puis réessaie.") };
+    return { true, false, set.nom + fr (" est prêt. Dans Live, il est aussi dans Templates.") };
+}
+
+Resultat Moteur::ouvrirSet (const juce::String& nom)
+{
+    const auto* s = trouver (nom);
+    if (s == nullptr || ! s->fichierSet.existsAsFile())
+        return { false, false, fr ("Le Set n'est plus dans la User Library de Live. Réinstalle-le.") };
+    if (! s->fichierSet.startAsProcess())
+        return { false, false, fr ("Live ne s'est pas ouvert. Le Set est dans Templates, dans le navigateur de Live.") };
+    return { true, false, nom + fr (" s'ouvre dans Live.") };
 }
 
 bool retirerPaquet (const juce::File& paquet)

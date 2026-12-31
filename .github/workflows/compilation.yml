@@ -333,6 +333,10 @@ jobs:
               $la = Join-Path $biblio "$sous\$($f.Name)"
               if (-not (Test-Path -LiteralPath $la) -or (Get-FileHash -LiteralPath $la).Hash -ne (Get-FileHash -LiteralPath $f.FullName).Hash) { Write-Host "absent ou different apres installation : $la"; exit 1 }
               Write-Host "installe : $la"
+              if ($f.Extension -eq ".als") {
+                $liste = Join-Path $env:CommonProgramFiles "VST3\$($j.nom).vst3\Contents\Resources\live.txt"
+                if (-not (Test-Path $liste) -or (Get-Content $liste -Encoding utf8) -notcontains $la) { Write-Host "Set absent de $liste (lu par le Droz Software Center)"; exit 1 }
+              }
             }
           }
 
@@ -422,8 +426,11 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $vst = Get-ChildItem build -Recurse -Directory -Filter "Droz Modele.vst3" | Where-Object { $_.Parent.Name -eq "VST3" } | Select-Object -First 1
           if (-not $vst) { Write-Host "Droz Modele.vst3 pas produit"; exit 1 }
+          # Un faux Live (User Library a sa place habituelle) et un faux Set, que l'installeur doit poser et l'appli retrouver.
+          New-Item -ItemType Directory -Force "essai\m4l", (Join-Path ([Environment]::GetFolderPath("MyDocuments")) "Ableton\User Library") | Out-Null
+          Set-Content "essai\m4l\Set d'essai.als" "essai"
           foreach ($v in @(@("v1", "0.0.1", "essai01"), @("v2", "0.0.2", "essai02"))) {
-            & $iscc /Qp "/DNom=Droz Modele" "/DVersion=$($v[1])" "/DBuild=$($v[2])" "/DSource=$($vst.FullName)" "/DSortie=$(Join-Path $PWD "essai\$($v[0])")" "/DFichier=Droz-Modele-Setup" tools\installeur.iss
+            & $iscc /Qp "/DNom=Droz Modele" "/DVersion=$($v[1])" "/DBuild=$($v[2])" "/DSource=$($vst.FullName)" "/DSortie=$(Join-Path $PWD "essai\$($v[0])")" "/DFichier=Droz-Modele-Setup" "/DLive=$(Join-Path $PWD 'essai\m4l')" tools\installeur.iss
             if ($LASTEXITCODE -ne 0) { exit 1 }
           }
           python apps\centre\essai\fabriquer.py essai --v1 essai\v1\Droz-Modele-Setup.exe --v2 essai\v2\Droz-Modele-Setup.exe --faux

@@ -24,6 +24,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import posixpath
@@ -330,7 +331,7 @@ def cmd_nouveau(a) -> int:
 
 
 def cmd_verifier(_) -> int:
-    err = erreurs_registre()
+    err = erreurs_registre() + erreurs_sets_live()
     for e in err:
         print("ERREUR", e)
     if not err:
@@ -389,6 +390,7 @@ def ecarts_habillage() -> list[str]:
 
 DEPOT = "https://github.com/droz-lab/plugins"
 BLOB = f"{DEPOT}/blob/main"
+BRUT = "https://raw.githubusercontent.com/droz-lab/plugins/main"
 INSTALLEUR_CENTRE = "Droz-Software-Center-Setup.exe"
 AUTEURS = {"yoy": "YoY", "zomban": "Zomban", "fx": "Fx", "equipe": "equipe"}
 
@@ -682,6 +684,42 @@ def publies() -> list[tuple[str, dict]]:
     return out
 
 
+def carte_de(dossier: str, fichier: str = "carte.jpg") -> str:
+    """Adresse de l'illustration du plugin (plugins/<dossier>/carte.jpg), pour sa carte dans le Droz Software Center.
+    Vide sans illustration. L'empreinte dans l'adresse : une image changee est relue, une image inchangee ne l'est pas."""
+    image = chemin(dossier) / fichier
+    if not image.exists():
+        return ""
+    return f"{BRUT}/{rel(dossier)}/{fichier}?v={hashlib.sha256(image.read_bytes()).hexdigest()[:12]}"
+
+
+def set_live_de(dossier: str, m: dict) -> dict | None:
+    """Le Set Ableton Live pose par l'installeur du plugin (champ "set_live" de son plugin.json), pour sa carte dans le
+    Droz Software Center. None tant que la version publiee n'est pas celle de main : elle ne pose peut-etre pas ce Set."""
+    s = m.get("set_live")
+    if not isinstance(s, dict) or str(m.get("version")) != str(metas()[dossier].get("version")):
+        return None
+    return {"nom": str(s.get("nom")), "description": str(s.get("description", "")), "avec": list(s.get("avec") or []),
+            "carte": carte_de(dossier, "carte-set.jpg")}
+
+
+def erreurs_sets_live() -> list[str]:
+    noms, out = {str(m.get("nom")) for m in metas().values()}, []
+    for dossier, m in metas().items():
+        s = m.get("set_live")
+        if s is None:
+            continue
+        if not isinstance(s, dict) or not s.get("nom") or not isinstance(s.get("avec", []), list):
+            out.append(f'{dossier} : "set_live" attend {{"nom", "description", "avec": [noms de plugins]}}')
+            continue
+        if s["nom"] in noms:
+            out.append(f'{dossier} : le Set "{s["nom"]}" porte le nom d\'un plugin')
+        if not (chemin(dossier) / "m4l" / f'{s["nom"]}.als').exists():
+            out.append(f'{dossier} : Set Live introuvable, m4l/{s["nom"]}.als')
+        out += [f'{dossier} : "set_live" cite un plugin inconnu, {n}' for n in s.get("avec", []) if n not in noms]
+    return out
+
+
 def cmd_catalogue(a) -> int:
     """catalogue.json, lu par le Droz Software Center : plugins publies, plugins a l'essai, etat de l'atelier.
     Ecrit sur la sortie standard. `centre.yml` le pose sur la page fixe "dernier"."""
@@ -695,7 +733,8 @@ def cmd_catalogue(a) -> int:
             "famille": _famille(m), "collections": _collections(m), "description_complete": _quoi_complet(m),
             **fiche_de(dossier), "version": str(m.get("version")), "build": "", "etat": "publie",
             "chantier": bool(m.get("chantier")),
-            "installeur": lien_installeur(str(m.get("nom"))),
+            "installeur": lien_installeur(str(m.get("nom"))), "carte": carte_de(dossier),
+            **({"set_live": s} if (s := set_live_de(dossier, m)) else {}),
             "page": f"{BLOB}/{rel(dossier)}/{'FICHE.md' if (chemin(dossier) / 'FICHE.md').exists() else 'NOTES.md'}",
         })
     noms = {p["nom"] for p in plugins}
@@ -1057,6 +1096,7 @@ def cmd_depassees(a) -> int:
 
 def plugins_touches(diff: list[str]) -> list[str]:
     """Les plugins que ces fichiers changes obligent a recompiler."""
+    diff = [f for f in diff if not f.endswith(("/carte.jpg", "/carte-set.jpg"))]  # l'illustration du Software Center n'entre dans aucun plugin
     plugins = metas()
     tous = sorted(plugins)
     if any(f.startswith(COMMUN) for f in diff):
