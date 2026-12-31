@@ -3,6 +3,8 @@ import sys, time, json
 sys.path.insert(0, sys.argv[1])
 from pathlib import Path
 import numpy as np, tailler as T
+from functools import partial
+print = partial(print, flush=True)
 if __name__ == "__main__":
     M, S, quoi = sys.argv[2], Path(sys.argv[3]), sys.argv[4]
     m = T.Moteur(M); u = m.usine(); bpm = 145; pas = 60 / bpm / 4; D = 8.0
