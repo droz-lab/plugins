@@ -25,4 +25,5 @@ Refaites par `fabrique.py`, depuis les images deja dans les plugins, avec leurs 
 | Compost | Une gaine de champignon et ses huit spores, une par voix, sur une coupe de sol | L.-R. et C. Tulasne, 1863 ; P. E. Muller, 1887. Domaine public. Detail dans `plugins/compost/images/LISEZMOI.md` (Compost 0.11.0) |
 | Humus | Ses plantes, une par voix | Herbier du Smithsonian, CC0. Numeros dans `plugins/humus/NOTES.md` |
 | Canopee | Ses quatre arbres : chene, tremble, saule, sequoia | Herbier du Smithsonian, CC0. Numeros dans `plugins/canopee/NOTES.md` |
+| Set Live de Compost (`carte-set.jpg`) | Les cartes de Compost, Humus et Canopee, fondues cote a cote | Celles du dessus |
 | Roseau | Les deux roseaux de son ecran, face a face | Herbier du Smithsonian, CC0, NMNH-04360454. Detail dans `plugins/roseau/NOTES.md` |

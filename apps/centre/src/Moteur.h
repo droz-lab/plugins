@@ -31,6 +31,10 @@ struct Plugin
     juce::String famille;       // le type : "effet audio", "instrument", ou le champ "famille" du plugin.json ; vide hors catalogue
     juce::StringArray collections; // "CCB" (categorie du dossier), "Live"... (champ "collections" du plugin.json)
     juce::String descriptionComplete; // la description entiere, pour la bulle (vide dans un ancien catalogue)
+    // Un Set Ableton Live (champ "set_live" d'un plugin du catalogue) a sa carte comme un plugin. Il est pose par
+    // l'installeur du premier plugin de `contenu` ; il est la quand son fichier et tous ces plugins le sont.
+    juce::StringArray contenu;  // vide : un plugin
+    juce::File fichierSet;      // ou il est pose, dans la User Library de Live
     juce::String carte;         // adresse de son illustration (plugins/<dossier>/carte.jpg), vide sans
     bool essai = false;          // plugin en chantier, publie automatiquement a chaque Verdict vert
     bool chantier = false;       // publie, mais marque "en chantier" par son auteur ("chantier": true dans plugin.json)
@@ -39,6 +43,7 @@ struct Plugin
     bool installe = false;
     juce::String versionInstallee, buildInstalle;
 
+    bool estUnSet() const { return ! contenu.isEmpty(); }
     Etat etat() const;
 };
 
@@ -83,6 +88,8 @@ public:
 
     Resultat installer (const juce::String& nom);
     Resultat desinstaller (const juce::String& nom);
+    /** Ouvre un Set installe dans Ableton Live. Range dans les Templates, il s'ouvre comme un nouveau Set. */
+    Resultat ouvrirSet (const juce::String& nom);
 
     Plugin* trouver (const juce::String& nom);
     static juce::File paquet (const juce::File& dossierVst3, const juce::String& nom);
@@ -100,6 +107,7 @@ public:
 private:
     bool lireCatalogue (juce::String& texte);
     bool analyser (const juce::String& texte);
+    Resultat installerSet (const Plugin& set);
     bool obtenirInstalleur (const Plugin& p, juce::File& fichier, juce::String& erreur);
     juce::File fichierCache() const;
 };

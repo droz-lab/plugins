@@ -26,11 +26,15 @@ FAUX = """#!/bin/sh
 # Faux installeur d'essai : pose un paquet vide dans le dossier donne par /DIR=, comme tools/installeur.iss.
 for a in "$@"; do case "$a" in /DIR=*) dir="${a#/DIR=}" ;; esac; done
 [ -n "$dir" ] || exit 3
+ici="$(cd "$(dirname "$0")" && pwd)"
 paquet="$dir/@NOM@.vst3"
 mkdir -p "$paquet/Contents/Resources" "$paquet/Contents/x86_64-linux" || exit 4
 : > "$paquet/Contents/x86_64-linux/@NOM@.so"
 printf '[droz]\\nversion=@VERSION@\\nbuild=@BUILD@\\n' > "$paquet/Contents/Resources/droz.ini"
+: > "$ici/@SET@.als"
+printf '%s\\n' "$ici/@SET@.als" > "$paquet/Contents/Resources/live.txt"
 """
+SET = "Set d'essai"
 
 
 def catalogue(plugins: list[dict], atelier: dict | None = None, centre: str = "0.1.0") -> dict:
@@ -46,13 +50,17 @@ def plugin(nom: str, version: str, build: str, installeur: str, **plus) -> dict:
     return base
 
 
+def set_live(nom: str, avec: list[str], carte: str = "", description: str = "Set d'essai.") -> dict:
+    return {"nom": nom, "description": description, "avec": avec, "carte": carte}
+
+
 def ecrire(chemin: Path, contenu: dict) -> None:
     chemin.write_text(json.dumps(contenu, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
 def faux_installeur(chemin: Path, nom: str, version: str, build: str) -> str:
     chemin.parent.mkdir(parents=True, exist_ok=True)
-    chemin.write_text(FAUX.replace("@NOM@", nom).replace("@VERSION@", version).replace("@BUILD@", build), encoding="utf-8", newline="\n")
+    chemin.write_text(FAUX.replace("@NOM@", nom).replace("@SET@", SET).replace("@VERSION@", version).replace("@BUILD@", build), encoding="utf-8", newline="\n")
     chemin.chmod(chemin.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
     return str(chemin.resolve())
 
@@ -88,8 +96,8 @@ def main() -> int:
         v1 = faux_installeur(sortie / "v1" / "installeur.sh", a.nom, "0.0.1", "essai01")
         v2 = faux_installeur(sortie / "v2" / "installeur.sh", a.nom, "0.0.2", "essai02")
     if v1 and v2:
-        ecrire(sortie / "a.json", catalogue([plugin(a.nom, "0.0.1", "essai01", str(Path(v1).resolve()), carte=carte)]))
-        ecrire(sortie / "b.json", catalogue([plugin(a.nom, "0.0.2", "essai02", str(Path(v2).resolve()), carte=carte)]))
+        ecrire(sortie / "a.json", catalogue([plugin(a.nom, "0.0.1", "essai01", str(Path(v1).resolve()), carte=carte, set_live=set_live(SET, []))]))
+        ecrire(sortie / "b.json", catalogue([plugin(a.nom, "0.0.2", "essai02", str(Path(v2).resolve()), carte=carte, set_live=set_live(SET, []))]))
         print(f"ecrit : {sortie / 'a.json'} et {sortie / 'b.json'}")
     elif not a.faux:
         p.error("donner --v1 et --v2, ou --faux")
@@ -115,6 +123,11 @@ def main() -> int:
             m = json.loads((depot_local / "plugins" / d / "plugin.json").read_text(encoding="utf-8"))
             exemple["plugins"].append(plugin(m["nom"], m["version"], "", "absent.exe", dossier=d, auteur="Fx", description=m["description"], carte=image,
                                              famille="effet audio" if m["type"] == "effet" else "instrument"))
+            if "set_live" in m:
+                image_set = depot_local / "plugins" / d / "carte-set.jpg"
+                if image_set.exists():
+                    shutil.copy(image_set, sortie / f"carte-set-{d}.jpg")
+                exemple["plugins"][-1]["set_live"] = {**m["set_live"], "carte": f"carte-set-{d}.jpg" if image_set.exists() else ""}
         ecrire(sortie / "exemple.json", exemple)
         vst3 = sortie / "vst3-exemple"
         paquet_exemple(vst3, "Droz Exemple Un", "1.2.0")
