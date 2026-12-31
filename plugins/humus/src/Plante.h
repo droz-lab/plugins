@@ -8,9 +8,9 @@
 
 /** La plante d'un role : une vraie planche d'herbier, preparee une fois pour toutes (NOTES.md, « La plante »).
     L'image porte trois mesures par point : rouge = clarte de la planche, bleu = forme (opacite), vert = partie de la
-    plante. Folioles de gauche 0 a 104, de droite 120 a 224 (huit par paire, de haut en bas), tige 240, rhizome 244,
+    plante. Folioles de gauche 0 a 104, de droite 120 a 224 (huit par paire, de haut en bas), tige 240, collet 241 a 243, racines 244,
     graine 248. Chaque role a la sienne (planteDuRole) ; Libre n'a
-    que la graine. */
+    que la graine, ses racines et une pousse. */
 struct ImageDePlante
 {
     const void* png;
