@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Banc d'essai Compost et Humus</title>
+<meta name="claude:search" content="Banc d'essai sonore : les plugins Compost et Humus tournent dans la page avec leur vrai moteur. On choisit un preset, on écoute les huit voix, on les isole, on bouge les réglages, on note ce qui cloche. Page sombre, une ligne par voix. Proche d'un petit mixeur ou d'un lecteur de démos de plugins.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600&family=Lexend+Exa:wght@600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--fond:#0e0f11;--cadre:#22262b;--creux:#16181b;--filet:#3a4047;--gris:#8e979f;--texte:#eceff1;--orange:#ff5b1f;--vert:#9ccf63}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--fond);color:var(--texte);font:16px/1.45 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Lexend Exa","Hanken Grotesk",sans-serif;font-weight:600;margin:0;line-height:1.2}
+h1{font-size:18px}h2{font-size:15px}
+button,select,input,textarea{font:inherit;color:inherit;background:var(--cadre);border:1px solid var(--filet);border-radius:3px;min-height:44px;padding:0 12px}
+button{cursor:pointer}button:hover{border-color:var(--gris)}button:disabled{opacity:.4;cursor:default}
+:focus-visible{outline:2px solid var(--texte);outline-offset:2px}
+textarea{width:100%;padding:10px 12px;min-height:88px;resize:vertical;display:block}
+select{width:100%}
+[hidden]{display:none!important}
+header{display:flex;flex-wrap:wrap;gap:8px 20px;align-items:center;padding:12px 16px;max-width:1440px;margin:auto}
+header h1{flex:1 1 220px}
+header label{display:flex;align-items:center;gap:8px;color:var(--gris);flex:0 1 380px}
+.barre{position:sticky;top:0;z-index:3;background:var(--fond);border-block:1px solid var(--filet)}
+.barre>div{max-width:1440px;margin:auto;padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}
+#jouer{min-width:104px;font-weight:600}
+#jouer.on{background:var(--orange);border-color:var(--orange);color:#111}
+.choix{display:flex;gap:4px;flex:1 1 260px;max-width:420px}
+.choix button{flex:none;width:44px;padding:0}
+#bpm{width:76px;text-align:center}
+.tempo{display:flex;align-items:center;gap:6px;color:var(--gris)}
+#grille{display:flex;gap:4px;flex:1 1 200px;flex-wrap:wrap}
+#grille span{padding:3px 9px;border:1px solid var(--filet);border-radius:3px;color:var(--gris);font-size:14px}
+#grille .on{color:var(--orange);border-color:var(--orange)}
+#charge{color:var(--gris);font-size:14px;margin-left:auto}
+main{max-width:1440px;margin:auto;padding:16px;display:grid;gap:24px;grid-template-columns:minmax(0,1fr)}
+#liste{display:none}
+.voix{border-top:1px solid var(--filet)}
+.voix:last-child{border-bottom:1px solid var(--filet)}
+.ligne{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 12px;align-items:center;padding:10px 0}
+.nom{display:flex;gap:10px;align-items:center}
+.nom i{width:10px;height:28px;border-radius:2px;background:var(--c);flex:none}
+.nom b{font-weight:600;display:block;line-height:1.25}
+.nom small{color:var(--gris);display:block;font-size:14px;overflow-wrap:anywhere}
+.actes{display:flex;gap:4px;grid-column:1/-1;flex-wrap:wrap}
+.actes button{padding:0 11px;font-size:15px;flex:1 1 auto}
+.actes .on{background:var(--c);border-color:var(--c);color:#111}
+.actes .coupee{background:var(--texte);border-color:var(--texte);color:#111}
+.niveau{display:flex;align-items:center;gap:8px;width:130px}
+.metre{height:4px;background:var(--cadre);border-radius:2px;overflow:hidden;margin-top:6px}
+.metre i{display:block;height:100%;background:var(--c);transform-origin:0 0;transform:scaleX(0)}
+.tue .nom,.tue .metre{opacity:.45}
+.panneau{padding:4px 0 18px}
+.panneau h3{font-size:14px;font-weight:600;color:var(--gris);margin:16px 0 6px}
+.reglages{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px 18px}
+.r{display:block}
+.r span{display:flex;justify-content:space-between;gap:8px;font-size:14px;color:var(--gris)}
+.r em{font-style:normal;color:var(--texte);white-space:nowrap}
+.r.bouge em{color:var(--orange)}
+.r select{font-size:16px}
+input[type=range]{appearance:none;-webkit-appearance:none;width:100%;height:32px;min-height:0;background:none;border:0;padding:0;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:linear-gradient(90deg,var(--p,var(--gris)) calc(var(--v,0)*100%),var(--filet) 0);border-radius:2px}
+input[type=range]::-moz-range-track{height:4px;background:var(--filet);border-radius:2px}
+input[type=range]::-moz-range-progress{height:4px;background:var(--p,var(--gris));border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:var(--texte);margin-top:-7px}
+input[type=range]::-moz-range-thumb{width:18px;height:18px;border:0;border-radius:50%;background:var(--texte)}
+details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--gris)}
+details summary::before{content:"+";width:20px;color:var(--texte)}details[open]>summary::before{content:"-"}
+.rang{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.puces{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.puces button{padding:0 12px;font-size:15px}
+.puces .on{background:var(--texte);color:#111;border-color:var(--texte)}
+#avis{align-self:start}
+#avis select{margin-top:10px}
+#envoyer{background:var(--texte);color:#111;border-color:var(--texte);font-weight:600}
+#envoyer:disabled{background:var(--cadre);color:var(--gris);border-color:var(--filet)}
+#dit{color:var(--gris);font-size:14px}
+.note{border-top:1px solid var(--filet);padding:10px 0;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px}
+.note small{color:var(--gris);font-size:14px}
+.note p{margin:0;overflow-wrap:anywhere;grid-column:1}
+.note button{grid-row:1/4;grid-column:2;font-size:14px;align-self:start}
+#attente{padding:48px 16px;max-width:560px;margin:auto}
+#attente progress{width:100%;height:6px;accent-color:var(--orange)}
+.aide{color:var(--gris);font-size:14px;margin:6px 0 0}
+@media(max-width:759px){.actes button{padding:0 6px;font-size:14px}.barre>div{gap:6px}#grille{flex-wrap:nowrap;overflow-x:auto}#grille span{flex:none}#charge{width:100%;font-size:13px}#charge:empty{display:none}}
+@media(min-width:760px){.ligne{grid-template-columns:minmax(180px,1fr) 130px auto}.actes{grid-column:auto;flex-wrap:nowrap}.niveau{grid-column:2}}
+@media(min-width:1000px){main{grid-template-columns:minmax(0,1fr) 330px}#avis{position:sticky;top:78px;max-height:calc(100vh - 90px);overflow:auto}}
+@media(min-width:1280px){main{grid-template-columns:220px minmax(0,1fr) 330px}
+#liste{display:block;position:sticky;top:78px;max-height:calc(100vh - 90px);overflow:auto;align-self:start;padding-right:6px}
+#liste h3{font-size:14px;color:var(--gris);font-weight:600;margin:14px 0 4px}
+#liste button{display:flex;width:100%;justify-content:space-between;align-items:center;gap:8px;text-align:left;min-height:32px;padding:2px 8px;background:none;border-color:transparent;font-size:15px;line-height:1.2}
+#liste button:hover{background:var(--creux)}#liste small{color:var(--gris)}
+#liste .on{background:var(--cadre);border-color:var(--filet)}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Banc d'essai Compost et Humus</h1>
+  <label>Version <select id="version"></select></label>
+</header>
+<div class="barre"><div>
+  <button id="jouer" disabled>Écouter</button>
+  <div class="choix"><button id="avant" aria-label="Preset précédent">&lt;</button><select id="preset" aria-label="Preset"></select><button id="apres" aria-label="Preset suivant">&gt;</button></div>
+  <label class="tempo"><input id="bpm" type="number" inputmode="decimal" min="20" max="400" step="1"> BPM</label>
+  <div id="grille" aria-label="Suite d'accords"></div>
+  <span id="charge"></span>
+</div></div>
+<section id="attente"><p id="etape">Chargement du moteur</p><progress id="avance" max="1" value="0"></progress></section>
+<main hidden>
+  <nav id="liste" aria-label="Presets"><input id="cherche" type="search" placeholder="Chercher" aria-label="Chercher un preset" style="width:100%"><div id="familles"></div></nav>
+  <div>
+    <div id="voix"></div>
+    <details id="morceau" style="margin-top:16px"><summary>Compost : tonalité, accords, parties</summary><div class="panneau" id="reglagesCompost"></div></details>
+    <p class="aide">Double-clic sur un réglage : valeur du preset. Barre d'espace : écouter ou arrêter.</p>
+  </div>
+  <section id="avis">
+    <h2>Ce qui cloche</h2>
+    <select id="cible" aria-label="Sur quoi porte la remarque"></select>
+    <div class="puces" id="puces"></div>
+    <textarea id="texte" placeholder="Avec tes mots" aria-label="Remarque"></textarea>
+    <div class="rang" style="margin-top:8px"><button id="envoyer" disabled>Garder la remarque</button><span id="dit" role="status"></span></div>
+    <p class="aide">La version, le preset, le son et les réglages que tu as bougés partent avec.</p>
+    <div id="notes" style="margin-top:16px"></div>
+  </section>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const el = (t, o = {}, ...e) => { const x = Object.assign(document.createElement(t), o); x.append(...e); return x; };
+const COULEURS = ['#b48cf2', '#4fb8e8', '#45c9ad', '#e8c547', '#f27ba3', '#9ccf63', '#d9b796', '#abb2b8']; // droz::ui::colours::role
+const PUCES = ["J'adore", 'Trop fort', 'Pas assez fort', 'Trop brillant', 'Trop terne', 'Trop agressif', 'Trop mou', 'Trop long', 'Trop court', 'Trop de notes', 'Pas assez de notes', 'Pas le style', 'Souffle ou clic'];
+const memoire = { lire(c) { try { return JSON.parse(localStorage.getItem('banc.' + c)); } catch { return null; } }, ecrire(c, v) { try { localStorage.setItem('banc.' + c, JSON.stringify(v)); } catch { /* sans memoire locale, la page marche quand meme */ } } };
+
+let versions = [], version, ouvrier, cat, etat, ctx, sortie, joue = false, seules = new Set(), coupees = new Set();
+let volumes = Array(8).fill(1), bouges = new Map(), puces = new Set(), ouverte = -1, db = null, notes = [], essai = 0;
+const lignes = [];
+
+// ---------------------------------------------------------------- le moteur
+const attend = new Map(); let numero = 0;
+const demander = (action, args, passe) => new Promise((ok, non) => { const n = ++numero; attend.set(n, [ok, non]); ouvrier.postMessage({ n, action, args }, passe || []); });
+
+async function telecharger(url, part) {
+  const r = await fetch(url);
+  if (!r.ok) throw new Error(`${url} : ${r.status}`);
+  if (!r.body) return new Uint8Array(await r.arrayBuffer());
+  const lecteur = r.body.getReader(), bouts = []; let recu = 0;
+  for (;;) { const { done, value } = await lecteur.read(); if (done) break; bouts.push(value); recu += value.length; part(recu); }
+  const tout = new Uint8Array(recu); let p = 0;
+  for (const b of bouts) { tout.set(b, p); p += b.length; }
+  return tout;
+}
+
+async function charger(v) {
+  const ce = ++essai;
+  arreter();
+  if (ouvrier) ouvrier.terminate();
+  attend.clear(); bouges.clear(); ouverte = -1;
+  version = v; $('version').value = v.id; memoire.ecrire('version', v.id);
+  $('attente').hidden = false; document.querySelector('main').hidden = true; $('jouer').disabled = true;
+  $('etape').textContent = 'Chargement du moteur'; $('avance').hidden = false;
+  try {
+    const base = `versions/${v.id}/`;
+    const [js, code, wasm] = await Promise.all([
+      fetch(base + 'banc.js').then(r => r.text()), fetch('ouvrier.js').then(r => r.text()),
+      telecharger(base + 'banc.wasm', n => { if (ce !== essai) return; $('avance').value = Math.min(1, n / v.taille); $('etape').textContent = `Chargement du moteur : ${(n / 1e6).toFixed(1)} Mo sur ${(v.taille / 1e6).toFixed(1)}`; })]);
+    if (ce !== essai) return;
+    $('etape').textContent = 'Démarrage de Compost et des huit Humus';
+    const adresse = URL.createObjectURL(new Blob([js, '\n', code], { type: 'text/javascript' }));
+    ouvrier = new Worker(adresse);
+    ouvrier.onmessage = e => { const a = attend.get(e.data.n); attend.delete(e.data.n); if (a) e.data.erreur ? a[1](new Error(e.data.erreur)) : a[0](e.data.r); };
+    ouvrier.onerror = e => panne(e.message);
+    ctx ??= new AudioContext({ latencyHint: 'playback' });
+    if (!sortie) { sortie = ctx.createDynamicsCompressor(); const juste = ctx.createGain(); juste.gain.value = 10 ** (-1.14 / 20); /* le navigateur ajoute 1,14 dB de lui-meme */ sortie.threshold.value = -2; sortie.knee.value = 0; sortie.ratio.value = 20; sortie.attack.value = .001; sortie.release.value = .1; sortie.connect(juste).connect(ctx.destination); }
+    cat = await demander('creer', { wasm: wasm.buffer, frequence: ctx.sampleRate }, [wasm.buffer]);
+    URL.revokeObjectURL(adresse);
+    if (ce !== essai) return;
+    dessinerPresets(); dessinerVoix();
+    volumes.forEach((_, i) => gain(i));
+    const voulu = cat.presets.findIndex(p => p.id === memoire.lire('preset'));
+    await poser(voulu >= 0 ? voulu : Math.max(0, cat.presets.findIndex(p => p.id === 'banque-psychill')));
+    $('attente').hidden = true; document.querySelector('main').hidden = false; $('jouer').disabled = false;
+  } catch (x) { if (ce === essai) panne(x.message); }
+}
+function panne(m) { $('attente').hidden = false; $('avance').hidden = true; $('etape').textContent = `Le moteur n'a pas démarré : ${m}. Recharge la page, ou choisis une autre version.`; }
+
+// ---------------------------------------------------------------- le son : des blocs poses bout a bout
+let suite = 0, enVol = 0, reserve = .22, generation = 0, charge = 0, trous = 0; const images = [], sources = new Set();
+async function pomper(g) {
+  while (joue && g === generation && suite - ctx.currentTime + enVol * 2048 / ctx.sampleRate < reserve && enVol < 3) {
+    enVol++;
+    demander('bloc').then(({ son, etat: e, ms }) => {
+      if (g !== generation) return;
+      enVol--;
+      const n = son.length / 2, b = ctx.createBuffer(2, n, ctx.sampleRate);
+      b.copyToChannel(son.subarray(0, n), 0); b.copyToChannel(son.subarray(n), 1);
+      const t = ctx.currentTime;
+      if (suite < t + .005) { if (suite) { trous++; reserve = Math.min(.8, reserve + .08); } suite = t + reserve * .6; }
+      const s = ctx.createBufferSource(); s.buffer = b; s.connect(sortie); s.start(suite); sources.add(s);
+      s.onended = () => { sources.delete(s); pomper(g); };
+      if (e) images.push([suite, e]);
+      suite += n / ctx.sampleRate;
+      charge += (ms / (n / ctx.sampleRate * 1000) - charge) * .05;
+      pomper(g);
+    }).catch(x => panne(x.message));
+  }
+}
+async function ecouter() {
+  joue = true; suite = 0; enVol = 0; images.length = 0;
+  const g = ++generation;
+  await ctx.resume();
+  if (g !== generation) return;
+  await demander('lecture', { oui: true, debut: true });
+  if (g !== generation) return;
+  $('jouer').textContent = 'Arrêter'; $('jouer').classList.add('on');
+  pomper(generation); requestAnimationFrame(image);
+}
+function arreter() {
+  if (!joue) return;
+  joue = false; generation++; images.length = 0;
+  for (const s of sources) try { s.stop(); } catch { /* deja finie */ }
+  sources.clear();
+  demander('lecture', { oui: false, debut: true });
+  $('jouer').textContent = 'Écouter'; $('jouer').classList.remove('on'); $('charge').textContent = '';
+  lignes.forEach(l => l.metre.style.transform = 'scaleX(0)');
+  $('grille').querySelectorAll('.on').forEach(x => x.classList.remove('on'));
+}
+let derniere = 0;
+function image(t) {
+  if (!joue) return;
+  let e; while (images.length && images[0][0] <= ctx.currentTime) e = images.shift()[1];
+  if (e) { montrer(e); e.voix.forEach((v, i) => { lignes[i].metre.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 + 20 * Math.log10(v.crete + 1e-6) / 48))})`; }); }
+  if (t - derniere > 1000) { derniere = t; $('charge').textContent = charge > .85 ? 'Appareil à la limite, le son peut couper' : `Calcul ${Math.round(charge * 100)} %`; }
+  requestAnimationFrame(image);
+}
+
+// ---------------------------------------------------------------- ce qui se voit
+let grilleVue = '';
+function montrer(e) {
+  etat = e;
+  if (document.activeElement !== $('bpm')) $('bpm').value = Math.round(e.bpm * 10) / 10;
+  if (e.grille !== grilleVue) {
+    grilleVue = e.grille;
+    $('grille').replaceChildren(...e.grille.split(/\s*\|\s*/).filter(Boolean).slice(0, 16).map(a => el('span', { textContent: a })));
+  }
+  if (e.lecture) { const k = $('grille').children, i = Math.floor(e.ppq / (4 * e.num / e.den)) % (k.length || 1); [...k].forEach((x, j) => x.classList.toggle('on', i === j)); }
+  e.voix.forEach((v, i) => {
+    const l = lignes[i], p = cat.presets[v.preset];
+    const d = [v.son || 'Pas de son', v.modifie ? 'son modifié' : '', v.jeu, p && p.id !== e.preset ? 'preset ' + p.nom : ''].filter(Boolean).join(', ');
+    if (l.detail.textContent !== d) l.detail.textContent = d;
+    l.muette = v.muet;
+    etatVoix(i);
+  });
+}
+function etatVoix(i) {
+  const l = lignes[i], tue = coupees.has(i) || (seules.size && !seules.has(i)) || l.muette;
+  l.tout.classList.toggle('tue', !!tue);
+  l.seule.classList.toggle('on', seules.has(i)); l.seule.setAttribute('aria-pressed', seules.has(i));
+  l.couper.classList.toggle('coupee', coupees.has(i)); l.couper.setAttribute('aria-pressed', coupees.has(i));
+  l.reveil.hidden = !l.muette;
+}
+function gain(i) { demander('gain', { voix: i, g: coupees.has(i) || (seules.size && !seules.has(i)) ? 0 : volumes[i] }); }
+function tousGains() { for (let i = 0; i < 8; i++) { gain(i); etatVoix(i); } }
+
+function options(s, premier) {
+  s.replaceChildren(...(premier ? [premier] : []), ...cat.familles.map(f => { const g = el('optgroup', { label: f.nom }); cat.presets.forEach((p, i) => { if (p.famille === f.id) g.append(el('option', { value: i, textContent: p.nom })); }); return g; }));
+}
+function dessinerPresets() {
+  options($('preset'));
+  const q = $('cherche').value.trim().toLowerCase();
+  $('familles').replaceChildren(...cat.familles.flatMap(f => {
+    const b = cat.presets.map((p, i) => [p, i]).filter(([p]) => p.famille === f.id && p.nom.toLowerCase().includes(q))
+      .map(([p, i]) => { const x = el('button', { onclick: () => poser(i) }, el('span', { textContent: p.nom }), el('small', { textContent: p.tempo })); x.dataset.i = i; return x; });
+    return b.length ? [el('h3', { textContent: f.nom }), ...b] : [];
+  }));
+  marquer();
+}
+const courant = () => etat ? cat.presets.findIndex(p => p.id === etat.preset) : -1;
+function marquer() { const i = courant(); if (i >= 0) $('preset').value = i; $('familles').querySelectorAll('button').forEach(b => b.classList.toggle('on', +b.dataset.i === i)); }
+
+async function poser(indice, voix = -1) {
+  const r = await demander('preset', { voix, indice });
+  if (r.erreur) { $('dit').textContent = r.erreur; return; }
+  montrer(r.etat); images.length = 0;
+  if (voix < 0) { memoire.ecrire('preset', cat.presets[indice].id); marquer(); }
+  // Le preset vient de reposer les reglages : on oublie ce qui avait ete bouge et n'est plus la.
+  setTimeout(async () => {
+    for (const qui of new Set([...bouges.values()].map(x => x.qui))) {
+      const l = new Map((await demander('reglages', { qui })).map(p => [p.id, p]));
+      for (const [k, x] of bouges) if (x.qui === qui && Math.abs((l.get(x.id)?.v ?? -1) - x.v) > 1e-4) bouges.delete(k);
+    }
+    if (ouverte >= 0) ouvrir(ouverte);
+    if ($('morceau').open) reglagesMorceau();
+  }, joue ? 500 : 0);
+}
+
+function dessinerVoix() {
+  lignes.length = 0;
+  $('voix').replaceChildren(...cat.voix.map((v, i) => {
+    const l = { detail: el('small'), metre: el('i'), seule: el('button', { textContent: 'Seule' }), couper: el('button', { textContent: 'Couper' }), regler: el('button', { textContent: 'Réglages' }), noter: el('button', { textContent: 'Noter' }), reveil: el('button', { textContent: 'Faire jouer', hidden: true }), panneau: el('div', { className: 'panneau', hidden: true }) };
+    const vol = el('input', { type: 'range', min: 0, max: 1.5, step: .01, value: volumes[i], id: 'volume-' + v.id }); vol.setAttribute('aria-label', 'Volume ' + v.nom);
+    const peindre = () => { vol.style.setProperty('--v', vol.value / 1.5); vol.style.setProperty('--p', COULEURS[i]); }; peindre();
+    vol.oninput = () => { volumes[i] = +vol.value; peindre(); gain(i); };
+    vol.ondblclick = () => { vol.value = 1; vol.oninput(); };
+    l.seule.onclick = () => { seules.has(i) ? seules.delete(i) : seules.add(i); tousGains(); };
+    l.couper.onclick = () => { coupees.has(i) ? coupees.delete(i) : coupees.add(i); tousGains(); };
+    l.regler.setAttribute('aria-expanded', false);
+    l.regler.onclick = () => ouverte === i ? fermer() : ouvrir(i);
+    l.noter.onclick = () => { $('cible').value = i; $('avis').scrollIntoView({ block: 'nearest' }); $('texte').focus(); };
+    l.reveil.onclick = async () => { await regler(-1, 'muet_' + v.id, 0); if (!joue) montrer(await demander('etat')); };
+    l.tout = el('div', { className: 'voix' },
+      el('div', { className: 'ligne' },
+        el('div', {}, el('div', { className: 'nom' }, el('i'), el('div', {}, el('b', { textContent: v.nom }), l.detail)), el('div', { className: 'metre' }, l.metre)),
+        el('div', { className: 'niveau' }, vol), el('div', { className: 'actes' }, l.reveil, l.seule, l.couper, l.regler, l.noter)), l.panneau);
+    l.tout.style.setProperty('--c', COULEURS[i]);
+    lignes[i] = l; return l.tout;
+  }));
+  const c = $('cible').value || memoire.lire('brouillon')?.cible;
+  $('cible').replaceChildren(el('option', { value: -1, textContent: 'Tout le preset' }), ...cat.voix.map((v, i) => el('option', { value: i, textContent: v.nom })));
+  $('cible').value = c || -1;
+}
+
+// ---------------------------------------------------------------- les reglages
+async function regler(qui, id, v, avant) {
+  const p = await demander('regler', { qui, id, v });
+  if (!p) return p;
+  const k = qui + '/' + id, x = bouges.get(k) || (avant && { qui, id, nom: p.nom, avant: avant.texte, v0: avant.v });
+  if (x) { x.v = p.v; x.apres = p.texte; Math.abs(p.v - x.v0) < 1e-4 ? bouges.delete(k) : bouges.set(k, x); }
+  return p;
+}
+function controle(qui, p, couleur) {
+  const ecrit = q => q.texte + (q.unite && !q.texte.endsWith(q.unite) ? ' ' + q.unite : '');
+  const nom = p.nom.replace(/^(Basse|Accords|Arpège|Mélodie|Batterie|Nappe|Contrechant|FX) : /, ''), dit = el('em', { textContent: ecrit(p) }), lab = el('label', { className: 'r' }, el('span', {}, el('span', { textContent: nom[0].toUpperCase() + nom.slice(1) }), dit));
+  const k = qui + '/' + p.id, depart = bouges.has(k) ? { texte: bouges.get(k).avant, v: bouges.get(k).v0 } : { texte: p.texte, v: p.v };
+  const vu = () => lab.classList.toggle('bouge', bouges.has(k));
+  if (p.choix || p.crans === 2) {
+    const c = p.choix || ['Non', 'Oui'], s = el('select', { id: `r${qui}-${p.id}` }, ...c.map((x, i) => el('option', { value: i, textContent: x })));
+    s.value = Math.round(p.v * (c.length - 1)); dit.textContent = '';
+    s.onchange = async () => { await regler(qui, p.id, s.value / Math.max(1, c.length - 1), depart); vu(); };
+    lab.append(s);
+  } else {
+    const s = el('input', { type: 'range', min: 0, max: 1, step: p.crans && p.crans < 1000 ? 1 / (p.crans - 1) : .001, value: p.v, id: `r${qui}-${p.id}` });
+    s.style.setProperty('--p', couleur); s.style.setProperty('--v', p.v);
+    let occupe = false, encore = false;
+    s.oninput = async () => {
+      s.style.setProperty('--v', s.value);
+      if (occupe) { encore = true; return; }
+      occupe = true;
+      do { encore = false; const r = await regler(qui, p.id, +s.value, depart); if (r) dit.textContent = ecrit(r); } while (encore);
+      occupe = false; vu();
+    };
+    s.ondblclick = () => { s.value = depart.v; s.oninput(); };
+    lab.append(s);
+  }
+  vu(); return lab;
+}
+const groupe = (titre, liste, qui, couleur) => liste.length ? [el('h3', { textContent: titre }), el('div', { className: 'reglages' }, ...liste.map(p => controle(qui, p, couleur)))] : [];
+const ANCIENS = /ancien|alias/i, TECHNIQUES = /^(mode|sortie|accordage|batterie|nappe|contrechant|fx|port_virtuel|temoin|critique|micro_sortie|partie|macro_\d|.*_cc_(courbe|numero)|.*_ducking)$/;
+
+function fermer() { if (ouverte < 0) return; const l = lignes[ouverte]; l.panneau.hidden = true; l.panneau.replaceChildren(); l.regler.setAttribute('aria-expanded', false); ouverte = -1; }
+async function ouvrir(i) {
+  const deplies = ouverte === i ? [...lignes[i].panneau.querySelectorAll('details')].map(d => d.open) : [];
+  const [h, c] = [await demander('reglages', { qui: i }), await demander('reglages', { qui: -1 })];
+  if (ouverte !== i) fermer();
+  ouverte = i;
+  const l = lignes[i], v = cat.voix[i], couleur = COULEURS[i], frappes = v.id === 'batterie' || v.id === 'fx';
+  const jeu = c.filter(p => !ANCIENS.test(p.nom) && !TECHNIQUES.test(p.id) && (p.id.startsWith(v.id + '_') || (v.id === 'accords' && ['motif', 'duree_accord', 'communes', 'texture', 'rythme_harmonique'].includes(p.id)) || (v.id === 'basse' && p.id === 'communes_basse')));
+  const s = el('select', { id: 'son-' + v.id }); options(s, el('option', { value: '', textContent: 'Prendre cette voix dans un autre preset' }));
+  s.onchange = () => { if (s.value !== '') poser(+s.value, i); };
+  const rendre = el('button', { textContent: 'Revenir au son du preset', onclick: async () => { await demander('rendreSon', { voix: i }); for (const [k, x] of bouges) if (x.qui === i) bouges.delete(k); setTimeout(() => ouvrir(i), joue ? 150 : 0); } });
+  const reste = h.filter(p => !/^(m_|role$|cadenas$)/.test(p.id) && (frappes ? /^(p\d_|kit$|volume$|niveau_son$|baffle$)/.test(p.id) : !/^(p\d_|kit$)/.test(p.id)));
+  const plus = el('details', {}, el('summary', { textContent: 'Tous les réglages de Humus' }), el('div', { className: 'reglages' }, ...reste.map(p => controle(i, p, couleur))));
+  l.panneau.replaceChildren(el('div', { className: 'rang' }, el('div', { style: 'flex:1 1 240px' }, s), rendre),
+    ...groupe('Le son, macros de Humus', h.filter(p => p.id.startsWith('m_')), i, couleur),
+    ...groupe('Le jeu, dans Compost', jeu, -1, couleur), plus);
+  l.panneau.querySelectorAll('details').forEach((d, k) => d.open = !!deplies[k]);
+  l.panneau.hidden = false; l.regler.setAttribute('aria-expanded', true);
+}
+async function reglagesMorceau() {
+  const c = (await demander('reglages', { qui: -1 })).filter(p => !ANCIENS.test(p.nom) && !TECHNIQUES.test(p.id) && !p.id.startsWith('muet_'));
+  const voix = cat.voix.map(v => v.id), sien = p => voix.some(v => p.id === v || p.id.startsWith(v + '_')) || ['motif', 'duree_accord', 'communes', 'texture', 'rythme_harmonique', 'communes_basse'].includes(p.id);
+  $('reglagesCompost').replaceChildren(...groupe('Le morceau', c.filter(p => !sien(p) && !p.id.startsWith('poids_')), -1, '#8e979f'), ...groupe('Dosage des styles', c.filter(p => p.id.startsWith('poids_')), -1, '#8e979f'));
+}
+
+// ---------------------------------------------------------------- les remarques
+function dessinerPuces() { $('puces').replaceChildren(...PUCES.map(p => { const b = el('button', { textContent: p, className: puces.has(p) ? 'on' : '' }); b.setAttribute('aria-pressed', puces.has(p)); b.onclick = () => { puces.has(p) ? puces.delete(p) : puces.add(p); dessinerPuces(); garderBrouillon(); }; return b; })); $('envoyer').disabled = !puces.size && !$('texte').value.trim(); }
+async function garder() {
+  const i = +$('cible').value, v = i >= 0 ? etat.voix[i] : null, d = new Date(), p = cat.presets[courant()];
+  const note = { quand: d.toISOString(), version: version.id, commit: version.commit, plugins: version.plugins, preset: etat.preset, presetNom: p ? p.nom : '', sur: i >= 0 ? cat.voix[i].id : 'tout', son: v ? v.sonId : '', presetVoix: v && cat.presets[v.preset] ? cat.presets[v.preset].id : '',
+    mots: [...puces], texte: $('texte').value.trim(), bpm: etat.bpm, seules: [...seules].map(k => cat.voix[k].id), coupees: [...coupees].map(k => cat.voix[k].id),
+    volumes: Object.fromEntries(volumes.map((x, k) => [cat.voix[k].id, x]).filter(x => x[1] !== 1)),
+    reglages: [...bouges.values()].map(x => ({ ou: x.qui < 0 ? 'compost' : 'humus ' + cat.voix[x.qui].id, id: x.id, nom: x.nom, avant: x.avant, apres: x.apres })), appareil: innerWidth < 760 ? 'telephone' : 'ordinateur' };
+  $('envoyer').disabled = true; $('dit').textContent = 'Enregistrement';
+  const id = 'r' + d.getTime(), ecrit = $('texte').value; $('texte').disabled = true;
+  try {
+    if (db) await db.collection('remarques').doc(id).set(note); else { notes.unshift({ id, ...note }); memoire.ecrire('notes', notes); }
+    puces.clear(); if ($('texte').value === ecrit) $('texte').value = ''; memoire.ecrire('brouillon', null); dessinerPuces(); dessinerNotes();
+    $('dit').textContent = db ? 'Gardée, Claude peut la lire' : 'Gardée sur cet appareil seulement';
+  } catch (x) { $('dit').textContent = `Pas enregistrée : ${x.message}. Réessaie.`; $('envoyer').disabled = false; }
+  $('texte').disabled = false;
+}
+function dessinerNotes() {
+  $('notes').replaceChildren(...notes.map(n => {
+    const v = cat?.voix.find(x => x.id === n.sur), nb = (n.reglages || []).length;
+    return el('div', { className: 'note' }, el('div', { textContent: `${n.presetNom}, ${v ? v.nom : 'tout le preset'}` }),
+      el('p', { textContent: [...(n.mots || []), n.texte].filter(Boolean).join('. ') }),
+      el('small', { textContent: `${new Date(n.quand).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}, ${n.version}${nb ? `, ${nb} réglage${nb > 1 ? 's' : ''} bougé${nb > 1 ? 's' : ''}` : ''}${n.reponse ? '. Réponse : ' + n.reponse : ''}` }),
+      el('button', { textContent: 'Retirer', onclick: async () => { try { if (db) await db.collection('remarques').doc(n.id).delete(); else { notes = notes.filter(x => x !== n); memoire.ecrire('notes', notes); dessinerNotes(); } } catch (x) { $('dit').textContent = x.message; } } }));
+  }));
+}
+(async () => {
+  db = window.claude?.use ? await window.claude.use('db') : null;
+  if (db) db.collection('remarques').orderBy('quand', 'desc').limit(200).onSnapshot(s => { notes = s.docs.map(d => ({ id: d.id, ...d.data() })); dessinerNotes(); }, e => { $('dit').textContent = 'Remarques illisibles : ' + e.message; });
+  else { notes = memoire.lire('notes') || []; dessinerNotes(); }
+})();
+
+// ---------------------------------------------------------------- les commandes
+$('jouer').onclick = () => joue ? arreter() : ecouter();
+$('preset').onchange = () => poser(+$('preset').value);
+const pas = d => { const ordre = cat.familles.flatMap(f => cat.presets.map((p, i) => [p, i]).filter(([p]) => p.famille === f.id).map(x => x[1])); poser(ordre[(ordre.indexOf(courant()) + d + ordre.length) % ordre.length]); };
+$('avant').onclick = () => pas(-1); $('apres').onclick = () => pas(1);
+$('bpm').onchange = () => { const b = Math.min(400, Math.max(20, +$('bpm').value || 120)); $('bpm').value = b; demander('tempo', { bpm: b }); if (etat) etat.bpm = b; };
+$('cherche').oninput = dessinerPresets;
+$('morceau').ontoggle = () => { if ($('morceau').open && cat) reglagesMorceau(); };
+$('version').onchange = () => charger(versions.find(v => v.id === $('version').value));
+const brouillon = () => ({ texte: $('texte').value, puces: [...puces], cible: $('cible').value });
+const garderBrouillon = () => { memoire.ecrire('brouillon', brouillon()); window.claude?.hot?.snapshot?.(brouillon); };
+$('texte').oninput = () => { dessinerPuces(); garderBrouillon(); };
+$('envoyer').onclick = garder;
+addEventListener('keydown', e => { if (e.code === 'Space' && !/^(INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY)$/.test(e.target.tagName) && !$('jouer').disabled) { e.preventDefault(); $('jouer').click(); } });
+
+(async () => {
+  const b = memoire.lire('brouillon');
+  if (b) { $('texte').value = b.texte || ''; puces = new Set(b.puces || []); }
+  dessinerPuces();
+  try {
+    versions = await fetch('versions.json', { cache: 'no-store' }).then(r => r.json());
+    $('version').replaceChildren(...versions.map(v => el('option', { value: v.id, textContent: v.nom })));
+    await charger(versions.find(v => v.id === memoire.lire('version')) || versions[0]);
+  } catch (x) { panne(x.message); }
+})();
+window.claude?.hot?.ready?.(d => { if (d?.texte && !$('texte').value) { $('texte').value = d.texte; puces = new Set(d.puces || []); dessinerPuces(); } });
+}
+</script>
+</body>
+</html>
