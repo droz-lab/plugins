@@ -35,7 +35,7 @@ ouvert à côté.
 ## Un petit fichier par VST
 
 `Droz Drum Machine.tosc` : la page Live de la Drum Machine et le bandeau. Il se relie comme le grand et demande
-Cosmogony 0.13 et la Drum Machine 0.8.3. Pour réunir plusieurs petits fichiers, `python generer.py sortie.tosc --pages machine,orbiter`
+Cosmogony 0.13 et la Drum Machine 0.9 (pour la 0.8.4 : la version du 28/12, dans l'historique du dépôt). Pour réunir plusieurs petits fichiers, `python generer.py sortie.tosc --pages machine,orbiter`
 les assemble. Dans l'éditeur de TouchOSC, copier la page entière (le groupe « page_... ») dans le groupe « pages » d'un autre
 de ces fichiers devrait marcher aussi : le script et le bandeau y sont les mêmes. « Droz Live.tosc » date de la Drum
 Machine 0.7 et de l'ancien script : ne pas y copier ces pages, le refaire avec `generer.py`.

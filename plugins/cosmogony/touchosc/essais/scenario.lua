@@ -85,12 +85,14 @@ do -- la longueur du freeze suit l'ordre de l'ecran, pas celui du parametre
   for i = 1, 8 do lu[i] = tostring(val(DS .. "freeze_longueur", 2)); appuyer(trouver("k=b", "a=/droz/{ds}/freeze_longueur", "pas=1")); attendre(0.8) end
   verifier(table.concat(lu, ", ") == "½ temps, 1 temps, 2 temps, ½ mesure, 1 mesure, 2 mesures, 4 mesures, 4 mesures", "longueur du freeze : " .. table.concat(lu, ", "))
 end
-verifier(trouver("fn=macro", "n=2").vals.text == "Vivant", "les macros de la 0.8 ont leur nom")
-do -- Base, son choix, les gestes
+verifier(trouver("fn=macro", "n=2").vals.text == "Vivant", "les macros ont leur nom")
+do -- Build, son chemin et ses etapes, les gestes
   local function etats() return val("/droz/dm1/etiquette/158") end
-  appuyer(trouver("k=b", "v=249")); attendre(0.8); verifier(etats():match("^%d,%d,%d,1,") ~= nil, "Base allumee (" .. etats() .. ")")
-  appuyer(trouver("k=b", "v=251")); attendre(0.8); verifier(trouver("fn=base").vals.text == "+ hat ouvert", "Base garde aussi le hat ouvert")
-  appuyer(trouver("k=b", "v=250")); appuyer(trouver("k=b", "v=249")); attendre(0.8); verifier(etats():match("^%d,%d,%d,0,0$") ~= nil, "Base rendue")
+  appuyer(trouver("k=b", "v=249")); attendre(0.8); verifier(etats():match("^%d,%d,%d,1,") ~= nil, "Build allume (" .. etats() .. ")")
+  appuyer(trouver("k=b", "v=251")); attendre(0.8); verifier(trouver("fn=etape").vals.text == "2 · + hat", "Build : etape suivante (" .. trouver("fn=etape").vals.text .. ")")
+  appuyer(trouver("k=b", "v=255")); attendre(0.8); verifier(trouver("fn=chemin").vals.text == "Tribal", "Build : chemin suivant (" .. trouver("fn=chemin").vals.text .. ")")
+  appuyer(trouver("k=b", "v=254")); attendre(0.5)
+  appuyer(trouver("k=b", "v=250")); appuyer(trouver("k=b", "v=249")); attendre(0.8); verifier(etats():match("^%d,%d,%d,0,0,0$") ~= nil, "Build rendu")
   for n, v in ipairs { 246, 247, 248 } do
     local avant = val("/droz/dm1/etiquette/16") .. val(DS .. "densite") .. val(DS .. "complexite") .. val(DS .. "energie") .. val(DS .. "etiquette/12")
     appuyer(trouver("k=b", "v=" .. v)); attendre(4.5)
@@ -103,7 +105,7 @@ appuyer(trouver("k=b", "a=/droz/{dm}/cmd/note", "v=217")); attendre(1)
 local pad = trouver("k=x", "p=/droz/{dm}/{X1}")
 promener(pad, 0.7, 0.9); attendre(0.8)
 verifier(math.abs(val("/droz/dm1/live_ouverture") - 0.7) < 0.02 and math.abs(val("/droz/dm1/live_energie") - 0.9) < 0.02, "pad Energie : vers le haut = plus d'energie")
-verifier(trouver("fn=pad", "n=1", "ax=3").vals.text == "↑ Énergie", "l'axe porte le nom de sa macro")
+verifier(trouver("fn=pad", "n=1", "ax=3").vals.text == "↑ Frappe", "l'axe porte le nom de sa macro")
 appuyer(trouver("k=b", "v=239")); attendre(0.8); promener(pad, 0.2, 0.3); attendre(0.8)
 verifier(val("/droz/dm1/live_ouverture") == 0.5 and val("/droz/dm1/live_energie") == 0.5, "ressort : le pad lache revient au neutre")
 appuyer(trouver("k=b", "v=239")); attendre(0.5); promener(pad, 0.65, 0.8); attendre(0.5)
