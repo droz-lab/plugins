@@ -769,7 +769,7 @@ private:
     bool montre (const Plugin& p) const
     {
         const auto texte = recherche.getText().trim();
-        if (texte.isNotEmpty() && ! p.nom.containsIgnoreCase (texte))
+        if (texte.isNotEmpty() && ! correspond (p.nom, texte))
             return false;
         if (famille.getSelectedId() > 1 && ! p.famille.equalsIgnoreCase (famille.getText()))
             return false;
