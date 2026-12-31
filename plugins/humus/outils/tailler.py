@@ -448,6 +448,29 @@ def resume(m, notes):
             "largeur_db": float((m["largeur"] * p.sum(0)).sum() / p.sum())}
 
 
+def reperer(pistes, melange, piste, role, duree, dire=print):
+    """Les passages ou le son est le plus seul dans sa piste et ou ses notes se lisent le mieux. Rend le debut du meilleur, en secondes."""
+    x, n, pas = pistes[piste], int(duree * FE), int(4 * FE)
+    force = lambda y: float((y**2).mean()) + 1e-12
+    fond, essais = force(x), []
+    for i in range(0, x.shape[1] - n, pas):
+        y = x[:, i:i + n]
+        if force(y) > 0.3 * fond:
+            essais.append((10 * np.log10(force(y) / force(melange[:, i:i + n])), i))
+    essais.sort(reverse=True)
+    choix = []
+    for part, i in essais[:24]:
+        notes, surete, _ = trouver_les_notes(x[:, i:i + n], role)
+        if len(notes) >= 3:
+            choix.append((part / 6 + 4 * surete, i / FE, part, surete, len(notes)))
+    choix.sort(reverse=True)
+    for _, t, part, surete, nombre in choix[:5]:
+        dire(f"passage a {int(t // 60)}:{t % 60:04.1f} : {part:.1f} dB du melange, surete {surete:.2f}, {nombre} notes")
+    if not choix:
+        raise SystemExit("aucun passage clair pour ce role dans ce morceau")
+    return choix[0][1]
+
+
 def tailler(x, melange, role, bpm, noires, moteur, coeurs, rapide, dossier, infos):
     """x : le son vise, isole, stereo a 48 kHz. melange : le morceau entier au meme endroit, ou None."""
     import soundfile as sf
@@ -481,7 +504,7 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("morceau", type=Path)
     p.add_argument("--role", choices=list(ROLES), required=True)
-    p.add_argument("--a", default="0", help="ou commence le son, en minutes:secondes")
+    p.add_argument("--a", default="auto", help="ou commence le son, en minutes:secondes ; auto : le passage ou il est le plus seul")
     p.add_argument("--duree", type=float, default=6.0)
     p.add_argument("--piste", choices=[*STEMS, "tout"], help="tout : ne pas separer, le son est deja seul")
     p.add_argument("--bpm", type=float)
@@ -494,17 +517,17 @@ def main():
     if not o.moteur.exists():
         raise SystemExit(f"moteur introuvable : {o.moteur} (cible Humus_tailler du CMake)")
     import librosa
-    debut = secondes(o.a)
-    marge = min(debut, 8.0)  # Demucs et le tempo ont besoin d'entendre autour
-    large = lire(o.morceau, debut - marge, marge + o.duree + 12.0)
-    bpm = o.bpm or float(np.atleast_1d(librosa.feature.tempo(y=librosa.resample(large.mean(0), orig_sr=FE, target_sr=22050), sr=22050, start_bpm=120))[0])
+    piste = STEMS.get(o.piste, PISTE.get(o.role, "other"))
+    debut = None if o.a == "auto" else secondes(o.a)
+    marge = 0.0 if debut is None else min(debut, 8.0)  # Demucs et le tempo ont besoin d'entendre autour
+    large = lire(o.morceau) if debut is None else lire(o.morceau, debut - marge, marge + o.duree + 12.0)
+    pistes = {piste: large} if o.piste == "tout" else separer(large)
+    if debut is None:
+        debut = marge = reperer(pistes, large, piste, o.role, o.duree, lambda t: print(t, flush=True))
+    bpm = o.bpm or float(np.atleast_1d(librosa.feature.tempo(y=librosa.resample(large[:, :90 * FE].mean(0), orig_sr=FE, target_sr=22050), sr=22050, start_bpm=120))[0])
     a, b = int(marge * FE), int((marge + o.duree) * FE)
-    melange = None
-    x = large
-    if o.piste != "tout":
-        pistes = separer(large)
-        x = pistes[STEMS[o.piste] if o.piste else PISTE.get(o.role, "other")]
-        melange = large[:, a:b]
+    melange = None if o.piste == "tout" else large[:, a:b]
+    x = pistes[piste]
     nom = o.nom or re.sub(r"[^a-z0-9]+", "-", o.morceau.stem.lower()).strip("-")[:40] + f"-{o.role}-{int(debut)}"
     tailler(x[:, a:b], melange, o.role, bpm, 0.0, o.moteur, o.coeurs, o.rapide, o.sortie / nom, {"morceau": o.morceau.name, "a": debut})
 
