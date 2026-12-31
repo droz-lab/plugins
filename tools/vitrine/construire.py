@@ -95,10 +95,10 @@ def plugins_montres(reglages):
         p = json.loads(meta.read_text(encoding="utf-8"))
         if p["auteur"].lower() not in [x.lower() for x in reglages["auteurs"]] or p.get("habillage") != reglages["habillage"]:
             continue
-        if d not in captures:
+        if d not in captures and d not in posees:
             print(d, ": aucune Release avec sa capture, absent de la vitrine")
             continue
-        version, source = captures[d]
+        version, source = captures.get(d, ("0", None))
         if d in posees and numero(posees[d][0]) >= numero(version):
             version, source = posees[d]
         else:
