@@ -159,11 +159,12 @@ inline juce::Font body (float size)
     return juce::Font (juce::FontOptions (bodyTypeface()).withHeight (size));
 }
 
-/** Logo Droz (blanc sur transparent), a teinter avec la couleur voulue. */
+/** Logo Droz (blanc sur transparent), a teinter avec la couleur voulue.
+    Jamais d'image dans une variable statique : sous Windows elle garde Direct3D jusqu'au dechargement du plugin, et l'hote
+    ne se ferme plus (docs/PIEGES.md, 2026-12-31). ImageCache evite deja de la redecoder a chaque dessin. */
 inline juce::Image logo()
 {
-    static const auto image = juce::ImageCache::getFromMemory (DrozPolices::drozlogo_png, DrozPolices::drozlogo_pngSize);
-    return image;
+    return juce::ImageCache::getFromMemory (DrozPolices::drozlogo_png, DrozPolices::drozlogo_pngSize);
 }
 
 /** Majuscules, accents compris (toUpperCase de JUCE laisse "e accent grave" en minuscule selon le systeme). */
