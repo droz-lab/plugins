@@ -55,6 +55,10 @@ public:
     /** Tonalite d'un son : mesuree pour l'usine, lue a la fin du nom pour un fichier charge ("..._A", "Bb"). -1 = aucune. */
     int cleDe (const juce::String& id) const;
     static int cleUsine (const juce::String& id);
+    int cleTirage (const Echantillon& s) const { return s.id.isNotEmpty() ? cleTirage (s.id) : cleDuFichier (s.nom); }
+    static int cleDuFichier (const juce::String& nom);
+    /** Pour les tirages : -2 si c'est un fichier charge dont le nom ne dit rien. */
+    int cleTirage (const juce::String& id) const { const int k = cleDe (id); return k < 0 && id.startsWith ("perso-") ? -2 : k; }
     /** Duree d'un son, 0 s'il manque. Pour les gestes sur les blocs. */
     Durees durees() { return [this] (const juce::String& id) { const auto s = son (id); return s != nullptr ? s->secondes() : 0.0; }; }
     /** Le nom d'un fichier sans ce que l'export y ajoute : crochets, date et heure. */

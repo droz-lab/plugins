@@ -111,10 +111,10 @@ void Crans::paint (juce::Graphics& g)
                 g.setColour (c::line.withMultipliedAlpha (alpha));
                 g.fillRect (juce::Rectangle<float> (z.getX(), z.getY(), 1.0f, z.getHeight()));
             }
-            g.setColour ((i == courante ? c::surChoix : c::dim).withMultipliedAlpha (alpha));
+            g.setColour ((i == courante ? c::surChoix : relief ? c::text : c::dim).withMultipliedAlpha (alpha));
             g.drawText (options[i], z, juce::Justification::centred, false);
         }
-        g.setColour (c::contour.withMultipliedAlpha (alpha));
+        g.setColour ((relief ? c::text.withAlpha (0.75f) : c::contour).withMultipliedAlpha (alpha));
         g.drawRoundedRectangle (tout.reduced (0.5f), 3.0f, 1.0f);
         return;
     }

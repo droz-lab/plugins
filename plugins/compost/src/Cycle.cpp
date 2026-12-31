@@ -54,6 +54,8 @@ Cycle::Encre Cycle::encre (bool papier)
 
 void Cycle::montrerSeule (int role)
 {
+    if (sansPortees)
+        return; // etape EB : les reglages de toutes les voix restent la
     // Etape BA2 (chef) : une voix seule en grand ; la meme : tout deplier ; une autre : y passer.
     seule = (role < 0 || role == seule) ? -1 : role;
     if (seule >= 0)
@@ -143,7 +145,7 @@ Cycle::Cycle (PluginProcessor& p) : processor (p)
                             });
     };
     addChildComponent (ajout);
-    annuler.setButtonText ("Annuler");
+    annuler.setButtonText (utf8 ("Annuler la note"));
     annuler.setTooltip (utf8 ("Annuler la note. Revient aux notes imposées d'avant le dernier changement."));
     annuler.onClick = [this]
     {
@@ -312,7 +314,8 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     // Etape AB2 (question 2 du 05/12, reponse a avec la nuance de Fx) : sur un pupitre, seule la portee affichee est
     // ouverte ; les autres tiennent sur une ligne fine avec leur nom (un clic les ouvre).
     // Etape BA2 : sur un chef, la voix seule (double-clic sur son nom) s'ouvre de meme.
-    const int ouverte = chef() ? seule : processor.roleAfficheVu();
+    // Etape EB : la vue Reglages les montre toutes.
+    const int ouverte = chef() ? (sansPortees ? -1 : seule) : processor.roleAfficheVu();
     for (const int role : ordre)
     {
         if ((posees & (1 << role)) == 0)
@@ -540,21 +543,20 @@ void Cycle::actualiser()
     const int posees = processor.porteesAffichees();
     const int mode = valeur (processor, "mode");
     {
-        // Etape Z : Annuler, en haut a gauche (au-dessus des noms des portees), quand il y a quelque chose a annuler.
+        // Etape Z : Annuler, quand il y a une note a annuler.
         const bool montrer = mode == 0 && processor.peutAnnulerNote();
         if (montrer != annuler.isVisible())
             annuler.setVisible (montrer);
-        // Etape EA : au-dessus du bloc de gauche, le zoom puis Annuler ; au-dessus de celui de droite, Retouche puis Ajuster.
+        // Etape EA : au-dessus du bloc de gauche, le zoom ; au-dessus de celui de droite, Reglages (etape EB).
         constexpr int y0 = 5, h0 = 22;
         zoomMoins.setBounds (margeBloc, y0, 24, h0);
         zoomPlus.setBounds (margeBloc + 26, y0, 24, h0);
-        zoomAjuster.setBounds (xDroite() + largeurBloc - 52, y0, 52, h0);
+        zoomAjuster.setBounds (margeBloc + 52, y0, 52, h0);
         const bool zoome = processor.zoomH.load() > 1.0001f;
         zoomMoins.setEnabled (zoome);
         zoomAjuster.setEnabled (zoome);
         zoomPlus.setEnabled (processor.zoomH.load() < PluginProcessor::zoomMax - 1.0e-3f);
-        annuler.setBounds (margeBloc + 54, y0, largeurBloc - 54, h0);
-        // Etape BE : le bouton des retouches, a cote d'Ajuster.
+        // Etape BE : le bouton des retouches. Etape EB : Annuler et lui sont poses au pied de la page (EditeurPlacement.cpp).
         const bool annulable = processor.peutAnnulerRetouche();
         const bool retouchees = ! processor.retouchesCourantes().vide();
         const bool voir = mode == 0 && (annulable || retouchees);
@@ -564,8 +566,7 @@ void Cycle::actualiser()
                                      : utf8 ("Rendre les lignes. Les rôles retouchés dans Live rejouent les lignes que Compost compose.");
         if (retouche.getTooltip() != texte)
             retouche.setTooltip (texte);
-        retouche.setButtonText (annulable ? "Annuler" : "Rendre"); // deux gestes differents, deux mots
-        retouche.setBounds (xDroite(), y0, largeurBloc - 56, h0);
+        retouche.setButtonText (annulable ? utf8 ("Annuler la retouche") : utf8 ("Rendre les lignes")); // deux gestes differents, deux noms
     }
     const int affiche = processor.roleAfficheVu(); // etape AB2 : sur un pupitre, la portee ouverte deplace les autres
     int muetsMasque = 0;
@@ -641,8 +642,8 @@ juce::String Cycle::aideDeCase (int k)
     const auto& table = processor.tableAffichee();
     if (k < 0 || k >= table.cases || k >= compost_plugin::casesMax)
         return utf8 ("La partition : une portée par voix, ce que chacune joue sur le cycle (figures de notes). À gauche "
-                     "le nom de chaque voix, à droite son preset et son motif (à tirer) ; clic sur son nom : tous ses réglages "
-                     "sous la partition. Sa spore, à droite, se tire vers Live : son clip. Sur un chef, double-clic sur le nom : elle seule, en grand. Le rôle joué se choisit en haut "
+                     "le nom de chaque voix, à droite son preset et son motif (à tirer) ; clic sur son nom : tous ses "
+                     "réglages. Sa spore, à droite, se tire vers Live : son clip. Sur un chef, double-clic sur le nom : elle seule, en grand. Le rôle joué se choisit en haut "
                      "(« Joue »). Clic sur une case : l'entendre et choisir son "
                      "accord ; clic sur une note : l'entendre seule.");
     juce::String t;
@@ -737,7 +738,7 @@ void Cycle::mouseMove (const juce::MouseEvent& e)
             setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" repliée : clic pour l'ouvrir, avec ses réglages "
                                                                              "(ce qu'on y change va au chef). Le rôle joué ne change pas."));
         else if (surNom)
-            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" : clic, ses réglages sous la partition. ")
+            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" : clic, la choisir et montrer ses réglages. ")
                         + (chef() ? utf8 ("Double-clic : elle seule, en grand (de nouveau : toutes). ") : juce::String()) + utf8 ("Le rôle "
                                                                              "joué par cette piste ne change pas : il se choisit en haut (« joue »)."));
         else
@@ -1697,7 +1698,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     const auto parCase = processor.parCasesCourantes();
     juce::Graphics::ScopedSaveState gardeCases (g);
     g.reduceClipRegion (juce::Rectangle<float> (geo.xCasesFixe - 2.0f, 0.0f, geo.zone.getRight() + 2.0f - geo.xCasesFixe + 2.0f,
-                                                juce::jmin (static_cast<float> (getHeight()), geo.portees.getBottom() + 2.0f)).toNearestInt());
+                                                sansPortees ? hauteurChiffrages : juce::jmin (static_cast<float> (getHeight()), geo.portees.getBottom() + 2.0f)).toNearestInt());
     for (int k = 0; k < table.cases; ++k)
     {
         if (compost_plugin::suiteDe (table, k) > 0)
@@ -1788,6 +1789,8 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             continue;
         }
 
+        if (sansPortees)
+            continue;
         // Etape BA2 (PALIER-5.md 8) : les notes de chaque voix restent dans sa portee (la batterie debordait).
         juce::Graphics::ScopedSaveState garde (g);
         g.reduceClipRegion (rangee.zone.withLeft (geo.xPortees).withRight (geo.zone.getRight() + 1.0f).toNearestInt());
@@ -1798,6 +1801,25 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         ++porteesDessinees;
     }
 
+    // Etape Z : le dernier message des notes imposees (refus, ou ce qui vient de se faire), quelques secondes, dans la
+    // rangee des chiffrages a gauche (au-dessus des noms des portees). Etape EB : dans la vue Reglages, dans la rangee des chiffrages.
+    const auto dessinerMessage = [&]
+    {
+        if (messageNote.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() < messageJusqua)
+        {
+            const bool refus = messageNote.startsWith (utf8 ("Impossible"));
+            const auto zone = juce::Rectangle<float> (geo.xCasesFixe, sansPortees ? hauteurChiffrages - 20.0f : juce::jmax (geo.rangees[0].zone.getY(), geo.portees.getY()) - 2.0f, geo.zone.getRight() - geo.xCasesFixe, 18.0f);
+            g.setColour (c::background.withAlpha (0.92f));
+            g.fillRect (zone);
+            g.setColour (refus ? c::enregistre : c::text);
+            g.setFont (droz::ui::body (13.0f));
+            g.drawFittedText (messageNote, zone.toNearestInt().reduced (4, 0), juce::Justification::centredLeft, 1);
+        }
+        else if (messageNote.isNotEmpty())
+            messageNote.clear();
+    };
+    if (sansPortees)
+        return dessinerMessage();
     // Etape CB : ce qui suit (voyants, lecture, message, notes entrantes) dans les mesures visibles seulement.
     g.reduceClipRegion (geo.portees.withLeft (geo.xCasesFixe - 2.0f).withRight (geo.zone.getRight() + 2.0f).toNearestInt());
     // Etape AJ (regle critique-voyants) : les voyants du critique, discrets, un par portee et par case remarquee. Une
@@ -1845,20 +1867,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         g.fillRect (juce::Rectangle<float> (x - 0.75f, geo.rangees[0].zone.getY(), 1.5f, geo.rangees[static_cast<size_t> (geo.n - 1)].zone.getBottom() - geo.rangees[0].zone.getY()));
     }
 
-    // Etape Z : le dernier message des notes imposees (refus, ou ce qui vient de se faire), quelques secondes, dans la
-    // rangee des chiffrages a gauche (au-dessus des noms des portees, sous le bouton Annuler).
-    if (messageNote.isNotEmpty() && juce::Time::getMillisecondCounterHiRes() < messageJusqua)
-    {
-        const bool refus = messageNote.startsWith (utf8 ("Impossible"));
-        const auto zone = juce::Rectangle<float> (geo.xCasesFixe, juce::jmax (geo.rangees[0].zone.getY(), geo.portees.getY()) - 2.0f, geo.zone.getRight() - geo.xCasesFixe, 18.0f);
-        g.setColour (c::background.withAlpha (0.92f));
-        g.fillRect (zone);
-        g.setColour (refus ? c::enregistre : c::text);
-        g.setFont (droz::ui::body (13.0f));
-        g.drawFittedText (messageNote, zone.toNearestInt().reduced (4, 0), juce::Justification::centredLeft, 1);
-    }
-    else if (messageNote.isNotEmpty())
-        messageNote.clear();
+    dessinerMessage();
 
     // Les notes MIDI qui entrent dans le plugin (etape R, retour 11 volet 2), le temps qu'elles sonnent : en gris, au
     // bout de la case jouee (la premiere a l'arret), sur la portee du role de la piste (la premiere a hauteurs sinon). Etape

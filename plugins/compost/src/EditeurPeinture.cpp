@@ -21,7 +21,7 @@ void PluginEditor::peindre (juce::Graphics& g)
     {
         g.setColour (c::dim);
         g.setFont (droz::ui::body (12.0f));
-        g.drawText (dernierEtat, juce::Rectangle<int> (246, hauteurBase - 23, largeurBase - 2 * 246, 16), juce::Justification::centred, true);
+        g.drawText (messagePrincipal.isNotEmpty() ? messagePrincipal : dernierEtat, juce::Rectangle<int> (246, hauteurBase - 23, largeurBase - 2 * 246, 16), juce::Justification::centred, true);
     }
 
     const bool chef = valeur (processor, "mode") == 0;
@@ -50,8 +50,10 @@ void PluginEditor::peindre (juce::Graphics& g)
     if (! zoneTextePresets.isEmpty() && presets.isVisible())
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::body (13.0f));
-        g.drawText (textePresets(), zoneTextePresets, juce::Justification::centredLeft, true);
+        g.setFont (droz::ui::body (12.0f));
+        g.drawText (textePresets(), zoneTextePresets, juce::Justification::centredRight, true);
+        if (const int k = PluginProcessor::indicePrincipal (processor.principalCourant()); k >= 0)
+            g.drawText (juce::String (PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].tempo) + " BPM", zoneTempoPreset, juce::Justification::centredLeft, true);
     }
 
     // Etape BA1 : la bulle du nombre de pupitres, en haut a droite de "Pupitre" (chef comme pupitre ; PALIER-5.md 8).

@@ -6,73 +6,108 @@ namespace m = droz::ui::metrics;
 namespace couleurs = droz::ui::colours;
 
 juce::String texte (const char* utf8) { return juce::String::fromUTF8 (utf8); }
+
+// Le milieu, entre les deux roseaux : quatre colonnes.
+constexpr int gauche = 296, largeurColonne = 127, largeurMilieu = 4 * largeurColonne;
+constexpr int yChoix = 60, yEcran = 100, hauteurEcran = 204, yRangee1 = 318, yRangee2 = 446, yBas = 578;
 }
 
 //==============================================================================
-void EcranSouffle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
+void EcranSouffle::rafraichir()
 {
-    trace[tete] = processor.souffle.load (std::memory_order_relaxed);
-    tete = (tete + 1) % trace.size();
-    const float souffle = trace[(tete + trace.size() - 1) % trace.size()];
+    const auto lire = [] (const std::atomic<float>& v) { const float x = v.load (std::memory_order_relaxed); return std::isfinite (x) ? x : 0.0f; };
+    const float souffle = juce::jlimit (0.0f, 1.0f, lire (processor.souffle));
+    const float leRoulis = juce::jlimit (0.0f, 1.0f, lire (processor.roulis)), leTangage = juce::jlimit (-1.0f, 1.0f, lire (processor.tangage));
+    const float leGlisse = lire (processor.tempsDeGlisse);
+    const int leMessage = processor.souffleRecu.load (std::memory_order_relaxed) || souffle > 0.0f ? 0 : processor.auClavier() ? 2 : 1;
 
-    area = area.reduced (14.0f, 12.0f);
-    auto gestes = area.removeFromRight (190.0f);
-    area.removeFromRight (24.0f);
+    bool bouge = ! juce::exactlyEqual (leRoulis, roulis) || ! juce::exactlyEqual (leTangage, tangage) || ! juce::exactlyEqual (leGlisse, glisse)
+              || leMessage != message || std::abs (souffle - trace[0]) > 0.001f;
+    for (size_t i = trace.size() - 1; i > 0; --i)
+    {
+        bouge = bouge || std::abs (trace[i] - trace[i - 1]) > 0.001f;
+        trace[i] = trace[i - 1];
+    }
+    trace[0] = souffle;
+    roulis = leRoulis;
+    tangage = leTangage;
+    glisse = leGlisse;
+    message = leMessage;
+    if (bouge)
+        repaint();
+}
 
-    // Le souffle : une matiere symetrique, comme une colonne d'air vue de cote.
-    const float milieu = area.getCentreY(), demi = area.getHeight() * 0.46f;
-    if (! processor.souffleRecu.load (std::memory_order_relaxed) && souffle <= 0.0f)
+void EcranSouffle::paint (juce::Graphics& g)
+{
+    auto area = getLocalBounds().toFloat();
+    auto gestes = area.removeFromBottom (44.0f);
+
+    // La colonne d'air, vue de cote : symetrique en haut et en bas, a gauche et a droite.
+    const auto centre = area.getCentre();
+    const float demi = area.getHeight() * 0.5f - 10.0f, demiLargeur = area.getWidth() * 0.5f;
+    if (message > 0)
     {
         g.setColour (couleurs::dim);
         g.setFont (droz::ui::body (13.0f));
-        g.drawText (texte (processor.auClavier() ? "Sans souffle : la vélocité le remplace" : "En attente du souffle (CC 11, CC 2 ou pression)"), area.withHeight (area.getHeight() * 0.4f), juce::Justification::centred, true);
+        g.drawText (texte (message == 2 ? "Sans souffle : la vélocité le remplace" : "En attente du souffle (CC 11, CC 2 ou pression)"),
+                    area.withHeight (area.getHeight() * 0.4f), juce::Justification::centred, true);
     }
-    juce::Path haut, bas;
-    for (size_t i = 0; i < trace.size(); ++i)
+    const auto place = [&] (int rang, float sens)
     {
-        const float x = area.getX() + area.getWidth() * static_cast<float> (i) / static_cast<float> (trace.size() - 1);
-        const float h = 1.0f + demi * trace[(tete + i) % trace.size()];
-        if (i == 0)
-        {
-            haut.startNewSubPath (x, milieu - h);
-            bas.startNewSubPath (x, milieu + h);
-        }
-        else
-        {
-            haut.lineTo (x, milieu - h);
-            bas.lineTo (x, milieu + h);
-        }
+        const auto i = (size_t) std::abs (rang);
+        const float loin = (float) i / (float) (trace.size() - 1);
+        // En s'eloignant, l'air se disperse : la trace rejoint le fil juste avant les roseaux.
+        const float h = demi * trace[i] * (1.0f - loin * loin);
+        return juce::Point<float> (centre.x + (rang < 0 ? -1.0f : 1.0f) * loin * demiLargeur, centre.y + sens * h);
+    };
+    const int bout = (int) trace.size() - 1;
+    juce::Path air, haut, bas;
+    haut.startNewSubPath (place (-bout, -1.0f));
+    bas.startNewSubPath (place (-bout, 1.0f));
+    air.startNewSubPath (place (-bout, -1.0f));
+    for (int i = 1 - bout; i <= bout; ++i)
+    {
+        haut.lineTo (place (i, -1.0f));
+        bas.lineTo (place (i, 1.0f));
+        air.lineTo (place (i, -1.0f));
     }
-    g.setColour (couleurs::text);
+    for (int i = bout; i >= -bout; --i)
+        air.lineTo (place (i, 1.0f));
+    air.closeSubPath();
+    g.setColour (couleurs::panel);
+    g.fillPath (air);
+    g.setColour (couleurs::valeur);
     g.strokePath (haut, juce::PathStrokeType (m::stroke));
-    g.setColour (couleurs::dim);
     g.strokePath (bas, juce::PathStrokeType (m::stroke));
-    const float rayon = 4.0f + 6.0f * souffle;
-    g.setColour (couleurs::accent);
-    g.fillEllipse (juce::Rectangle<float> (rayon * 2.0f, rayon * 2.0f).withCentre ({ area.getRight(), milieu - 1.0f - demi * souffle }));
-
-    // Les gestes : une piste, un point orange a sa place.
-    const auto geste = [&g] (juce::Rectangle<float> zone, const juce::String& nom, const juce::String& valeur, float place, float repos)
+    const float souffle = trace[0];
+    if (souffle > 0.0f)
     {
-        auto ligne = zone.removeFromTop (18.0f);
+        g.setColour (couleurs::accent);
+        g.fillRect (juce::Rectangle<float> (m::stroke, 2.0f * demi * souffle).withCentre (centre));
+    }
+
+    // Les gestes : une piste, un repere a sa place, en orange des qu'il quitte son repos.
+    const auto geste = [&g] (juce::Rectangle<float> zone, const juce::String& nom, const juce::String& valeur, float ou, float repos)
+    {
+        auto ligne = zone.removeFromTop (20.0f);
         g.setColour (couleurs::dim);
-        g.setFont (droz::ui::caps (9.0f));
-        g.drawText (droz::ui::upper (nom), ligne, juce::Justification::centredLeft, true);
+        g.setFont (droz::ui::policeLibelle (9.0f));
+        g.drawText (droz::ui::libelle (nom), ligne, juce::Justification::centredLeft, true);
         g.setColour (couleurs::text);
         g.setFont (droz::ui::body (13.0f));
         g.drawText (valeur, ligne, juce::Justification::centredRight, true);
-        const float y = zone.getY() + 12.0f;
+        const float y = zone.getY() + 10.0f;
+        zone = zone.reduced (5.0f, 0.0f);
         g.setColour (couleurs::line);
         g.fillRect (juce::Rectangle<float> (zone.getX(), y - 1.0f, zone.getWidth(), m::stroke));
-        g.setColour (couleurs::dim);
-        g.fillRect (juce::Rectangle<float> (zone.getX() + repos * (zone.getWidth() - 2.0f), y - 5.0f, 2.0f, 10.0f));
-        g.setColour (couleurs::accent);
-        g.fillEllipse (juce::Rectangle<float> (10.0f, 10.0f).withCentre ({ zone.getX() + place * zone.getWidth(), y }));
+        g.fillRect (juce::Rectangle<float> (zone.getX() + repos * zone.getWidth() - 1.0f, y - 5.0f, 2.0f, 10.0f));
+        g.setColour (std::abs (ou - repos) > 0.005f ? couleurs::accent : couleurs::dim);
+        g.fillEllipse (juce::Rectangle<float> (10.0f, 10.0f).withCentre ({ zone.getX() + ou * zone.getWidth(), y }));
     };
-    const float roulis = processor.roulis.load (std::memory_order_relaxed), tangage = processor.tangage.load (std::memory_order_relaxed);
-    const int ms = juce::roundToInt (1000.0f * processor.tempsDeGlisse.load (std::memory_order_relaxed));
-    geste (gestes.removeFromTop (gestes.getHeight() * 0.5f), texte ("Glissé"), juce::String (ms) + " ms", roulis, 0.0f);
-    geste (gestes, "Tangage", (tangage > 0.0f ? "+" : "") + juce::String (juce::roundToInt (100.0f * tangage)) + " %", 0.5f + 0.5f * tangage, 0.5f);
+    const auto aGauche = gestes.removeFromLeft ((gestes.getWidth() - 40.0f) * 0.5f);
+    gestes.removeFromLeft (40.0f);
+    geste (aGauche, texte ("Roulis, glissé"), juce::String (juce::roundToInt (1000.0f * glisse)) + " ms", roulis, 0.0f);
+    geste (gestes, "Tangage, timbre", (tangage > 0.0f ? "+" : "") + juce::String (juce::roundToInt (100.0f * tangage)) + " %", 0.5f + 0.5f * tangage, 0.5f);
 }
 
 //==============================================================================
@@ -80,31 +115,51 @@ void PluginEditor::Contenu::paint (juce::Graphics& g)
 {
     auto area = droz::ui::drawHeader (g, getLocalBounds(), texte (JucePlugin_Name), JucePlugin_VersionString);
     droz::ui::drawFooter (g, area, aide);
-    g.setColour (couleurs::dim);
-    g.setFont (droz::ui::caps (9.0f));
-    for (int i = 0; i < titres.size(); ++i)
-        if (pages[i] == page)
-            g.drawText (droz::ui::upper (titres[i]), zones[i], juce::Justification::centredLeft, true);
+    for (const auto& l : libelles)
+        if (l.page == page)
+        {
+            g.setColour (l.titre ? couleurs::text : couleurs::dim);
+            g.setFont (droz::ui::body (l.titre ? 15.0f : 12.0f));
+            g.drawText (l.texte, l.zone, juce::Justification::centredLeft, true);
+        }
 }
 
-void PluginEditor::ajouterPotard (int page, const char* id, const char* nom, const char* bulle, const char* suffixe)
+void PluginEditor::titre (int page, int colonne, int colonnes, int y, const char* nom, const char* precision)
 {
-    auto* potard = potards.add (new droz::ui::Knob (texte (nom), texte (bulle), texte (suffixe)));
-    contenu.addChildComponent (potard);
-    pagesPotards.add (page);
-    liensPotards.add (new LienPotard (processor.apvts, id, potard->slider));
+    const auto t = texte (nom);
+    const int x = gauche + colonne * largeurColonne, l = juce::GlyphArrangement::getStringWidthInt (droz::ui::body (15.0f), t) + 10;
+    contenu.libelles.add ({ { x, y, l, 20 }, t, true, page });
+    contenu.libelles.add ({ { x + l, y + 1, colonnes * largeurColonne - l, 20 }, texte (precision), false, page });
 }
 
-void PluginEditor::ajouterChoix (int page, const char* id, const char* nom, const char* bulle)
+void PluginEditor::rangee (int page, int colonne, int y, std::initializer_list<Reglage> reglages)
 {
-    auto* menu = choix.add (new juce::ComboBox());
-    if (auto* parametre = dynamic_cast<juce::AudioParameterChoice*> (processor.apvts.getParameter (id)))
-        menu->addItemList (parametre->choices, 1);
-    menu->setTooltip (texte (bulle));
-    contenu.addChildComponent (menu);
-    contenu.titres.add (texte (nom));
-    contenu.pages.add (page);
-    liensChoix.add (new LienChoix (processor.apvts, id, *menu));
+    for (const auto& r : reglages)
+    {
+        auto* p = potards.add (new droz::ui::Knob (texte (r.nom), texte (r.bulle), texte (r.suffixe)));
+        contenu.addChildComponent (p);
+        parPage[(size_t) page].add (p);
+        p->setBounds (gauche + colonne++ * largeurColonne + (largeurColonne - m::knobWidth) / 2, y, m::knobWidth, 98);
+        liens.add (new juce::AudioProcessorValueTreeState::SliderAttachment (processor.apvts, r.id, p->slider));
+        // « 50 % » plutot que « 50.0 % ». La saisie passe toujours par le parametre.
+        if (auto lire = p->slider.textFromValueFunction)
+            p->slider.textFromValueFunction = [lire] (double v) {
+                const auto t = lire (v);
+                return t.containsOnly ("-0123456789.") && t.containsChar ('.') ? t.trimCharactersAtEnd ("0").trimCharactersAtEnd (".") : t;
+            };
+        p->slider.updateText();
+    }
+}
+
+void PluginEditor::boutons (int page, juce::Rectangle<int> zone, const char* id, const juce::StringArray& noms, const juce::StringArray& bulles)
+{
+    juce::Array<int> rangs;
+    for (int i = 0; i < noms.size(); ++i)
+        rangs.add (i);
+    auto* b = choix.add (new droz::ui::Boutons (*processor.apvts.getParameter (id), noms, rangs, bulles));
+    contenu.addChildComponent (b);
+    parPage[(size_t) page].add (b);
+    b->setBounds (zone);
 }
 
 void PluginEditor::montrerPage (int page)
@@ -112,15 +167,14 @@ void PluginEditor::montrerPage (int page)
     page = juce::jlimit (0, nombreDePages - 1, page);
     processor.page = page;
     contenu.page = page;
-    contenu.aide = texte (page == 0 ? "Souffle : volume et ouverture. Roulis : glissé. Tangage : timbre. Au milieu, les potards laissent le son tel quel."
+    contenu.aide = texte (page == 0 ? "Souffle : volume et ouverture. Roulis : glissé. Tangage : timbre. Au milieu, les potards laissent le son tel quel. Double-clic : valeur par défaut."
                                     : "Le profil décrit ton instrument et ton jeu. Changer de son n'y touche pas.");
-    for (int i = 0; i < potards.size(); ++i)
-        potards[i]->setVisible (pagesPotards[i] == page);
-    for (int i = 0; i < choix.size(); ++i)
-        choix[i]->setVisible (contenu.pages[i] == page);
-    for (int i = 0; i < onglets.size(); ++i)
+    for (int i = 0; i < nombreDePages; ++i)
+    {
+        for (auto* c : parPage[(size_t) i])
+            c->setVisible (i == page);
         onglets[i]->setToggleState (i == page, juce::dontSendNotification);
-    garder.setVisible (page == 1);
+    }
     contenu.repaint();
 }
 
@@ -130,8 +184,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
       ecran (p)
 {
     addAndMakeVisible (contenu);
+    contenu.setSize (largeurBase, hauteurBase);
+    contenu.addAndMakeVisible (roseaux);
+    roseaux.setBounds (8, m::header + 6, largeurBase - 16, hauteurBase - m::footer - m::header - 6);
     contenu.addAndMakeVisible (ecran);
+    ecran.setBounds (gauche, yEcran, largeurMilieu, hauteurEcran);
 
+    // Les deux pages, de part et d'autre du nom.
     static const char* const noms[nombreDePages] = { "Jouer", "Profil" };
     static const char* const bulles[nombreDePages] = { "Le son, et ce que les gestes en font.",
                                                        "L'instrument et le joueur : source du souffle, courbes, étendues." };
@@ -142,29 +201,47 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         onglet->setClickingTogglesState (true);
         onglet->setRadioGroupId (1);
         onglet->onClick = [this, i] { if (onglets[i]->getToggleState()) montrerPage (i); };
+        onglet->setBounds (i == 0 ? gauche : gauche + largeurMilieu - 120, (m::header - 1 - m::row) / 2, 120, m::row);
         contenu.addAndMakeVisible (onglet);
     }
 
-    ajouterChoix (0, "son", "Son", "Le son de départ. Les potards au milieu le laissent tel quel.");
-    ajouterPotard (0, "ouverture", "Ouverture", "De combien le souffle ouvre le filtre. À zéro, il ne joue que sur le volume.", " %");
-    ajouterPotard (0, "eclat", "Éclat", "Du sourd au brillant, à souffle égal.", " %");
-    ajouterPotard (0, "timbre", "Timbre", "La forme de l'onde, du plus pur au plus riche.", " %");
-    ajouterPotard (0, "epaisseur", "Épaisseur", "À zéro, un seul oscillateur. En montant, sept se désaccordent : le son s'élargit et bat.", " %");
-    ajouterPotard (0, "chaleur", "Chaleur", "La saturation, du propre au gras.", " %");
-    ajouterPotard (0, "glisse", "Glissé", "Le glissé le plus long, roulis à fond. Roulis à plat, c'est « Au repos » (page Profil).", " ms");
-    ajouterPotard (0, "tangage", "Tangage", "De combien pencher l'instrument change le timbre. À l'horizontale, rien ne change.", " %");
-    ajouterPotard (0, "volume", "Volume", "Niveau de sortie.", " dB");
+    const juce::Rectangle<int> zoneChoix (gauche, yChoix, largeurMilieu, 28);
 
-    ajouterChoix (1, "souffle_source", "Souffle", "D'où vient le souffle. Automatique : le premier message qui en porte. Sans souffle : la vélocité le remplace, pour essayer au clavier.");
-    ajouterChoix (1, "roulis_repos", "Repos du roulis", "Ce que le roulis envoie instrument à plat : 0, ou 64 s'il est réglé en bidirectionnel.");
-    ajouterPotard (1, "souffle_courbe", "Courbe", "Plus haut : un souffle doux donne déjà du son. Plus bas : il faut pousser.", " %");
-    ajouterPotard (1, "souffle_lissage", "Lissage", "Efface les marches du souffle. Trop haut, les attaques mollissent.", " ms");
-    ajouterPotard (1, "glisse_min", "Au repos", "Le glissé le plus court, roulis à plat : un lien propre entre deux notes.", " ms");
-    ajouterPotard (1, "glisse_courbe", "Course", "Plus haut : le long glissé n'arrive qu'en fin de course du roulis.", " %");
-    ajouterPotard (1, "tangage_zone", "Zone", "La zone neutre autour de l'horizontale, où le tangage ne fait rien.", " %");
-    ajouterPotard (1, "molette", "Bend", "L'étendue du pitch-bend, en demi-tons. La même que dans l'instrument.", " dt");
-    ajouterPotard (1, "cc_glisse", "CC roulis", "Le contrôleur qui porte le roulis. Sylphyo : 76.", "");
-    ajouterPotard (1, "cc_timbre", "CC tangage", "Le contrôleur qui porte le tangage. Sylphyo : 75.", "");
+    // --- Jouer
+    boutons (0, zoneChoix, "son", { texte ("Flûte"), "Lead chaud", "Lead psy" },
+             { texte ("Le son de départ : rond, presque pur. Les potards au milieu le laissent tel quel."),
+               texte ("Le son de départ : épais et doux. Les potards au milieu le laissent tel quel."),
+               texte ("Le son de départ : vif et mordant. Les potards au milieu le laissent tel quel.") });
+    titre (0, 0, 4, yRangee1, "Le son", "autour de celui choisi en haut");
+    rangee (0, 0, yRangee1 + 24, { { "timbre", "Timbre", "La forme de l'onde, du plus pur au plus riche.", " %" },
+                                   { "eclat", "Éclat", "Du sourd au brillant, à souffle égal.", " %" },
+                                   { "epaisseur", "Épaisseur", "À zéro, un seul oscillateur. En montant, sept se désaccordent : le son s'élargit et bat.", " %" },
+                                   { "chaleur", "Chaleur", "La saturation, du propre au gras.", " %" } });
+    titre (0, 0, 3, yRangee2, "Les gestes", "souffle, roulis, tangage");
+    rangee (0, 0, yRangee2 + 24, { { "ouverture", "Ouverture", "De combien le souffle ouvre le filtre. À zéro, il ne joue que sur le volume.", " %" },
+                                   { "glisse", "Glissé", "Le glissé le plus long, roulis à fond. Roulis à plat, c'est « Au repos » (page Profil).", " ms" },
+                                   { "tangage", "Tangage", "De combien pencher l'instrument change le timbre. À l'horizontale, rien ne change.", " %" } });
+    titre (0, 3, 1, yRangee2, "Sortie", "");
+    rangee (0, 3, yRangee2 + 24, { { "volume", "Volume", "Niveau de sortie.", " dB" } });
+
+    // --- Profil
+    boutons (1, zoneChoix, "souffle_source", { "Automatique", "CC 11", "CC 2", "Pression", "Clavier" },
+             { "Le souffle est le premier message qui en porte.", texte ("Le souffle arrive en CC 11."), texte ("Le souffle arrive en CC 2."),
+               texte ("Le souffle arrive en pression de canal."), texte ("Sans souffle : la vélocité le remplace, pour essayer au clavier.") });
+    titre (1, 0, 2, yRangee1, "Souffle", "la réponse");
+    rangee (1, 0, yRangee1 + 24, { { "souffle_courbe", "Courbe", "Plus haut : un souffle doux donne déjà du son. Plus bas : il faut pousser.", " %" },
+                                   { "souffle_lissage", "Lissage", "Efface les marches du souffle. Trop haut, les attaques mollissent.", " ms" } });
+    titre (1, 2, 2, yRangee1, "Tangage", "le timbre");
+    rangee (1, 2, yRangee1 + 24, { { "tangage_zone", "Zone neutre", "La zone autour de l'horizontale où le tangage ne fait rien.", " %" },
+                                   { "cc_timbre", "CC", "Le contrôleur qui porte le tangage. Sylphyo : 75.", "" } });
+    titre (1, 0, 3, yRangee2, "Roulis", "le glissé");
+    rangee (1, 0, yRangee2 + 24, { { "glisse_min", "Au repos", "Le glissé le plus court, roulis à plat : un lien propre entre deux notes.", " ms" },
+                                   { "glisse_courbe", "Course", "Plus haut : le long glissé n'arrive qu'en fin de course du roulis.", " %" },
+                                   { "cc_glisse", "CC", "Le contrôleur qui porte le roulis. Sylphyo : 76.", "" } });
+    titre (1, 3, 1, yRangee2, "Hauteur", "");
+    rangee (1, 3, yRangee2 + 24, { { "molette", "Pitch-bend", "L'étendue du pitch-bend, en demi-tons. La même que dans l'instrument.", " dt" } });
+    boutons (1, { gauche, yBas, 3 * largeurColonne - 14, m::row }, "roulis_repos", { texte ("Roulis à plat : 0"), texte ("Roulis à plat : 64") },
+             { texte ("Instrument à plat, le roulis envoie 0."), texte ("Instrument à plat, le roulis envoie 64 : il est réglé en bidirectionnel.") });
 
     garder.setButtonText ("Garder ce profil");
     garder.setTooltip (texte ("Les prochains Roseau posés sur cet ordinateur partiront avec ce profil. Un projet déjà enregistré garde le sien."));
@@ -174,71 +251,49 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                                                        : "Le profil n'a pas pu s'écrire sur le disque.");
         contenu.repaint();
     };
+    garder.setBounds (gauche + 3 * largeurColonne, yBas, largeurColonne, m::row);
     contenu.addChildComponent (garder);
+    parPage[1].add (&garder);
 
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
     setLookAndFeel (&look);
-
-    contenu.setSize (largeurBase, hauteurBase);
-    {
-        const int largeur = largeurBase - 2 * m::margin;
-        int y = m::header + m::gap;
-        ecran.setBounds (m::margin, y, largeur, 140);
-        y += 140 + m::gap;
-
-        const int largeurOnglet = (largeur - m::gap) / nombreDePages;
-        for (int i = 0; i < nombreDePages; ++i)
-            onglets[i]->setBounds (m::margin + i * (largeurOnglet + m::gap), y, largeurOnglet, m::row);
-        y += m::row + m::gap + 4;
-
-        const int yChoix = y + m::knobHeight + m::gap;
-        constexpr int largeurChoix = 180;
-        contenu.zones.resize (choix.size());
-        for (int page = 0; page < nombreDePages; ++page)
-        {
-            const auto compter = [page] (const juce::Array<int>& pages) {
-                int n = 0;
-                for (const int laPage : pages)
-                    n += laPage == page ? 1 : 0;
-                return n;
-            };
-            int nombre = compter (pagesPotards);
-            int x = (largeurBase - (nombre * m::knobWidth + (nombre - 1) * m::gap)) / 2;
-            for (int i = 0; i < potards.size(); ++i)
-                if (pagesPotards[i] == page)
-                {
-                    potards[i]->setBounds (x, y, m::knobWidth, m::knobHeight);
-                    x += m::knobWidth + m::gap;
-                }
-            nombre = compter (contenu.pages) + (page == 1 ? 1 : 0); // le bouton « Garder ce profil » suit les menus
-            x = (largeurBase - (nombre * largeurChoix + (nombre - 1) * m::gap)) / 2;
-            for (int i = 0; i < choix.size(); ++i)
-                if (contenu.pages[i] == page)
-                {
-                    contenu.zones.set (i, { x, yChoix, largeurChoix, 14 });
-                    choix[i]->setBounds (x, yChoix + 14, largeurChoix, m::row);
-                    x += largeurChoix + m::gap;
-                }
-            if (page == 1)
-                garder.setBounds (x, yChoix + 14, largeurChoix, m::row);
-        }
-    }
     montrerPage (processor.page.load());
 
     // Lire la taille gardee AVANT setResizeLimits : il redimensionne la fenetre (encore vide) au minimum,
     // et resized() ecraserait la taille gardee. Piege verifie par le test "interface".
-    const int width = processor.editorWidth.load(), height = processor.editorHeight.load();
+    int width = processor.editorWidth.load(), height = processor.editorHeight.load();
+    if (width <= 0 || height <= 0)
+    {
+        // Premiere ouverture : la taille de base, ou moins si l'ecran est petit.
+        float echelle = 1.0f;
+        if (const auto* affichage = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            echelle = juce::jlimit (0.75f, 1.0f, juce::jmin ((float) affichage->userBounds.getWidth() * 0.9f / (float) largeurBase,
+                                                              (float) affichage->userBounds.getHeight() * 0.85f / (float) hauteurBase));
+        width = juce::roundToInt ((float) largeurBase * echelle);
+        height = juce::roundToInt ((float) hauteurBase * echelle);
+    }
     setResizable (true, true);
-    setResizeLimits (largeurBase * 4 / 5, hauteurBase * 4 / 5, largeurBase * 2, hauteurBase * 2);
+    setResizeLimits (largeurBase * 3 / 4, hauteurBase * 3 / 4, largeurBase * 2, hauteurBase * 2);
     if (auto* contrainte = getConstrainer())
         contrainte->setFixedAspectRatio ((double) largeurBase / (double) hauteurBase);
     setSize (width, height);
     ready = true;
+    processor.editorWidth = getWidth();
+    processor.editorHeight = getHeight();
+    rafraichir();
+    startTimerHz (30);
 }
 
 PluginEditor::~PluginEditor()
 {
+    stopTimer();
     setLookAndFeel (nullptr);
+}
+
+void PluginEditor::rafraichir()
+{
+    ecran.rafraichir();
+    roseaux.rafraichir (processor.souffle.load (std::memory_order_relaxed), processor.tangage.load (std::memory_order_relaxed));
 }
 
 void PluginEditor::paint (juce::Graphics& g)

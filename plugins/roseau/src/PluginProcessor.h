@@ -48,7 +48,9 @@ public:
     juce::AudioProcessorValueTreeState apvts;
 
     // Taille de la fenetre : gardee dans l'etat du plugin, sinon le DAW la perd a la reouverture.
-    std::atomic<int> editorWidth { 820 }, editorHeight { 480 };
+    // Zero tant que la fenetre n'a jamais ete ouverte : l'interface choisit alors selon l'ecran.
+    static constexpr int largeurDeBase = 1100, hauteurDeBase = 640;
+    std::atomic<int> editorWidth { 0 }, editorHeight { 0 };
     std::atomic<int> page { 0 }; // 0 = Jouer, 1 = Profil
 
     // Pour le visuel : les gestes tels que le plugin les comprend, au dernier bloc.

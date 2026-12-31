@@ -51,8 +51,16 @@ public:
         if (absorber()) // l'hote vient de bouger un parametre : on part de sa valeur, on ne l'ecrase pas
             ++versionModele;
         const auto nom = courant.preset;
+        const bool verrouille = courant.verrouPitch;
+        std::vector<int> avant;
+        for (const auto& l : courant.lanes)
+            avant.push_back (l.uid);
         f (courant);
-        if (courant.preset == nom && nom.isNotEmpty() && ! nom.endsWithChar ('*'))
+        if (courant.verrouPitch) // une lane de plus : ses pitchs se verrouillent aussi
+            for (auto& l : courant.lanes)
+                if (std::find (avant.begin(), avant.end(), l.uid) == avant.end())
+                    transi::verrouillerPitchs (l, true);
+        if (courant.verrouPitch == verrouille && courant.preset == nom && nom.isNotEmpty() && ! nom.endsWithChar ('*'))
             courant.preset << " *"; // retouche
         publier();
     }
@@ -68,10 +76,11 @@ public:
     /** Range l'etat actuel dans l'historique (annuler). */
     void valider();
     template <typename F> void changer (F&& f) { modifier (std::forward<F> (f)); valider(); }
-    /** Prend cet etat tel quel (preset charge) : son nom ne porte pas la marque des retouches. */
+    /** Prend cet etat (preset charge) : son nom ne porte pas la marque des retouches. Le verrou des pitchs reste comme il etait. */
     void remplacer (transi::Etat x)
     {
         (void) absorber();
+        transi::verrouillerPitchs (x, courant.verrouPitch);
         courant = std::move (x);
         publier();
         valider();

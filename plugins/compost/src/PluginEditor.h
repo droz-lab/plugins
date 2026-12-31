@@ -1,5 +1,6 @@
 #pragma once
 
+#include "BanquePresets.h"
 #include "PluginProcessor.h"
 #include "Portee.h"
 #include "Sol.h"
@@ -7,6 +8,7 @@
 #include <droz/ui.h>
 
 #include <functional>
+#include <map>
 #include <memory>
 #include <optional>
 #include <vector>
@@ -48,6 +50,7 @@ public:
     static constexpr int idDefaut = 1000; // la ligne « Defaut » du menu d'une liste
     juce::String nomOption (int i) const; // une option sans nom (Phrase : un cran sur quatre nomme) : sa valeur
     void choisir (int i);                 // un geste complet (clic sur une option, article de la liste)
+    bool relief = false; // etape EB : un choix a voir de loin (Portees | Reglages) : filet et texte clairs partout
     bool sansChoix = false; // etape BA1 : aucune option allumee (Taille reglee au coin, entre deux paliers)
     /** Etape BA1 (PALIER-5.md 8, "curseurs a cases") : la largeur qu'il faut pour ecrire toutes les options cote a cote. */
     int largeurCompacte() const;
@@ -147,6 +150,28 @@ public:
             g.drawText (nom->toString(), barre.withTrimmedLeft (16.0f).withTrimmedRight (6.0f), juce::Justification::centredLeft, true);
             return;
         }
+        if (slider.getProperties().contains ("case"))
+        {
+            // Etape EB : dans la vue Reglages, une case comme les listes, remplie a la couleur de la voix, sa valeur dedans.
+            const auto boite = slider.getLocalBounds().toFloat();
+            const float part = static_cast<float> (slider.valueToProportionOfLength (slider.getValue()));
+            g.setColour (co::panel);
+            g.fillRoundedRectangle (boite.reduced (0.5f), droz::ui::metrics::corner);
+            {
+                const juce::Graphics::ScopedSaveState garde (g);
+                g.reduceClipRegion (boite.withWidth (boite.getWidth() * part).getSmallestIntegerContainer());
+                g.setColour (couleur.withMultipliedAlpha (0.38f * alpha));
+                g.fillRoundedRectangle (boite.reduced (0.5f), droz::ui::metrics::corner);
+            }
+            g.setColour (couleur.withMultipliedAlpha (alpha));
+            g.fillRect (juce::Rectangle<float> (juce::jlimit (1.0f, boite.getWidth() - 3.0f, boite.getWidth() * part - 1.0f), 1.0f, 2.0f, boite.getHeight() - 2.0f));
+            g.setColour (slider.isMouseOverOrDragging() ? co::dim : co::contour);
+            g.drawRoundedRectangle (boite.reduced (0.5f), droz::ui::metrics::corner, 1.0f);
+            g.setColour (co::text.withMultipliedAlpha (alpha));
+            g.setFont (droz::ui::body (13.0f));
+            g.drawText (slider.getTextFromValue (slider.getValue()), boite, juce::Justification::centred, false);
+            return;
+        }
         const auto area = juce::Rectangle<int> (x, y, width, height).toFloat();
         const float cy = area.getCentreY(), demi = droz::ui::metrics::stroke * 0.5f;
         g.setColour (co::line);
@@ -206,6 +231,13 @@ public:
     std::function<void (juce::Graphics&)> peindre;
     std::function<void()> placer;
     std::function<void (juce::Point<int>)> clic; // un clic hors des controles (etape WB : le nom d'un role, en bas)
+    // Etape EB : le clavier. "touche" recoit les touches que personne n'a prises ; "dessus" dessine le reglage choisi.
+    std::function<bool (const juce::KeyPress&)> touche;
+    std::function<void (juce::Graphics&)> dessus;
+    bool keyPressed (const juce::KeyPress& k) override { return touche && touche (k); }
+    void focusGained (FocusChangeType) override { repaint(); }
+    void focusLost (FocusChangeType) override { repaint(); }
+    void paintOverChildren (juce::Graphics& g) override { if (dessus) dessus (g); }
     void paint (juce::Graphics& g) override { if (peindre) peindre (g); }
     void resized() override { if (placer) placer(); }
     void mouseUp (const juce::MouseEvent& e) override
@@ -453,6 +485,8 @@ public:
         juce::Colour fond, trait, texte, faible;
     };
     static Encre encre (bool papier);
+    /** Vue Reglages (0.12.0) : les noms, les chiffrages et les blocs restent, les portees laissent leur place aux reglages. */
+    bool sansPortees = false;
     /** Etape BA2 (chef) : une voix seule, en grand, les autres repliees ; reclic : tout deplier. Etape DG : par double-clic sur
         son nom (un clic la choisit, ses autres reglages dans le bandeau). -1 : toutes ouvertes. Une vue, pas gardee. */
     int voixSeule() const noexcept { return seule; }
@@ -1123,12 +1157,20 @@ private:
     Spores sporesGauche { false }, sporesDroite { true };
     // Etape BF (CHAINE-7.md, presets) : les presets de l'utilisateur, Sauver, Renommer, le dossier (dans le menu du titre
     // depuis l'etape DG) et le panneau flottant Sauver / Renommer (nom, portee : tous les roles ou le role affiche ; message).
-    // Etape CE2 (CHAINE-8.md, R4) : la banque principale, ouverte par le titre (grand menu classe par familles) et
-    // parcourue par le curseur Morceau (un cran par preset principal, tempo croissant).
+    // Etape CE2 (CHAINE-8.md, R4) : la banque principale, ouverte par le titre (un panneau, etape EB) et
+    // parcourue par le curseur sous le titre (un cran par preset principal, tempo croissant).
     TitreMenu titre;
     void construirePreferences(); // etape CA : morceaux du constructeur (src/PluginEditor.cpp)
     void construirePanneaux();
-    juce::PopupMenu menuBanque (int coche, int premierId) const; // les presets par familles ; "coche" : indice, -1 aucun
+    // Etape EB (Fx, 31/12/2026) : le curseur de la banque et ses fleches autour du titre ; tous les presets dans un panneau.
+    juce::ShapeButton presetAvant { "precedent", droz::ui::colours::dim, droz::ui::colours::valeur, droz::ui::colours::valeur },
+        presetApres { "suivant", droz::ui::colours::dim, droz::ui::colours::valeur, droz::ui::colours::valeur };
+    BanquePresets banquePresets;
+    int cibleBanque = -1; // la voix pour laquelle elle est ouverte ; -1 : le morceau
+    // Etape EB : le reglage choisi (le dernier clique), que les fleches du clavier font bouger.
+    juce::Component::SafePointer<juce::Component> reglageChoisi;
+    void construireClavier();
+    bool toucheReglage (const juce::KeyPress&);
     void choisirPrincipal (int indice);
     juce::String messagePrincipal; // le refus du dernier preset principal (vide : aucun)
     juce::String identiteVue;      // le preset de l'utilisateur vu au dernier releve, et s'il porte tous les roles
@@ -1159,7 +1201,15 @@ public:
     Crans& cransPorteePreset() noexcept { return porteePreset; }
     juce::TextButton& boutonValiderPreset() noexcept { return validerPreset; }
     juce::String messagePresetVu() const { return messagePreset; }
-    juce::PopupMenu menuTitre(); // le menu du titre tel qu'il s'ouvre (ids : 1 a 3 actions, 1000 + banque, 2000 + les tiens)
+    // Etape EB : ce que montre le panneau des presets (ids : 1 a 3 actions, 1000 + banque, 2000 + les tiens), pour le
+    // morceau (-1) ou pour une voix.
+    BanquePresets::Liste listePresets (int role = -1);
+    void ouvrirBanquePresets (bool ouvrir, int role = -1);
+    BanquePresets& panneauDesPresets() noexcept { return banquePresets; }
+    void presetVoisin (int pas); // -1 : le precedent, 1 : le suivant ; la banque boucle
+    void choisirReglage (juce::Component* clique); // etape EB : le reglage que contient ce composant (aucun : plus rien)
+    juce::Component* reglageAuClavier() const noexcept { return reglageChoisi.getComponent(); }
+    bool touche (const juce::KeyPress& k) { return toucheReglage (k); } // tests
     void choisirDansMenuPresets (int id);
     void ouvrirPanneauPreset (bool ouvrir, bool renommer = false);
     void validerPanneauPreset();
@@ -1207,7 +1257,7 @@ private:
     bool presetsDeLUtilisateur = false;
     bool enAvant = false; // le panneau de la case a ete passe devant a son ouverture
     void choisirPreset();
-    juce::Rectangle<int> zoneMorceau, zoneResume, zoneTextePresets;
+    juce::Rectangle<int> zoneMorceau, zoneResume, zoneTextePresets, zoneTempoPreset;
 
     Cycle cycle;
     bool survolClip = false;            // etape BE : un clip survole la fenetre (cadre orange)
@@ -1242,13 +1292,29 @@ private:
     juce::String texteDe (const juce::Component*) const;      // l'intitule d'un controle, avec sa valeur sur une ligne
     PanneauFlottant bandeau;
     juce::Rectangle<int> zoneNomDuBandeau;
+    // 0.12.0 (Fx, 31/12/2026 : « tous les réglages de chaque voix sur sa ligne ») : la vue Reglages, a la place des portees.
+    struct Table final : public juce::Component
+    {
+        std::function<void (juce::Graphics&)> dessin;
+        void paint (juce::Graphics& g) override { if (dessin) dessin (g); }
+    } tableReglages;
+    Crans vueReglages; // Portees | Reglages
+    static constexpr int nbColonnesTable = 13;
+    std::array<juce::Component*, nbColonnesTable> colonnesDeVoix (int role);
+    std::vector<std::pair<int, juce::Rectangle<int>>> cellulesVides; // la voix, la case sans reglage
+    juce::String texteCourt (const juce::Component*) const;
+    void placerTable();
+    std::vector<int> rangsDeLaTable(); // la hauteur de chaque voix (-1 : absente) ; elle change, la table se replace
+    std::vector<int> rangsVus;
+    std::map<juce::Slider*, std::pair<juce::Slider::TextEntryBoxPosition, int>> zonesDeTexte; // rendues au retour des portees
     int roleDuBandeau = 0; // la voix dont il porte les reglages (son titre et eux changent ensemble)
 public:
     BoutonMenu& presetDuRole (int role) noexcept { return presetsVoix[static_cast<size_t> (juce::jlimit (0, compost_plugin::nbRoles - 1, role))]; }
-    juce::PopupMenu menuPresetVoix (int role) const;          // id = 1 + indice dans la banque
     void choisirPresetVoix (int role, int indice);
     std::vector<juce::Component*> controlesDeLigne (int role);   // tests : ses reglages principaux
     std::vector<juce::Component*> controlesDuBandeau (int role); // tests : les autres
+    void montrerReglages (bool oui);
+    juce::Component& tableDesReglages() noexcept { return tableReglages; } // tests
     juce::Component& bandeauDeLaVoix() noexcept { return bandeau; }
     void choisirVoix (int role);                              // la voix affichee (clic sur sa ligne)
 private:
