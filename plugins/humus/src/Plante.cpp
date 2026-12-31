@@ -34,7 +34,7 @@ const ImageDePlante& planteDuRole (humus::Role role) noexcept
         case humus::Role::fx: return pissenlit;          // ses graines partent au vent
         case humus::Role::libre: break;
     }
-    return graine; // rien n'a encore pousse
+    return graine; // une pousse, rien de plus
 }
 
 Plante::Plante (PluginProcessor& p)

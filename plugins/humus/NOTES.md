@@ -394,6 +394,7 @@ suit en est l'application, à juger par Fx.
   Micronésie, NMNH-03808354 (CC0). La graine tient encore à la tige. La première, fabriquée dans la matière d'une foliole,
   a été refusée par Fx (« la graine diffère du reste, qui est très beau ») : ne plus rien fabriquer, chercher la planche.
   Deux radicelles retirées, racine principale raccourcie en pointe.
+  Hors de la forme, clarté et numéro suivent le point le plus proche : sinon un liseré vert s'allume autour des racines.
 - Chaque image de `plantes/` (640 x 1536) porte trois mesures par point : rouge = clarté, vert = numéro de partie, bleu = opacité.
   Numéros : feuilles de gauche 0 à 104, de droite 120 à 224 (huit par bande, de la pointe vers le bas, les valeurs
   entre deux fondent une paire dans l'autre), tige 240, collet 241 à 243 (du vert au bois), racines 244, graine 248.
