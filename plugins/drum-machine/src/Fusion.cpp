@@ -465,6 +465,14 @@ void PluginProcessor::ecrireFusion (juce::XmlElement& etat)
             e->setAttribute ("rang", i);
             e->addChildElement (k.release());
         }
+    for (const auto& [i, v] : memoiresMacros)
+    {
+        auto* e = m->createNewChildElement ("MACROS");
+        e->setAttribute ("rang", i);
+        for (int k = 0; k < live::nbLive; ++k)
+            if (std::abs (v[(size_t) k]) > 0.001f)
+                e->setAttribute (live::macros[k].id, juce::String (v[(size_t) k], 2));
+    }
     juce::StringArray t;
     for (const int i : vueLive.m)
         t.add (i >= 0 ? live::macros[i].id : "-");
@@ -503,6 +511,15 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
             if (const auto* k = e->getChildByName ("KIT"); k != nullptr)
                 if (const int i = e->getIntAttribute ("rang", -1); i >= 0 && i < SeqProcessor::nbMemoires)
                     lues[i] = k->toString (juce::XmlElement::TextFormat().singleLine().withoutHeader());
+    std::map<int, MacrosLive> macrosLues;
+    if (const auto* m = etat.getChildByName ("MEMOIRES_SONS"))
+        for (const auto* e : m->getChildWithTagNameIterator ("MACROS"))
+            if (const int i = e->getIntAttribute ("rang", -1); i >= 0 && i < SeqProcessor::nbMemoires)
+                for (int k = 0; k < live::nbLive; ++k)
+                {
+                    const auto x = (float) e->getDoubleAttribute (live::macros[k].id, 0.0);
+                    macrosLues[i][(size_t) k] = std::isfinite (x) ? juce::jlimit (-100.0f, 100.0f, x) : 0.0f;
+                }
     {
         const juce::ScopedLock l (verrou);
         gardes.clear();
@@ -524,6 +541,7 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
     {
         const juce::ScopedLock l (verrou);
         memoiresSons = std::move (lues);
+        memoiresMacros = std::move (macrosLues);
         vueLive = v;
     }
     const auto build = juce::StringArray::fromTokens (etat.getStringAttribute ("live_build"), " ", "");
@@ -533,6 +551,7 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
     seq->baseMasque = 0;
     sortieMidi = etat.getBoolAttribute ("sortie_midi", false);
     porteeMemoire = juce::jlimit (0, 2, etat.getIntAttribute ("portee_memoire", 0));
+    rappelMacros = etat.getBoolAttribute ("rappel_macros", true);
     porteeVarier = porteeMemoire.load(); // depuis la 0.8, un seul « Agit sur » a l'ecran
     etat.deleteAllChildElementsWithTagName ("SEQUENCEUR");
     etat.deleteAllChildElementsWithTagName ("MEMOIRES_SONS");
@@ -546,7 +565,7 @@ void PluginProcessor::calculerLive (double ppq, int n, bool joue) noexcept
 {
     std::array<float, (size_t) live::nbLive> v;
     for (size_t i = 0; i < v.size(); ++i)
-        v[i] = pLive[i]->load() * 0.01f;
+        v[i] = (macrosForcees ? macrosMemoire[i] : pLive[i]->load()) * 0.01f;
     const bool sequence = seqActif() && joue;
     // Le drop pousse sa macro pendant la montee, la lache a l'impact ; chaque fill dose la sienne un peu autrement
     const int phase = sequence ? seq->dropPhase.load() : 0;
@@ -767,14 +786,19 @@ void PluginProcessor::Pont::memoireRangee (int i, bool avecSons)
     if (! avecSons)
         return;
     const auto t = p.texteDuKit();
+    MacrosLive v {};
+    for (size_t k = 0; k < v.size(); ++k)
+        v[k] = p.pLive[k]->load();
     const juce::ScopedLock l (p.verrou);
     p.memoiresSons[i] = t;
+    p.memoiresMacros[i] = v;
 }
 
 void PluginProcessor::Pont::memoireVidee (int i)
 {
     const juce::ScopedLock l (p.verrou);
     p.memoiresSons.erase (i);
+    p.memoiresMacros.erase (i);
 }
 
 void PluginProcessor::Pont::banqueRetiree (int banque, int)
@@ -785,6 +809,11 @@ void PluginProcessor::Pont::banqueRetiree (int banque, int)
         if (i / 16 != banque)
             m[i / 16 > banque ? i - 16 : i] = std::move (t);
     p.memoiresSons = std::move (m);
+    std::map<int, MacrosLive> n;
+    for (const auto& [i, v] : p.memoiresMacros)
+        if (i / 16 != banque)
+            n[i / 16 > banque ? i - 16 : i] = v;
+    p.memoiresMacros = std::move (n);
 }
 
 /** Le kit prepare s'en va : ses samples restent en vie jusqu'a ce que l'audio soit passe a un kit envoye apres. Verrou pris. */
@@ -813,8 +842,17 @@ bool PluginProcessor::Pont::memoirePrete (int i)
             texte = it->second;
     }
     auto x = texte.isNotEmpty() ? juce::parseXML (texte) : nullptr;
-    p.memoirePreparee = -1;
+    p.memoirePreparee = p.macrosPreparees = -1;
     Prets q;
+    if (! idee && p.rappelMacros.load())
+    {
+        const juce::ScopedLock l (p.verrou);
+        if (const auto it = p.memoiresMacros.find (i); it != p.memoiresMacros.end())
+        {
+            q.macrosLive = p.macrosPretes = it->second;
+            q.memoireLive = p.macrosPreparees = i;
+        }
+    }
     if (x != nullptr)
     {
         // Tout est lu et charge maintenant ; l'audio n'aura qu'a changer de kit au bon echantillon
@@ -862,6 +900,17 @@ void PluginProcessor::Pont::memoireAppliquee (int i)
 {
     const auto numero = p.numeroBascule.load();
     p.kitPropose.clear();
+    if (p.macrosPreparees == i && i >= 0)
+    {
+        for (int k = 0; k < live::nbLive; ++k)
+            if (auto* q = p.apvts.getParameter (idLive (k)))
+                if (const float v = q->convertTo0to1 (p.macrosPretes[(size_t) k]); ! juce::exactlyEqual (v, q->getValue()))
+                    q->setValueNotifyingHost (v);
+        p.macrosPreparees = -1;
+        const juce::SpinLock::ScopedLockType l (p.verrouAudio); // appliquees a l'arret : l'audio ne doit pas les rejouer plus tard
+        p.prets.memoireLive = -1;
+        ++p.versionPrets;
+    }
     if (p.memoirePreparee != i || p.modelePret == nullptr)
     {
         p.sonsPoses.store (numero, std::memory_order_release);
@@ -956,4 +1005,69 @@ void PluginProcessor::Pont::retirerPiste (int v)
 {
     if (p.modele().nbActives() > 1)
         p.retirerPiste (v);
+}
+
+static const char* const reglagesCopies[] = { "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8", "m9", "m10", "m11", "m12", "niveau", "pan", "delai", "reverb" };
+
+bool PluginProcessor::Pont::copiePossible (int de, int vers) const
+{
+    const juce::ScopedLock l (p.verrou);
+    return de >= 0 && de < nbPistes && vers >= 0 && vers < nbPistes && p.kit.r.pistes[(size_t) de].active != 0 && ! p.kit.extra[(size_t) vers].cadenas;
+}
+
+void PluginProcessor::Pont::copierSon (int de, int vers)
+{
+    p.modifier ([=] (Modele& m) {
+        const auto ici = m.r.pistes[(size_t) vers];
+        auto& q = m.r.pistes[(size_t) vers];
+        q = m.r.pistes[(size_t) de];
+        q.sortie = ici.sortie;
+        if (ici.active != 0)
+            q.note = ici.note; // deux pistes ne partagent pas une note
+        if (q.varianteDe == vers)
+            q.varianteDe = -1;
+        m.extra[(size_t) vers] = m.extra[(size_t) de];
+        m.extra[(size_t) vers].cadenas = false;
+        m.relierVariantes();
+    });
+    for (const char* s : reglagesCopies)
+        if (auto *a = p.parametre (de, s), *b = p.parametre (vers, s); a != nullptr && b != nullptr)
+            b->setValueNotifyingHost (a->getValue());
+}
+
+void PluginProcessor::Pont::copier (int de, int vers, int marque)
+{
+    static_assert (std::size (reglagesCopies) == (size_t) nbReglages);
+    std::erase_if (copies, [marque] (const Copie& c) { return c.marque >= marque; });
+    if (copies.size() >= 16)
+        copies.erase (copies.begin());
+    Copie c { marque, de, p.garder (vers), {}, false };
+    for (size_t i = 0; i < c.reglages.size(); ++i)
+        if (auto* q = p.parametre (vers, reglagesCopies[i]))
+            c.reglages[i] = q->getValue();
+    copies.push_back (std::move (c));
+    copierSon (de, vers);
+}
+
+void PluginProcessor::Pont::copieDefaite (int marque)
+{
+    for (auto& c : copies)
+        if (c.marque == marque && ! c.defaite)
+        {
+            c.defaite = true;
+            p.rendre (c.avant);
+            for (size_t i = 0; i < c.reglages.size(); ++i)
+                if (auto* q = p.parametre (c.avant.piste, reglagesCopies[i]))
+                    q->setValueNotifyingHost (c.reglages[i]);
+        }
+}
+
+void PluginProcessor::Pont::copieRefaite (int marque)
+{
+    for (auto& c : copies)
+        if (c.marque == marque && c.defaite)
+        {
+            c.defaite = false;
+            copierSon (c.de, c.avant.piste);
+        }
 }

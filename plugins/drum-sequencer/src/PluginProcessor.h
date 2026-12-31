@@ -98,6 +98,11 @@ struct Integration
     virtual void changerGroupe (int g, const droz::kit::Groupe& groupe) = 0;
     virtual void ajouterPiste() = 0;
     virtual void retirerPiste (int v) = 0;
+    /** Une piste recopiee sur une autre : son son suit. marque : l'etape d'annulation du sequenceur, pour defaire les deux. */
+    virtual bool copiePossible (int de, int vers) const = 0;
+    virtual void copier (int de, int vers, int marque) = 0;
+    virtual void copieDefaite (int marque) = 0;
+    virtual void copieRefaite (int marque) = 0;
 };
 } // namespace dds
 
@@ -380,6 +385,8 @@ public:
     void debutGeste();
     /** Ecrit (ou efface, x.on == false) un pas de la partie 0 = A, 1 = B. */
     void ecrirePas (int partie, int v, int s, const dds::Pas& x);
+    /** Drum Machine : recopie une piste (pas, longueur, role, son) sur une autre. Faux : l'autre est au cadenas. */
+    bool dupliquerPiste (int de, int vers);
     /** Toute une piste d'un coup (parties A et B), en une seule annulation. */
     void ecrirePiste (int v, const dds::Pas (&pas)[2][dds::maxPas], int n);
     /** Une partie d'une piste (glisser le nom) ; annuler = nouvelle etape d'annulation. */
@@ -827,6 +834,10 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
     void annulerAnnonces (double depuisPos) noexcept;
     void envoyerAnnonce (int v, int note, int vel, bool fin, float place, double pos) noexcept;
     dds::Integration* integration = nullptr;
+    uint8_t marqueMain() const noexcept { return integration != nullptr ? 2 : 1; } // Editions::def
+    void marquer (int partie, int v, int s, bool note) noexcept;
+    int annulationsOubliees = 0;
+    int marqueAnnulation() const noexcept { return (int) annulations.size() + annulationsOubliees; }
     bool isole = false;
     bool meneurVivant (uint64_t ms) const noexcept { return ! isole && boson.meneurVivant (ms); }
     void appliquerBascule(); // fil de l'interface : le pattern tombe cote audio devient celui qu'on edite

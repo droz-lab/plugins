@@ -175,7 +175,7 @@ private:
     std::array<droz::reperes::BoutonRepere, 3> gestes;
     droz::ui::BoutonIcone varier { droz::ui::BoutonIcone::Icone::de, "Varier" }, biblio { droz::ui::BoutonIcone::Icone::bibliotheque, fr ("Bibliothèque") };
     droz::reperes::BoutonRepere avant { droz::reperes::Repere::avant, "Avant" }, ressort { droz::reperes::Repere::ressort, "Ressort" };
-    Cran portee, bascule;
+    Cran portee, bascule, reprendre;
     PadsMemoire memoires { seq };
     juce::TextButton neutre;
     std::array<std::unique_ptr<Potard>, (size_t) nbM> potards;

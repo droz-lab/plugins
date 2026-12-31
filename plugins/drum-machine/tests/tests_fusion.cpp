@@ -271,6 +271,53 @@ void testMemoires()
     p.porteeMemoire = PluginProcessor::pTout;
     p.seq->rappelerMemoire (0);
     verifier (p.modele().kit == juce::String (a.id), "memoire : a l'arret, tout de suite");
+    {
+        // Les macros de Live : rangees avec la memoire, rappelees au meme instant, ou laissees en place
+        const auto salete = PluginProcessor::idLive (live::rangMacro ("salete"));
+        regler (p.apvts, salete, 70.0f);
+        p.seq->rangerMemoire (2);
+        regler (p.apvts, salete, 10.0f);
+        p.seq->rangerMemoire (3, false); // depuis Sequences : le pattern seul
+        verifier (p.memoireAvecMacros (2) && ! p.memoireAvecMacros (3), "memoire : les macros vont avec celles de Live seulement");
+        juce::MemoryBlock etat;
+        p.getStateInformation (etat);
+        const auto tas_q = std::make_unique<PluginProcessor>();
+        tas_q->setStateInformation (etat.getData(), (int) etat.getSize());
+        h.t.joue = true;
+        h.avancer (1.0);
+        for (auto* q : { &p, tas_q.get() })
+        {
+            q->rappelMacros = false;
+            if (q == &p)
+            {
+                q->seq->rappelerMemoire (2);
+                h.avancer (8.0);
+                verifier (std::abs (lire (q->apvts, salete) - 10.0f) < 0.1f, "memoire : macros laissees en place si on le choisit");
+            }
+            q->rappelMacros = true;
+        }
+        p.seq->rappelerMemoire (3);
+        h.avancer (8.0);
+        verifier (std::abs (lire (p.apvts, salete) - 10.0f) < 0.1f, "memoire : sans macros, rien ne bouge");
+        p.seq->rappelerMemoire (2);
+        const auto rang = (size_t) live::rangMacro ("salete");
+        float vu = 0.0f;
+        for (int k = 0; k < 400 && vu < 0.6f; ++k) // l'interface dort : l'audio les prend seul
+        {
+            h.avancer (0.02, {}, false);
+            vu = p.valeursLive[rang].load();
+        }
+        verifier (std::abs (vu - 0.7f) < 0.01f && std::abs (lire (p.apvts, salete) - 10.0f) < 0.1f, "memoire : l'audio prend les macros a la bascule, sans l'interface");
+        h.avancer (0.5);
+        verifier (std::abs (lire (p.apvts, salete) - 70.0f) < 0.1f, "memoire : macros rappelees");
+        regler (p.apvts, salete, 20.0f);
+        h.avancer (0.5);
+        verifier (std::abs (p.valeursLive[rang].load() - 0.2f) < 0.01f, "memoire : la main reprend les macros apres le rappel");
+        tas_q->seq->rappelerMemoire (2); // a l'arret, dans le projet relu
+        verifier (std::abs (lire (tas_q->apvts, salete) - 70.0f) < 0.1f, "memoire : les macros sont gardees dans le projet");
+        h.t.joue = false;
+        h.avancer (0.5);
+    }
     p.seq->viderMemoire (0);
     verifier (! p.memoireAvecSons (0) && p.memoireAvecSons (1), "memoire : videe des deux cotes");
 }
@@ -958,6 +1005,117 @@ void testLeger()
     verifier (d[0] <= d[1] && d[1] <= d[2] && d[2] < d[3] && d[3] < d[4] && d[0] <= 2, "drops : notes changees de 1 a 5 : " + t);
 }
 
+/** Ce qu'on dessine dans la grille gagne sur les macros, les variations, l'evolution et la densite des pads. */
+void testGrille()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    auto& a = p.seq->apvts;
+    regler (a, "variation", 100.0f);
+    regler (a, "evolution", 80.0f);
+    for (int i = 1; i <= 4; ++i)
+        regler (a, "var_" + juce::String (i), 1.0f);
+    regler (p.apvts, "live_densite", 80.0f);
+    regler (p.apvts, "live_complexite", 90.0f);
+    p.accorder();
+    Banc h (p, 512);
+    h.avancer (0.5);
+    h.t.joue = false;
+    h.avancer (0.5);
+    std::unique_ptr<PluginEditor> e (dynamic_cast<PluginEditor*> (p.createEditor()));
+    auto& g = e->laVueSequences().laGrille();
+    g.suivre = false;
+    const auto souris = juce::Desktop::getInstance().getMainMouseSource();
+    const auto evenement = [&] (juce::Point<int> o, juce::ModifierKeys m) {
+        const auto t = juce::Time::getCurrentTime();
+        return juce::MouseEvent (souris, o.toFloat(), m, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, &g, &g, t, o.toFloat(), t, 1, false);
+    };
+    const auto clic = [&] (int v, int s, bool droit = false) {
+        const auto q = evenement (g.centreCase (v, s), droit ? juce::ModifierKeys::rightButtonModifier : juce::ModifierKeys::leftButtonModifier);
+        g.mouseDown (q);
+        g.mouseUp (q);
+    };
+    int rates = 0, essais = 0, calques = 0;
+    for (int source = 0; source < 2; ++source) // pattern du generateur, puis grille dessinee (les macros y retouchent les pas ecrits)
+    {
+        if (source == 1)
+            p.seq->grilleVide();
+        for (int mesure : { 2, 3, 0 }) // une autre page de la grille : le premier clic compte
+        {
+            g.mesureAffichee = mesure;
+            g.voirFills = true;
+            for (int v = 0; v < 12; v += 2)
+                for (int s = 1; s < 16; s += 3)
+                {
+                    const bool avant = g.pasMontre (v, s).on;
+                    calques += avant != p.seq->editions().pas[g.partieVue()][v][s].on ? 1 : 0;
+                    clic (v, s);
+                    rates += g.pasMontre (v, s).on == avant ? 1 : 0;
+                    ++essais;
+                }
+        }
+    }
+    verifier (rates == 0 && calques > 10, "grille : un clic pose ou enleve ce qu'on voit, " + juce::String (rates) + " rates sur " + juce::String (essais) + " (" + juce::String (calques) + " sous un calque)");
+
+    // Les macros bougent : le dessin reste
+    g.mesureAffichee = 2;
+    std::vector<bool> dessin;
+    const auto lireDessin = [&] {
+        std::vector<bool> r;
+        for (int v = 0; v < 12; v += 2)
+            for (int s = 1; s < 16; s += 3)
+                r.push_back (g.pasMontre (v, s).on);
+        return r;
+    };
+    dessin = lireDessin();
+    bool pareil = true;
+    for (float x : { -100.0f, -50.0f, 50.0f, 100.0f })
+        for (const char* id : { "live_densite", "live_complexite", "live_energie", "live_vivant" })
+        {
+            regler (p.apvts, id, x);
+            h.avancer (0.1);
+            pareil = pareil && lireDessin() == dessin;
+            regler (p.apvts, id, 0.0f);
+        }
+    verifier (pareil, "grille : les macros ne changent pas ce qu'on a dessine");
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    const auto tas_q = std::make_unique<PluginProcessor>();
+    tas_q->setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (std::memcmp (tas_q->seq->editions().def, p.seq->editions().def, sizeof (p.seq->editions().def)) == 0, "grille : un projet relu garde ce qui est dessine");
+
+    // Ctrl + D : la piste et son son remplacent celle du dessous, une seule annulation rend les deux
+    const int de = 4;
+    g.pasMontre (de, 0);
+    const int vers = g.pisteDuDessous (de);
+    const auto kit = p.modele();
+    e->choisirPiste (de);
+    regler (p.apvts, PluginProcessor::id (de, "m2"), 81.0f);
+    regler (p.apvts, PluginProcessor::id (vers, "m2"), 13.0f);
+    std::vector<bool> ligne, avantVers;
+    for (int s = 0; s < 16; ++s)
+    {
+        ligne.push_back (g.pasMontre (de, s).on);
+        avantVers.push_back (p.seq->editions().def[0][vers][s] != 0);
+    }
+    const bool prise = g.commandeClavier (juce::KeyPress ('d', juce::ModifierKeys::commandModifier, 0));
+    int memes = 0;
+    for (int s = 0; s < 16; ++s)
+        memes += p.seq->editions().pas[0][vers][s].on == p.seq->editions().pas[0][de][s].on || p.seq->editions().def[0][de][s] == 0 ? 1 : 0;
+    verifier (prise && vers >= 0 && memes == 16 && p.modele().r.pistes[(size_t) vers].machine == kit.r.pistes[(size_t) de].machine
+                  && std::abs (lire (p.apvts, PluginProcessor::id (vers, "m2")) - 81.0f) < 0.1f
+                  && p.modele().r.pistes[(size_t) vers].note == kit.r.pistes[(size_t) vers].note,
+              "Ctrl + D : la piste du dessous joue les memes pas avec le meme son");
+    p.seq->annuler();
+    bool rendue = true;
+    for (int s = 0; s < 16; ++s)
+        rendue = rendue && (p.seq->editions().def[0][vers][s] != 0) == avantVers[(size_t) s];
+    verifier (rendue && p.modele().extra[(size_t) vers].son == kit.extra[(size_t) vers].son && std::abs (lire (p.apvts, PluginProcessor::id (vers, "m2")) - 13.0f) < 0.1f,
+              "Ctrl + D : une annulation rend la piste et son son");
+    p.seq->retablir();
+    verifier (p.modele().r.pistes[(size_t) vers].machine == kit.r.pistes[(size_t) de].machine && std::abs (lire (p.apvts, PluginProcessor::id (vers, "m2")) - 81.0f) < 0.1f, "Ctrl + D : retablir refait les deux");
+}
+
 /** Varier, developper... : a la prochaine mesure, et ce qu'on a choisi seulement. */
 void testIdees()
 {
@@ -1422,7 +1580,7 @@ int testsFusion (const juce::String& seul)
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
-                               { "base", testBase }, { "leger", testLeger }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
+                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

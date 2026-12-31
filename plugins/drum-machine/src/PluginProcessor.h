@@ -170,6 +170,10 @@ public:
     /** Ce qu'une memoire rappelle, et ce que « Varier » tire. */
     enum Portee { pTout = 0, pPattern, pSons };
     std::atomic<int> porteeMemoire { pTout }, porteeVarier { pTout };
+    /** Une memoire rangee depuis Live garde aussi la position des macros ; ce bouton dit si le rappel les reprend. */
+    std::atomic<bool> rappelMacros { true };
+    using MacrosLive = std::array<float, (size_t) ddm::live::nbLive>; // unites des parametres
+    bool memoireAvecMacros (int i) const { const juce::ScopedLock l (verrou); return memoiresMacros.count (i) != 0; }
     bool memoireAvecSons (int i) const { const juce::ScopedLock l (verrou); return memoiresSons.count (i) != 0; }
     /** Ce que la page Live fait au pattern, aux sons, ou aux deux (porteeVarier). Tombe a la prochaine bascule, comme une
         memoire ; tout de suite a l'arret. Faux : rien n'a change (tout est au cadenas). */
@@ -385,6 +389,7 @@ private:
 
     // Memoires : le pattern est chez le sequenceur, le kit ici (sa photo, meme rang)
     std::map<int, juce::String> memoiresSons; // sous verrou
+    std::map<int, MacrosLive> memoiresMacros; // sous verrou
     juce::String kitPropose;                  // le kit qui arrive avec la prochaine idee (fil des messages)
     juce::String kitTransforme (Geste g, juce::int64 graine) const;
     juce::String texteDe (const ddm::Modele& m, const std::array<ddm::Macros, ddm::nbPistes>& macros) const;
@@ -402,13 +407,16 @@ private:
         std::array<ddm::Macros, ddm::nbPistes> macros {};
         std::array<float, ddm::nbPistes> niveau {}, pan {}, delai {}, reverb {};
         float taille = 0.5f, ton = 0.2f;
+        int memoireLive = -1; // les macros de la page Live, avec ou sans kit
+        MacrosLive macrosLive {};
     };
     Prets prets;                              // sous verrouAudio
     std::unique_ptr<Prets> pretsAudio;        // fil audio
     uint32_t versionPrets = 0, versionPretsVue = 0; // sous verrouAudio
     // A la bascule, l'audio joue les reglages de pretsAudio et les muets de la memoire, jusqu'a ce que l'interface ait
     // pose ceux de cette bascule-la (son numero).
-    bool sonsForces = false, muetsForces = false;
+    bool sonsForces = false, muetsForces = false, macrosForcees = false;
+    MacrosLive macrosMemoire {};
     std::atomic<uint32_t> numeroBascule { 0 }, sonsPoses { 0 }, muetsPoses { 0 };
     uint32_t basculeForcee = 0;
     std::atomic<uint64_t> muetsAttendus { 0 }; // un bit par piste : muets, puis solos a partir du 32e
@@ -416,7 +424,8 @@ private:
     int basculeA = -1, basculeVers = -1;
     std::unique_ptr<ddm::Modele> modelePret;
     std::unique_ptr<juce::XmlElement> photoPrete;
-    int memoirePreparee = -1;
+    int memoirePreparee = -1, macrosPreparees = -1;
+    MacrosLive macrosPretes {};
     void lacherPret();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)

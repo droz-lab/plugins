@@ -485,6 +485,14 @@ void calquesEditions (Calques& c, const Editions& ed) noexcept
         c.doseFill[i] = ed.doseFill[i] == 0 ? 1.0 : juce::jlimit (0, 200, ed.doseFill[i] - 1) / 100.0;
     for (int i = 0; i < 4; ++i)
         c.doseVar[i] = ed.doseVar[i] == 0 ? 1.0 : juce::jlimit (0, 200, ed.doseVar[i] - 1) / 100.0;
+    for (int ab = 0; ab < 2; ++ab)
+        for (int v = 0; v < dds::maxPistes; ++v)
+        {
+            uint32_t m = 0;
+            for (int s = 0; s < dds::maxPas; ++s)
+                m |= ed.def[ab][v][s] == 2 ? 1u << s : 0u;
+            c.aLaMain[ab][v] = m;
+        }
 }
 
 double grooveVel (const Editions& ed, int s) noexcept
@@ -954,7 +962,7 @@ void PluginProcessor::ecrireCases (int partie, const std::vector<CasePas>& cases
     for (const auto& c : cases)
         if (c.v >= 0 && c.v < n && c.s >= 0 && c.s < dds::maxPas && ! editionsUI.verrou[c.v])
         {
-            editionsUI.def[partie][c.v][c.s] = 1;
+            editionsUI.def[partie][c.v][c.s] = marqueMain();
             editionsUI.pas[partie][c.v][c.s] = c.x;
         }
     publierEditions();
@@ -1408,7 +1416,10 @@ void PluginProcessor::pousserAnnulation()
 {
     annulations.push_back (instantane());
     if (annulations.size() > 100)
+    {
         annulations.erase (annulations.begin());
+        ++annulationsOubliees;
+    }
     retablissements.clear();
 }
 
@@ -1418,9 +1429,16 @@ void PluginProcessor::ecrirePas (int partie, int v, int s, const dds::Pas& x)
 {
     if (partie < 0 || partie > 1 || v < 0 || v >= dds::nbActives (&editionsUI) || s < 0 || s >= dds::maxPas)
         return;
-    editionsUI.def[partie][v][s] = 1;
+    editionsUI.def[partie][v][s] = marqueMain();
     editionsUI.pas[partie][v][s] = x;
     publierEditions();
+}
+
+/** Toute une piste reglee d'un coup : ses notes comptent comme dessinees, ses vides restent ouverts aux variations. */
+void PluginProcessor::marquer (int partie, int v, int s, bool note) noexcept
+{
+    auto& d = editionsUI.def[partie][v][s];
+    d = note || d == 2 ? marqueMain() : (uint8_t) 1;
 }
 
 void PluginProcessor::ecrirePiste (int v, const dds::Pas (&pas)[2][dds::maxPas], int n)
@@ -1431,7 +1449,7 @@ void PluginProcessor::ecrirePiste (int v, const dds::Pas (&pas)[2][dds::maxPas],
     for (int ab = 0; ab < 2; ++ab)
         for (int s = 0; s < std::min (n, dds::maxPas); ++s)
         {
-            editionsUI.def[ab][v][s] = 1;
+            marquer (ab, v, s, pas[ab][s].on);
             editionsUI.pas[ab][v][s] = pas[ab][s];
         }
     publierEditions();
@@ -1446,7 +1464,7 @@ void PluginProcessor::ecrirePartiePiste (int partie, int v, const dds::Pas* pas,
         pousserAnnulation();
     for (int s = 0; s < std::min (n, dds::maxPas); ++s)
     {
-        editionsUI.def[partie][v][s] = 1;
+        marquer (partie, v, s, pas[s].on);
         editionsUI.pas[partie][v][s] = pas[s];
     }
     publierEditions();
@@ -1796,10 +1814,35 @@ void PluginProcessor::copierPartie (int depuis)
         if (! editionsUI.verrou[v])
             for (int s = 0; s < dds::maxPas; ++s)
             {
-                editionsUI.def[dst][v][s] = 1;
+                editionsUI.def[dst][v][s] = editionsUI.def[depuis == 0 ? 0 : 1][v][s] == 2 ? 2 : 1;
                 editionsUI.pas[dst][v][s] = src.pistes[v].pas[s];
             }
     publierEditions();
+}
+
+bool PluginProcessor::dupliquerPiste (int de, int vers)
+{
+    const int n = dds::nbActives (&editionsUI);
+    if (integration == nullptr || de < 0 || vers < 0 || de >= n || vers >= n || de == vers || editionsUI.verrou[vers] || ! integration->copiePossible (de, vers))
+        return false;
+    pousserAnnulation();
+    static dds::Motif m[2];
+    dds::generer (reglages(), m[0], m[1], &editionsUI);
+    auto& e = editionsUI;
+    for (int ab = 0; ab < 2; ++ab)
+        for (int s = 0; s < dds::maxPas; ++s)
+        {
+            e.def[ab][vers][s] = e.def[ab][de][s] == 2 ? 2 : 1;
+            e.pas[ab][vers][s] = m[ab].pistes[de].pas[s];
+        }
+    e.role[vers] = (uint8_t) roleEffectif (de); // elle se range a cote de son modele
+    e.longueur[vers] = e.longueur[de];
+    e.polyAuto[vers] = e.polyAuto[de];
+    e.evolue[vers] = e.evolue[de];
+    publierEditions();
+    memoireActive = -1;
+    integration->copier (de, vers, marqueAnnulation());
+    return true;
 }
 
 bool PluginProcessor::annuler()
@@ -1808,8 +1851,11 @@ bool PluginProcessor::annuler()
         return false;
     retablissements.push_back (instantane());
     const auto x = annulations.back();
+    const int marque = marqueAnnulation();
     annulations.pop_back();
     appliquer (x);
+    if (integration != nullptr)
+        integration->copieDefaite (marque);
     return true;
 }
 
@@ -1821,6 +1867,8 @@ bool PluginProcessor::retablir()
     const auto x = retablissements.back();
     retablissements.pop_back();
     appliquer (x);
+    if (integration != nullptr)
+        integration->copieRefaite (marqueAnnulation());
     return true;
 }
 
@@ -3207,6 +3255,8 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
         bool leadIci = false;
         for (int v = 0; v < std::min (nbV, (int) dds::nbPistes); ++v)
             leadIci = leadIci || (joueV[v] && roleLead[ro[v]]);
+        const int abIci = partieForcee >= 0 ? partieForcee : (dds::partieDe (R.forme, bc) == 'B' ? 1 : 0);
+        const auto dessine = [&] (int v) { return J.x.ed.def[abIci][v][m % dds::longueurPiste (R, v)] == 2; };
         int premiere[dds::roles::nbRoles];
         std::fill (std::begin (premiere), std::end (premiere), -1);
         for (int v = 0; v < std::min (nbV, (int) dds::nbPistes); ++v)
@@ -3226,13 +3276,15 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             dds::Pas x = joueV[v] ? Xs[v] : dds::Pas {};
             x = dds::inter::appliquer (stR, x, base, orneV[v] && libre, v, ro[v], s, N, bt, bar, static_cast<uint32_t> (R.graine), masque,
                                        leadIci && ! roleLead[ro[v]], premiere[ro[v]] == v);
+            if (dessine (v) && ! deFill[v] && x.on != joueV[v])
+                continue; // un pas dessine a la main joue comme la grille le montre
             Xs[v] = x;
             joueV[v] = x.on;
         }
         // pads de jeu : densite des hats (pistes 5 a 8) et des percus (9 a 12), rolls tenus sur le premier hat
         for (int v = 4; v < std::min (nbV, (int) dds::nbPistes); ++v)
         {
-            if (! actifV[v])
+            if (! actifV[v] || dessine (v))
                 continue;
             const int dens = v < 8 ? J.st.densHats : J.st.densPercs;
             if (dens != 50)

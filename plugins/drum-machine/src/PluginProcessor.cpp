@@ -1297,8 +1297,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
         }
     }
-    if (sonsForces && (int32_t) (sonsPoses.load (std::memory_order_acquire) - basculeForcee) >= 0)
-        sonsForces = false;
+    if ((sonsForces || macrosForcees) && (int32_t) (sonsPoses.load (std::memory_order_acquire) - basculeForcee) >= 0)
+        sonsForces = macrosForcees = false;
     if (muetsForces && (int32_t) (muetsPoses.load (std::memory_order_acquire) - basculeForcee) >= 0)
         muetsForces = false;
     lireParametres();
@@ -1395,6 +1395,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                     sonsForces = true;
                     pretsAudio->memoire = -1;
                 }
+                if (pretsAudio->memoireLive == basculeVers && pretsAudio->memoireLive >= 0) // et ses macros
+                {
+                    macrosMemoire = pretsAudio->macrosLive;
+                    macrosForcees = true;
+                    pretsAudio->memoireLive = -1;
+                    calculerLive (ppqBloc, 0, true);
+                }
                 lireParametres();
                 basculeA = -1;
                 continue;
@@ -1476,6 +1483,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) (mappeur != nullptr ? mappeur->instance() : 0)), nullptr);
     state.setProperty ("sortie_midi", sortieMidi.load(), nullptr);
     state.setProperty ("portee_memoire", porteeMemoire.load(), nullptr);
+    state.setProperty ("rappel_macros", rappelMacros.load(), nullptr);
     state.setProperty ("portee_varier", porteeVarier.load(), nullptr);
 
     if (auto xml = state.createXml())

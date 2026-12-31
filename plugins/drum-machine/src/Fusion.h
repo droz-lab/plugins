@@ -26,6 +26,16 @@ struct PluginProcessor::Pont final : dds::Integration
     void changerGroupe (int g, const droz::kit::Groupe& groupe) override;
     void ajouterPiste() override;
     void retirerPiste (int v) override;
+    bool copiePossible (int de, int vers) const override;
+    void copier (int de, int vers, int marque) override;
+    void copieDefaite (int marque) override;
+    void copieRefaite (int marque) override;
+
+    // La piste qu'une copie a ecrasee, pour la rendre quand le sequenceur annule sa moitie
+    static constexpr int nbReglages = ddm::nbMacros + 4;
+    struct Copie { int marque, de; PluginProcessor::Avant avant; std::array<float, nbReglages> reglages; bool defaite; };
+    std::vector<Copie> copies;
+    void copierSon (int de, int vers);
 
     PluginProcessor& p;
 };

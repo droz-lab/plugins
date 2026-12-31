@@ -647,10 +647,13 @@ PageLive::PageLive (Contexte& contexte)
     portee.setTooltip (fr ("Ce que changent les boutons du dessus et le rappel d'une mémoire : le pattern et les sons, ou l'un des deux."));
     bascule.relier (ds.getParameter ("bascule"), fr ("Tombe à"), 56, { "Temps", "Mesure", fr ("Séquence"), "Cosmo" });
     bascule.setTooltip (fr ("Quand la nouvelle idée ou la mémoire entre : au temps, à la mesure, au cycle, ou comme le dit Cosmogony."));
+    reprendre.regler ("Macros", 46, { "Non", "Oui" }, [this] { return c.p.rappelMacros.load() ? 1 : 0; }, [this] (int i) { c.p.rappelMacros = i == 1; });
+    reprendre.setTooltip (fr ("Une mémoire rangée ici garde aussi la position des macros. Oui : la rappeler les remet. Non : elles restent où elles sont."));
     memoires.titre = false;
-    memoires.reserve = 660.0f;
+    memoires.reserve = 690.0f;
+    memoires.macrosDe = [this] (int i) { return c.p.memoireAvecMacros (i); };
     memoires.kitDe = [this] (int i) { return c.p.memoireAvecSons (i); };
-    memoires.setTooltip (fr ("Case vide : y ranger le pattern et le kit. Pleine : la rappeler. Maj + clic : écraser. Alt + clic : vider. Clic droit : nom et couleur."));
+    memoires.setTooltip (fr ("Case vide : y ranger le pattern, le kit et les macros. Pleine : la rappeler. Maj + clic : écraser. Alt + clic : vider. Clic droit : nom et couleur."));
 
     layouts.setTooltip (fr ("Les huit macros, les quatre pads et le ressort de cette page : charger un layout, ou garder celui-ci. Les réglages ne bougent pas."));
     layouts.onClick = [this] { menuLayouts(); };
@@ -663,7 +666,7 @@ PageLive::PageLive (Contexte& contexte)
     ressort.setTooltip (fr ("Allumé : un pad lâché revient au neutre. Éteint : il reste où tu l'as laissé."));
     ressort.onClick = [this] { c.p.changerMontre ([this] (live::Montre& m) { m.ressort = ressort.getToggleState(); }); };
 
-    for (auto* q : std::initializer_list<juce::Component*> { &drop, &freeze, &fill, &roll, &build, &montee, &respiration, &intensite, &longueurFreeze, &chemin, &etape, &rouleur, &layouts, &varier, &biblio, &avant, &memoires, &portee, &bascule,
+    for (auto* q : std::initializer_list<juce::Component*> { &drop, &freeze, &fill, &roll, &build, &montee, &respiration, &intensite, &longueurFreeze, &chemin, &etape, &rouleur, &layouts, &varier, &biblio, &avant, &memoires, &portee, &bascule, &reprendre,
                                                               &neutre, &ressort, &dropMacro, &fillMacro, &dropDose, &fillDose })
         addAndMakeVisible (*q);
 
@@ -944,7 +947,7 @@ void PageLive::tic()
         relierEtapes();
     for (auto* q : { &montee, &respiration, &intensite, &longueurFreeze, &chemin, &etape, &rouleur })
         q->tic();
-    for (auto* q : { &portee, &bascule })
+    for (auto* q : { &portee, &bascule, &reprendre })
         q->tic();
     if (const auto v = c.p.montre(); v.m != montreVu.m || v.p != montreVu.p || v.ressort != montreVu.ressort) // la tablette les change aussi
     {
@@ -1012,8 +1015,9 @@ void PageLive::resized()
     m.removeFromTop (10);
     memoires.setBounds (m);
     memoires.toBack();
-    portee.setBounds (m.getX(), m.getY(), 56 + 228, 26);
-    bascule.setBounds (m.getX() + 302, m.getY(), 56 + 304, 26);
+    portee.setBounds (m.getX(), m.getY(), 56 + 186, 26);
+    bascule.setBounds (m.getX() + 256, m.getY(), 56 + 240, 26);
+    reprendre.setBounds (m.getX() + 566, m.getY(), 46 + 72, 26);
 
     auto z = zMacros.reduced (e, 8);
     auto t = z.removeFromTop (26);

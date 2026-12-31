@@ -70,6 +70,10 @@ public:
     juce::Rectangle<int> engrenage (int v) const { return localAreaToGlobal (boutonReglages (getLocalBounds().reduced (1), v)); }
     std::function<juce::String (int)> sousNom; // a la place du groupe, sous le nom de la piste : le son qu'elle joue
     juce::Colour couleurDe (int v) const;
+    /** Drum Machine : Ctrl + D sur la piste choisie, sans selection de pas. Recoit la piste et celle de la ligne du dessous. */
+    std::function<void (int, int)> surDupliquer;
+    int pisteDuDessous (int v) const { const int k = rangLigne[v] + 1; return v >= 0 && k < nbV ? ordre[k] : -1; }
+    std::function<void()> surFillsCaches; // on ecrit la ou un fill s'affiche : les fills quittent l'affichage
     std::function<void()> surEdition; // l'interface coupe "Suivre" des qu'on ecrit
     std::function<void (int)> surDeGroupe; // 0.16 : de d'un groupe (0 K+S, 1 hats, 2 percus), quantifie par l'interface
     std::function<void (uint32_t, const juce::String&)> surChoix; // 0.24 : bibliotheque d'une piste (ou de la selection)
@@ -87,6 +91,10 @@ public:
     bool commandeClavier (const juce::KeyPress& k);
 
     int mesureVue() const;
+    int barVue() const;
+    /** Ce que montre une case, et ou elle est (tests). */
+    dds::Pas pasMontre (int v, int s) { calculer(); const auto q = vueIci (v, s); return q.calque ? q.x.x : q.dessous; }
+    juce::Point<int> centreCase (int v, int s) const { return rectCase (getLocalBounds().reduced (1), v, s).getCentre().toInt(); }
     int partieVue() const;
     void menuStyleGroupe (int g);  // 0.22 : appeles par les tuiles des roles
     void menuSwingGroupe (int g);
@@ -123,6 +131,19 @@ private:
     int presseH = 0, presseW = 0;
     bool selectionEnCours = false;
     const dds::Pas& base (int partie, int v, int s) const { return (partie == 1 ? b : a).pistes[v].pas[s]; }
+    /** Une case comme elle s'affiche : le pattern, puis variations, fills et pads de densite s'ils sont montres. */
+    struct Vue
+    {
+        dds::Pas dessous;      // le pas du pattern
+        dds::Case x;
+        bool calque = false;
+        juce::Colour couleur;  // du calque
+    };
+    Vue vueDe (int v, int s, int bar, const dds::Motif& A, const dds::Motif& B, const dds::Calques& cq, bool fillsOn) const;
+    Vue vueIci (int v, int s);
+    /** Le pas qu'on touche. Dans la Drum Machine, celui qu'on voit : l'ecriture part de lui et le remplace. Un fill le
+        cache-t-il, les fills quittent l'affichage pour laisser voir ce qu'on ecrit (ils jouent toujours). */
+    dds::Pas pasTouche (int partie, int v, int s);
     void modifierToutePiste (int v, int champ, int choix);
     void dessinerNote (juce::Graphics&, juce::Rectangle<float> c, const dds::Pas& x, juce::Colour col, float alpha, bool trait) const;
 
@@ -228,6 +249,7 @@ public:
     bool titre = true;                       // faux : la ligne du haut est a quelqu'un d'autre, sauf les banques a droite
     float reserve = 96.0f;                   // sans titre, ce que cette ligne garde a gauche
     std::function<bool (int)> kitDe;         // un kit est range la aussi
+    std::function<bool (int)> macrosDe;      // et les macros de la page Live
 
 private:
     struct Vignette { uint32_t version = 0; droz::reperes::Miniature dessin; };

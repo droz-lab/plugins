@@ -45,6 +45,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     seqVue.lesMemoires().avecSons = false; // ici, une memoire rappelle le pattern seul
     seqVue.lesMemoires().kitDe = [this] (int i) { return processor.memoireAvecSons (i); };
     seqVue.laGrille().surPiste = [this] (int i) { c.choisir (i); };
+    seqVue.laGrille().surDupliquer = [this] (int de, int vers) { dupliquerPiste (de, vers); };
 
     // La meme colonne de pistes que la grille, au meme endroit : ici elle parle des sons
     contenu.addChildComponent (colonne);
@@ -381,6 +382,17 @@ void PluginEditor::revenir (bool enAvant)
     c.dire (fr (fait ? (enAvant ? "Rétabli." : "Annulé.") : (enAvant ? "Rien à rétablir." : "Rien à annuler.")));
 }
 
+void PluginEditor::dupliquerPiste (int de, int vers)
+{
+    if (vers < 0)
+        return c.dire (fr ("C'est la dernière piste : rien dessous à remplacer."));
+    const auto avant = processor.modele();
+    if (! processor.seq->dupliquerPiste (de, vers))
+        return c.dire (fr ("La piste du dessous est au cadenas : rien n'a changé."));
+    c.dire (avant.nom (de) + fr (" recopiée à la place de ") + avant.nom (vers) + fr (". Ctrl + Z sur la page Séquences la rend."));
+    c.choisir (vers);
+}
+
 void PluginEditor::menuExport()
 {
     juce::PopupMenu m;
@@ -440,6 +452,11 @@ bool PluginEditor::keyPressed (const juce::KeyPress& k)
         return false;
     if (page == synthese && onglet == bibliotheque && pageBiblio.touche (k))
         return true;
+    if (const auto m = k.getModifiers(); page == synthese && (m.isCommandDown() || m.isCtrlDown()) && (k.getKeyCode() == 'D' || k.getKeyCode() == 'd'))
+    {
+        dupliquerPiste (c.piste, pistes.pisteDuDessous (c.piste));
+        return true;
+    }
     int numero = 0;
     using R = droz::ui::Raccourci;
     const auto r = droz::ui::lireTouche (k, numero);
@@ -466,6 +483,7 @@ void PluginEditor::montrerAide()
                        "Macros : la page Son montre les douze de chaque son et deux pads XY. Sur la page Kit, un clic sur le nom d'une macro la remplace par une autre.\n\n"
                        "Ajouter un dossier (même page) : tes samples prennent place sur la carte. Clic sur un dossier : le montrer ou le cacher. Ctrl + clic : lui seul.\n\n"
                        "Son > Présnare, Prékick ou Préperc : ce qui monte juste avant le coup.\n\n"
+                       "Ctrl + D recopie la piste choisie (pas et son) sur celle du dessous. Ce que tu dessines dans la grille s'affiche et joue toujours tel quel, quelles que soient les macros et les variations. Varier repart de là.\n\n"
                        "Touches : F1 à F3 pages, 1 à 4 onglets, Ctrl + Z annuler, Ctrl + Maj + Z rétablir, ? aide.\n\n"
                        )
                    + (processor.canalCommandes.load() == 0 ? fr ("Notes de commande : éteintes. L'engrenage leur donne un canal :") : fr ("Notes de commande (canal ") + juce::String (processor.canalCommandes.load()) + fr (", réglable avec l'engrenage) :"))

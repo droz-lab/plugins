@@ -1379,7 +1379,7 @@ private:
         const double dD = R.densite - 0.5, dC = R.complexite - 0.4, dS = R.symetrie - 0.6, dE = R.energie - 0.5;
         if (std::abs (dD) < 1.0e-9 && std::abs (dC) < 1.0e-9 && std::abs (dS) < 1.0e-9 && std::abs (dE) < 1.0e-9)
             return;
-        const auto dessine = [&] (int v, int s) { return s < lenV (v) && ! ed->verrou[v] && ed->def[ab][v][s] != 0; };
+        const auto dessine = [&] (int v, int s) { return s < lenV (v) && ! ed->verrou[v] && ed->def[ab][v][s] == 1; }; // 2 : dessine dans la Drum Machine, rien n'y touche
         const auto H = [&] (int v, int s, int k) { return hash (seed, v, s, 1600 + k); };
         const auto vel = [] (double a) { return vel127 (a); };
         const int moitie = N / 2;
@@ -2082,6 +2082,7 @@ struct Calques
     bool main = false;
     int8_t arcMain[32] {};
     uint8_t fillMain[32] {};
+    uint32_t aLaMain[2][maxPistes] {}; // Drum Machine : les pas dessines (Editions::def == 2), un bit chacun ; aucune variation n'y touche
     bool fillsDoses() const noexcept
     {
         for (double d : doseFill)
@@ -2675,6 +2676,12 @@ inline bool styleACrash (const donnees::Style& st) noexcept
 inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, const Motif& a, const Motif& b, int bar, int s, int v,
                        bool variations = true, bool fills = true) noexcept
 {
+    {
+        const int ab = partieDe (r.forme, bar) == 'B' ? 1 : 0;
+        const int pas = static_cast<int> ((static_cast<int64_t> (bar) * r.pas + s) % longueurPiste (r, v));
+        if ((cq.aLaMain[ab][v] >> pas & 1u) != 0)
+            variations = false;
+    }
     auto out = caseBrute (r, kit, cq, a, b, bar, s, v, variations, fills);
     if (! r.leger || ! out.x.on || out.origine == Origine::base)
         return out;
@@ -2734,7 +2741,7 @@ inline void evoluer (const Reglages& r, double evo, Editions& ed, int cy, const 
         const int len = longueurPiste (r, v);
         for (int s = 0; s < len; ++s)
         {
-            if (hash (g, cy, v, s, 5) >= evo * 0.3)
+            if (ed.def[0][v][s] == 2 || hash (g, cy, v, s, 5) >= evo * 0.3)
                 continue;
             const Pas& x = old.pistes[v].pas[s];
             const Pas& a = alt.pistes[v].pas[s];
