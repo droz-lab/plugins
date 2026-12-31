@@ -7,6 +7,7 @@
 #include "Cibles.h"
 #include "Effets.h"
 #include "EffetsParametres.h"
+#include "Equilibre.h"
 #include "Sons.h"
 #include "canopee/Canopee.h"
 #include "canopee/Live.h"
@@ -171,11 +172,13 @@ private:
             *moteurB, *formeB, *epaisseurB, *niveauB, *octaveB, *accordB, *finB,
             *grave, *graveOctave, *graveForme, *bruit, *bruitCouleur,
             *filtre2, *coupure2, *resonance2, *balayage2, *suivi2, *routage,
-            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace, *hauteur, *cadenas, *baffle, *niveauSon, *kit;
+            *energie, *souffle, *eclat, *timbre, *epaisseur, *mouvement, *espace, *hauteur, *cadenas, *baffle, *niveauSon, *kit, *equilibre;
         struct { std::atomic<float>*forme, *calage, *pas, *hertz, *depart; } ondes[humus::nombreDOndes];
         struct { std::atomic<float>*source, *cible, *dose; } liens[humus::nombreDeLiens];
         struct { std::atomic<float>*hauteur, *longueur, *couleur, *niveau; } pieces[humus::nombreDePieces];
     } lu {};
+    /** Le gain de sortie, apres les effets : Volume, equilibre du preset et, pour les frappes, Niveau du son. */
+    float gainDeSortie (const humus::Reglages&) const noexcept;
     canopee::Parametres arbres; // les vingt reglages des effets
     droz::Smoother volume;
     humus::Moteur moteur;

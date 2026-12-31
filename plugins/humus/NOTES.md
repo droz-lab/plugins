@@ -10,6 +10,8 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.11.0 (31/12/2026) : l'équilibre des 61 presets, les huit voix ensemble, et une grosse caisse plus épaisse en Hitech.
+  Mesuré, pas encore écouté par Fx. Détail : « L'équilibre des huit voix ».
 - v0.10.1 (31/12/2026) : une vraie graine et ses racines sous chaque plante, à la demande de Fx. Même son.
 - v0.10.0 (31/12/2026) : palier 4, Canopée. Quatre arbres et une pompe, vingt réglages à zéro par défaut, deux colonnes de
   plus à l'écran, des effets pour chaque son d'usine. Pas encore écouté par Fx. Détail : « Canopée ». Suite : Canopée en plugin seul.
@@ -353,6 +355,25 @@ suit en est l'application, à juger par Fx.
 - La grille passe à six colonnes : l'électronique en prend deux, coupée à 135 BPM, et chaque colonne suit le tempo.
 - Relu par un second agent (31/12/2026) : tableaux alignés, projets et Acid saufs.
 - `outils/calibrer.py --presets a,b` : ne mesure que ces presets, les autres niveaux restent.
+
+## L'équilibre des huit voix (0.11.0, 31/12/2026)
+
+- Constat, au banc d'essai : chaque son était au niveau de son rôle, mais 16 presets sur 61 dépassaient 0 dB (+2,3 au plus) et
+  le niveau perçu allait de -20,4 à -12,2 LUFS. Après : crête la plus haute à -1,2 dB, de -20,4 à -14,7 LUFS, les presets
+  prioritaires de -16,9 à -14,8. Ballades, ambient, jazz et classique ne sont pas remontés, exprès.
+- `src/Equilibre.h` : une ligne par preset, une colonne par voix. Écrit par `outils/equilibrer.py <gains.json>`, qui ajoute à la table
+  les écarts essayés avec `tools/banc/mesurer.js --gains`. `calibrer.py` n'y touche pas : il règle chaque son seul.
+- Un réglage à part, et non le Niveau : pour les voix, Niveau passe avant les effets, le bouger changerait le grain du chêne.
+  À zéro par défaut, donc un projet d'avant ne change pas.
+- Règles : basse et grosse caisse au même poids sous 120 Hz en psytrance (masteringthemix.com, « How to balance kick and
+  bass ») ; basse devant en dub et reggae (Sound On Sound, « Dub Mixing ») ; grosse caisse devant, nappe derrière en tekno (usage
+  courant, sans source chiffrée).
+- Hitech : la grosse caisse avait des crêtes hautes et peu de grave. Longueur 36 -> 50 %, Saturation du kit 20 -> 35 % : 3 dB de grave
+  en plus sous la même crête, et 1 dB de plus au mélange. Un ton
+  plus grave et 60 % de longueur donnaient encore 4 dB de grave : pas retenu, de peur qu'elle couvre la basse à 185 BPM (supposé, pas écouté).
+- Relu par un second agent (31/12/2026), corrigé : Volume à 0 dB et Équilibre à +6 dB pouvaient dépasser 0 dBFS (à eux deux,
+  jamais plus de 0 dB), l'info-bulle de Niveau, le test des colonnes.
+- Acid n'est pas dans Compost, donc pas mesuré : équilibre à zéro.
 
 ## Les huit voix : comment c'est fait (0.7.0, 30/12/2026)
 

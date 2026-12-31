@@ -57,7 +57,7 @@ constexpr float niveauxDesFrappes[124] = {
     2.8f, // Psy groovy (offbeat)
     2.2f, // Full-on
     2.1f, // Forest
-    2.1f, // Hitech
+    1.6f, // Hitech
     -4.6f, // Mentalcore
     -3.4f, // Acidcore
     -0.8f, // Tribe

@@ -981,7 +981,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         potard (place (0), "duree", "Durée", "Étire le geste : court et sec à gauche, long à droite.", " %");
         potard (place (1), "accent", "Accent", "La force des notes accentuées (vélocité 100 et plus) : plus fort, filtre plus ouvert et plus vif. En Batterie et en FX : l'écart entre un coup doux et un coup fort.", " %");
         potard (place (3), "saturation", "Saturation", "Du propre au tordu : le son grossit et gagne des aigus, à niveau à peu près égal.", " %");
-        potard (place (5), "niveau_son", "Niveau", "Le niveau du son, tout au bout : il ne change pas la saturation. Chaque preset a le sien, pour que tous sonnent aussi fort.", " dB");
+        potard (place (5), "niveau_son", "Niveau", "Le niveau du son, après la saturation : il ne la change pas. Chaque preset a le sien, pour que tous sonnent aussi fort.", " dB");
         groupe = Contenu::estompe;
         potard (place (4), "baffle", "Baffle", "Le haut-parleur d'un ampli, après la saturation : retire le sifflant et l'extrême grave. Avec Saturation, une scie devient une guitare. Sans effet en Batterie et en FX.", " %");
         groupe = Contenu::voix;
@@ -1169,6 +1169,8 @@ void PluginEditor::lesEffets()
                          { "sequoia_taille", "Taille", "De la petite pièce à l'espace immense.", " %" } });
     deux (droite, 598, { { "sequoia_couleur", "Couleur", "Une queue sombre à gauche, claire à droite.", " %" },
                          { "sequoia_recul", "Recul", "Le silence avant la réverbe : le son reste devant, l'espace arrive derrière.", " ms" } });
+    filet (droite, 692, l);
+    rangee ({ droite, 700, l, 88 }, 72, false, { { "equilibre", "Équilibre", "La place de cette voix parmi les huit du preset, tout au bout, après les effets. Chaque preset a la sienne : elle ne change pas le timbre.", " dB" } });
 }
 
 void PluginEditor::poser (const juce::String& id, float valeur)

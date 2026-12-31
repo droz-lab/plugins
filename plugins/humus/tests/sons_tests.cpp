@@ -555,6 +555,93 @@ struct Hote final : public juce::AudioPlayHead
     double noires = 0.0;
 };
 
+/** L'equilibre des huit voix : pose par le preset, apres les effets, absent d'un projet d'avant. */
+void testerLEquilibre()
+{
+    bool bornes = true, utile = false;
+    for (const auto& son : humus::sonsDUsine())
+    {
+        const float e = humus::equilibreDuSon (son);
+        bornes = bornes && e >= -12.0f && e <= 6.0f;
+        utile = utile || std::abs (e) > 0.05f;
+    }
+    verifier (bornes && utile && std::abs (humus::equilibreDuSon ({})) <= 0.0f, "equilibre : la table tient dans la course du reglage");
+    const auto deLaTable = [] (int preset, humus::Role role) { return humus::equilibreDuSon (humus::sonsDUsine()[(size_t) humus::rangDuSon (preset, role)]); };
+    // Chaque colonne va a sa voix : le signe attendu ne tient que la, pas dans la colonne d'a cote. Les valeurs, elles, se remesurent.
+    struct Attendu { const char* preset; humus::Role role; int signe; };
+    bool range = true;
+    for (const auto& a : { Attendu { "dub", humus::Role::basse, 1 }, { "dub", humus::Role::accords, 0 }, { "hitech", humus::Role::arpege, -1 }, { "hitech", humus::Role::accords, 0 },
+                           { "dub", humus::Role::melodie, -1 }, { "tribe", humus::Role::nappe, -1 }, { "tribe", humus::Role::contrechant, 0 }, { "psy-groovy", humus::Role::contrechant, -1 },
+                           { "psy-groovy", humus::Role::nappe, 0 }, { "ska", humus::Role::batterie, 1 }, { "ska", humus::Role::fx, 0 }, { "acidcore", humus::Role::fx, 1 } })
+    {
+        const float e = deLaTable (humus::numeroDuPreset (a.preset), a.role);
+        range = range && (e > 0.05f ? 1 : e < -0.05f ? -1 : 0) == a.signe;
+    }
+    verifier (range, "equilibre : chaque colonne va a sa voix");
+
+    const auto rendu = [] (humus::Role role, int note, float decibels, float volume = -6.0f) {
+        const auto tas = std::make_unique<PluginProcessor>();
+        auto& p = *tas;
+        regler (p, "role", (float) (int) role);
+        p.poserSon (humus::rangDuSon (psy, role));
+        regler (p, "chene_dose", 60.0f); // une saturation : seul un gain place apres elle garde le timbre
+        regler (p, "equilibre", decibels);
+        regler (p, "volume", volume);
+        p.prepareToPlay (48000.0, 512);
+        const auto debut = juce::MidiMessage::noteOn (1, note, 0.9f);
+        std::vector<float> s;
+        for (int i = 0; i < 20; ++i)
+        {
+            juce::AudioBuffer<float> b (2, 512);
+            juce::MidiBuffer midi;
+            if (i == 0)
+                midi.addEvent (debut, 0);
+            p.processBlock (b, midi);
+            s.insert (s.end(), b.getReadPointer (0), b.getReadPointer (0) + 512);
+        }
+        return s;
+    };
+    for (const auto& [role, note] : { std::pair { humus::Role::basse, 40 }, std::pair { humus::Role::batterie, 36 } })
+    {
+        const auto plein = rendu (role, note, 0.0f), baisse = rendu (role, note, -6.0f);
+        const float gain = juce::Decibels::decibelsToGain (-6.0f);
+        float ecart = 0.0f, crete = 0.0f;
+        for (size_t i = 0; i < plein.size(); ++i)
+        {
+            ecart = juce::jmax (ecart, std::abs (baisse[i] - gain * plein[i]));
+            crete = juce::jmax (crete, std::abs (plein[i]));
+        }
+        verifier (crete > 0.01f && ecart < 1.0e-4f * crete, role == humus::Role::basse ? "equilibre : apres les effets, le timbre ne bouge pas (basse)" : "... ni celui de la batterie",
+                  std::to_string (ecart / crete));
+    }
+
+    {
+        const auto plein = [&rendu] (float decibels) { return rendu (humus::Role::basse, 40, decibels, 0.0f); };
+        verifier (plein (0.0f) == plein (6.0f), "equilibre : Volume a 0 dB, il ne pousse pas la sortie plus haut");
+    }
+
+    // Un projet de la 0.10.1 ne porte pas ce reglage : 0 dB, meme ouvert par-dessus un son qui en a un.
+    PluginProcessor p;
+    p.prepareToPlay (48000.0, 512);
+    regler (p, "role", 0.0f);
+    p.poserSon (humus::rangDuSon (humus::numeroDuPreset ("dub"), humus::Role::basse));
+    verifier (valeur (p, "equilibre") > 0.0f && ! p.sonModifie(), "un preset apporte son equilibre");
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    if (auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize()))
+    {
+        auto* e = xml->getChildByAttribute ("id", "equilibre");
+        verifier (e != nullptr, "le projet garde l'equilibre");
+        xml->removeChildElement (e, true);
+        juce::MemoryBlock ancien;
+        juce::AudioProcessor::copyXmlToBinary (*xml, ancien);
+        p.setStateInformation (ancien.getData(), (int) ancien.getSize());
+        verifier (std::abs (valeur (p, "equilibre")) < 0.01f, "un projet de la 0.10.1 se rouvre au meme niveau");
+        envoyerCode (p, codeDe (humus::numeroDuPreset ("dub")));
+        verifier (std::abs (valeur (p, "equilibre")) < 0.01f, "... meme si Compost redit son preset");
+    }
+}
+
 /** Les effets de Canopee dans le plugin : anciens projets, presets, et le kick qui voyage par Boson. */
 void testerLesEffets()
 {
@@ -846,6 +933,7 @@ int main (int argc, char** argv)
         prise = std::make_unique<juce::MessageManagerLock>();
         testerLePlugin();
         testerLesFrappes();
+        testerLEquilibre();
         testerLesEffets();
         testerLaGrille (image);
         prise.reset();

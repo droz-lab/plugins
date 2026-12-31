@@ -44,7 +44,7 @@ PluginProcessor::PluginProcessor()
            lire ("f2_type"), lire ("f2_coupure"), lire ("f2_resonance"), lire ("f2_env"), lire ("f2_suivi"), lire ("routage"),
            lire ("m_energie"), lire ("m_souffle"), lire ("m_eclat"), lire ("m_timbre"), lire ("m_epaisseur"),
            lire ("m_mouvement"), lire ("m_espace"), lire ("hauteur"), lire ("cadenas"),
-           lire ("baffle"), lire ("niveau_son"), lire ("kit"), {}, {}, {} };
+           lire ("baffle"), lire ("niveau_son"), lire ("kit"), lire ("equilibre"), {}, {}, {} };
     arbres.lier (apvts);
     for (int i = 0; i < humus::nombreDOndes; ++i)
     {
@@ -239,6 +239,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
 
     canopee::ajouterParametres (layout); // les effets, doses a zero : rien ne change au son
 
+    // 0.11.0 : la place de la voix parmi les huit du preset. A zero, un projet d'avant ne change pas.
+    etendue ("equilibre", "Équilibre", -12.0f, 6.0f, 0.1f, 0.0f, "dB");
+
     return layout;
 }
 
@@ -350,6 +353,13 @@ void PluginProcessor::lireTransport() noexcept
     enLecture = lecture;
 }
 
+float PluginProcessor::gainDeSortie (const humus::Reglages& r) const noexcept
+{
+    // L'equilibre remonte une voix dans la marge du Volume, jamais au-dela : la sortie ne depasse pas ce qu'elle etait sans lui.
+    const float ensemble = droz::dbToGain (lu.volume->load(), -60.0f) * droz::dbToGain (lu.equilibre->load(), -60.0f);
+    return juce::jmin (1.0f, ensemble) * (joueDesFrappes (r.role) ? r.niveau : 1.0f);
+}
+
 void PluginProcessor::prepareToPlay (double sampleRate, int)
 {
     moteur.preparer (sampleRate);
@@ -370,7 +380,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
     enLecture = etaitEnFx = false;
     grille = 0;
     volume.reset (sampleRate, 20.0f);
-    volume.snap (droz::dbToGain (lu.volume->load(), -60.0f) * (joueDesFrappes (reglages.role) ? reglages.niveau : 1.0f));
+    volume.snap (gainDeSortie (reglages));
     voile.reset (sampleRate, 5.0f);
     voile.snap (1.0f);
     echantillonsEffaces = 0;
@@ -441,7 +451,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const auto viserLeVolume = [&]
     {
         const float recu = moteur.recu (humus::Message::volume);
-        volume.setTarget (droz::dbToGain (lu.volume->load(), -60.0f) * recu * recu * (frappes ? reglages.niveau : 1.0f));
+        volume.setTarget (gainDeSortie (reglages) * recu * recu);
     };
     viserLeVolume();
     const auto reglerLesFrappes = [&]
@@ -766,6 +776,7 @@ PluginProcessor::Valeurs PluginProcessor::valeursDe (const humus::SonUsine& son)
             mettre (id + "niveau", p.niveau);
         }
     canopee::poserDosage (humus::effetsDuSon (son), mettre);
+    mettre ("equilibre", humus::equilibreDuSon (son));
     if (son.kit != nullptr)
         mettre ("kit", (float) juce::jmax (0, humus::Batterie::rangDuKit (son.kit)));
     return v;

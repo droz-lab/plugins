@@ -128,7 +128,11 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   récents à la fin), puis Acid, que Compost ne connaît pas et qui se choisit à la main. Un preset a un son
   pour chacune des huit voix : 496 sons.
 - Tous les sons d'un rôle sortent au même niveau perçu (basse -24, mélodie -19,5, nappe -20,5, accords et contrechant -21, arpège -21,5, batterie -21, FX -20 LUFS sur un motif de
-  Compost, et sur un accord tenu pour les nappes, à 3 dB près), par leur réglage Niveau : il agit tout au bout, la saturation ne change pas.
+  Compost, et sur un accord tenu pour les nappes, à 3 dB près), par leur réglage Niveau : il agit après la saturation, qui ne change pas.
+- L'équilibre des huit voix : au même niveau, elles ne tiennent pas toutes ensemble. Chaque preset pose donc en plus, voix par
+  voix, un Équilibre, tout au bout, après les effets : le timbre ne bouge pas. Mesuré les huit ensemble avec le vrai Compost
+  (16 s par preset) : aucun preset ne dépasse 0 dB (crête la plus haute : -1,2 dB), basse et grosse caisse pèsent pareil dans
+  le grave en psytrance, la grosse caisse passe devant et la nappe derrière en tekno, la basse passe devant en dub.
 - Baffle : le haut-parleur d'un ampli, après la saturation. Il retire ce qui est sous 80 Hz et au-dessus de 4 kHz
   (24 dB par octave en haut), avec une bosse à 2,5 kHz. À zéro, il n'est pas calculé.
 - Le lien avec Compost : CC 119, sur n'importe quel canal. Valeur 21 à 81 : 20 + le numéro du preset. Valeur 1 à 15 :
@@ -172,7 +176,7 @@ lit de haut en bas, dans le sens du signal :
 - colonne de gauche : Couche A, le grave et la Hauteur, Filtre 1, Geste, Ondes 1 et 2 ;
 - colonne de droite, en miroir : Couche B, le bruit et le glissé, Filtre 2, Routage, Onde 3 et Pression ;
 - autour des feuilles, les huit macros : le geste à gauche, l'ampleur à droite ;
-- aux deux bords, les effets, à la hauteur des rangées d'à côté : Chêne, Tremble et Pompe à gauche, Saule et Séquoia à droite ;
+- aux deux bords, les effets, à la hauteur des rangées d'à côté : Chêne, Tremble et Pompe à gauche, Saule et Séquoia à droite, avec l'Équilibre dessous ;
 - autour de la tige, le jeu (Durée, Accent, Glissé, Saturation, Baffle, Niveau), puis les huit liens.
 
 Les potards sont en miroir d'un côté à l'autre. Les rangées de boutons gardent le même ordre des deux côtés, pour ne
@@ -286,7 +290,8 @@ Le rôle, le geste et le jeu :
 - `baffle`, Baffle : 0 à 100 % (0). Le haut-parleur d'un ampli : retire le sifflant et l'extrême grave. Avec beaucoup de
   saturation, une scie devient une guitare.
 - `glisse`, Glissé : 0 à 1000 ms (0). Le temps pour passer d'une note à la suivante.
-- `niveau_son`, Niveau : -24 à +6 dB (0). Le niveau propre au son, tout au bout. Le Volume, lui, appartient au morceau.
+- `niveau_son`, Niveau : -24 à +6 dB (0). Le niveau propre au son, après la saturation. Le Volume, lui, appartient au morceau.
+- `equilibre`, Équilibre : -12 à +6 dB (0). La place de la voix parmi les huit du preset, après les effets. Au bas de la colonne de droite.
 - `glisse_mode`, Quand glisser (à côté du bruit) : Notes liées, Toujours. Voir Signal.
 - `accent`, Accent : 0 à 100 % (50). La force des notes accentuées (vélocité 100 et plus).
 - `a_phase`, Départ d'onde (à côté du bruit) : Remis à zéro, Libre. Voir Signal.
@@ -340,7 +345,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   s'arrête et vide ses filtres).
 - Niveau maximal : huit voix, deux couches, grave et bruit à fond, résonance à fond, saturation à fond. La
   saturation borne la somme à 0 dBFS par construction, puis le Souffle et le volume ne font que baisser. Niveau peut
-  remonter de 6 dB : au-dessus de 0 dB, les crêtes s'arrondissent à partir de -4 dB et ne dépassent pas 0 dBFS. Une valeur
+  remonter de 6 dB : au-dessus de 0 dB, les crêtes s'arrondissent à partir de -4 dB et ne dépassent pas 0 dBFS. Équilibre
+  peut ajouter 6 dB après les effets, mais seulement dans la marge du Volume : à eux deux ils ne dépassent pas 0 dB. Une valeur
   non finie remet le moteur à neuf et sort du silence. Un réglage non fini est ignoré : la valeur d'avant reste.
 - Résonance à fond sur le filtre en échelle : il siffle seul à sa coupure, borné par sa propre saturation. Voulu.
 - Toutes les sources à zéro (couches, grave, bruit) : silence, sauf un filtre en échelle qui siffle.
@@ -397,6 +403,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   même ampleur, à 0,6 % près sur le vibrato. Un projet où Mouvement était à zéro se rouvre sans lien, Mouvement à
   100 % (une automation de Mouvement partie de zéro n'a donc plus d'effet). La fenêtre a grandi (1200 x 880) : une taille gardée par un état plus ancien est oubliée.
 - Toutes les doses d'effets à zéro : le son passe au bit près, et rien n'est calculé.
+- Projet enregistré avec la 0.10.1 ou avant : même son, Équilibre à 0. Si le preset a un équilibre, son nom est suivi de
+  « (modifié) » : recliquer dessus dans la grille l'apporte. Tant qu'il est « (modifié) », changer de rôle garde le son.
 - Projet enregistré avec la 0.9.0 ou avant : même son, effets à zéro. Le nom du preset est suivi de « (modifié) », puisque
   le preset, lui, a maintenant des effets : recliquer dessus dans la grille les apporte. Tant qu'il est « (modifié) », changer de
   rôle ne change pas le son. La fenêtre a changé de
@@ -474,6 +482,7 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
 - `Humus_demo son <identifiant> <fichier.mid> <piste> <sortie.wav>` joue un son d'usine sur les notes de Compost. À
   l'oreille : reconnaît-on l'esthétique ? Les trois sons d'un preset tiennent-ils ensemble, au même niveau ?
 - `python outils/calibrer.py <Humus_demo>` mesure les niveaux et écrit `src/Niveaux.h` ; à relancer quand un son change.
+  Puis `tools/banc/mesurer.js` pour la somme des huit, et `outils/equilibrer.py` pour ranger l'écart.
 - `Humus_demo rendus <dossier>` écrit les phrases à écouter, et les mêmes en `.mid` pour les jouer dans Live :
   - `melodie.wav` (138 BPM, la mineur, 16 mesures) : huit mesures pincées (table Résonance et un carré une octave
     dessous, filtre en échelle), puis la même phrase soufflée (deux FM à l'octave, un peu de vibrato). Quelques notes
