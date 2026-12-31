@@ -68,12 +68,26 @@ public:
     void mouseUp (const juce::MouseEvent&) override { setVisible (false); }
 };
 
-/** La dose du random, 0 a 150 %. Au-dela du trait de 100 %, la zone sauvage, d'une autre couleur. */
+/** Un message pose juste sous le bouton qu'on vient de cliquer, la ou l'on regarde. Un clic, ou quelques secondes, l'enleve. */
+class Annonce final : public juce::Component, private juce::Timer
+{
+public:
+    void montrer (juce::Rectangle<int> bouton, const juce::String& t); // place dans le parent
+    void paint (juce::Graphics& g) override;
+    void mouseDown (const juce::MouseEvent&) override { setVisible (false); }
+    juce::String texte;
+
+private:
+    void timerCallback() override { stopTimer(); setVisible (false); }
+};
+
+/** La dose du random, 0 a 150 %. Elle colle un peu a 100 %. Au-dela du trait de 100 %, la zone sauvage, d'une autre couleur. */
 class JaugeDose final : public juce::Slider
 {
 public:
     JaugeDose() : juce::Slider (juce::Slider::LinearHorizontal, juce::Slider::NoTextBox) {}
     void paint (juce::Graphics& g) override;
+    double snapValue (double v, DragMode d) override { return d != notDragging && std::abs (v - 1.0) < .07 ? 1.0 : v; }
 };
 
 /** Le Pitch general, en demi-tons pleins. Maj : reglage fin. */
@@ -94,7 +108,7 @@ public:
     {
         if (d.isInertial || e.mods.isAnyMouseButtonDown())
             return;
-        cumul += d.isReversed ? -d.deltaY : d.deltaY;
+        cumul += (std::abs (d.deltaX) > std::abs (d.deltaY) ? -d.deltaX : d.deltaY) * (d.isReversed ? -1.0f : 1.0f); // Mac : Maj + molette defile de cote
         if (std::abs (cumul) < .15f)
             return;
         const double sens = std::exchange (cumul, 0.0f) > 0 ? 1.0 : -1.0;
@@ -149,14 +163,16 @@ public:
     transi::vue::Navigateur& navigateur() noexcept { return biblio; }
     transi::vue::Samples& bibliothequeSons() noexcept { return sons; }
     transi::vue::Saisie& saisie() noexcept { return nommer; }
+    const Annonce& annonce() const noexcept { return bulle; }
+    /** "Verrouiller les pitchs". */
+    void verrouiller (bool oui);
     bool chargerPreset (const transi::Bibliotheque::Fiche& f);
-    /** Ce que demande un son depose : audio, granulaire ou noise. */
-    juce::PopupMenu menuDepot (const transi::Echantillon& s, int uid, double u);
     /** Pose un son dans une lane, ou dans une de plus (uid 0). */
     bool poser (const transi::Echantillon& s, int uid, transi::Type t, double u);
     /** Un clic n'importe ou : les fenetres ouvertes se ferment, sauf s'il est dedans. */
     void mouseDown (const juce::MouseEvent& e) override;
     void ouvrirSamples (bool oui);
+    /** Un son lache sur la fenetre : dans la lane audio visee, dans le module Granulaire ou Noise du bas, sinon dans une lane audio de plus. */
     void deposer (const transi::Echantillon& s, int x, int y);
 
 private:
@@ -184,10 +200,10 @@ private:
     transi::vue::Contexte ctx;
 
     using Icone = droz::ui::BoutonIcone;
-    juce::TextButton retour, bJouer, bBoucle { "Boucle" }, bVarier, bAutomations { "Automations" }, bSources { "Sources" }, nomPreset, avant { "<" }, apres { ">" };
+    juce::TextButton retour, bJouer, bBoucle { "Boucle" }, bVarier, bAutomations { "Automations" }, bSources { "Sources" }, nomPreset, avant { "<" }, apres { ">" }, bVerrou { "Verrou" };
     juce::ComboBox duree, grille;
     PotardPitch hauteur;
-    Icone points { Icone::Icone::selection }, crayon { Icone::Icone::crayon }, samples { Icone::Icone::pistes }, rayons { Icone::Icone::bibliotheque }, de { Icone::Icone::de, "Tout varier" }, annuler { Icone::Icone::annuler }, retablir { Icone::Icone::retablir }, aide { Icone::Icone::aide };
+    Icone points { Icone::Icone::selection }, crayon { Icone::Icone::crayon }, samples { Icone::Icone::samples }, rayons { Icone::Icone::bibliotheque }, de { Icone::Icone::de, "Tout varier" }, annuler { Icone::Icone::annuler }, retablir { Icone::Icone::retablir }, aide { Icone::Icone::aide };
     JaugeDose dose;
     BoutonWav wav;
     Regle regle;
@@ -198,6 +214,7 @@ private:
     transi::vue::Navigateur biblio;
     transi::vue::Samples sons;
     transi::vue::Saisie nommer;
+    Annonce bulle;
     Jauge jauge;
     juce::uint32 blocsVus = 0, dateBlocs = 0;
     int tours = 0;

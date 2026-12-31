@@ -152,6 +152,32 @@ void JaugeDose::paint (juce::Graphics& g)
     g.fillRect (x - .5f, y - 6, 1.0f, 14.0f);
 }
 
+// ---------------------------------------------------------------- annonce
+void Annonce::montrer (juce::Rectangle<int> b, const juce::String& t)
+{
+    texte = t;
+    const auto f = droz::ui::body (14.0f);
+    constexpr int large = 330;
+    const int lignes = juce::jmax (1, (int) std::ceil ((float) largeurTexte (f, t) * 1.1f / (float) (large - 24)));
+    const auto place = getParentComponent()->getLocalBounds().reduced (m::margin);
+    setBounds (juce::Rectangle<int> (large, lignes * 18 + 18).withPosition (b.getX(), b.getBottom() + 5).constrainedWithin (place));
+    setVisible (true);
+    toFront (false);
+    repaint();
+    startTimer (7000);
+}
+void Annonce::paint (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    g.setColour (c::background);
+    g.fillRoundedRectangle (r, m::corner);
+    g.setColour (c::accent);
+    g.drawRoundedRectangle (r.reduced (.5f), m::corner, 1.5f);
+    g.setColour (c::text);
+    g.setFont (droz::ui::body (14.0f));
+    g.drawFittedText (texte, getLocalBounds().reduced (12, 8), juce::Justification::centredLeft, 5, 1.0f);
+}
+
 // ---------------------------------------------------------------- aide
 void PageAide::paint (juce::Graphics& g)
 {
@@ -173,13 +199,13 @@ void PageAide::paint (juce::Graphics& g)
         { "Potard", "glisser pour régler, double-clic : valeur par défaut, la valeur se tape au clavier." },
         { "Cadenas", "sur une lane, un réglage, un choix ou une courbe maîtresse : aucun random n'y touche." },
         { "Dés", "module : un autre son. Lane : ses automations ; clic droit : source, tout, ou un sample au hasard." },
-        { "Fichier audio", "à déposer : Audio, Granulaire ou Noise. Dans le vide : nouvelle lane. WAV : glisser le bouton vers ta piste." },
-        { "Bibliothèque de samples", "à gauche des presets : clic pour écouter, glisser vers une lane pour poser." },
-        { "Bandeau du nom", "déplace le sample, avec Ctrl : le duplique. Clic dans la waveform : tête de lecture, Ctrl + E y coupe. R : à l'envers." },
-        { "Bords d'un sample", "couper. Maj : étirer. Coin du haut : fondu, tiré sur le voisin : fondu enchaîné. Coin du bas : bord et fondu ensemble." },
+        { "Fichier audio", "à déposer sur une lane audio, dans le vide (nouvelle lane), ou sur le module Granulaire ou Noise du bas." },
+        { "Bibliothèque de samples", "à gauche des presets : clic pour écouter, glisser pour poser. Bouton WAV : glisser la transition vers ta piste." },
+        { "Bandeau du nom", "déplace le sample, Ctrl : le duplique. Double-clic : sa Source. Clic dans la waveform : tête de lecture, Ctrl + E y coupe. R : à l'envers." },
+        { "Bords d'un sample", "couper, aussi aux deux bouts du bandeau. Maj : étirer. Coin du haut : fondu, tiré sur le voisin : fondu enchaîné. Coin du bas : bord et fondu ensemble." },
         { "Alt sur un fondu", "le courbe. Alt + double-clic : droit." },
         { "Ctrl + Maj + glisser", "fait défiler le contenu d'un sample, sans bouger le bloc." },
-        { "Maj sur un pitch", "potard ou point de courbe : par demi-tons pleins. Sur le Pitch du haut : réglage fin." },
+        { "Pitch", "toujours par demi-tons pleins, potard ou point de courbe. Maj : réglage fin. Verrou, en haut : aucun random n'y touche." },
         { "Presets", "une lane : plusieurs courbes d'un coup. Un fichier .transi se dépose sur la fenêtre." },
         { "Chaîne d'effets", "clic molette, ou Ctrl + Alt + glisser : la fait défiler." },
         { "Ctrl C, V, A, Z", "copier, coller à la souris, tout prendre, annuler. Espace reste à l'hôte." },
@@ -202,6 +228,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 {
     ctx.suite = [this] { triggerAsyncUpdate(); };
     ctx.dire = [this] (const juce::String& t) { dire (t); };
+    ctx.annoncer = [this] (juce::Component& b, const juce::String& t) { bulle.montrer (getLocalArea (&b, b.getLocalBounds()), t); dire (t); };
     ctx.montrerRang = [this] (int r) { aMontrer = r; triggerAsyncUpdate(); };
     ctx.renommer = [this] (int r) { aRenommer = r; triggerAsyncUpdate(); };
     ctx.chargerSon = [this] (int uid)
@@ -237,12 +264,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
             triggerAsyncUpdate();
         });
     };
+    detail.porte = [this] (const juce::var& d) { return sons.porte (d); };
     pile.veut = [this] (const juce::var& d) { return sons.porte (d) != nullptr; };
     pile.survol = [this] (juce::Point<int> q) { survoler (q.x + pile.getX(), q.y + pile.getY()); };
     pile.sortie = [this] { fileDragExit ({}); };
     pile.lache = [this] (const juce::var& d, juce::Point<int> q) { if (const auto* s = sons.porte (d)) deposer (*s, q.x + pile.getX(), q.y + pile.getY()); };
     barre();
-    for (auto* x : std::initializer_list<juce::Component*> { &retour, &bJouer, &bBoucle, &duree, &points, &crayon, &samples, &grille, &hauteur, &dose, &de, &bAutomations, &bSources, &rayons, &avant, &nomPreset, &apres, &annuler, &retablir, &wav, &aide, &regle, &pile, &detail })
+    for (auto* x : std::initializer_list<juce::Component*> { &retour, &bJouer, &bBoucle, &duree, &points, &crayon, &samples, &grille, &hauteur, &bVerrou, &dose, &de, &bAutomations, &bSources, &rayons, &avant, &nomPreset, &apres, &annuler, &retablir, &wav, &aide, &regle, &pile, &detail })
     {
         x->setWantsKeyboardFocus (false);
         addAndMakeVisible (x);
@@ -255,6 +283,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     addChildComponent (sons);
     addChildComponent (page);
     addChildComponent (nommer);
+    addChildComponent (bulle);
     regle.zoneChangee = [this]
     {
         repaint();
@@ -360,8 +389,8 @@ void PluginEditor::barre()
     bSources.setTooltip (fr ("Chaque lane prend un autre son : table d'onde, bruit ou sample. Réglages et courbes ne bougent pas."));
     bSources.onClick = [this]
     {
-        ctx.changer ([this] (Etat& e) { e = varierSources (e, ctx.graine(), processor.banque.tirables (sonsUtiles (e))); });
-        dire (fr ("Nouvelles sources. Réglages, courbes et sources verrouillées n'ont pas bougé."));
+        ctx.changer ([this] (Etat& e) { e = varierSources (e, ctx.graine(), processor.banque.tirables (sonsUtiles (e)), -1, ctx.cles()); });
+        dire (ctx.e().verrouPitch ? fr ("Nouvelles sources, dans la même tonalité : les pitchs sont verrouillés.") : fr ("Nouvelles sources. Réglages, courbes et sources verrouillées n'ont pas bougé."));
     };
 
     rayons.setTooltip (fr ("Les presets : catégories, favoris, recherche, et les tiens"));
@@ -381,6 +410,8 @@ void PluginEditor::barre()
     hauteur.updateText();
     hauteur.onValueChange = [this] { ctx.p.modifier ([this] (Etat& e) { e.hauteur = (float) hauteur.getValue(); }); };
     hauteur.onDragEnd = [this] { ctx.fini(); };
+    bVerrou.setTooltip (fr ("Verrouiller les pitchs : aucun random ne touche plus à la hauteur, sur toutes les lanes, ni au temps des délais. Les sons tirés restent dans la même tonalité. Encore un clic : tout rouvrir, sauf les cadenas que tu avais fermés."));
+    bVerrou.onClick = [this] { verrouiller (! ctx.e().verrouPitch); };
     annuler.setTooltip ("Annuler (Ctrl+Z)");
     annuler.onClick = [this] { ctx.oublierPoints(); processor.annuler(); triggerAsyncUpdate(); };
     retablir.setTooltip (fr ("Rétablir (Ctrl+Maj+Z)"));
@@ -513,6 +544,12 @@ void PluginEditor::recevoir (const juce::File& f)
         dire (r.getFileNameWithoutExtension() + fr (" rangé dans ") + r.getParentDirectory().getFileName() + ".");
 }
 
+void PluginEditor::verrouiller (bool oui)
+{
+    ctx.changer ([oui] (Etat& e) { verrouillerPitchs (e, oui); });
+    dire (oui ? fr ("Pitchs verrouillés partout, temps des délais compris. Les randoms gardent la tonalité.") : fr ("Pitchs déverrouillés, sauf les cadenas que tu avais fermés."));
+}
+
 void PluginEditor::outil (bool q)
 {
     ctx.vue.crayon = q;
@@ -611,6 +648,7 @@ void PluginEditor::handleAsyncUpdate()
     nomPreset.setButtonText (e.preset.isEmpty() ? "Preset" : e.preset);
     if (! hauteur.isMouseButtonDown (true))
         hauteur.setValue (e.hauteur, juce::dontSendNotification);
+    bVerrou.setToggleState (e.verrouPitch, juce::dontSendNotification);
     rayons.setToggleState (biblio.isVisible(), juce::dontSendNotification);
     samples.setToggleState (sons.isVisible(), juce::dontSendNotification);
     points.setToggleState (! ctx.vue.crayon, juce::dontSendNotification);
@@ -794,6 +832,7 @@ void PluginEditor::resized()
     regle.setBounds (h.withTrimmedRight (10));
     zTon = zInfos.withTrimmedLeft (152).removeFromTop (18);
     hauteur.setBounds (zInfos.withTrimmedLeft (146).withTrimmedRight (6).withTrimmedTop (16).withHeight (40));
+    bVerrou.setBounds (zInfos.getRight() - 6 - 62, zInfos.getY(), 62, 18);
     biblio.setBounds (juce::Rectangle<int> (Navigateur::largeur, juce::jmin (Navigateur::hauteur, getHeight() - m::header - m::footer - 56)).withPosition (getWidth() - m::margin - Navigateur::largeur, m::header + m::row + 18));
     sons.setBounds (biblio.getBounds());
     r.removeFromTop (4);
@@ -816,8 +855,11 @@ bool PluginEditor::isInterestedInFileDrag (const juce::StringArray& f)
 double PluginEditor::placeDepot (int x) const { return juce::jmin (.995, aimant (ctx, (double) (x - regle.getX()) / juce::jmax (1, regle.getWidth()), juce::ModifierKeys::getCurrentModifiers().isAltDown())); }
 void PluginEditor::survoler (int x, int y)
 {
+    const bool module = detail.getBounds().contains (x, y) && detail.recoit();
+    detail.viser (module);
     const auto* q = sous (x, y);
-    liste.depot = q != nullptr ? q->rang : ListeLanes::rangVide;
+    const auto* l = q != nullptr ? ctx.lane (q->rang) : nullptr;
+    liste.depot = module ? -100 : l != nullptr && l->type == Type::audio ? q->rang : ListeLanes::rangVide;
     liste.depotU = placeDepot (x);
     liste.repaint();
 }
@@ -830,6 +872,7 @@ void PluginEditor::fileDragExit (const juce::StringArray&)
 {
     liste.depot = -100;
     liste.repaint();
+    detail.viser (false);
 }
 void PluginEditor::filesDropped (const juce::StringArray& f, int x, int y)
 {
@@ -846,21 +889,14 @@ void PluginEditor::filesDropped (const juce::StringArray& f, int x, int y)
 void PluginEditor::deposer (const Echantillon& s, int x, int y)
 {
     fileDragExit ({});
+    if (detail.getBounds().contains (x, y) && detail.recoit())
+        return detail.recevoir (s);
     const auto* q = sous (x, y);
-    const int uid = q != nullptr ? q->rang : 0;
+    const auto* l = q != nullptr ? ctx.lane (q->rang) : nullptr;
+    const int uid = l != nullptr && l->type == Type::audio ? q->rang : 0;
     if (uid == 0 && (int) ctx.e().lanes.size() >= Etat::maxLanes)
-        return dire (fr ("Déjà 10 lanes : dépose le son sur l'une d'elles."));
-    ctx.ouvrir (menuDepot (s, uid, placeDepot (x)));
-}
-
-juce::PopupMenu PluginEditor::menuDepot (const Echantillon& s, int uid, double u)
-{
-    juce::PopupMenu menu;
-    const auto* l = uid > 0 ? ctx.lane (uid) : nullptr; // 0 : le master, ici une lane de plus
-    menu.addSectionHeader (uid <= 0 ? juce::String ("Nouvelle lane") : ctx.nom (uid));
-    for (const auto& [t, sur] : { std::pair { Type::audio, "Audio : ajouter ici" }, { Type::grain, "Granulaire : prendre ce son" }, { Type::noise, "Noise : tourner en boucle" } })
-        menu.addItem (l != nullptr && l->type == t ? fr (sur) : l != nullptr ? "Devient " + nomType (t) : nomType (t), [this, s, uid, u, t = t] { poser (s, uid, t, u); });
-    return menu;
+        return dire (fr ("Déjà 10 lanes : dépose le son sur une lane audio, ou supprime une lane."));
+    poser (s, uid, Type::audio, placeDepot (x));
 }
 
 /** uid 0 : dans une nouvelle lane. u : place du sample dans la fenetre, pour une lane audio. */

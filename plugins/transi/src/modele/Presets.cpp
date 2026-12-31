@@ -95,6 +95,7 @@ struct Aide
         s.depart = o.de;
         s.fin = o.a;
         s.pitch = o.pitch;
+        s.bande = std::abs (o.pitch) < 1.0e-6f; // faits avant la 0.5.0 : la duree ne suit pas
         s.gain = o.gain;
         s.hz = o.hz;
         s.fondus = { o.entree, o.sortie };
@@ -254,6 +255,7 @@ static void rogner (Etat& e, double temps)
     e.mesures -= moins;
     const double neuf = e.mesures * temps4, apres = juce::jmin (1.0, (total - avant) / juce::jmax (1.0e-6, neuf - reste));
     e.centre = (float) (reste / neuf);
+    e.depart = juce::jlimit (0.0, .995, (e.depart * total - temps) / neuf); // la note part du meme endroit
     const float p0 = (float) (temps / avant) - 1.0f;
     auto couper = [&] (Courbe& c)
     {

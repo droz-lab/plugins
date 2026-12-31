@@ -200,6 +200,7 @@ Fenetre redimensionnable, taille gardee dans l'etat. Pour un ratio fixe : `scale
 | Lancer un drop | `droz::ui::BoutonDrop` (`droz/bouton_drop.h`) : meme bouton anime dans tous les plugins |
 | Tirer au hasard (un pattern, une partie, un reglage) | `droz::ui::BoutonIcone` avec l'icone `de` (`droz/icones.h`) : le meme de partout, orange au survol |
 | Choisir dans une bibliotheque (patterns, phrases, grilles, presets) | `droz::ui::BoutonIcone` avec l'icone `bibliotheque` (quatre petites cartes) |
+| Ouvrir une bibliotheque de samples | `droz::ui::BoutonIcone` avec l'icone `samples` (la forme d'onde d'un whoosh : elle monte puis redescend) |
 | Freeze, geler | `droz::ui::BoutonIcone` avec l'icone `flocon` |
 | Outils d'edition (selection, crayon, gomme, velocite, probabilite, ecart, roll, condition, pitch, copier, coller, effacer, annuler, retablir) | `droz::ui::BoutonIcone` avec l'icone de l'outil (`droz/icones.h`), raccourci clavier en petit dans le coin (`touche`) ; ou les fonctions `dessinerX` dans un bouton du plugin |
 | Fenetres a onglets (bas et droite), repliables, ou l'on choisit la page montree | `droz::ui::EnteteOnglets` + `droz::ui::Disposition` (`droz/panneaux.h`) ; la disposition se garde dans l'etat ; chaque onglet peut porter un petit dessin anime devant son nom (`dessinerIcone` + `droz::ui::dessinerPage`, pages `jeu` a `avance` pour le DS et Orbiter, `preparer`, `bus`, `looper` en plus pour Cosmogony (sa page Jeu et sa page Memoires reprennent `jeu` et `memoires`) ; comme les tiroirs de Biocycles), anime seulement sur la page montree ou au survol. Placement (Zomban 24/12) : la fenetre de droite longe la zone de travail et s'arrete au-dessus de celle du bas, qui prend toute la largeur |
@@ -249,7 +250,7 @@ le 24/12/2026. Controles : `libs/droz_ui/include/droz/controles.h`. Notes MIDI e
 | Pad XY | `PadXY` | nom et valeur ecrits sur chaque axe ; ce que le plugin ajoute passe dessous |
 | Memoires | `GrilleMemoires` | 16 cases, grandes ou reduites selon la place ; bande de couleur, cadre orange = active, clignotant = attend |
 | Aide d'un panneau | `PointInfo` | un « i » par panneau, au bout de son titre |
-| De, bibliotheque, flocon, annuler, retablir, engrenage, aide | `BoutonIcone` (`droz/icones.h`) | jamais redessines dans un plugin |
+| De, bibliotheque, samples, flocon, annuler, retablir, engrenage, aide | `BoutonIcone` (`droz/icones.h`) | jamais redessines dans un plugin |
 
 ### Place des choses
 
