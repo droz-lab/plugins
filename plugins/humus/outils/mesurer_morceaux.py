@@ -14,11 +14,8 @@ import json, os, sys, time, traceback
 FILS = int(sys.argv[3]) if len(sys.argv) > 3 else 6
 for v in ("OMP_NUM_THREADS", "MKL_NUM_THREADS", "OPENBLAS_NUM_THREADS"):
     os.environ[v] = str(FILS)
-import numpy as np, torch, librosa, soundfile
-from demucs.apply import apply_model
-from demucs.pretrained import get_model
+import numpy as np, librosa, soundfile
 
-torch.set_num_threads(FILS)
 FE = 44100
 LIM = [20, 60, 120, 250, 500, 2000, 6000, 16000]
 
@@ -62,7 +59,24 @@ def cases(v, t16, h, fe=FE):
     return ((c[d] - c[b[:-1]]) / (d - b[:-1])[:, None]).astype("f4")
 
 
+def recaler(T, bat):
+    """Deplace la grille d'un bloc (un quart de double croche a une double croche) pour que les temps tombent sur l'attaque de la grosse caisse."""
+    g = librosa.feature.melspectrogram(y=bat.mean(0), sr=FE, n_fft=1024, hop_length=128, n_mels=8, fmax=140).sum(0)
+    g = np.maximum(np.diff(np.log(g + 1e-3 * g.max()), prepend=0), 0)
+    g[:2] = 0
+    t = np.arange(len(g)) * 128 / FE
+    k = np.clip(np.searchsorted(T, t, "right") - 1, 0, len(T) - 2)
+    ph = (t - T[k]) / np.diff(T)[k]
+    h = np.bincount((ph % 1 * 96).astype(int) % 96, weights=g * ((ph >= 0) & (ph < 1)), minlength=96)
+    h = h + np.roll(h, 1) + np.roll(h, -1)
+    pres = np.arange(-20, 21)
+    m = pres[np.argmax(h[pres] * (1 - np.abs(pres) / 60))]
+    return (T + m / 96 * np.median(np.diff(T)), m / 96) if h[m] > 2.5 * np.median(h) else (T, 0.)
+
+
 def mesurer(e, modele, ou):
+    import torch
+    from demucs.apply import apply_model
     garde = os.environ.get("MESURER_PISTES")
     fichiers = [os.path.join(garde, f"{e['n']}-{nom}.flac") for nom in modele.sources] if garde else []
     if fichiers and all(map(os.path.exists, fichiers)):                    # deja separe : on ne refait que les mesures
@@ -79,26 +93,33 @@ def mesurer(e, modele, ou):
         for f, p in zip(fichiers, S):
             soundfile.write(f, np.clip(p.T, -1, 1), FE, subtype="PCM_16")
     T, rang, source = grille(e, x, S[modele.sources.index("drums")])
+    T, decale = recaler(T, S[modele.sources.index("drums")])
+    r = noter(x, dict(zip(modele.sources, S)), T, rang)
+    np.savez_compressed(os.path.join(ou, f"{e['n']}.npz"), source=source, decale=decale, **r)
+    return f"{source} {decale:+.2f}"
+
+
+def noter(x, P, T, rang):
+    """x : le melange ; P : les pistes bass, drums, other, vocals ; T : les temps. Tout en (2, n) a FE."""
     t16 = np.append((T[:-1, None] + np.diff(T)[:, None] * np.arange(4) / 4).ravel(), T[-1])
     t16 = t16[t16 < x.shape[1] / FE]
-    r = dict(t16=t16, rang=rang, source=source)
+    r = dict(t16=t16, rang=rang)
     f = np.fft.rfftfreq(4096, 1 / FE)
     B7 = np.stack([(f >= a) & (f < b) for a, b in zip(LIM, LIM[1:])]).astype("f4").T
     o = np.geomspace(30, 16000, 49)
     B48 = np.stack([(f >= a) & (f < max(b, a + 11)) for a, b in zip(o, o[1:])]).astype("f4").T
-    for nom, p in [("mix", x), *zip(modele.sources, S)]:
+    for nom, p in [("mix", x), *P.items()]:
         milieu, cote = spectre(p.mean(0)), spectre((p[0] - p[1]) / 2)
         r[nom], r[nom + "_cote"] = cases(milieu @ B7, t16, 1024), cases(cote @ B7, t16, 1024)
         if nom in ("bass", "other", "vocals"):
-            bas, haut = (24, 60) if nom == "bass" else (40, 100)
+            bas, haut = (24, 84) if nom == "bass" else (40, 100)
             C = np.abs(librosa.cqt(librosa.resample(p.mean(0), orig_sr=FE, target_sr=11025), sr=11025, hop_length=256, fmin=librosa.midi_to_hz(bas),
                                    n_bins=haut - bas, bins_per_octave=12, filter_scale=.7 if nom == "bass" else 1)).T
             r[nom + "_notes"] = cases(C, t16, 256, 11025)
         if nom in ("bass", "other"):
             niveau = milieu.sum(1)
             r[nom + "_timbre"] = (milieu[niveau > np.percentile(niveau, 60)] @ B48).mean(0)
-    np.savez_compressed(os.path.join(ou, f"{e['n']}.npz"), **r)
-    return source
+    return r
 
 
 if __name__ == "__main__":
@@ -106,6 +127,9 @@ if __name__ == "__main__":
     if len(sys.argv) > 4:
         import psutil
         psutil.Process().cpu_affinity([int(c) for c in sys.argv[4].split(",")])
+    import torch
+    from demucs.pretrained import get_model
+    torch.set_num_threads(FILS)
     os.makedirs(ou, exist_ok=True)
     m = get_model("htdemucs")
     m.eval()

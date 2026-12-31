@@ -33,7 +33,10 @@ def lire(d, style):
         plein = mix.sum((1, 2)) >= np.median(mix.sum((1, 2)))
     # hauteurs
     N = r("bass_notes")
-    N = N + .5 * np.pad(N, ((0, 0), (0, 0), (0, 12)))[:, :, 12:]          # l'harmonique 2 aide la note grave
+    # Une basse rapide repart a chaque double : son fondamental est flou a l'oreille comme a la mesure. Ses harmoniques disent la note.
+    if N.shape[2] > 40:
+        N = np.sqrt(N); m = N.shape[2] - 31
+        N = sum(w * N[:, :, h:h + m] for h, w in ((0, .5), (12, 1), (19, .8), (24, 1), (28, .5), (31, .5)))[:, :, :24]
     haut, fort = N.argmax(2) + 24, N.max(2)
     joue = (fort > .3 * np.percentile(fort[plein], 80)) & plein[:, None]
     pc = np.bincount(haut[joue] % 12, weights=fort[joue], minlength=12)
