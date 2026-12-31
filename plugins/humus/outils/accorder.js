@@ -8,8 +8,10 @@ const fs = require('fs'), { Banc, bandes, pasHauts, db } = require('./sonder.js'
 // Ce qui a le droit de bouger. Valeurs normalisees (0..1) ; `pas` : le premier essai.
 const LIBRES = {
   basse: { f1_coupure: .12, f1_env: .1, f1_resonance: .1, saturation: .15, grave: .15, duree: .06 },
-  batterie: { p1_couleur: -.2, p1_niveau: .03, p2_niveau: -.05, p3_niveau: -.05, p2_couleur: -.15, p5_niveau: .04, p5_couleur: .12, saturation: .1 }
+  batterie: { p1_hauteur: .12, p1_couleur: -.2, p1_niveau: .03, p2_niveau: -.05, p3_niveau: -.05, p2_couleur: -.15, p5_niveau: .04, p5_couleur: .12, saturation: .1 }
 };
+// Jusqu'ou : un filtre sous 90 Hz etouffe la note, une caisse a -12 dB n'est plus une caisse. Pieces : +-6 dB (52 dB sur la course du niveau).
+const BORNES = { f1_coupure: [.22, .8], f1_resonance: [0, .75], saturation: [0, .7], grave: [0, 1], duree: [.2, .85], p1_niveau: [.72, .85], p1_hauteur: [.33, .8], p2_niveau: [.654, .885], p3_niveau: [.654, .885], p5_niveau: [.654, .885], p1_couleur: [.15, .85], p2_couleur: [.2, .8], p5_couleur: [.2, .8] };
 // Le poids de chaque bande. La separation mange l'aigu de la basse : au-dessus de 500 Hz on ne corrige que l'exces.
 const POIDS = { basse: [1, 1, 1, .8, .5, .12, 0], batterie: [.7, 1, 1, .7, .8, .8, .6] };
 
@@ -24,8 +26,8 @@ function ecart(b, ref, quoi) {
   return Math.sqrt(s / p);
 }
 
-function simplexe(f, x0, pas, tours) {
-  const n = x0.length, C = v => v.map(x => Math.min(1, Math.max(0, x)));
+function simplexe(f, x0, pas, bornes, tours) {
+  const n = x0.length, C = v => v.map((x, i) => Math.min(bornes[i][1], Math.max(bornes[i][0], x)));
   let S = [x0, ...pas.map((p, i) => C(x0.map((x, j) => j === i ? (x + p > 1 || x + p < 0 ? x - p : x + p) : x)))].map(x => [f(x), x]);
   for (let t = 0; t < tours; t++) {
     S.sort((a, b) => a[0] - b[0]);
@@ -51,8 +53,8 @@ function simplexe(f, x0, pas, tours) {
     const places = [R[style].caisse16, R[style].charley16], plier = l => [0, 1, 2, 3].map(i => (l[i] + l[i + 4] + l[i + 8] + l[i + 12]) / 4);
     const rythme = s => pasHauts(s, b.tempo).reduce((a, l, q) => { const r = plier(places[q]), y = plier(l), mr = Math.max(...r), my = Math.max(...y); return a + r.reduce((t, c, i) => t + Math.abs(10 * Math.log10((c / mr + .08) / (y[i] / my + .08))), 0) / 8; }, 0);
     let dernier; const essai = x => { dernier = b.jouer(quoi, Object.fromEntries(noms.map((n, i) => [n, x[i]])), secondes); return relatif(bandes(dernier)); };
-    const note = x => ecart(essai(x), ref, quoi) + (quoi === 'batterie' ? .7 * rythme(dernier) : 0) + 1.2 * Math.sqrt(x.reduce((a, c, i) => a + ((c - x0[i]) / .25) ** 2, 0) / x.length) * .6;
-    const avant = essai(x0), [, x] = simplexe(note, x0, noms.map(n => LIBRES[quoi][n]), 60), apres = essai(x);
+    const note = x => ecart(essai(x), ref, quoi) + (quoi === 'batterie' ? .7 * rythme(dernier) : 0) + Math.sqrt(x.reduce((a, c, i) => a + ((c - x0[i]) / (noms[i].endsWith('niveau') ? .1 : .25)) ** 2, 0) / x.length);
+    const avant = essai(x0), [, x] = simplexe(note, x0, noms.map(n => LIBRES[quoi][n]), noms.map((n, i) => { const [a, c] = BORNES[n] || [0, 1]; return [Math.min(a, x0[i]), Math.max(c, x0[i])]; }), 45), apres = essai(x);
     const texte = {};
     noms.forEach((n, i) => { b.c('banc_regler', 'string', v, n, x[i]); });
     for (const r of JSON.parse(b.c('banc_reglages', 'string', v))) if (noms.includes(r.id)) texte[r.id] = r.texte;

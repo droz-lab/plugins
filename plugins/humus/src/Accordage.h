@@ -6,10 +6,29 @@ namespace humus::detail
 {
 struct AccordBasse { const char* preset; float coupure, resonance, balayage, duree, saturation, grave; };
 constexpr AccordBasse accordsBasse[] = {
-    { "full-on", 100.0f, 0.28f, 0.6f, 0.4f, 0.4f, 0.0f } };
+    { "ambient", 736.0f, 0.148f, 0.416f, 0.42f, 0.664f, 0.427f },
+    { "cloud", 555.0f, 0.405f, 0.238f, 0.517f, 0.086f, 0.999f },
+    { "deep-house", 91.0f, 0.0f, 0.149f, 0.654f, 0.7f, 0.921f },
+    { "drum-and-bass", 91.0f, 0.276f, 0.01f, 0.659f, 0.185f, 0.868f },
+    { "post-rock", 92.0f, 0.039f, 0.317f, 0.568f, 0.383f, 0.6f },
+    { "reggae", 152.0f, 0.75f, 0.435f, 0.2f, 0.126f, 0.429f },
+    { "rock-psyche", 91.0f, 0.157f, 0.002f, 0.415f, 0.72f, 0.023f },
+    { "ska", 192.0f, 0.525f, 0.028f, 0.2f, 0.026f, 0.513f },
+    { "soul-funk", 186.0f, 0.563f, 0.575f, 0.476f, 0.288f, 0.01f } };
 
-// Le kit : saturation, puis couleur et niveau (dB) du kick et de la caisse, niveau du clap, couleur et niveau des charleys.
-struct AccordBatterie { const char* preset; float saturation, kickCouleur, kick, caisseCouleur, caisse, clap, charleysCouleur, charleys; };
+// Le kit : saturation, puis hauteur du kick (demi-tons), couleur et niveau (dB) du kick et de la caisse, niveau du clap, couleur et niveau des charleys.
+struct AccordBatterie { const char* preset; float saturation, kickHauteur, kickCouleur, kick, caisseCouleur, caisse, clap, charleysCouleur, charleys; };
 constexpr AccordBatterie accordsBatterie[] = {
-    { "full-on", 0.05f, 0.4f, 0.0f, 0.5f, -4.0f, 0.0f, 0.5f, 2.0f } };
+    { "ambient", 0.007f, 3.3f, 0.499f, 1.8f, 0.607f, -5.0f, 1.0f, 0.458f, -0.4f },
+    { "cloud", 0.097f, 5.5f, 0.85f, 1.5f, 0.341f, -0.5f, 2.0f, 0.641f, -2.4f },
+    { "deep-house", 0.123f, -3.9f, 0.333f, 1.3f, 0.4f, -6.0f, -4.3f, 0.541f, 1.4f },
+    { "drum-and-bass", 0.0f, -0.1f, 0.686f, -1.2f, 0.735f, -6.0f, 5.9f, 0.653f, 6.0f },
+    { "lofi", 0.013f, 3.4f, 0.525f, -1.3f, 0.672f, -5.3f, 3.7f, 0.773f, 3.8f },
+    { "post-rock", 0.012f, 3.4f, 0.676f, -0.8f, 0.271f, -1.0f, -0.2f, 0.499f, 2.0f },
+    { "reggae", 0.148f, 6.3f, 0.728f, -2.2f, 0.568f, -1.9f, -0.1f, 0.417f, 3.9f },
+    { "rock-psyche", 0.008f, 1.1f, 0.518f, -0.9f, 0.575f, -5.4f, 1.1f, 0.517f, 3.9f },
+    { "ska", 0.001f, 3.0f, 0.531f, -2.2f, 0.223f, -5.6f, 1.3f, 0.499f, 3.0f },
+    { "soul-funk", 0.005f, 0.6f, 0.5f, 0.6f, 0.537f, -1.6f, -0.6f, 0.563f, 2.2f },
+    { "synthwave", 0.008f, 3.0f, 0.299f, -1.0f, 0.538f, -2.8f, -1.8f, 0.214f, 3.9f },
+    { "trip-hop", 0.043f, 4.7f, 0.444f, -0.3f, 0.564f, -0.2f, 0.9f, 0.475f, 0.7f } };
 } // namespace humus::detail

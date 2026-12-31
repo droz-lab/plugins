@@ -1779,7 +1779,7 @@ inline std::vector<SonUsine> fabriquer()
         auto& x = trouver (a.preset, Role::batterie);
         x.reglages.saturation = a.saturation;
         // les pieces : 0 kick, 1 caisse, 2 clap, 4 charleys
-        x.pieces[0].couleur = a.kickCouleur; x.pieces[0].niveau = a.kick;
+        x.pieces[0].hauteur = a.kickHauteur; x.pieces[0].couleur = a.kickCouleur; x.pieces[0].niveau = a.kick;
         x.pieces[1].couleur = a.caisseCouleur; x.pieces[1].niveau = a.caisse;
         x.pieces[2].niveau = a.clap;
         x.pieces[4].couleur = a.charleysCouleur; x.pieces[4].niveau = a.charleys;

@@ -10,12 +10,12 @@ constexpr float niveauxDesFrappes[124] = {
     1.8f, // Soul (6/8)
     1.3f, // Prélude (arpèges)
     0.1f, // Metal lent (doom)
-    3.3f, // Ambient
+    1.2f, // Ambient
     1.6f, // Ballade pop
-    1.7f, // Reggae (one drop)
-    2.3f, // Lo-fi hip-hop
+    2.8f, // Reggae (one drop)
+    3.1f, // Lo-fi hip-hop
     2.3f, // Dub (steppers)
-    1.8f, // Trip-hop
+    1.6f, // Trip-hop
     2.1f, // Blues
     3.5f, // Hip-hop (boom bap)
     2.8f, // Chillout et downtempo
@@ -23,14 +23,14 @@ constexpr float niveauxDesFrappes[124] = {
     1.7f, // Classique
     2.8f, // Folk
     1.0f, // Metal (6/8)
-    2.1f, // Soul et funk
+    1.2f, // Soul et funk
     1.9f, // Country (boom-chicka)
     1.9f, // Pop rock
     2.4f, // Afrobeat
     -0.7f, // Pop synthé
     2.1f, // Country (train)
     1.7f, // Blues rock
-    2.2f, // Deep house
+    0.3f, // Deep house
     -1.0f, // Dub techno
     1.3f, // Electro (house)
     -0.1f, // Bossa nova
@@ -40,12 +40,12 @@ constexpr float niveauxDesFrappes[124] = {
     1.0f, // Metal
     4.9f, // Jazz
     -1.7f, // Trap
-    -0.2f, // Ska
+    0.2f, // Ska
     2.7f, // Psytrance
     1.7f, // Jazz valse
     2.3f, // Dark psy
     -0.1f, // Valse
-    2.7f, // Drum and bass
+    3.2f, // Drum and bass
     0.6f, // Punk
     2.2f, // Pop punk
     2.1f, // Son et salsa (montuno)
@@ -62,10 +62,10 @@ constexpr float niveauxDesFrappes[124] = {
     -1.9f, // Acidcore
     -1.1f, // Tribe
     1.7f, // Disco
-    1.5f, // Synthwave
-    -2.1f, // Cloud rap
-    1.5f, // Post-rock
-    1.2f, // Rock psyché
+    0.7f, // Synthwave
+    1.2f, // Cloud rap
+    1.9f, // Post-rock
+    0.5f, // Rock psyché
     0.1f, // Acid
     -1.9f, // Blues lent (12/8)
     -1.9f, // Ballade jazz

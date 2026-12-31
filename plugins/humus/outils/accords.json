@@ -1,32 +1,294 @@
 {
  "basse": {
-  "full-on": {
-   "duree": 40.0,
+  "ambient": {
+   "duree": 42.0,
    "ecart": [
-    2,
-    1
+    14,
+    4.8
    ],
-   "f1_coupure": 100.0,
-   "f1_env": 60.0,
-   "f1_resonance": 28.0,
-   "grave": 0.0,
-   "saturation": 40.0
+   "f1_coupure": 736.0,
+   "f1_env": 41.6,
+   "f1_resonance": 14.8,
+   "grave": 42.7,
+   "saturation": 66.4
+  },
+  "cloud": {
+   "duree": 51.7,
+   "ecart": [
+    6.8,
+    0.8
+   ],
+   "f1_coupure": 555.0,
+   "f1_env": 23.8,
+   "f1_resonance": 40.5,
+   "grave": 99.9,
+   "saturation": 8.6
+  },
+  "deep-house": {
+   "duree": 65.4,
+   "ecart": [
+    7.9,
+    0.5
+   ],
+   "f1_coupure": 91.0,
+   "f1_env": 14.9,
+   "f1_resonance": 0.0,
+   "grave": 92.1,
+   "saturation": 70.0
+  },
+  "drum-and-bass": {
+   "duree": 65.9,
+   "ecart": [
+    14.1,
+    3.8
+   ],
+   "f1_coupure": 91.0,
+   "f1_env": 1.0,
+   "f1_resonance": 27.6,
+   "grave": 86.8,
+   "saturation": 18.5
+  },
+  "post-rock": {
+   "duree": 56.8,
+   "ecart": [
+    9.9,
+    0.8
+   ],
+   "f1_coupure": 92.0,
+   "f1_env": 31.7,
+   "f1_resonance": 3.9,
+   "grave": 60.0,
+   "saturation": 38.3
+  },
+  "reggae": {
+   "duree": 20.0,
+   "ecart": [
+    4.3,
+    0.5
+   ],
+   "f1_coupure": 152.0,
+   "f1_env": 43.5,
+   "f1_resonance": 75.0,
+   "grave": 42.9,
+   "saturation": 12.6
+  },
+  "rock-psyche": {
+   "duree": 41.5,
+   "ecart": [
+    6.1,
+    3.4
+   ],
+   "f1_coupure": 91.0,
+   "f1_env": 0.2,
+   "f1_resonance": 15.7,
+   "grave": 2.3,
+   "saturation": 72.0
+  },
+  "ska": {
+   "duree": 20.0,
+   "ecart": [
+    4.6,
+    0.1
+   ],
+   "f1_coupure": 192.0,
+   "f1_env": 2.8,
+   "f1_resonance": 52.5,
+   "grave": 51.3,
+   "saturation": 2.6
+  },
+  "soul-funk": {
+   "duree": 47.6,
+   "ecart": [
+    0.3,
+    0
+   ],
+   "f1_coupure": 186.0,
+   "f1_env": 57.5,
+   "f1_resonance": 56.3,
+   "grave": 1.0,
+   "saturation": 28.8
   }
  },
  "batterie": {
-  "full-on": {
+  "ambient": {
    "ecart": [
-    2,
-    1
+    4.4,
+    1.7
    ],
-   "p1_couleur": 40.0,
-   "p1_niveau": 0.0,
-   "p2_couleur": 50.0,
-   "p2_niveau": -4.0,
-   "p3_niveau": 0.0,
-   "p5_couleur": 50.0,
+   "p1_couleur": 49.9,
+   "p1_hauteur": 3.3,
+   "p1_niveau": 1.8,
+   "p2_couleur": 60.7,
+   "p2_niveau": -5.0,
+   "p3_niveau": 1.0,
+   "p5_couleur": 45.8,
+   "p5_niveau": -0.4,
+   "saturation": 0.7
+  },
+  "cloud": {
+   "ecart": [
+    12.3,
+    3.3
+   ],
+   "p1_couleur": 85.0,
+   "p1_hauteur": 5.5,
+   "p1_niveau": 1.5,
+   "p2_couleur": 34.1,
+   "p2_niveau": -0.5,
+   "p3_niveau": 2.0,
+   "p5_couleur": 64.1,
+   "p5_niveau": -2.4,
+   "saturation": 9.7
+  },
+  "deep-house": {
+   "ecart": [
+    4.1,
+    2.1
+   ],
+   "p1_couleur": 33.3,
+   "p1_hauteur": -3.9,
+   "p1_niveau": 1.3,
+   "p2_couleur": 40.0,
+   "p2_niveau": -6.0,
+   "p3_niveau": -4.3,
+   "p5_couleur": 54.1,
+   "p5_niveau": 1.4,
+   "saturation": 12.3
+  },
+  "drum-and-bass": {
+   "ecart": [
+    3,
+    1.4
+   ],
+   "p1_couleur": 68.6,
+   "p1_hauteur": -0.1,
+   "p1_niveau": -1.2,
+   "p2_couleur": 73.5,
+   "p2_niveau": -6.0,
+   "p3_niveau": 5.9,
+   "p5_couleur": 65.3,
+   "p5_niveau": 6.0,
+   "saturation": 0.0
+  },
+  "lofi": {
+   "ecart": [
+    4.6,
+    1.3
+   ],
+   "p1_couleur": 52.5,
+   "p1_hauteur": 3.4,
+   "p1_niveau": -1.3,
+   "p2_couleur": 67.2,
+   "p2_niveau": -5.3,
+   "p3_niveau": 3.7,
+   "p5_couleur": 77.3,
+   "p5_niveau": 3.8,
+   "saturation": 1.3
+  },
+  "post-rock": {
+   "ecart": [
+    3.1,
+    2.3
+   ],
+   "p1_couleur": 67.6,
+   "p1_hauteur": 3.4,
+   "p1_niveau": -0.8,
+   "p2_couleur": 27.1,
+   "p2_niveau": -1.0,
+   "p3_niveau": -0.2,
+   "p5_couleur": 49.9,
    "p5_niveau": 2.0,
-   "saturation": 5.0
+   "saturation": 1.2
+  },
+  "reggae": {
+   "ecart": [
+    6,
+    0.7
+   ],
+   "p1_couleur": 72.8,
+   "p1_hauteur": 6.3,
+   "p1_niveau": -2.2,
+   "p2_couleur": 56.8,
+   "p2_niveau": -1.9,
+   "p3_niveau": -0.1,
+   "p5_couleur": 41.7,
+   "p5_niveau": 3.9,
+   "saturation": 14.8
+  },
+  "rock-psyche": {
+   "ecart": [
+    3.1,
+    2.2
+   ],
+   "p1_couleur": 51.8,
+   "p1_hauteur": 1.1,
+   "p1_niveau": -0.9,
+   "p2_couleur": 57.5,
+   "p2_niveau": -5.4,
+   "p3_niveau": 1.1,
+   "p5_couleur": 51.7,
+   "p5_niveau": 3.9,
+   "saturation": 0.8
+  },
+  "ska": {
+   "ecart": [
+    3,
+    2.5
+   ],
+   "p1_couleur": 53.1,
+   "p1_hauteur": 3.0,
+   "p1_niveau": -2.2,
+   "p2_couleur": 22.3,
+   "p2_niveau": -5.6,
+   "p3_niveau": 1.3,
+   "p5_couleur": 49.9,
+   "p5_niveau": 3.0,
+   "saturation": 0.1
+  },
+  "soul-funk": {
+   "ecart": [
+    3.1,
+    2.6
+   ],
+   "p1_couleur": 50.0,
+   "p1_hauteur": 0.6,
+   "p1_niveau": 0.6,
+   "p2_couleur": 53.7,
+   "p2_niveau": -1.6,
+   "p3_niveau": -0.6,
+   "p5_couleur": 56.3,
+   "p5_niveau": 2.2,
+   "saturation": 0.5
+  },
+  "synthwave": {
+   "ecart": [
+    3.9,
+    2.9
+   ],
+   "p1_couleur": 29.9,
+   "p1_hauteur": 3.0,
+   "p1_niveau": -1.0,
+   "p2_couleur": 53.8,
+   "p2_niveau": -2.8,
+   "p3_niveau": -1.8,
+   "p5_couleur": 21.4,
+   "p5_niveau": 3.9,
+   "saturation": 0.8
+  },
+  "trip-hop": {
+   "ecart": [
+    2.9,
+    0.9
+   ],
+   "p1_couleur": 44.4,
+   "p1_hauteur": 4.7,
+   "p1_niveau": -0.3,
+   "p2_couleur": 56.4,
+   "p2_niveau": -0.2,
+   "p3_niveau": 0.9,
+   "p5_couleur": 47.5,
+   "p5_niveau": 0.7,
+   "saturation": 4.3
   }
  }
 }
