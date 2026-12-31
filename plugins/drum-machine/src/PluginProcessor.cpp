@@ -1530,14 +1530,16 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     if (! avecSequenceur) // un projet d'avant la 0.6 : joue par des notes, comme avant
         poser ("seq_actif", 0.0f);
     // Projet d'avant : une macro retiree des menus ne reste pas allumee sans potard pour l'eteindre ; le drop et les fills prennent la remplacante
-    for (int i = 0; avant09 && i < live::nbLive; ++i)
-        if (live::retiree (i))
-            poser (idLive (i).toRawUTF8(), 0.0f);
-    for (const char* s : { "live_drop_macro", "live_fill_macro" })
-        if (const int m = juce::roundToInt (apvts.getRawParameterValue (s)->load()) - 1; m >= 0)
-            poser (s, (float) (1 + live::macroActuelle (juce::jmin (m, live::nbLive - 1))));
     if (avant09)
+    {
+        for (int i = 0; i < live::nbLive; ++i)
+            if (live::retiree (i))
+                poser (idLive (i).toRawUTF8(), 0.0f);
+        for (const char* s : { "live_drop_macro", "live_fill_macro" })
+            if (const int m = juce::roundToInt (apvts.getRawParameterValue (s)->load()) - 1; m >= 0)
+                poser (s, (float) (1 + live::macroActuelle (juce::jmin (m, live::nbLive - 1))));
         convertirRaccourcis();
+    }
     raccourcisConnus = false; // le reglage d'origine a raison
     for (int k = 0; k < live::nbRaccourcis; ++k)
         liveVu[(size_t) k] = pLive[(size_t) live::rangMacro (live::raccourcis[k].id)]->load();
