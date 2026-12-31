@@ -476,6 +476,25 @@ const std::vector<Kit>& kits()
         { "rebond", "Rebond", "House / Garage", "rond,claquant,hybride,uk garage,house", 3,
           { "k-balle", "kf-lie", "s-bouchon", "sf-lie", "h-aiguille", "h-graphite", "h-givreo", "y-machine", "g-cabasa", "c-sec", "p-frame", "l-galet", "sf-rimclair", "l-bambou2", "y-splash", "f-bille" },
           { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 }, 0.12f, 0.12f, 0.38f, 0.42f },
+        // ---- Tribal (28/12) : six tambours de six endroits, les peaux devant, peu de metal
+        { "djembe", "Cercle de djembés", "Tribal", "organique,claquant,acoustique,tribal,djembe", 4,
+          { "k-tronc", "kf-lie", "s-planche", "sf-effleure", "h-papier2", "h-plume", "h-papiero", "y-sombre", "g-coquilles", "c-mains", "p-djembe", "l-cloche", "sf-rimsec", "p-bongo", "y-crash", "p-dunun" },
+          { 0, 0, -2, 0, -5, -5, -5, -5, 1, 0, 4, 0, 0, 3, -3, 3 }, 0.12f, 0.04f, 0.36f, 0.42f },
+        { "taiko", "Taïko", "Tribal", "massif,acoustique,sombre,tribal,taiko", 5,
+          { "k-ogre", "kf-lie", "s-cratere", "sf-rimsec", "h-feuille", "h-plume", "h-brumeo", "y-nappe", "g-graines", "c-bois", "p-taiko", "l-bambou", "sf-rimclair", "p-grandtaiko", "y-gong", "p-tombas" },
+          { 0, 0, -2, 0, -7, -7, -7, -4, -3, -1, 4, 1, 0, 3, -3, 2 }, 0.3f, 0.04f, 0.72f, 0.28f },
+        { "chamane", "Chamane", "Tribal", "organique,sombre,aéré,tribal,downtempo,chamanique", 2,
+          { "k-lune", "kf-sourd", "s-poussiere", "sf-souffle", "h-lofi", "h-plume", "h-lofio", "y-voile", "g-grelots", "c-doigts", "p-cadre", "l-os", "sf-rimgrave", "p-udu", "y-temple", "p-voile" },
+          { 0, 0, -3, 0, -6, -6, -6, -4, 1, -1, 4, 1, 0, 2, -3, 2 }, 0.28f, 0.16f, 0.66f, 0.2f },
+        { "derbouka", "Derbouka", "Tribal", "claquant,sec,acoustique,tribal,oriental,darbuka", 4,
+          { "k-doum", "kf-sourd", "s-foulee", "sf-roulee", "h-soie2", "h-plume", "h-soieo", "y-sombre", "g-riq", "c-doigts", "p-darbuka", "l-sagates", "sf-rimclair", "p-bendir", "y-splash", "p-riq" },
+          { 0, 0, -3, 0, -6, -6, -6, -5, 1, 0, 4, -1, 0, 2, -4, 2 }, 0.14f, 0.06f, 0.4f, 0.5f },
+        { "tribaltek", "Rite", "Tribal", "lourd,texturé,hybride,tribal,techno,tribal techno", 5,
+          { "k-techno", "kf-lie", "s-dubtech", "sf-lie", "h-graphite", "h-laiton2", "h-909o", "y-machine", "g-cabasa", "c-nuit", "p-conga", "l-teck", "sf-rimsec", "p-tombas", "y-crash", "p-ka" },
+          { 0, 0, -1, 0, -3, -3, -3, -3, 0, 0, 3, 1, 0, 3, -3, 2 }, 0.16f, 0.14f, 0.46f, 0.38f },
+        { "batucada", "Batucada", "Tribal", "claquant,fin,acoustique,tribal,samba,latin", 5,
+          { "k-racine", "kf-sourd", "s-militaire", "sf-effleure", "h-laiton", "h-papier2", "h-laitono", "y-ride", "g-tambourin", "c-foule", "p-caisse", "l-wood", "sf-rimsec", "p-surdo", "y-crash", "p-tom" },
+          { 0, 0, -1, 3, -5, -5, -5, -4, 1, -1, 3, 2, 0, 4, -3, 1 }, 0.12f, 0.03f, 0.42f, 0.5f },
     };
     return t;
 }
@@ -559,6 +578,7 @@ Macros poserSon (Piste& p, const Son& s, bool garderPlace) noexcept
         p.sortie = 0;
         p.varianteDe = -1;
         p.coupePar = -1;
+        p.coupePistes = 0;
     }
     Macros m;
     for (int i = 0; i < nbMacros; ++i)

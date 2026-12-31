@@ -28,6 +28,9 @@ namespace breath
     };
 
     //==========================================================================
+    // Repères hors de toute position possible (un numéro de trame peut être négatif en pré-roll).
+    constexpr int64_t kEmpty = INT64_MIN, kWriting = INT64_MIN + 1;
+
     // Une trame d'analyse publiée par une instance (lisible sans lock).
     struct FrameData
     {
@@ -39,14 +42,14 @@ namespace breath
 
     struct Frame
     {
-        std::atomic<int64_t> seq { -1 };                // numéro de trame (‑2 pendant l'écriture)
+        std::atomic<int64_t> seq { kEmpty };            // numéro de trame (kWriting pendant l'écriture)
         std::atomic<int64_t> segment { INT64_MIN };     // début du segment de lecture
         std::array<std::atomic<float>, kNumBands> bands {};
         std::atomic<float> rank { 1.0f }, macro { 1.0f }, bypassAll { 0.0f };
 
         void write (int64_t index, int64_t seg, const FrameData& d) noexcept
         {
-            seq.store (-2, std::memory_order_relaxed);
+            seq.store (kWriting, std::memory_order_relaxed);
             std::atomic_thread_fence (std::memory_order_release);
             segment.store (seg, std::memory_order_relaxed);
             for (int b = 0; b < kNumBands; ++b)
@@ -81,6 +84,11 @@ namespace breath
         std::atomic<int>  family { 0 };                 // 0..4 : Alpha, Bêta, Gamma, Sigma, Oméga
         std::array<Frame, kRingFrames> ring;
         Frame live;                                     // dernière trame (affichage, transport arrêté)
+        // Entrée sidechain de cette instance (affichage seul) : spectre, et si un son y est déjà arrivé.
+        std::array<std::atomic<float>, kNumBands> sideBands {};
+        std::atomic<bool> sideHeard { false };
+        // Breath et Bypass All réglés ici : point de départ des autres pistes avant leur première trame.
+        std::atomic<float> macroNow { 1.0f }, bypassAllNow { 0.0f };
         std::atomic<int64_t> liveCount { 0 };
         std::atomic<int64_t> segmentStart { INT64_MIN };
         std::atomic<int64_t> progress { 0 };            // échantillons traités (détection de blocage)
@@ -92,15 +100,19 @@ namespace breath
         void clearFrames() noexcept
         {
             for (auto& f : ring)
-                f.seq.store (-1, std::memory_order_relaxed);
+                f.seq.store (kEmpty, std::memory_order_relaxed);
             std::atomic_thread_fence (std::memory_order_release);
         }
 
         void resetRing() noexcept
         {
             for (auto& f : ring)
-                f.seq.store (-1, std::memory_order_relaxed);
-            live.seq.store (-1, std::memory_order_relaxed);
+                f.seq.store (kEmpty, std::memory_order_relaxed);
+            for (auto& b : sideBands) b.store (kSilenceDb);
+            sideHeard.store (false);
+            macroNow.store (1.0f);
+            bypassAllNow.store (0.0f);
+            live.seq.store (kEmpty, std::memory_order_relaxed);
             liveCount.store (0);
             segmentStart.store (INT64_MIN);
             for (auto& r : reductionCurve) r.store (0.0f);
@@ -124,6 +136,8 @@ namespace breath
         int  getMasterSlot (int family) const noexcept          { return masterSlots[(size_t) juce::jlimit (0, kNumFamilies - 1, family)].load (std::memory_order_relaxed); }
         int  getSyncDelay() const noexcept                      { return syncDelay.load (std::memory_order_relaxed); }
         void reportRealtimeBlockSize (int numSamples) noexcept;
+        // La taille de buffer a changé dans l'hôte : le délai de synchro est remesuré au prochain bloc.
+        void remeasureSyncDelay() noexcept                      { syncDelayMeasured.store (false); }
 
         // --- Côté interface (thread de l'interface uniquement) ---------------
         struct InstanceInfo
@@ -150,6 +164,8 @@ namespace breath
         void setManualName (int slotIndex, const juce::String& name);
 
         bool isActive (int s) const noexcept { return s >= 0 && s < kMaxInstances && slots[(size_t) s].active.load(); }
+        // Source possible d'une relation : une instance, ou l'entrée sidechain de la piste creusée.
+        bool isSource (int s) const noexcept { return s == kSidechain || isActive (s); }
         // family = -1 : toutes les familles.
         int  numActive (int family = -1) const noexcept;
         int  familyOf (int s) const noexcept { return isActive (s) ? slots[(size_t) s].family.load() : 0; }
@@ -174,6 +190,10 @@ namespace breath
         // Ajoute / retire une relation (grille, menu « + ») en gérant « suivre la hiérarchie ».
         void toggleRelation (int source, int target);
         void setRelation (int upper, int lower, const RelationSettings& s);
+
+        // Kick Bass d'une piste (entrée sidechain). replacedSource : relation normale mise en bypass à sa place.
+        bool hasKickBass (int target) const { return isRelationVisible (kSidechain, target); }
+        void setKickBass (int target, bool on, int replacedSource = -1);
 
         int  getMaster (int family) const;   // slot de l'instance maîtresse de la famille
         void setMaster (int slotIndex);
@@ -209,7 +229,8 @@ namespace breath
 
     private:
         using Key = std::pair<juce::String, juce::String>;   // (id supérieur, id inférieur)
-        Key keyFor (int upper, int lower) const { return { infos[(size_t) upper].id.toString(), infos[(size_t) lower].id.toString() }; }
+        Key keyFor (int upper, int lower) const { return { upper == kSidechain ? kSidechainId : infos[(size_t) upper].id.toString(), infos[(size_t) lower].id.toString() }; }
+        inline static const juce::String kSidechainId { "sidechain" };
 
         void pushRelationsToAudio();
         void ensureSlots();
@@ -220,7 +241,7 @@ namespace breath
         int  slotForId (const juce::String& id) const;
 
         std::array<Slot, kMaxInstances> slots;
-        std::array<std::array<AtomicRelation, kMaxInstances>, kMaxInstances> relations;
+        std::array<std::array<AtomicRelation, kMaxInstances>, kNumSources> relations;   // [source][piste creusée]
         std::array<std::atomic<int>, kNumFamilies> masterSlots {};
         std::atomic<int> syncDelay { kDefaultSyncDelay };
         std::atomic<bool> syncDelayMeasured { false };

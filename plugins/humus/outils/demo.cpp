@@ -2,13 +2,24 @@
 //   Humus_demo rendus <dossier>   ecrit basse-psy.wav, basse-psy-kick.wav, acid.wav, melodie.wav, nappe.wav,
 //                                 ensemble.wav et les phrases en .mid
 //   Humus_demo charge             mesure le temps de calcul des cas les plus lourds
-#include "moteur/Moteur.h"
+//   Humus_demo sons               liste les sons d'usine
+//   Humus_demo son <id> <fichier.mid> <piste> <sortie.wav> [facteur] [effets]
+//                                 joue une piste d'un fichier MIDI (ceux de Compost : plugins/compost/recettes/banque/mid)
+//                                 avec un son d'usine ; `facteur` multiplie ses niveaux, pour trouver son calibrage ;
+//                                 `effets` ajoute ceux du preset (le calibrage se mesure sans)
+#include "Effets.h"
+#include "Sons.h"
+#include "frappes/Batterie.h"
+#include "frappes/Fx.h"
 
 #include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <cstdlib>
 #include <functional>
+#include <iterator>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -77,6 +88,7 @@ Son jouer (const std::vector<Note>& notes, double bpm, double doublesCroches, hu
         }
         if (messages)
             messages (position / parDouble, moteur);
+        moteur.transport (bpm, position / parDouble / 4.0, true);
         const int fin = std::min (total, position + bloc);
         while (position < fin)
         {
@@ -394,6 +406,61 @@ humus::Reglages sonMelodieSoufflee()
     return r;
 }
 
+/** Palier 3, le mouvement. Un son sans lien, Mouvement a fond : chaque son ci-dessous ajoute les siens. */
+humus::Reglages enMouvement (humus::Reglages r)
+{
+    r.mouvement = 1.0f;
+    r.liens = {};
+    return r;
+}
+
+/** Basse : la Coupure ondule a la croche pointee. */
+humus::Reglages sonBasseQuiOndule()
+{
+    auto r = enMouvement (sonPsy());
+    r.geste = humus::Geste::tenu;
+    r.f1.coupure = 260.0f;
+    r.f1.balayage = 0.25f;
+    r.ondes[0] = { humus::FormeOnde::sinus, true, 7, 1.0f, false };
+    r.liens[0] = { humus::sOnde1, humus::cCoupure1, 0.17f };
+    return r;
+}
+
+/** Acid : la Resonance et la Forme changent a chaque double croche, au hasard (seme). */
+humus::Reglages sonAcidAuHasard()
+{
+    auto r = enMouvement (sonAcid());
+    r.f1.coupure = 420.0f;
+    r.f1.resonance = 0.68f;
+    r.a.forme = 0.25f;
+    r.ondes[0] = { humus::FormeOnde::hasard, true, 12, 1.0f, false };
+    r.ondes[1] = { humus::FormeOnde::sinus, true, 1, 1.0f, false };
+    r.liens[0] = { humus::sOnde1, humus::cResonance1, 0.2f };
+    r.liens[1] = { humus::sOnde1, humus::cFormeA, 0.2f };
+    r.liens[2] = { humus::sOnde2, humus::cCoupure1, 0.12f };
+    return r;
+}
+
+/** Nappe : le filtre s'ouvre et se referme sur deux mesures, le timbre derive a la blanche. */
+humus::Reglages sonNappeQuiRespire()
+{
+    auto r = enMouvement (sonNappeVoyelles());
+    r.ondes[0] = { humus::FormeOnde::sinus, true, 2, 1.0f, false };
+    r.ondes[1] = { humus::FormeOnde::derive, true, 4, 1.0f, false };
+    r.liens[0] = { humus::sOnde1, humus::cCoupure1, 0.12f };
+    r.liens[1] = { humus::sOnde2, humus::cTimbre, 0.25f };
+    return r;
+}
+
+/** Melodie soufflee : un vibrato, une Onde libre a 5,5 Hz sur la Hauteur. */
+humus::Reglages sonMelodieQuiVibre()
+{
+    auto r = enMouvement (sonMelodieSoufflee());
+    r.ondes[2] = { humus::FormeOnde::sinus, false, 3, 5.5f, false };
+    r.liens[0] = { humus::sOnde3, humus::cHauteur, 0.008f };
+    return r;
+}
+
 /** Ce que Compost envoie avec la courbe « Montee » sur CC 74 : l'Eclat monte sur huit mesures. */
 void monteeEclat (double doubleCroche, humus::Moteur& moteur)
 {
@@ -471,6 +538,30 @@ int rendus (const std::string& dossier)
             crete = std::max ({ crete, std::abs (ensemble.g[i]), std::abs (ensemble.d[i]) });
         ok = ecrireWav (dossier + "/ensemble.wav", ensemble, std::min (0.5f, 0.89f / std::max (crete, 1.0e-6f))) && ok;
     }
+
+    // Palier 3, le mouvement : quatre mesures de basse, quatre d'acid, huit de nappe et de melodie.
+    {
+        std::vector<Note> tenues, ligne;
+        static const int racines[4] = { 33, 33, 36, 31 };
+        for (int mesure = 0; mesure < 4; ++mesure)
+        {
+            tenues.push_back ({ mesure * 16.0, 15.5, racines[mesure], 96 });
+            static const int pas[16] = { 0, 0, 12, 0, 3, 0, 0, 12, 0, 7, 0, 0, 10, 0, 12, 3 };
+            for (int i = 0; i < 16; ++i)
+                ligne.push_back ({ mesure * 16.0 + i, i % 5 == 3 ? 1.2 : 0.6, 33 + pas[i], i % 4 == 2 ? 115 : 88 });
+        }
+        Son debut = jouer (tenues, bpmTrance, 64.0, sonBasseQuiOndule());
+        ajouterKick (debut, bpmTrance, 4);
+        Son acide = jouer (ligne, bpmTrance, 64.0, sonAcidAuHasard());
+        ajouterKick (acide, bpmTrance, 4);
+        Son fin = jouer (nappe, bpmTrance, longueur, sonNappeQuiRespire());
+        melanger (fin, jouer (melodie, bpmTrance, longueur, sonMelodieQuiVibre()), 0.6f);
+        const Son tout = enchainer (enchainer (debut, acide), fin);
+        float crete = 0.0f;
+        for (size_t i = 0; i < tout.g.size(); ++i)
+            crete = std::max ({ crete, std::abs (tout.g[i]), std::abs (tout.d[i]) });
+        ok = ecrireWav (dossier + "/mouvement.wav", tout, std::min (0.5f, 0.89f / std::max (crete, 1.0e-6f))) && ok;
+    }
     if (! ok)
         std::printf ("ecriture impossible dans %s\n", dossier.c_str());
     return ok ? 0 : 1;
@@ -514,6 +605,183 @@ int charge()
     std::printf ("basse psy (une voix) : %.1f %% d'un coeur\n", 100.0 * tempsBasse / (mesuresPsy * 4.0 * 60.0 / bpmPsy));
     return ok ? 0 : 1;
 }
+/** Les notes d'une piste (par son nom) d'un fichier MIDI, format 0 ou 1. Rend le tempo dans `bpm`. */
+std::vector<Note> lireMidi (const std::string& chemin, const std::string& piste, double& bpm)
+{
+    std::ifstream f (chemin, std::ios::binary);
+    const std::vector<unsigned char> o ((std::istreambuf_iterator<char> (f)), {});
+    const auto lire = [&o] (size_t ou, int n) {
+        std::uint32_t v = 0;
+        for (int i = 0; i < n; ++i)
+            v = (v << 8) | (ou + (size_t) i < o.size() ? o[ou + (size_t) i] : 0u);
+        return v;
+    };
+    std::vector<Note> notes;
+    if (o.size() < 14)
+        return notes;
+    const double parDouble = lire (12, 2) / 4.0;
+    for (size_t debut = 14; debut + 8 <= o.size();)
+    {
+        const size_t fin = std::min (o.size(), debut + 8 + lire (debut + 4, 4));
+        size_t p = debut + 8;
+        debut = fin;
+        const auto variable = [&] {
+            std::uint32_t v = 0;
+            while (p < fin)
+            {
+                const auto x = o[p++];
+                v = (v << 7) | (x & 0x7fu);
+                if ((x & 0x80) == 0)
+                    break;
+            }
+            return v;
+        };
+        std::string nom;
+        std::vector<Note> ici;
+        double tic = 0.0;
+        unsigned char statut = 0;
+        while (p < fin)
+        {
+            tic += variable();
+            if (p < fin && (o[p] & 0x80) != 0)
+                statut = o[p++];
+            if (statut == 0xff)
+            {
+                const auto type = lire (p++, 1);
+                const auto taille = variable();
+                if (type == 0x03)
+                    nom.assign (o.begin() + (long) p, o.begin() + (long) std::min (fin, p + (size_t) taille));
+                if (type == 0x51)
+                    bpm = 60000000.0 / std::max (1u, lire (p, 3));
+                p += taille;
+            }
+            else if (statut == 0xf0 || statut == 0xf7)
+                p += variable();
+            else
+            {
+                const int genre = statut & 0xf0, numero = (int) lire (p, 1), force = (int) lire (p + 1, 1);
+                p += genre == 0xc0 || genre == 0xd0 ? 1 : 2;
+                if (genre == 0x90 && force > 0)
+                    ici.push_back ({ tic / parDouble, -1.0, numero, force });
+                else if (genre == 0x80 || genre == 0x90)
+                    for (auto& n : ici)
+                        if (n.numero == numero && n.duree < 0.0)
+                        {
+                            n.duree = tic / parDouble - n.debut;
+                            break;
+                        }
+            }
+        }
+        // Une note rejouee juste apres elle-meme : la premiere s'arrete un rien plus tot, sinon son note off, joue apres
+        // le note on (voir `evenements`), couperait la seconde.
+        for (auto& n : ici)
+            for (const auto& suivante : ici)
+                if (suivante.numero == n.numero && std::abs (suivante.debut - (n.debut + n.duree)) < 0.01)
+                    n.duree -= 0.03;
+        if (nom == piste)
+            notes = ici;
+    }
+    return notes;
+}
+
+int listerSons()
+{
+    for (const auto& s : humus::sonsDUsine())
+        std::printf ("%s|%d|%s|%s\n", s.id.c_str(), s.preset, humus::preset (s.preset).nom, s.nom);
+    return 0;
+}
+
+/** Les transitions d'une fin de partie, comme Compost les ecrit : il n'y en a pas dans ses motifs d'exemple. */
+std::vector<Note> phraseFx()
+{
+    return { { 0, 8, 36, 110 },   { 16, 16, 45, 90 }, { 48, 16, 41, 90 },  { 64, 60, 39, 100 }, { 96, 32, 40, 90 }, { 112, 16, 38, 100 },
+             { 120, 8, 37, 100 }, { 128, 8, 36, 120 }, { 128, 16, 44, 110 }, { 160, 4, 42, 100 }, { 176, 16, 37, 100 }, { 192, 8, 36, 110 } };
+}
+
+/** Les roles Batterie et FX : memes reglages que le plugin, sans mouvement ni message. */
+Son jouerFrappes (const std::vector<Note>& notes, double bpm, double doubles, const humus::SonUsine& son)
+{
+    const auto& r = son.reglages;
+    humus::ReglagesFrappes f;
+    for (size_t i = 0; i < f.pieces.size(); ++i)
+        f.pieces[i] = son.pieces[i];
+    f.energie = r.energie;
+    f.souffle = r.souffle;
+    f.eclat = r.eclat;
+    f.timbre = r.timbre;
+    f.epaisseur = r.epaisseur;
+    f.espace = r.espace;
+    f.saturation = r.saturation;
+    f.hauteur = r.hauteur;
+    f.duree = r.duree;
+    f.accent = r.accent;
+    const auto batterie = std::make_unique<humus::Batterie>();
+    const auto fx = std::make_unique<humus::Fx>();
+    const bool kit = son.role == humus::Role::batterie;
+    batterie->preparer (fe);
+    fx->preparer (fe);
+    if (kit)
+        batterie->poserKit (humus::Batterie::rangDuKit (son.kit));
+    batterie->regler (f, {});
+    fx->regler (f, {});
+    batterie->transport (bpm);
+    fx->transport (bpm, 4.0);
+    const double parDouble = fe * 15.0 / bpm;
+    Son s;
+    s.g.resize ((size_t) (doubles * parDouble));
+    s.d.resize (s.g.size());
+    constexpr int bloc = 16;
+    for (size_t i = 0; i + bloc <= s.g.size(); i += bloc)
+    {
+        const auto ici = [&] (double quand) { const auto e = (size_t) (quand * parDouble); return e >= i && e < i + bloc; };
+        for (const auto& n : notes)
+        {
+            if (! kit && ici (n.debut + n.duree))
+                fx->noteOff (n.numero);
+            if (ici (n.debut))
+                kit ? batterie->noteOn (n.numero, (float) n.velocite / 127.0f) : fx->noteOn (n.numero, (float) n.velocite / 127.0f);
+        }
+        kit ? batterie->rendre (s.g.data() + i, s.d.data() + i, bloc) : fx->rendre (s.g.data() + i, s.d.data() + i, bloc);
+    }
+    for (auto* cote : { &s.g, &s.d })
+        for (auto& x : *cote)
+            x *= r.niveau;
+    return s;
+}
+
+int jouerSon (const std::string& id, const std::string& midi, const std::string& piste, const std::string& sortie, float facteur, bool avecEffets)
+{
+    const int rang = humus::rangDuSon (id.c_str());
+    double bpm = 120.0;
+    auto notes = lireMidi (midi, piste, bpm);
+    if (rang >= 0 && humus::sonsDUsine()[(size_t) rang].role == humus::Role::fx && notes.empty())
+        notes = phraseFx();
+    if (rang < 0 || notes.empty())
+    {
+        std::printf ("son ou piste introuvable : %s, %s\n", id.c_str(), piste.c_str());
+        return 1;
+    }
+    auto reglages = humus::sonsDUsine()[(size_t) rang].reglages;
+    humus::detail::calibrer (reglages, facteur);
+    double fin = 0.0;
+    for (const auto& n : notes)
+        fin = std::max (fin, n.debut + n.duree);
+    const auto& son = humus::sonsDUsine()[(size_t) rang];
+    const bool frappes = son.role == humus::Role::batterie || son.role == humus::Role::fx;
+    auto rendu = frappes ? jouerFrappes (notes, bpm, fin + 24.0, son) : jouer (notes, bpm, fin + 8.0, reglages);
+    if (avecEffets)
+    {
+        auto e = humus::effetsDuSon (son);
+        e.espace = son.reglages.espace;
+        e.role = son.role == humus::Role::batterie ? canopee::Role::batterie : canopee::Role::libre;
+        auto effets = std::make_unique<canopee::Canopee>();
+        effets->preparer (fe);
+        effets->regler (e);
+        effets->transport (bpm, 0.0, true);
+        effets->rendre (rendu.g.data(), rendu.d.data(), static_cast<int> (rendu.g.size()));
+    }
+    return ecrireWav (sortie, rendu) ? 0 : 1;
+}
 } // namespace
 
 int main (int argc, char** argv)
@@ -522,6 +790,10 @@ int main (int argc, char** argv)
         return rendus (argv[2]);
     if (argc >= 2 && std::strcmp (argv[1], "charge") == 0)
         return charge();
-    std::printf ("usage : rendus <dossier> | charge\n");
+    if (argc >= 2 && std::strcmp (argv[1], "sons") == 0)
+        return listerSons();
+    if (argc >= 6 && std::strcmp (argv[1], "son") == 0)
+        return jouerSon (argv[2], argv[3], argv[4], argv[5], argc >= 7 ? static_cast<float> (std::atof (argv[6])) : 1.0f, argc >= 8 && std::strcmp (argv[7], "effets") == 0);
+    std::printf ("usage : rendus <dossier> | charge | sons | son <id> <fichier.mid> <piste> <sortie.wav> [facteur] [effets]\n");
     return 2;
 }

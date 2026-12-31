@@ -1,0 +1,85 @@
+// L'equilibre entre les huit voix d'un preset, en dB, mesure les huit ensemble (tools/banc/mesurer.js). S'ajoute au bout de la
+// chaine, apres les effets : le timbre ne bouge pas. Ecrit par outils/equilibrer.py : ne pas modifier a la main.
+#pragma once
+
+#include "Effets.h"
+
+namespace humus
+{
+namespace detail
+{
+// basse, accords, arpege, melodie, nappe, contrechant, batterie, fx : l'ordre de canopee::Role
+constexpr float equilibres[nombreDePresets][8] = {
+    { -1.5f, -1.5f, -4.0f, -1.5f, -7.0f, -1.5f, -1.5f, 6.0f }, // blues-lent
+    { -1.0f, -1.0f, -2.0f, -1.0f, -1.0f, -1.0f, -1.0f, 0.0f }, // jazz-ballade
+    { -1.5f, -3.5f, -3.5f, -1.5f, -1.5f, -1.5f, -1.5f, 4.5f }, // soul-ballade
+    { 0.0f, 0.0f, -3.0f, 0.0f, -6.5f, 0.0f, -2.0f, 0.0f }, // classique-prelude
+    { -1.0f, -1.0f, -1.5f, -1.0f, -1.0f, -1.0f, -1.0f, 3.0f }, // metal-lent
+    { 0.0f, -1.5f, 0.0f, 0.0f, 0.0f, 0.0f, -4.0f, 2.0f }, // ambient
+    { -4.0f, -4.0f, -4.0f, -4.0f, -4.0f, -4.0f, -4.0f, 5.5f }, // pop-ballade
+    { 1.0f, -0.5f, -2.5f, -2.5f, -2.0f, -0.5f, -0.5f, 4.5f }, // reggae
+    { -2.5f, -2.5f, -5.5f, -2.5f, -2.5f, -8.5f, -2.5f, 6.0f }, // lofi
+    { 2.0f, -1.5f, -1.5f, -5.5f, -2.5f, -6.0f, -2.5f, 5.5f }, // dub
+    { -1.0f, -3.0f, -1.5f, -1.0f, -1.0f, -6.5f, -2.0f, 6.0f }, // trip-hop
+    { -1.0f, -1.0f, -1.5f, -1.0f, -4.0f, -1.0f, -2.0f, 6.0f }, // blues
+    { -2.5f, -2.5f, -3.0f, -2.5f, -2.5f, -3.0f, -3.5f, 6.0f }, // hip-hop
+    { -0.5f, -1.0f, -0.5f, -0.5f, -0.5f, -0.5f, -0.5f, 1.0f }, // chillout
+    { -2.0f, -2.0f, -2.0f, -2.0f, -2.0f, -3.0f, -2.0f, 2.0f }, // reggaeton
+    { -0.5f, -0.5f, -0.5f, -0.5f, -4.5f, -0.5f, -2.0f, -5.0f }, // classique
+    { -2.0f, -2.0f, -2.5f, -2.0f, -5.0f, -2.0f, -2.0f, 6.0f }, // folk
+    { -2.0f, -2.0f, -1.0f, -2.0f, -2.0f, -2.0f, -2.0f, 2.5f }, // metal-six-huit
+    { -4.0f, -4.0f, -5.0f, -4.0f, -4.0f, -4.0f, -4.0f, 5.0f }, // soul-funk
+    { -4.5f, -4.5f, -6.0f, -4.5f, -4.0f, -4.5f, -5.5f, 5.0f }, // country-boom-chicka
+    { -2.5f, -2.5f, -2.0f, -2.5f, -2.5f, -2.5f, -2.5f, 3.5f }, // pop-rock
+    { -1.5f, -3.5f, -3.5f, -1.5f, -8.0f, -1.5f, -1.5f, 4.5f }, // afrobeat
+    { -2.5f, -2.5f, -2.5f, -2.5f, -2.5f, -2.5f, -2.5f, 3.5f }, // pop-synthe
+    { -4.5f, -4.5f, -7.0f, -4.5f, -5.5f, -4.5f, -6.0f, 4.0f }, // country
+    { 0.0f, 0.0f, -1.0f, 0.0f, -1.5f, 0.0f, -1.0f, 6.0f }, // blues-rock
+    { -2.0f, -2.0f, -3.5f, -2.0f, -2.0f, -2.5f, -2.5f, 4.5f }, // deep-house
+    { 0.5f, -2.5f, 3.5f, -1.5f, -1.0f, -3.0f, 0.5f, 4.5f }, // dub-techno
+    { -2.5f, -2.5f, -2.5f, -2.5f, -2.5f, -4.5f, -2.5f, -2.5f }, // house
+    { -2.5f, -2.5f, -2.5f, -2.5f, -4.0f, -2.5f, -3.0f, 5.0f }, // bossa
+    { -3.0f, -4.0f, -4.0f, -3.0f, -4.0f, -4.0f, -2.0f, -3.0f }, // techno
+    { -1.5f, -4.0f, -1.5f, -1.5f, -4.5f, -2.0f, -2.0f, -1.5f }, // techno-roulante
+    { -0.5f, -0.5f, -2.0f, -3.0f, -2.0f, -2.0f, -1.5f, -2.0f }, // goa
+    { -2.0f, -2.0f, -5.0f, -2.0f, -2.0f, -2.0f, -2.0f, 2.0f }, // metal
+    { -0.5f, -0.5f, -2.5f, -0.5f, -1.0f, -0.5f, -0.5f, 6.0f }, // jazz
+    { -2.5f, -1.0f, -2.5f, -2.5f, -2.5f, -4.5f, -2.5f, -4.5f }, // trap
+    { -1.5f, -1.5f, -4.5f, -3.5f, -3.5f, -1.5f, 0.5f, 2.5f }, // ska
+    { -2.0f, -1.5f, -4.0f, -5.0f, -4.0f, -4.5f, -4.0f, -3.0f }, // psytrance
+    { -3.0f, -3.0f, -3.5f, -3.0f, -3.0f, -3.0f, -4.0f, 5.0f }, // jazz-valse
+    { 0.0f, -1.0f, -1.5f, -4.0f, -2.0f, -2.5f, -2.5f, 3.0f }, // dark-psy
+    { -1.0f, -1.0f, -2.0f, -1.0f, -1.0f, -1.0f, -1.0f, -4.5f }, // classique-valse
+    { -3.5f, -3.5f, -3.5f, -3.5f, -3.5f, -4.0f, -3.5f, -2.0f }, // drum-and-bass
+    { -1.0f, -1.0f, -2.0f, -1.0f, -1.0f, -2.0f, -1.0f, 1.5f }, // punk
+    { -2.0f, -2.5f, -2.5f, -2.0f, -0.5f, -2.0f, -2.0f, 4.0f }, // pop-punk
+    { -3.5f, -3.5f, -5.0f, -3.5f, -6.0f, -3.5f, -3.5f, 5.5f }, // salsa
+    { -1.0f, -1.0f, -2.0f, -1.0f, -1.0f, -1.5f, -1.0f, 1.0f }, // punk-hardcore
+    { -0.5f, 1.5f, -1.5f, -3.0f, -1.5f, -3.5f, -0.5f, 2.5f }, // psychill
+    { 1.0f, -1.5f, -0.5f, -0.5f, -0.5f, -0.5f, -0.5f, 2.0f }, // psybient
+    { 1.5f, 0.5f, -0.5f, -2.5f, -0.5f, 0.5f, 0.5f, 1.5f }, // chillgressive
+    { -2.0f, -1.0f, -4.0f, -5.0f, -3.0f, -3.5f, -3.0f, 3.0f }, // psy-progressive
+    { -0.5f, -1.5f, -3.5f, -7.5f, -6.0f, -3.5f, -3.5f, -3.5f }, // psy-groovy
+    { -1.0f, -0.5f, -3.0f, -4.0f, -2.0f, -2.0f, -2.0f, -2.0f }, // full-on
+    { 0.5f, -1.0f, 0.0f, -1.0f, -2.0f, -2.5f, 0.0f, 0.0f }, // forest
+    { -2.0f, -2.5f, -4.5f, -7.5f, -3.5f, -3.0f, -2.0f, -4.5f }, // hitech
+    { -0.5f, -2.5f, -2.0f, -7.0f, -5.0f, -3.5f, 1.0f, -2.0f }, // mentalcore
+    { 0.5f, -3.5f, 0.0f, -7.5f, -5.5f, -3.5f, 0.0f, 2.5f }, // acidcore
+    { 0.0f, -2.0f, -1.5f, -3.5f, -4.5f, -3.5f, 0.5f, 3.5f }, // tribe
+    { -3.0f, -3.0f, -5.0f, -3.0f, -3.0f, -3.0f, -3.0f, 6.0f }, // disco
+    { -3.5f, -5.0f, -3.5f, -3.5f, -3.5f, -3.5f, -3.5f, 4.5f }, // synthwave
+    { -1.5f, 0.5f, -1.5f, -1.5f, -1.5f, -4.0f, -1.5f, 4.5f }, // cloud
+    { -2.0f, -2.0f, -4.5f, -2.0f, -2.0f, -2.0f, -2.0f, 1.5f }, // post-rock
+    { -2.0f, -2.0f, -1.5f, -2.0f, -2.0f, -2.0f, -3.0f, 4.5f }, // rock-psyche
+    { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f }, // acid
+};
+} // namespace detail
+
+/** L'equilibre d'un son d'usine. Un son vide (preset 0) : 0 dB. */
+inline float equilibreDuSon (const SonUsine& son) noexcept
+{
+    if (son.preset <= 0 || son.preset > nombreDePresets || son.role == Role::libre)
+        return 0.0f;
+    return detail::equilibres[son.preset - 1][static_cast<int> (roleDeCanopee (son.role))];
+}
+} // namespace humus

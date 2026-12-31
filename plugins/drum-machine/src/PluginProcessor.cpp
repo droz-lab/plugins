@@ -134,7 +134,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (reel ("kit_punch", "Kit : Punch", -100, 100, 0, "%"));
     layout.add (reel ("kit_grave", "Kit : Grave", -100, 100, 0, "%"));
     layout.add (reel ("kit_court", "Kit : Court", 0, 100, 0, "%"));
-    layout.add (reel ("kit_sale", "Kit : Sale", 0, 100, 0, "%"));
+    layout.add (reel ("kit_sale", "Kit : Grain", 0, 100, 0, "%"));
     layout.add (reel ("kit_loin", "Kit : Loin", 0, 100, 0, "%"));
     layout.add (reel ("kit_largeur", "Kit : Largeur", 0, 200, 100, "%"));
     layout.add (reel ("kit_basse", "Kit : Basse libre", 0, 100, 0, "%"));
@@ -180,7 +180,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (choix ("live_fill_macro", "Live : Macro des fills", nomsLive, 1 + live::rangMacro ("espace")));
     layout.add (reel ("live_fill_dose", "Live : Dose des fills", -100, 100, 25, "%"));
     for (int i = 0; i < live::nbLive; ++i)
-        layout.add (reel (idLive (i), "Live : " + fr (live::macros[i].nom), live::macros[i].deuxSens ? -100.0f : 0.0f, 100, 0, "%"));
+        if (const auto* r = live::raccourci (i)) // il se lit comme sur sa page d'origine
+            layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { idLive (i), 1 }, "Live : " + fr (live::macros[i].nom),
+                                                                     juce::NormalisableRange<float> (live::macros[i].deuxSens ? -100.0f : 0.0f, 100.0f, 0.01f), 0.0f,
+                                                                     juce::AudioParameterFloatAttributes().withLabel ("%")
+                                                                         .withStringFromValueFunction ([r] (float v, int) { return juce::String (juce::roundToInt (live::lu (*r, v))); })
+                                                                         .withValueFromStringFunction ([r] (const juce::String& t) { return live::position (*r, juce::jlimit (r->bas, r->haut, t.getFloatValue())); })));
+        else
+            layout.add (reel (idLive (i), "Live : " + fr (live::macros[i].nom), live::macros[i].deuxSens ? -100.0f : 0.0f, 100, 0, "%"));
     layout.add (choix ("son_actif", fr ("Synthèse"), { "Non", "Oui" }, 1));
     return layout;
 }
@@ -341,16 +348,8 @@ void PluginProcessor::ajouterPiste (int piste, droz::kit::Son son, int groupe, c
         p.active = 1;
         p.son = son;
         p.groupe = (uint8_t) juce::jlimit (0, droz::kit::maxGroupes - 1, groupe);
-        int note = droz::kit::info (son).note;
-        auto prise = [&] (int n) {
-            for (int j = 0; j < nbPistes; ++j)
-                if (j != piste && k.r.pistes[(size_t) j].active != 0 && k.r.pistes[(size_t) j].note == n)
-                    return true;
-            return false;
-        };
-        for (int essai = 60; prise (note) && essai < 100; ++essai)
-            note = essai;
-        p.note = (uint8_t) note;
+        p.note = noteLibre (k.r, piste, droz::kit::info (son).note);
+        accorderHats (k.r, piste, droz::kit::Son::kick);
         auto& g = k.r.groupes[p.groupe];
         if (g.actif == 0)
         {
@@ -379,8 +378,7 @@ void PluginProcessor::retirerPiste (int piste)
         {
             if (p.varianteDe == piste)
                 p.varianteDe = -1;
-            if (p.coupePar == piste)
-                p.coupePar = -1;
+            p.coupePistes = (uint16_t) (p.coupePistes & ~(1u << piste));
         }
         k.relierVariantes();
     });
@@ -597,7 +595,8 @@ void PluginProcessor::traiterCommandes()
     Page Live (0.7) : 200+place / 208+place macro montree precedente / suivante, 216+place / 220+place pad precedent / suivant,
     230 / 231 fill tenu / lache, 232 / 233 roll tenu / lache, 234 sans kick, 235 sans hats, 236 varier (selon sa portee),
     237 avant, 238 macros au neutre, 239 pads a ressort, 240 a 242 « Agit sur » (tout, pattern, sons),
-    246 developper, 247 contraster, 248 depouiller, 249 Base, 250 / 251 ce que garde Base, 252 sans snares, 253 sans percus. */
+    246 developper, 247 contraster, 248 depouiller, 249 Build, 250 / 251 son etape
+    precedente / suivante, 252 sans snares, 253 sans percus, 254 / 255 son chemin precedent / suivant. */
 void PluginProcessor::commanderTablette (int note)
 {
     using C = droz::gestes::Commande;
@@ -652,12 +651,11 @@ void PluginProcessor::commanderTablette (int note)
         porteeVarier = porteeMemoire.load();
     }
     else if (note >= 246 && note <= 248) transformer ((Geste) (gDevelopper + note - 246));
-    else if (note == 249) basculerBase();
+    else if (note == 249) basculerBuild();
     else if (note == 250 || note == 251)
-    {
-        choixBase = (choixBase.load() + (note == 251 ? 1 : nbBases - 1)) % nbBases;
-        updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
-    }
+        reglerBuild (cheminBuild.load(), etapeBuild.load() + (note == 251 ? 1 : -1));
+    else if (note == 254 || note == 255)
+        reglerBuild ((cheminBuild.load() + (note == 255 ? 1 : nbChemins - 1)) % nbChemins, etapeBuild.load());
     else if (note == 252) couperGroupes (1u << droz::kit::gSnare);
     else if (note == 253) couperGroupes (~(1u << droz::kit::gKick | 1u << droz::kit::gSnare | 1u << droz::kit::gHats | 1u << droz::kit::gCymbales)); // tout le reste;
 }
@@ -698,7 +696,7 @@ void PluginProcessor::sonVoisin (int piste, int sens)
 /** Etiquettes : 0 a 15 les pistes (vide = libre), 16 a 31 leurs sons, 32 a 127 les six macros que montre leur page Kit
     (« m7|Clarte » : le reglage, son nom), 128 le kit, 129 la presence du sequenceur (vide = eteint), 130 a 145 la piste de
     chaque case de la page Kit (les 8 principales, puis les 8 secondaires). Page Live : 146 a 153 les macros montrees, 154 a
-    157 les pads (leur rang dans Live.h), 158 « ressort,memoire,varier,base,choix de base ». 159 : la couleur de chaque piste, un
+    157 les pads (leur rang dans Live.h), 158 « ressort,memoire,varier,build,son chemin,son etape ». 159 : la couleur de chaque piste, un
     chiffre par piste (droz::reperes::son). */
 void PluginProcessor::etiqueterTablette()
 {
@@ -715,7 +713,7 @@ void PluginProcessor::etiqueterTablette()
         for (size_t i = 0; i < v.p.size(); ++i)
             mappeur->etiqueter (154 + (int) i, juce::String ((int) v.p[i]));
         mappeur->etiqueter (158, juce::String (v.ressort ? 1 : 0) + "," + juce::String (porteeMemoire.load()) + "," + juce::String (porteeVarier.load())
-                                   + "," + juce::String (baseActive() ? 1 : 0) + "," + juce::String (choixBase.load()));
+                                   + "," + juce::String (buildActif() ? 1 : 0) + "," + juce::String (cheminBuild.load()) + "," + juce::String (etapeBuild.load()));
         mappeur->etiqueter (129, seqActif() ? juce::String::toHexString ((juce::int64) (seq->instancePresence() & 0xffffffffffffull)) : juce::String());
     }
     if (const auto r = revision.load(); r == revisionTablette) return;
@@ -1298,8 +1296,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
         }
     }
-    if (sonsForces && (int32_t) (sonsPoses.load (std::memory_order_acquire) - basculeForcee) >= 0)
-        sonsForces = false;
+    if ((sonsForces || macrosForcees) && (int32_t) (sonsPoses.load (std::memory_order_acquire) - basculeForcee) >= 0)
+        sonsForces = macrosForcees = false;
     if (muetsForces && (int32_t) (muetsPoses.load (std::memory_order_acquire) - basculeForcee) >= 0)
         muetsForces = false;
     lireParametres();
@@ -1396,6 +1394,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                     sonsForces = true;
                     pretsAudio->memoire = -1;
                 }
+                if (pretsAudio->memoireLive == basculeVers && pretsAudio->memoireLive >= 0) // et ses macros
+                {
+                    macrosMemoire = pretsAudio->macrosLive;
+                    macrosForcees = true;
+                    pretsAudio->memoireLive = -1;
+                    calculerLive (ppqBloc, 0, true);
+                }
                 lireParametres();
                 basculeA = -1;
                 continue;
@@ -1477,6 +1482,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) (mappeur != nullptr ? mappeur->instance() : 0)), nullptr);
     state.setProperty ("sortie_midi", sortieMidi.load(), nullptr);
     state.setProperty ("portee_memoire", porteeMemoire.load(), nullptr);
+    state.setProperty ("rappel_macros", rappelMacros.load(), nullptr);
     state.setProperty ("portee_varier", porteeVarier.load(), nullptr);
 
     if (auto xml = state.createXml())
@@ -1499,6 +1505,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         modifier ([k] (Modele& m) { m.depuisXml (*k); });
         xml->deleteAllChildElementsWithTagName ("KIT");
     }
+    const bool avant09 = ! xml->hasAttribute ("live_build");
     const bool avecSequenceur = lireFusion (*xml);
     // Une valeur illisible (nan, infini) : on retire la ligne, le parametre reprend son defaut.
     for (auto* e = xml->getFirstChildElement(); e != nullptr;)
@@ -1522,9 +1529,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     apvts.replaceState (juce::ValueTree::fromXml (*xml));
     if (! avecSequenceur) // un projet d'avant la 0.6 : joue par des notes, comme avant
         poser ("seq_actif", 0.0f);
-    // Projet d'avant la 0.8 : une macro retiree des menus ne reste pas allumee sans potard pour l'eteindre ; le drop et les fills prennent la remplacante
-    const bool avant08 = ! xml->getBoolAttribute ("swing_par_role", false);
-    if (avant08)
+    // Projet d'avant : une macro retiree des menus ne reste pas allumee sans potard pour l'eteindre ; le drop et les fills prennent la remplacante
+    if (avant09)
     {
         for (int i = 0; i < live::nbLive; ++i)
             if (live::retiree (i))
@@ -1532,7 +1538,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
         for (const char* s : { "live_drop_macro", "live_fill_macro" })
             if (const int m = juce::roundToInt (apvts.getRawParameterValue (s)->load()) - 1; m >= 0)
                 poser (s, (float) (1 + live::macroActuelle (juce::jmin (m, live::nbLive - 1))));
+        convertirRaccourcis();
     }
+    raccourcisConnus = false; // le reglage d'origine a raison
+    for (int k = 0; k < live::nbRaccourcis; ++k)
+        liveVu[(size_t) k] = pLive[(size_t) live::rangMacro (live::raccourcis[k].id)]->load();
     muetConnu = false;
     etatNeuf = true; // l'historique repart de ce projet
     revision.fetch_add (1);

@@ -7,6 +7,18 @@ Chaque version est téléchargeable pour toujours dans l'onglet **Releases** du 
 Les projets enregistrés avec une version sont relus par les versions suivantes.
 Quand une version **change le son** à réglages identiques, c'est indiqué par ⚠️.
 
+## Breath One V0.4 (Droz)
+- ⚠️ **Kick Bass** passe par l'**entrée sidechain** du plugin : même son et même timing à tous les buffers, à l'heure sans latence.
+  Sur la basse : cocher Kick Bass, puis choisir la piste du kick dans le menu Sidechain du DAW.
+- Projets de la 0.3 : les réglages Kick Bass sont repris, il reste à brancher le sidechain.
+
+## Breath One V0.3 (Droz)
+- ⚠️ **Kick Bass** (case par relation) : suit le kick lui-même et baisse d'un bloc tout ce qui est sous la limite haute. La basse remonte à la fin du kick.
+- **Lookahead** réparé : jusqu'à 30 ms, latence annoncée au DAW une fois le potard posé, plus de trou ni de clic en boucle ou en le tournant. **Lookahead auto** retiré.
+- ⚠️ Mode normal : le grave se libère avec le son (avant, il restait creusé jusqu'à ~85 ms de trop).
+- ⚠️ **Quantité** à 100 % par défaut. Release dès 3 ms.
+- Une instance relancée en pleine lecture reste reliée aux autres ; le délai de synchro suit un buffer réduit.
+
 ## Breath One V0.2 (Droz)
 - Une nouvelle instance arrive en **Self** seul (seuil fixe), sans relation d'office. Les projets existants gardent les leurs.
 - Piste dupliquée : mêmes affectations, réglages indépendants de l'original.

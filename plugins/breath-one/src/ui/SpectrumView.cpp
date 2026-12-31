@@ -101,6 +101,8 @@ namespace breath::ui
 
         if (hub.isRelationVisible (me, me))
             sources.push_back (me);                       // Self en premier
+        if (hub.hasKickBass (me))
+            sources.push_back (kSidechain);
         for (int s : hub.hierarchy (proc.getFamily()))
             if (s != me && hub.isRelationVisible (s, me))
                 sources.push_back (s);
@@ -135,9 +137,15 @@ namespace breath::ui
             follow (own, f.bands);
 
         for (int u : sources)
-            if (u != me && readLive (hub.slot (u), f))
+            if (u != me && u != kSidechain && readLive (hub.slot (u), f))
                 follow (upper[(size_t) u], f.bands);
         upper[(size_t) me] = own;
+        if (hub.hasKickBass (me))
+        {
+            std::array<float, kNumBands> side;
+            for (int b = 0; b < kNumBands; ++b) side[(size_t) b] = hub.slot (me).sideBands[(size_t) b].load (std::memory_order_relaxed);
+            follow (upper[(size_t) kSidechain], side.data());
+        }
 
         // View masking : la source choisie, ou toutes les autres pistes de la famille en Self.
         clash.clear();
@@ -152,10 +160,12 @@ namespace breath::ui
                 if (sel == me || sel < 0 || sel == u)
                     clash.add (own, upper[(size_t) u]);
             }
+            if ((*selPtr) == kSidechain)
+                clash.add (own, upper[(size_t) kSidechain]);
         }
 
         // Échelle de réduction : étendue en mode Hard.
-        const float wantScale = ((*selPtr) >= 0 && hub.getRelation ((*selPtr), me).hard) ? kRedScaleHard : kRedScaleSoft;
+        const float wantScale = ((*selPtr) >= 0 && hub.getRelation ((*selPtr), me).maxLimit() > 30.0f) ? kRedScaleHard : kRedScaleSoft;
         redScale += (wantScale - redScale) * 0.25f;
 
         auto& curve = hub.slot (me).reductionCurve;
@@ -196,7 +206,7 @@ namespace breath::ui
             return juce::jlimit (-90.0f, 6.0f, rel.threshold + nodes);
         // Spectre de la source lissé sur ≈ 1 octave (approximation de ce que fait le moteur), + décalage.
         const float bandPos = freqToBand (xToFreq (x));
-        const auto& sp = upper[(size_t) juce::jlimit (0, kMaxInstances - 1, src)];
+        const auto& sp = upper[(size_t) juce::jlimit (0, kNumSources - 1, src)];
         double acc = 0.0, wsum = 0.0;
         for (int b = 0; b < kNumBands; ++b)
         {
@@ -264,7 +274,7 @@ namespace breath::ui
         // Zones des relations (bords en fondu selon la pente réglée)
         for (int u : sources)
         {
-            const auto rel = hub.getRelation (u, me);
+            const auto rel = hub.getRelation (u, me).effective();
             if (! rel.enabled && u != sel) continue;          // relation en bypass : pas de zone
             const auto c = rel.enabled ? hub.displayColour (u) : colours::text3;
             const float alpha = u == sel ? 0.07f : 0.035f;
@@ -344,7 +354,7 @@ namespace breath::ui
         // Poignées de la relation sélectionnée
         if (sel >= 0)
         {
-            const auto rel = hub.getRelation (sel, me);
+            const auto rel = hub.getRelation (sel, me).effective();
             const auto c = hub.displayColour (sel);
             const float x0 = freqToX (rel.lowHz), x1 = freqToX (rel.highHz);
             const float midY = a.getCentreY();
@@ -435,6 +445,7 @@ namespace breath::ui
                 }
 
                 // Poignée du knee (seuil « soft »)
+                if (! rel.kickBass)
                 {
                     const auto kp = kneeHandlePos (rel, sel);
                     const bool hot = hover.t == Target::knee || drag.t == Target::knee;
@@ -509,10 +520,26 @@ namespace breath::ui
             {
             g.setFont (font (10.0f));
             g.setColour (colours::text3);
-            g.drawText (juce::String::fromUTF8 ("Bords : gauche-droite = fréquence, haut-bas = pente · courbes max et seuil : double-clic = point, Ctrl+glisser ou molette = largeur · poignée = knee · Shift = fin"),
+            g.drawText (sel == kSidechain ? juce::String::fromUTF8 ("Bord : gauche-droite = fréquence · seuil et max : haut-bas · double-clic = valeur par défaut · Shift = fin")
+                                          : juce::String::fromUTF8 ("Bords : gauche-droite = fréquence, haut-bas = pente · courbes max et seuil : double-clic = point, Ctrl+glisser ou molette = largeur · poignée = knee · Shift = fin"),
                         juce::Rectangle<float> (a.getX() + 12.0f, a.getBottom() - 40.0f, a.getWidth() - 24.0f, 14.0f),
                         juce::Justification::centredLeft);
             }
+        }
+
+        // Kick Bass sans rien de branché : dire quoi faire, là où on regarde.
+        if (sel == kSidechain && ! hub.slot (me).sideHeard.load (std::memory_order_relaxed))
+        {
+            const auto t = juce::String::fromUTF8 ("Aucun son en sidechain : choisir la piste du kick dans le menu Sidechain du DAW");
+            const auto f = font (12.0f, Weight::medium);
+            const auto r = juce::Rectangle<float> (textWidth (f, t) + 28.0f, 28.0f).withCentre ({ a.getCentreX(), a.getCentreY() });
+            g.setColour (colours::panel2);
+            g.fillRoundedRectangle (r, corner);
+            g.setColour (colours::warning);
+            g.drawRoundedRectangle (r, corner, 1.0f);
+            g.setFont (f);
+            g.setColour (colours::text);
+            g.drawText (t, r, juce::Justification::centred);
         }
 
         // Pastilles : piste courante + sources
@@ -536,9 +563,9 @@ namespace breath::ui
             // Pastilles de couleur (une par piste source, + Self) : clic = choisir la relation réglée.
             for (int u : sources)
             {
-                const auto rel = hub.getRelation (u, me);
+                const auto rel = hub.getRelation (u, me).effective();
                 const bool isSelf = u == me;
-                const auto nm = isSelf ? juce::String ("Self") : hub.displayName (u);
+                const auto nm = (isSelf ? juce::String ("Self") : hub.displayName (u)) + (rel.enabled ? "" : " (off)");
                 const auto c = isSelf ? colours::text : hub.displayColour (u);
                 const float w = textWidth (font (12.0f, Weight::medium), nm) + 34.0f;
                 if (x + w > (float) getWidth() - 190.0f) break;
@@ -559,7 +586,7 @@ namespace breath::ui
                 }
                 g.fillEllipse (r.getX() + 10.0f, cy - 3.5f, 7.0f, 7.0f);
                 g.setFont (font (12.0f, Weight::medium));
-                g.drawText (on ? nm : nm + " (off)", r.withTrimmedLeft (23.0f), juce::Justification::centredLeft);
+                g.drawText (nm, r.withTrimmedLeft (23.0f), juce::Justification::centredLeft);
                 chipAreas.push_back ({ r, u });
 
                 // Petite croix en haut à droite : retirer l'affectation.
@@ -622,7 +649,7 @@ namespace breath::ui
 
         if (sel >= 0 && me >= 0)
         {
-            const auto rel = hub.getRelation (sel, me);
+            const auto rel = hub.getRelation (sel, me).effective();
             for (int i = 0; i < rel.numNodes; ++i)
             {
                 const auto& n = rel.nodes[(size_t) i];
@@ -636,7 +663,7 @@ namespace breath::ui
                 if (p.getDistanceFrom ({ nx, specDbToY (thresholdAt (rel, sel, nx)) }) < 9.0f)
                     return { Target::thrNode, sel, i };
             }
-            if (p.getDistanceFrom (kneeHandlePos (rel, sel)) < 9.0f)
+            if (! rel.kickBass && p.getDistanceFrom (kneeHandlePos (rel, sel)) < 9.0f)
                 return { Target::knee, sel, -1 };
 
             const float x0 = freqToX (rel.lowHz), x1 = freqToX (rel.highHz);
@@ -646,7 +673,7 @@ namespace breath::ui
             if (inX && std::abs (p.y - redDbToY (rel.maxAt (xToFreq (p.x)))) < 7.0f) return { Target::maxLine, sel, -1 };
             if (p.y >= a.getY() - 8.0f && p.y <= a.getBottom())
             {
-                if (std::abs (p.x - x0) < 7.0f) return { Target::lowEdge, sel, -1 };
+                if (! rel.kickBass && std::abs (p.x - x0) < 7.0f) return { Target::lowEdge, sel, -1 };
                 if (std::abs (p.x - x1) < 7.0f) return { Target::highEdge, sel, -1 };
             }
         }
@@ -689,6 +716,8 @@ namespace breath::ui
         m.addSectionHeader (juce::String::fromUTF8 ("Faire creuser cette piste par…"));
         if (! hub.isRelationVisible (me, me))
             m.addItem (1000, juce::String::fromUTF8 ("Self (la piste se creuse elle-même : compresseur / anti-résonances)"));
+        if (! hub.hasKickBass (me))
+            m.addItem (1001, juce::String::fromUTF8 ("Kick Bass (kick branché dans l'entrée sidechain du plugin)"));
         for (int s : hub.hierarchy (proc.getFamily()))
             if (s != me && ! hub.isRelationVisible (s, me))
                 m.addItem (s + 1, hub.displayName (s));
@@ -696,6 +725,7 @@ namespace breath::ui
                          [this] (int r)
                          {
                              const int s = r == 1000 ? me : r - 1;
+                             if (r == 1001) { hub.setKickBass (me, true); select (kSidechain); return; }
                              if (r <= 0 || ! hub.isActive (s)) return;
                              auto rel = hub.getRelation (s, me);
                              rel.assigned = true;
@@ -719,9 +749,10 @@ namespace breath::ui
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
                              .withTargetScreenArea (localAreaToGlobal (chip.toNearestInt())), [this, source] (int r)
         {
-            if (! hub.isActive (source) || r != 1) return;
+            if (! hub.isSource (source) || r != 1) return;
             auto s = hub.getRelation (source, me);
             s.enabled = ! s.enabled;
+            s.replaced = false;
             hub.beginEdit();
             hub.setRelation (source, me, s);
             hub.endEdit();
@@ -738,6 +769,7 @@ namespace breath::ui
         {
             const int src = drag.slot;
             drag = {};
+            if (src == kSidechain) { hub.setKickBass (me, false); return; }
             auto s = hub.getRelation (src, me);
             s.assigned = false;
             hub.beginEdit();
@@ -818,6 +850,7 @@ namespace breath::ui
             {
                 // Comme sur un séparateur de bandes : horizontal = fréquence, vertical = pente.
                 const auto delta = e.position - dragOrigin;
+                if (s.kickBass) dragAxis = 1;   // pente fixe dans ce mode
                 if (dragAxis == 0 && delta.getDistanceFromOrigin() > 4.0f)
                     dragAxis = std::abs (delta.x) >= std::abs (delta.y) ? 1 : 2;
 
@@ -825,7 +858,7 @@ namespace breath::ui
                 if (dragAxis == 1)
                 {
                     if (low) s.lowHz  = juce::jlimit (kMinFreq, s.highHz / 1.12f, xToFreq (p.x));
-                    else     s.highHz = juce::jlimit (s.lowHz * 1.12f, kMaxFreq, xToFreq (p.x));
+                    else     s.highHz = juce::jlimit ((s.kickBass ? kMinFreq : s.lowHz) * 1.12f, kMaxFreq, xToFreq (p.x));
                 }
                 else if (dragAxis == 2)
                 {
@@ -904,7 +937,11 @@ namespace breath::ui
             return;
 
         auto s = hub.getRelation (sel, me);
-        const RelationSettings defaults;
+        const auto defaults = s.kickBass ? RelationSettings::kickDefaults() : RelationSettings {};
+        // Kick Bass : pas de points sur les courbes, il n'y a qu'un max et un seuil.
+        const float hxKick = (freqToX (kMinFreq) + freqToX (s.highHz)) * 0.5f;
+        if (s.kickBass && (h.t == Target::maxLine || h.t == Target::none || (h.t == Target::threshold && std::abs (e.position.x - hxKick) >= 9.0f)))
+            return;
 
         if (h.t == Target::node)
         {
@@ -934,7 +971,7 @@ namespace breath::ui
         else if (h.t == Target::threshold)
         {
             const float hx = (freqToX (s.lowHz) + freqToX (s.highHz)) * 0.5f;
-            if (std::abs (e.position.x - hx) < 9.0f)
+            if (s.kickBass || std::abs (e.position.x - hx) < 9.0f)
             {
                 // Double-clic sur la poignée centrale : seuil par défaut.
                 s.threshold = defaults.threshold;

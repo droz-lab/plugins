@@ -60,7 +60,7 @@ namespace breath::ui
 
         std::array<float, kNumBands> own {}, reduction {};
         ClashCurve clash;             // « View masking »
-        std::array<std::array<float, kNumBands>, kMaxInstances> upper {};
+        std::array<std::array<float, kNumBands>, kNumSources> upper {};
 
         Hit drag, hover;
         RelationSettings dragStart;

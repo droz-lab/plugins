@@ -9,20 +9,35 @@
 
 #include <cmath>
 
+// Habillage vegetal (Fx, 30/12/2026, Humus et Compost) : meme charte, couleurs de feuille et de terre. Un plugin l'active
+// avec "habillage": "vegetal" dans son plugin.json (cmake/DrozPlugin.cmake pose alors cette definition). Sans elle, rien
+// ne change. Une definition par plugin, jamais dans un fichier : tout le plugin doit voir la meme valeur.
+#ifndef DROZ_UI_VEGETAL
+ #define DROZ_UI_VEGETAL 0
+#endif
+
 namespace droz::ui
 {
+inline constexpr bool vegetal = DROZ_UI_VEGETAL != 0;
+
 //==============================================================================
 // Couleurs. Aucune autre couleur dans un plugin : si un besoin revient, il s'ajoute ici.
 namespace colours
 {
 // Memes valeurs que le site drozrecordz.com.
-inline const juce::Colour background { 0xff0e0f11 }; // fond du site
-inline const juce::Colour panel { 0xff22262b };      // cadres, menus, fond du visuel
-inline const juce::Colour line { 0xff3a4047 };       // filets, pistes, etat eteint
-inline const juce::Colour text { 0xffeceff1 };       // texte du site
-inline const juce::Colour dim { 0xff8e979f };        // libelles, texte secondaire
+inline const juce::Colour background { vegetal ? 0xff0c110d : 0xff0e0f11 }; // fond du site
+inline const juce::Colour panel { vegetal ? 0xff151c15 : 0xff22262b };      // cadres, menus, fond du visuel
+inline const juce::Colour line { vegetal ? 0xff33402f : 0xff3a4047 };       // filets, pistes, etat eteint
+inline const juce::Colour text { vegetal ? 0xffe9eee0 : 0xffeceff1 };       // texte du site
+inline const juce::Colour dim { vegetal ? 0xff95a28b : 0xff8e979f };        // libelles, texte secondaire
 inline const juce::Colour accent { 0xffff5b1f };     // orange du site : la seule couleur vive
 inline const juce::Colour ok { 0xff9ccf63 };         // vert d'etat : "c'est en place" (installe, a jour). Un trait, un texte, jamais en fond
+
+// Ce qui est regle et ce qui est choisi. Dans l'habillage de base c'est l'orange ; dans l'habillage vegetal l'orange ne
+// reste que pour ce qui joue.
+inline const juce::Colour valeur { vegetal ? 0xffa9bd94 : 0xffff5b1f };    // arc d'un potard, course d'un curseur
+inline const juce::Colour choix { vegetal ? 0xff3c5433 : 0xffff5b1f };     // fond d'un bouton choisi, d'une case cochee
+inline const juce::Colour surChoix { vegetal ? 0xffe9eee0 : 0xff0e0f11 };  // texte pose sur `choix`
 
 // La serie du live (24/12, Zomban : « ne met pas tout en orange, on a fait des changements de couleurs car c'etait
 // necessaire »). Chaque couleur a un sens, le meme dans tous les plugins : docs/HABILLAGE.md.
@@ -32,6 +47,13 @@ inline const juce::Colour fill { 0xffb07cf2 };        // violet : fills et ruptu
 inline const juce::Colour hauteur { 0xff9be7c4 };     // vert d'eau : hauteurs, pitch, courbes
 inline const juce::Colour enregistre { 0xfff2262e };  // rouge : une prise s'enregistre, ou une erreur. Rien d'autre
 inline const juce::Colour surAccent { 0xff111111 };   // texte ou dessin pose sur un fond de couleur vive
+
+// Tirees des tableaux de Clara (30/12, Fx), la base de la charte : docs/HABILLAGE.md, « Les tableaux ».
+inline const juce::Colour sable { 0xffd9b796 };       // sable : une voix ou une piste de plus, quand les 8 de track() sont prises
+inline const juce::Colour papier { 0xffeceff1 };      // fond clair d'une partition ou d'un document, en option ; jamais la fenetre
+inline const juce::Colour encre { 0xff0e0f11 };       // texte et traits poses sur papier
+/** Une couleur de voix ou de piste, assombrie pour se lire sur papier. */
+inline juce::Colour surPapier (juce::Colour c) { return c.darker (0.9f); }
 
 /** Couleurs que l'on donne a une memoire (menu Couleur), dans le meme ordre partout. */
 inline constexpr int nbCouleursMemoire = 8;
@@ -61,6 +83,26 @@ inline juce::Colour track (int index)
         juce::Colour (0xff9aa8f5), // lavande
     };
     return pistes[((index % trackCount) + trackCount) % trackCount];
+}
+
+/** Les huit roles d'un morceau, dans l'ordre de Compost (compost_plugin::partie...). Meme voix, meme couleur dans tous
+    les plugins qui suivent Compost (Fx, 30/12/2026). Une pastille, un nom, un trait, des notes ; jamais en fond. */
+enum class Role { basse, accords, arpege, melodie, batterie, nappe, contrechant, fx };
+inline constexpr int nbRolesDroz = 8;
+inline juce::Colour role (Role r)
+{
+    switch (r)
+    {
+        case Role::basse: return track (4);       // violet
+        case Role::accords: return track (1);     // bleu ciel
+        case Role::arpege: return track (5);      // turquoise
+        case Role::melodie: return track (3);     // jaune
+        case Role::batterie: return track (6);    // rose
+        case Role::nappe: return track (2);       // vert
+        case Role::contrechant: return sable;
+        case Role::fx: return juce::Colour (0xffabb2b8); // gris clair
+    }
+    return text;
 }
 } // namespace colours
 
@@ -127,6 +169,11 @@ inline juce::String upper (const juce::String& text)
     return out;
 }
 
+/** Libelle d'un controle, d'un bouton ou d'un cadre : en capitales de titre, ou tel quel en police de texte dans
+    l'habillage vegetal. `size` est la taille en capitales ; la police de texte prend 2,5 points de plus. */
+inline juce::String libelle (const juce::String& t) { return vegetal ? t : upper (t); }
+inline juce::Font policeLibelle (float size) { return vegetal ? body (size + 2.5f) : caps (size); }
+
 /** Echelle d'une interface a ratio fixe dessinee a (baseWidth x baseHeight). Voir docs/PIEGES.md, "ratio fixe". */
 inline float scaleFor (juce::Rectangle<int> bounds, int baseWidth, int baseHeight)
 {
@@ -190,8 +237,8 @@ inline juce::Rectangle<int> drawPanel (juce::Graphics& g, juce::Rectangle<int> a
     if (title.isNotEmpty())
     {
         g.setColour (colours::dim);
-        g.setFont (caps (9.0f));
-        g.drawText (upper (title), inner.removeFromTop (14), juce::Justification::centredLeft);
+        g.setFont (policeLibelle (9.0f));
+        g.drawText (libelle (title), inner.removeFromTop (14), juce::Justification::centredLeft);
         inner.removeFromTop (4);
     }
     return inner;
@@ -310,7 +357,7 @@ public:
     /** 24/12 : la serie du live (Cosmogony, Drum Sequencer, Orbiter, Biocycles, Oreille et les suivants) met des points
         lumineux sur tous ses curseurs. Les autres plugins gardent le trait blanc tant qu'ils ne l'allument pas. */
     bool curseursPoint = false;
-    juce::Colour couleurCurseurs { colours::accent };
+    juce::Colour couleurCurseurs { colours::valeur };
 
     LookAndFeel()
     {
@@ -329,7 +376,7 @@ public:
         setColour (TextEditor::focusedOutlineColourId, colours::dim);
         setColour (CaretComponent::caretColourId, colours::accent);
         setColour (TextButton::textColourOffId, colours::text);
-        setColour (TextButton::textColourOnId, colours::background);
+        setColour (TextButton::textColourOnId, colours::surChoix);
         setColour (ToggleButton::textColourId, colours::text);
         setColour (ComboBox::textColourId, colours::text);
         setColour (ComboBox::backgroundColourId, colours::panel);
@@ -356,7 +403,8 @@ public:
         // JUCE ne borne pas la position : infinie, addCentredArc ajoute des points sans fin et l'hote tombe (docs/PIEGES.md).
         position = std::isfinite (position) ? juce::jlimit (0.0f, 1.0f, position) : 0.0f;
         const float angle = startAngle + position * (endAngle - startAngle);
-        const juce::PathStrokeType stroke (metrics::stroke, juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+        const juce::PathStrokeType stroke (vegetal ? 3.0f : metrics::stroke, juce::PathStrokeType::curved,
+                                           vegetal ? juce::PathStrokeType::butt : juce::PathStrokeType::rounded);
         const float alpha = slider.isEnabled() ? 1.0f : 0.35f;
 
         juce::Path track;
@@ -366,7 +414,7 @@ public:
 
         juce::Path value;
         value.addCentredArc (centre.x, centre.y, radius, radius, 0.0f, startAngle, angle, true);
-        g.setColour (colours::accent.withMultipliedAlpha (alpha));
+        g.setColour (colours::valeur.withMultipliedAlpha (alpha));
         g.strokePath (value, stroke);
 
         // Repere : un trait fin du centre vers l'arc.
@@ -417,7 +465,7 @@ public:
         {
             const float cy = area.getCentreY();
             g.fillRect (juce::Rectangle<float> (area.getX(), cy - half, area.getWidth(), metrics::stroke));
-            g.setColour (colours::accent.withMultipliedAlpha (alpha));
+            g.setColour (colours::valeur.withMultipliedAlpha (alpha));
             g.fillRect (juce::Rectangle<float> (area.getX(), cy - half, sliderPos - area.getX(), metrics::stroke));
             g.setColour (colours::text.withMultipliedAlpha (alpha));
             g.fillRect (juce::Rectangle<float> (sliderPos - half, cy - 7.0f, metrics::stroke, 14.0f));
@@ -426,7 +474,7 @@ public:
         {
             const float cx = area.getCentreX();
             g.fillRect (juce::Rectangle<float> (cx - half, area.getY(), metrics::stroke, area.getHeight()));
-            g.setColour (colours::accent.withMultipliedAlpha (alpha));
+            g.setColour (colours::valeur.withMultipliedAlpha (alpha));
             g.fillRect (juce::Rectangle<float> (cx - half, sliderPos, metrics::stroke, area.getBottom() - sliderPos));
             g.setColour (colours::text.withMultipliedAlpha (alpha));
             g.fillRect (juce::Rectangle<float> (cx - 7.0f, sliderPos - half, 14.0f, metrics::stroke));
@@ -450,24 +498,28 @@ public:
         const float alpha = button.isEnabled() ? 1.0f : 0.35f;
         if (on)
         {
-            g.setColour (colours::accent.withMultipliedAlpha (alpha));
+            g.setColour (colours::choix.withMultipliedAlpha (alpha));
             g.fillRoundedRectangle (area, metrics::corner);
             return;
         }
-        g.setColour (highlighted ? colours::line : colours::panel);
+        // Sans contour, l'eteint se detache du cadre par un fond un peu plus clair que `panel`.
+        const auto eteint = vegetal ? colours::panel.interpolatedWith (colours::line, 0.35f) : colours::panel;
+        g.setColour (highlighted ? colours::line : eteint);
         g.fillRoundedRectangle (area, metrics::corner);
+        if constexpr (vegetal)
+            return; // a plat, sans contour
         g.setColour ((highlighted ? colours::dim : colours::line).withMultipliedAlpha (alpha));
         g.drawRoundedRectangle (area, metrics::corner, 1.0f);
     }
 
-    juce::Font getTextButtonFont (juce::TextButton&, int) override { return caps (10.0f); }
+    juce::Font getTextButtonFont (juce::TextButton&, int) override { return policeLibelle (10.0f); }
 
     void drawButtonText (juce::Graphics& g, juce::TextButton& button, bool, bool down) override
     {
         const bool on = button.getToggleState() || down;
-        g.setFont (caps (10.0f));
-        g.setColour ((on ? colours::background : colours::text).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.35f));
-        g.drawText (upper (button.getButtonText()), button.getLocalBounds().reduced (6, 0), juce::Justification::centred, true);
+        g.setFont (policeLibelle (10.0f));
+        g.setColour ((on ? colours::surChoix : vegetal ? colours::dim : colours::text).withMultipliedAlpha (button.isEnabled() ? 1.0f : 0.35f));
+        g.drawText (libelle (button.getButtonText()), button.getLocalBounds().reduced (6, 0), juce::Justification::centred, true);
     }
 
     // Case : un carre. Allumee : plein orange.
@@ -478,7 +530,7 @@ public:
         const auto box = area.removeFromLeft (14).withSizeKeepingCentre (14, 14).toFloat().reduced (0.5f);
         if (button.getToggleState())
         {
-            g.setColour (colours::accent.withMultipliedAlpha (alpha));
+            g.setColour (colours::choix.withMultipliedAlpha (alpha));
             g.fillRoundedRectangle (box, 2.0f);
         }
         else
@@ -564,7 +616,7 @@ class Knob : public juce::Component
 {
 public:
     Knob (const juce::String& labelText, const juce::String& tooltip, const juce::String& suffix = {})
-        : label (upper (labelText))
+        : label (libelle (labelText))
     {
         slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, metrics::knobWidth, 18);
         slider.setTextValueSuffix (suffix);
@@ -575,7 +627,7 @@ public:
     void paint (juce::Graphics& g) override
     {
         g.setColour (colours::dim);
-        g.setFont (caps (9.0f));
+        g.setFont (policeLibelle (9.0f));
         g.drawText (label, getLocalBounds().removeFromTop (14), juce::Justification::centred, true);
     }
 

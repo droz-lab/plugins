@@ -83,6 +83,7 @@ private:
     void exporterAudio (int mesures, bool parGroupe);
     void voisin (int sens);
     void revenir (bool enAvant);
+    void dupliquerPiste (int de, int vers);
     void montrerAide();
     void direPied();
     std::vector<juce::Component*> surSynthese();

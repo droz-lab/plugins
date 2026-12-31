@@ -496,6 +496,10 @@ juce::String nomDeFrappeFx (int n)
         case 39: return utf8 ("Montée");
         case 40: return "Bruit montant";
         case 41: return "Bruit descendant";
+        case 42: return utf8 ("Écho"); // etape DB
+        case 43: return "Coupure";
+        case 44: return "Descente";
+        case 45: return "Balayage";
         default: return juce::String (n);
     }
 }
@@ -626,13 +630,14 @@ void Selecteur::placer (std::vector<Choix>& liste, juce::Rectangle<int> premiere
 
 void Selecteur::resized()
 {
-    // Etape CC (R7 de Fx) : deux rangees. En haut, la tete : son titre a gauche, les suggestions de la case selon la voix
-    // affichee, puis a droite la duree, le motif et la saisie de la case. Dessous, la palette (comme a l'etape BA4) : les
-    // accords de la gamme et les emprunts cote a cote, chaque groupe sous son intitule ; ce qui ne tient pas passe en "+N".
+    // Etape CC (R7 de Fx) : deux rangees. Etape DG (Fx, 30/12/2026) : la palette en haut, les suggestions dessous. La palette
+    // (comme a l'etape BA4) : les accords de la gamme et les emprunts cote a cote, chaque groupe sous son intitule ; ce qui ne
+    // tient pas passe en "+N". Les suggestions (la tete) : leur titre a gauche, celles de la case selon la voix affichee, puis a
+    // droite la duree, le motif et la saisie de la case.
     auto tout = getLocalBounds().reduced (m::gap, 6);
-    auto haut = tout.removeFromTop (14 + 26);
-    tout.removeFromTop (6);
     auto zone = tout.removeFromTop (14 + 26);
+    tout.removeFromTop (6);
+    auto haut = tout.removeFromTop (14 + 26);
 
     libelleTete = haut.removeFromLeft (libelleSelecteur);
     haut.removeFromLeft (8);
@@ -748,13 +753,13 @@ void Selecteur::paint (juce::Graphics& g)
     g.fillRect (juce::Rectangle<int> (m::gap, 6 + 14 + 26 + 2, getWidth() - 2 * m::gap, 1));
 
     // Les titres, a gauche de chaque rangee (etape BA4) : "SUGGESTIONS" (la case), "PALETTE / D'ACCORDS".
-    g.setFont (droz::ui::caps (13.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
+    g.setFont (droz::ui::policeLibelle (13.0f)); // etape AB2 : titres de zone en capitales 12 (PALIER-5.md 3.3)
     g.setColour (caseOuverte >= 0 ? c::text : c::dim);
-    g.drawText (droz::ui::upper (utf8 ("Suggestions")), libelleTete.withTrimmedTop (14).withHeight (26), juce::Justification::centredLeft);
+    g.drawText (droz::ui::libelle (utf8 ("Suggestions")), libelleTete.withTrimmedTop (14).withHeight (26), juce::Justification::centredLeft);
     g.setColour (c::text);
-    g.drawText (droz::ui::upper (utf8 ("Palette")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withHeight (16),
+    g.drawText (droz::ui::libelle (utf8 ("Palette")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withHeight (16),
                 juce::Justification::centredLeft);
-    g.drawText (droz::ui::upper (utf8 ("d'accords")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withTrimmedTop (16),
+    g.drawText (droz::ui::libelle (utf8 ("d'accords")), libelleEnTete.withSizeKeepingCentre (libelleEnTete.getWidth(), 32).withTrimmedTop (16),
                 juce::Justification::centredLeft);
     // Etape BA3 (PALIER-5.md 8) : "Dans la gamme · La eolien" et "Hors gamme · dominantes secondaires et emprunts", en texte
     // de 12 (le nom du groupe en clair, la precision en gris).
@@ -864,7 +869,7 @@ void Selecteur::paintOverChildren (juce::Graphics& g)
                                                    static_cast<float> (choix.bouton->getWidth()), m::stroke);
         g.setColour (c::line.withMultipliedAlpha (attenue));
         g.fillRect (piste);
-        g.setColour (c::accent.withMultipliedAlpha (attenue));
+        g.setColour (c::valeur.withMultipliedAlpha (attenue));
         g.fillRect (piste.withWidth (piste.getWidth() * (float) juce::jlimit (0.0, 1.0, choix.probabilite)));
         ecrireChoix (g, choix);
     }

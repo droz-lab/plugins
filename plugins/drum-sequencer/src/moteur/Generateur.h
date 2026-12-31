@@ -5,6 +5,7 @@
 
 #include "Donnees.h"
 #include "Types.h"
+#include "Imprevu.h"
 #include "Metiers.h"
 #include "Ecritures.h"
 #include "Roles.h"
@@ -206,12 +207,13 @@ inline constexpr const char* h2Rock[] = { "contre", "accent", "lineaire" };
 inline constexpr const char* h2Funk[] = { "lineaire", "contre", "echo", "lineaire" };
 inline constexpr const char* h2Sync[] = { "accent", "contre", "echo", "poly3", "eucl" };
 inline constexpr const char* h2Down[] = { "echo", "contre", "accent", "lineaire" };
+inline constexpr const char* h2Trib[] = { "accent", "contre", "echo" };
 inline constexpr const char* h2Def[] = { "contre", "accent", "echo" };
 inline constexpr ListeFamille H2M[] = {
     { "Trap / Drill", h2Trap, 4 }, { "Hip-hop", h2Hip, 4 },     { "House / Garage", h2House, 4 },
     { "Techno", h2Techno, 7 },     { "Trance / Psy", h2Trance, 4 }, { "Bass music", h2Bass, 5 },
     { "Rock / M\xc3\xa9tal", h2Rock, 3 }, { "Funk / Soul", h2Funk, 4 }, { "Syncopes", h2Sync, 5 },
-    { "Downtempo", h2Down, 4 }, { "", h2Def, 3 },
+    { "Downtempo", h2Down, 4 }, { "Tribal", h2Trib, 3 }, { "", h2Def, 3 },
 };
 
 // Profils d'accent des hats par famille (HACC).
@@ -238,7 +240,7 @@ struct ValeurFamille
 inline constexpr ValeurFamille PGL[] = { { "Trap / Drill", 0.75 }, { "Bass music", 0.35 }, { "Hip-hop", 0.25 } };
 inline constexpr ValeurFamille PMEL[] = { { "Trap / Drill", 0.35 }, { "Downtempo", 0.45 }, { "Afro / Amapiano", 0.85 }, { "House / Garage", 0.45 },
                                           { "Techno", 0.35 },       { "Syncopes", 0.6 },   { "Bass music", 0.3 },        { "Hip-hop", 0.25 },
-                                          { "Trance / Psy", 0.3 },  { "Funk / Soul", 0.3 }, { "Doum-tek", 0.4 } };
+                                          { "Trance / Psy", 0.3 },  { "Funk / Soul", 0.3 }, { "Doum-tek", 0.4 }, { "Tribal", 0.35 } };
 template <size_t N>
 inline double valeurFamille (const ValeurFamille (&t)[N], const char* f, double defaut) noexcept
 {
@@ -266,12 +268,13 @@ inline constexpr const char* fTechno[] = { "caisse", "coupure", "percus", "silen
 inline constexpr const char* fTrance[] = { "caisse", "caisse", "coupure", "silence", "batteur" };
 inline constexpr const char* fSync[] = { "caisse", "percus", "coupure", "break", "batteur", "batteur" };
 inline constexpr const char* fDown[] = { "coupure", "percus", "hats", "silence", "batteur" };
+inline constexpr const char* fTrib[] = { "percus", "toms", "percus", "coupure", "batteur", "batteur" };
 inline constexpr const char* fDef[] = { "caisse", "coupure", "silence", "batteur" };
 inline constexpr ListeFamille FTY[] = {
     { "Rock / M\xc3\xa9tal", fRock, 7 }, { "Funk / Soul", fFunk, 6 }, { "Hip-hop", fHip, 6 },
     { "Trap / Drill", fTrap, 6 },          { "Bass music", fBass, 5 }, { "House / Garage", fHouse, 5 },
     { "Techno", fTechno, 5 },              { "Trance / Psy", fTrance, 5 }, { "Syncopes", fSync, 6 },
-    { "Downtempo", fDown, 5 }, { "", fDef, 4 },
+    { "Downtempo", fDown, 5 }, { "Tribal", fTrib, 6 }, { "", fDef, 4 },
 };
 
 inline bool familleEuclide (const donnees::Style& st) noexcept
@@ -526,6 +529,11 @@ public:
         e = r.energie;
         d = isB ? std::fmin (1.0, r.densite + fB[f][0]) : r.densite;
         c = isB ? std::fmin (1.0, r.complexite + fB[f][1]) : r.complexite;
+        if (r.leger) // Drum Machine : les passes d'avant restent au reglage de depart, tournure() fait le reste
+        {
+            sym = 0.6;
+            c = isB ? 0.4 + fB[f][1] : 0.4;
+        }
         ec = 0.5;
         seed = static_cast<int64_t> (r.graine);
         N = (r.pas >= 2 && r.pas <= maxPas) ? r.pas : 16;
@@ -568,6 +576,7 @@ public:
         if (kit.place[2] == 2)
             snareSousLeClap();
         appliquerRoles();
+        tournure();
         mesRegles();
         if (kit.place[0] == 0)
             kickSurLesTemps();
@@ -1374,10 +1383,10 @@ private:
         if (ed == nullptr || ed->sourceGrille == 0 || R.fillsPrototype)
             return;
         const int ab = isB ? 1 : 0;
-        const double dD = R.densite - 0.5, dC = R.complexite - 0.4, dS = R.symetrie - 0.6, dE = R.energie - 0.5;
+        const double dD = R.densite - 0.5, dC = R.leger ? 0.0 : R.complexite - 0.4, dS = R.leger ? 0.0 : R.symetrie - 0.6, dE = R.energie - 0.5;
         if (std::abs (dD) < 1.0e-9 && std::abs (dC) < 1.0e-9 && std::abs (dS) < 1.0e-9 && std::abs (dE) < 1.0e-9)
             return;
-        const auto dessine = [&] (int v, int s) { return s < lenV (v) && ! ed->verrou[v] && ed->def[ab][v][s] != 0; };
+        const auto dessine = [&] (int v, int s) { return s < lenV (v) && ! ed->verrou[v] && ed->def[ab][v][s] == 1; }; // 2 : dessine dans la Drum Machine, rien n'y touche
         const auto H = [&] (int v, int s, int k) { return hash (seed, v, s, 1600 + k); };
         const auto vel = [] (double a) { return vel127 (a); };
         const int moitie = N / 2;
@@ -1855,6 +1864,48 @@ private:
             }
     }
 
+    /** Complexite et Asymetrie de la Drum Machine (Imprevu.h), sur le motif fini. Rien d'ecrit a la main ne bouge. */
+    void tournure() noexcept
+    {
+        const auto cote = [] (double x, double depart) { return x < depart ? (x - depart) / depart : (x - depart) / (1.0 - depart); };
+        const double cx = cote (borne (R.complexite, 0.0, 1.0), 0.4), as = cote (borne (1.0 - R.symetrie, 0.0, 1.0), 0.4);
+        if (! R.leger || (std::abs (cx) < 1.0e-6 && std::abs (as) < 1.0e-6))
+            return;
+        using Z = imprevu::Sorte;
+        imprevu::Demande q;
+        q.nb = nbActives (ed);
+        q.N = N;
+        q.bt = bt;
+        q.graine = seed;
+        q.partie = isB ? 1 : 0;
+        q.complexite = cx;
+        q.asymetrie = as;
+        q.tirer = [] (int64_t a, int64_t b, int64_t s, int64_t k) { return hash (a, b, s, k); };
+        for (int v = 0; v < q.nb; ++v)
+        {
+            q.piste[v] = L (v);
+            q.longueur[v] = lenV (v);
+            const int w = kit.place[v];
+            switch (kit.metier[v])
+            {
+                case metiers::pouls: q.sorte[v] = w == 1 || kit.sonV[v] == metiers::kickFantome ? Z::kick : (st.quatre || st.kickFixe) ? Z::fixe : Z::kick; break;
+                case metiers::backbeat: q.sorte[v] = kit.sonV[v] == metiers::snareFantome ? Z::fantome : Z::snare; break;
+                case metiers::charley: case metiers::nappe: case metiers::grain: q.sorte[v] = Z::hat; break;
+                case metiers::peaux: case metiers::rimshot: q.sorte[v] = Z::percu; break;
+                default: q.sorte[v] = Z::fixe; break; // claves et ponctuations
+            }
+            if (w >= 0 && w < nbPistes && st.timeline[w])
+                q.sorte[v] = Z::fixe;
+            for (int s = 0; s < q.longueur[v]; ++s)
+            {
+                const int def = ed == nullptr ? 0 : ed->def[q.partie][v][s];
+                if (ed == nullptr || (! ed->verrou[v] && (def == 0 || (def == 1 && ed->sourceGrille != 0))))
+                    q.libre[v] |= 1u << s;
+            }
+        }
+        imprevu::Passe (q).appliquer();
+    }
+
     // Mes regles (applyRules du prototype), apres le dialogue
     void mesRegles() noexcept
     {
@@ -2080,6 +2131,7 @@ struct Calques
     bool main = false;
     int8_t arcMain[32] {};
     uint8_t fillMain[32] {};
+    uint32_t aLaMain[2][maxPistes] {}; // Drum Machine : les pas dessines (Editions::def == 2), un bit chacun ; aucune variation n'y touche
     bool fillsDoses() const noexcept
     {
         for (double d : doseFill)
@@ -2673,6 +2725,12 @@ inline bool styleACrash (const donnees::Style& st) noexcept
 inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, const Motif& a, const Motif& b, int bar, int s, int v,
                        bool variations = true, bool fills = true) noexcept
 {
+    {
+        const int ab = partieDe (r.forme, bar) == 'B' ? 1 : 0;
+        const int pas = static_cast<int> ((static_cast<int64_t> (bar) * r.pas + s) % longueurPiste (r, v));
+        if ((cq.aLaMain[ab][v] >> pas & 1u) != 0)
+            variations = false;
+    }
     auto out = caseBrute (r, kit, cq, a, b, bar, s, v, variations, fills);
     if (! r.leger || ! out.x.on || out.origine == Origine::base)
         return out;
@@ -2732,7 +2790,7 @@ inline void evoluer (const Reglages& r, double evo, Editions& ed, int cy, const 
         const int len = longueurPiste (r, v);
         for (int s = 0; s < len; ++s)
         {
-            if (hash (g, cy, v, s, 5) >= evo * 0.3)
+            if (ed.def[0][v][s] == 2 || hash (g, cy, v, s, 5) >= evo * 0.3)
                 continue;
             const Pas& x = old.pistes[v].pas[s];
             const Pas& a = alt.pistes[v].pas[s];

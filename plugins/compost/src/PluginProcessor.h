@@ -33,7 +33,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 62; // etape CF : + muet et trois reglages des FX ; etape AO : + muet et trois reglages du contrechant ; etape AN : + muet et quatre reglages de la nappe ; etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
+    static constexpr int nbReglagesRoles = 66; // etape DB : + quatre options des FX ; etape CF : + muet et trois reglages des FX ; etape AO : + muet et trois reglages du contrechant ; etape AN : + muet et quatre reglages de la nappe ; etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -188,12 +188,12 @@ public:
     void identifierPresetCourant (const juce::String& id);
 
     /** Etape CE2 (CHAINE-8.md, R4 ; paliers/CADRAGE-BANQUE.md) : la banque principale. Le repertoire
-        (recettes/banque/repertoire.json, embarque a part de la base) donne environ 45 presets principaux, chacun le jeu
+        (recettes/banque/repertoire.json, embarque a part de la base) donne 61 presets principaux, chacun le jeu
         coherent d'une esthetique : poids du style, tonalite, sons, duree d'un accord, motif de chaque role (meme muet),
         roles coupes, forme et grille. Tries par cran du curseur Morceau (tempo croissant, puis l'ordre du grand menu).
         "poserPrincipal" pose la forme, puis les reglages du morceau comme des gestes (chef seulement : ceux que le preset
         nomme, tout autre reglage d'emplacement a son defaut), vide les autres parties, les cases, notes imposees et
-        retouches, puis pose la grille (lue en classique) sur la premiere partie : le resultat ne depend pas de ce qui
+        retouches, puis pose la grille (lue en classique) sur le climax de la forme (Enchainer eteint) : le resultat ne depend pas de ce qui
         etait la avant. Faux, avec le message, sur un pupitre (rien ne change) ou si la grille ne se lit pas (le reste est
         deja pose, le preset n'est pas nomme). Le preset courant est garde dans l'etat ("principal", son identifiant
         stable). Fil de message ; rien dans processBlock. */
@@ -201,6 +201,7 @@ public:
     {
         juce::String id, nom, famille, esthetique, mesure, forme, grille, note;
         int cran = 0, tempo = 120;
+        int numero = 0; // fige par identifiant (Humus le connait), pas le cran ; 0 : aucun
         std::vector<std::pair<juce::String, juce::String>> reglages; // identifiant du reglage, valeur en texte
         std::vector<std::pair<juce::String, int>> poids;             // "poids_jazz", 0 a 100
         int muets = 0;                                               // bit r : role r (ordre de idsPortees) coupe
@@ -215,6 +216,24 @@ public:
     bool poserPrincipal (int indice, juce::String& erreur);
     juce::String principalCourant() const; // identifiant, vide : aucun
     void nommerPrincipal (const juce::String& id);
+    /** Un preset principal pour une seule voix : son motif, ses reglages propres et son son dans Humus, dans toutes les
+        parties ; la voix n'est plus muette. Rien d'autre ne change (grille, tonalite, forme, style, autres voix). Un
+        cadenas ne protege que du preset du morceau : ce choix-ci est explicite. */
+    bool poserPrincipalVoix (int role, int indice, juce::String& erreur);
+    int principalDeVoix (int role) const; // le preset dont la voix a le son (indice ; -1 : aucun)
+    /** Lien avec Humus : ce que Compost envoie en CC 119 (ccJeuDeSons) sur le canal de chaque role joue
+        (batterie et FX aussi depuis la 0.1.54) : 20 + numero du preset principal (21 a 127 ; 0 : rien). La 0.1.52 envoyait l'esthetique, de 1 a 15 : un Set
+        enregistre avec elle garde sa valeur, Humus comprend les deux. */
+    static constexpr int premierJeuPreset = 20;
+    static int jeuDuPreset (int indice);
+    static constexpr int ccJeuDeSons = 119;
+    std::array<int, compost_plugin::nbRoles> numerosJeuxSons() const noexcept // par role ; pour les tests
+    {
+        std::array<int, compost_plugin::nbRoles> v {};
+        for (size_t k = 0; k < v.size(); ++k)
+            v[k] = jeuxSons[k].load();
+        return v;
+    }
     // Les reglages que gouverne un preset principal (en plus des poids et des muets), pour les tests.
     static const char* const reglagesPrincipaux[];
 
@@ -281,6 +300,8 @@ private:
 
 private:
     juce::String idPrincipal; // sous verrouEmplacements
+    // Le jeu de sons pose sur chaque role : un role a cadenas garde le sien quand un autre preset principal se pose.
+    std::array<std::atomic<int>, compost_plugin::nbRoles> jeuxSons {};
     juce::String nomPresetCourant, idPresetCourant; // sous verrouEmplacements (l'etat se sauve depuis un autre fil)
     juce::File dossierPresetsChoisi;
     // Les proprietes et reglages de l'etat qui tiennent a l'instance, pas au morceau : jamais dans un preset "tous".
@@ -359,7 +380,10 @@ public:
     bool formeEnBoucle() const;                     // la forme est la Boucle (une seule partie, 8 emplacements)
     int partieDansLaForme() const noexcept { return positionSuite.load(); } // rang dans la suite, -1 : aucune
     void choisirPartie (int rang); // la partie de ce rang dans la suite devient la partie jouee (geste sur "emplacement")
-    void choisirForme (int numero); // geste sur "forme", la premiere partie devient la partie jouee
+    // Geste sur "forme" ; la partie jouee devient la premiere, ou le climax de la forme (preset principal, demande de Fx
+    // du 30/12).
+    void choisirForme (int numero, bool auClimax = false);
+    int rangDuClimax() const; // rang, dans la suite de la forme, de sa partie la plus energique
     void synchroniserForme();       // minuterie : suit l'emplacement ; enchaine les parties en lecture
 
     // Reglages des roles (etape R) : un chef meneur les publie et applique les demandes des pupitres ; un pupitre en fait
@@ -399,23 +423,13 @@ public:
     int roleAfficheVu() const noexcept;
     void afficherRole (int role) noexcept { roleAffiche = role >= 0 && role < compost_plugin::nbRoles ? role : -1; }
     std::atomic<int> roleAffiche { -1 };
-    // Etape AB2 (PALIER-5.md 3.2, question 2 a) : les reglages avances de chaque role, derriere "Plus". Bit r = "Plus"
-    // ouvert pour le role r. Garde dans l'etat ("plus_ouverts", lu avec 0 par defaut : tout replie), pas un parametre de
-    // l'hote (une vue). Fil de message.
-    std::atomic<int> plusOuverts { 0 };
     // Etape BA2 (PALIER-5.md 8, Preferences) : fond de la partition, Noir (defaut) ou Papier. Une vue, gardee dans l'etat.
     std::atomic<bool> partitionPapier { false };
     std::atomic<bool> morceauReplie { false }; // etape BA3 : la ligne Morceau repliee (une vue, gardee dans l'etat)
-    // Etape CB (R10 de Fx, 09/12) : zoom de la partition seule, horizontal et vertical (1 = ajustee a la fenetre ; 1 a
-    // zoomMax). Une vue, gardee dans l'etat ("zoom_partition_h", "zoom_partition_v"), independante de la Taille.
+    // Etape CB (R10 de Fx, 09/12) : zoom de la partition seule (1 = ajustee a la fenetre ; 1 a zoomMax), en largeur
+    // seulement depuis l'etape DG. Une vue, gardee dans l'etat ("zoom_partition_h"), independante de la Taille.
     static constexpr float zoomMax = 4.0f;
-    std::atomic<float> zoomH { 1.0f }, zoomV { 1.0f };
-    bool plusOuvert (int role) const noexcept { return role >= 0 && role < compost_plugin::nbRoles && (plusOuverts.load() & (1 << role)) != 0; }
-    void ouvrirPlus (int role, bool ouvert) noexcept
-    {
-        if (role >= 0 && role < compost_plugin::nbRoles)
-            plusOuverts = ouvert ? (plusOuverts.load() | (1 << role)) : (plusOuverts.load() & ~(1 << role));
-    }
+    std::atomic<float> zoomH { 1.0f };
 
     // Etape W (CHAINE-5.md) : un reglage "muet" par role (idsMuets, dans l'ordre des roles), automatisable et mappable ;
     // le chef le publie, les pupitres le suivent (idsRoles). Une portee retiree ("x") : son role est muet et sa portee
@@ -484,7 +498,7 @@ public:
 
     juce::AudioProcessorValueTreeState apvts;
 
-    std::atomic<int> editorWidth { 1100 }, editorHeight { 880 }; // PluginEditor::largeurDefaut, hauteurDefaut
+    std::atomic<int> editorWidth { 1360 }, editorHeight { 765 }; // PluginEditor::largeurDefaut, hauteurDefaut
     // Filtre par style de la liste (etape H, regle style-filtre) : rang dans stylesPeses, -1 = tous. Affichage seulement,
     // garde dans l'etat (pas un parametre de l'hote : il ne change pas le son).
     std::atomic<int> filtreStyle { -1 };
@@ -635,6 +649,13 @@ private:
     int courant = -1;
     // Jamais tenu pendant qu'on previent l'hote (risque d'interblocage avec un hote qui sauve depuis un autre fil).
     std::atomic<bool> chargement { false };   // setStateInformation en cours : la minuterie ne touche a rien
+    // 0.10.0 : le role choisi dans la fenetre de Compost (choisirRole), garde avec l'etat ; -1 : le role vient de l'hote (menu
+    // du device Max, automation). Le device renvoie son menu une fois le Set charge : ce rappel n'efface pas le choix fait
+    // dans la fenetre (synchroniserPartie). Fil de message, sauf l'ecriture de l'etat.
+    std::atomic<int> roleFenetre { -1 };
+    std::uint32_t rappelEcarte = 0;            // date du premier message de role ecarte (0 : aucun depuis le chargement)
+    static std::atomic<std::uint32_t> dernierChargement; // toutes instances : un Set se charge piste apres piste
+    std::atomic<bool> rappelAttendu { false }; // un etat vient d'etre relu
     std::atomic<bool> enApplication { false }; // un emplacement est remis : la sauvegarde garde ce qu'il range
     bool rappeler = false;                     // apres un chargement, l'emplacement courant fait foi (verrou tenu)
 
@@ -702,6 +723,7 @@ private:
     // Etape Y : debut et fin, en noires, de l'accord de la case "indice" (un accord peut durer plusieurs cases).
     void bornesAccord (std::int64_t indice, double& debutAccord, double& finAccord) const noexcept;
     void frapper (const Attaque* attaques, int n, double date, int echantillon) noexcept;
+    bool coupureDuTour (double date, double& debut, double& fin) const noexcept; // etape DB
     void finir (double date, int echantillon) noexcept;
     void adopter() noexcept;
 
@@ -758,7 +780,14 @@ private:
     bool fxEffectif = false;           // fil audio : la piste joue les FX
     std::atomic<bool> etatRelu { false }; // setStateInformation -> fil audio : "batterie" relu fait foi
     std::int64_t toursLigne[lignesMax] {};
+    std::int64_t toursAvantSaut = 0; // 0.10.0 : tours deja joues avant une boucle de l'hote (la relance des FX compte ceux qu'on entend)
     int indicesLigne[lignesMax] {};
+    // Une partie qui tourne en boucle ne rejoue pas son entree (demande de Fx du 31/12) : l'impact, son crash et la descente
+    // de 808 sortent au premier debut de cycle apres un depart ou un changement de partie, pas aux tours suivants.
+    int partieEntreeFx = -1;     // partie de la table jouee
+    bool entreeFxFaite = false;
+    double dateEntreeFx = 0.0;   // en noires : les frappes de la meme date vont ensemble
+    bool entreeFxDejaJouee (const compost_plugin::NoteLigne* notes, int n, const compost_plugin::NoteLigne& note, double date) noexcept;
     void rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept;
     void voixOn (int canal, int hauteur, int velocite) noexcept;
     void voixOff (int canal, int hauteur) noexcept;
@@ -799,6 +828,8 @@ private:
     int dernierNumero[compost_plugin::rolesMessages] { -1, -1, -1, -1 };
     int dernierCCFx = -1, dernierNumeroFx = -1; // etape CF : la courbe des FX (repos : 0)
     bool fxParle() const noexcept;
+    int jeuxEnvoyes[compost_plugin::nbRoles] {}; // lien avec Humus : le dernier numero sorti pour chaque role (0 : aucun)
+    void envoyerJeuxSons (const compost_plugin::Table&, int echantillon) noexcept;
     float gainCanal[16] {}, gainCible[16] {};
     float coefGain = 0.01f;
     bool roleEnvoieMessages (int role) const noexcept;
@@ -859,6 +890,10 @@ private:
     std::atomic<float>* pFxJeu = nullptr;
     std::atomic<float>* pFxMontee = nullptr;
     std::atomic<float>* pFxCourbe = nullptr;
+    std::atomic<float>* pFxEcho = nullptr; // etape DB
+    std::atomic<float>* pFxCoupure = nullptr;
+    std::atomic<float>* pFxDescente = nullptr;
+    std::atomic<float>* pFxBalayage = nullptr;
     std::atomic<float>* pBatteriePatron = nullptr;
     std::atomic<float>* pBatterieBasseKick = nullptr;
     std::atomic<float>* pBatterieRemplissage = nullptr;

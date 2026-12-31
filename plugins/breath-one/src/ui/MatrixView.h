@@ -92,7 +92,7 @@ namespace breath::ui
         TiltControl detailTilt, attackTilt, releaseTilt;
         Segmented hardMode { { "Soft", "Hard" } };
         std::unique_ptr<ParamSegmented> bands;          // 64 | 128 bandes (vue Instance)
-        LabelledToggle masking { "Work on masking" }, viewMask { "View masking" }, autoThr { "Seuil auto" }, softMax { "Softmax" };
+        LabelledToggle masking { "Work on masking" }, viewMask { "View masking" }, autoThr { "Seuil auto" }, softMax { "Softmax" }, kickBass { juce::String::fromUTF8 ("Kick Bass · sidechain") };
         std::vector<Row> rows;
         juce::Rectangle<float> tiltArea;
         bool editing = false, updating = false;

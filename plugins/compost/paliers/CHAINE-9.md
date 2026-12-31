@@ -82,7 +82,9 @@ Tranche 1 (lancee le 30/12 sur le "envoye" de Fx) :
 - **DB** (fx/compost-fx-suite) : echos et envois de delai, coupures avant le refrain, descente de 808,
   balayage toutes les 8 mesures. Chacun en option, l'ancien jeu reste le defaut. Mesures et MP3 avant / apres.
 - **DD** (PR `commun:`) : `droz::ui` revu a partir des tableaux de l'artiste du Droz : sable (G6), fonds (G7), fond Papier
-  (question 8 de la fiche). Les autres membres sont prevenus.
+  (question 8 de la fiche). Les autres membres sont prevenus. PR 417.
+- **Lien avec Humus, premiere partie** (R4, fx/compost-lien-humus, 0.1.52, PR 419) : avancee ici parce que Humus 0.5.0
+  l'attendait. Le numero d'esthetique du preset principal part en CC 119 sur le canal de chaque role.
 
 FIN DE TRANCHE 1 : pas d'etape suivante lancee ; fiche Regis a jour ; trois lignes a Fx ; point d'essai.
 
@@ -90,13 +92,16 @@ Tranche 2 (apres le point d'essai) :
 
 - **DE** maquette revisee : artefact a annoter, avec les retraits et G1 a G5 dessines, et les retours R1 a R3 :
   fenetre en proportion d'ecran (16:10 et 16:9 a comparer), reglages de chaque role visibles sans roue ni sous-page
-  (plusieurs dispositions a choisir), FX au-dessus de la Melodie.
+  (plusieurs dispositions a choisir), FX au-dessus de la Melodie. Suivre `docs/HABILLAGE.md` : "Tout sur un ecran"
+  (PR 413, boutons a la place des listes) et "Les tableaux" (fond commun, PR 417).
 - **DF** retraits (G1, question 3) et allegement, sans changement de son. Identifiants de reglages reserves, etat
   d'avant relu sans planter.
 - **DG1 a DG3** refonte selon la maquette : en-tete et ligne Morceau ; partition et lignes de voix ; selecteur,
   palette et panneaux. G4, G5 et G8 y entrent. Captures a 75, 100 et 150 %, test des 5 taches de `PALIER-5.md`.
+  **Faite en une seule etape, DG (0.9.0, 31/12)**, avec DE (maquette annotee par Fx le 30/12) et les retraits de DF visibles
+  dans la fenetre. Reportes : G1 cote application (.txt), G4, G5 et G8.
 - **DH1 a DHn** fonctions, une etape chacune : G2 (curseur du glisse), G3 (ducking a la double croche), puis R4 :
-  le lien avec Humus (ce que Compost envoie a une instance Humus par role : role, 8 macros fixes, ducking ; a cadrer
+  la suite du lien avec Humus, le jeu de sons etant fait en 0.1.52 (ce que Compost envoie a une instance Humus par role : role, 8 macros fixes, ducking ; a cadrer
   avec `plugins/humus/FICHE.md` et ses paliers, question a choix a Fx avant le code).
 - **DZ** fin : bilan dans `NOTES.md`, fiche a jour, `CHAINE-10.md`, trois lignes a Fx.
 

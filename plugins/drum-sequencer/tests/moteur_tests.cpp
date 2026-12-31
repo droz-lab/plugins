@@ -73,6 +73,12 @@ constexpr uint32_t empreintesPrototype[] = {
     0x2e5c8e5au, // Trip-hop (0.34)
     0xcef8e92du, // Électro (0.34)
     0x385be212u, // IDM / Glitch (0.34)
+    0x85155925u, // Djembé (31/12, Drum Machine 0.9)
+    0x336755b6u, // Taïko (31/12, Drum Machine 0.9)
+    0xf3526a9bu, // Chamane (31/12, Drum Machine 0.9)
+    0xa9425e48u, // Derbouka (31/12, Drum Machine 0.9)
+    0xbfa0a375u, // Tribal techno (31/12, Drum Machine 0.9)
+    0x2400e7e3u, // Batucada (31/12, Drum Machine 0.9)
 };
 
 uint32_t fnv (const std::string& s)

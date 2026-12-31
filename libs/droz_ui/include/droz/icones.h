@@ -469,7 +469,7 @@ public:
         const auto couleurTexte = findColour (getToggleState() ? textColourOnId : textColourOffId).withMultipliedAlpha (actif ? 1.0f : 0.5f);
         auto zone = getLocalBounds().toFloat().reduced (4.0f, 3.0f);
         const float t = juce::jmin (zone.getHeight(), 16.0f);
-        const auto texte = upper (getButtonText()); // comme les autres boutons Droz
+        const auto texte = libelle (getButtonText()); // comme les autres boutons Droz
         juce::Rectangle<float> place;
         if (texte.isEmpty())
             place = zone.withSizeKeepingCentre (t, t);

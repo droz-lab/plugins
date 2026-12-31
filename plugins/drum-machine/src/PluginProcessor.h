@@ -170,6 +170,10 @@ public:
     /** Ce qu'une memoire rappelle, et ce que « Varier » tire. */
     enum Portee { pTout = 0, pPattern, pSons };
     std::atomic<int> porteeMemoire { pTout }, porteeVarier { pTout };
+    /** Une memoire rangee depuis Live garde aussi la position des macros ; ce bouton dit si le rappel les reprend. */
+    std::atomic<bool> rappelMacros { true };
+    using MacrosLive = std::array<float, (size_t) ddm::live::nbLive>; // unites des parametres
+    bool memoireAvecMacros (int i) const { const juce::ScopedLock l (verrou); return memoiresMacros.count (i) != 0; }
     bool memoireAvecSons (int i) const { const juce::ScopedLock l (verrou); return memoiresSons.count (i) != 0; }
     /** Ce que la page Live fait au pattern, aux sons, ou aux deux (porteeVarier). Tombe a la prochaine bascule, comme une
         memoire ; tout de suite a l'arret. Faux : rien n'a change (tout est au cadenas). */
@@ -183,13 +187,27 @@ public:
     juce::String photoDe (const droz::biblio::Preset& p) const;
     juce::String photoDuKit() const { return texteDuKit(); }
 
-    /** « Base » (page Live) : kick, snare et hat seulement, partie A, ni fill ni variation. Un second appui rend tout. */
-    enum ChoixBase { baseKSH = 0, baseHatOuvert, baseClave, nbBases };
-    std::atomic<int> choixBase { baseKSH };
-    void basculerBase();
-    bool baseActive() const noexcept;
+    /** « Build » (page Live, ex-Base) : quelques sons, partie A, ni fill, ni variation, ni arc, ni crash. Les elements entrent
+        etape par etape, dans l'ordre du chemin (Fusion.cpp). Un second appui rend les sequences completes ; un drop aussi. */
+    static constexpr int nbChemins = 5, nbEtapes = 5;
+    std::atomic<int> cheminBuild { 0 }, etapeBuild { 0 };
+    void basculerBuild();
+    void reglerBuild (int chemin, int etape);
+    bool buildActif() const noexcept;
+    static const char* nomChemin (int chemin) noexcept;
+    static const char* nomEtape (int chemin, int etape) noexcept;
+
+    /** Ce que le bouton Roll (et le pad Rolls) fait rouler. */
+    enum Rouleur { rHat = 0, rSnare, rKick, rPercs, rSnareHat, rTourne, nbRouleurs };
+    std::atomic<int> rouleur { rHat };
+    void reglerRouleur (int r);
     /** Accorde le sequenceur au kit : pistes, noms, muets, canal des commandes. 25 fois par seconde (public : tests). */
     void accorder();
+    /** Le potard d'un raccourci de Live et son reglage d'origine : le dernier qui a bouge a raison. */
+    void accorderRaccourcis();
+    juce::RangedAudioParameter* reglageDuRaccourci (int k);
+    /** Ce que les macros ajoutent en ce moment aux effets du kit, dans l'ordre de live::But depuis kFiltre. */
+    std::array<std::atomic<float>, (size_t) ddm::live::nbPiece> decalagesPiece {};
     droz::kit::Kit kitPartage() const;
     /** L'export audio : il continue si la fenetre se ferme. Fil des messages. */
     ExportAudio& exporteur();
@@ -230,7 +248,7 @@ public:
 
 private:
     std::vector<PatternGarde> gardes; // sous verrou ; le plus recent a la fin
-    int tourDeBase = 0;
+    int tourDuBuild = 0;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void timerCallback() override;
     void parameterValueChanged (int, float) override {} // peut venir du fil audio (automation) : ce n'est pas un geste
@@ -342,6 +360,12 @@ private:
     uint32_t revisionSeq = 0xffffffffu;
     std::array<bool, ddm::nbPistes> muetVu {}, soloVu {};
     bool muetConnu = false;
+    bool raccourcisConnus = false;
+    std::array<std::atomic<float>, (size_t) ddm::live::nbRaccourcis> liveVu {};
+    std::array<float, (size_t) ddm::live::nbRaccourcis> reglageVu {};
+    std::array<std::atomic<float>*, (size_t) ddm::live::nbRaccourcis> pRaccourci {}; // le reglage d'origine
+    /** Avant la 0.9, ces cinq macros s'ajoutaient au reglage : leur dose passe dedans, une fois, a l'ouverture. */
+    void convertirRaccourcis();
 
     // Fil audio
     struct NoteRecue { int quand; uint8_t o[3]; };
@@ -376,11 +400,16 @@ private:
 
     // Memoires : le pattern est chez le sequenceur, le kit ici (sa photo, meme rang)
     std::map<int, juce::String> memoiresSons; // sous verrou
+    std::map<int, MacrosLive> memoiresMacros; // sous verrou
     juce::String kitPropose;                  // le kit qui arrive avec la prochaine idee (fil des messages)
     juce::String kitTransforme (Geste g, juce::int64 graine) const;
     juce::String texteDe (const ddm::Modele& m, const std::array<ddm::Macros, ddm::nbPistes>& macros) const;
     bool tirer (const std::vector<int>& pistes, juce::int64 graine, ddm::Modele& k, std::array<ddm::Macros, ddm::nbPistes>& mac, std::vector<int>& changees) const;
-    uint32_t masqueDeBase() const;
+    uint32_t masqueDuBuild() const;
+    void accorderRolls();
+    /** Les pistes (bits) de chaque famille d'elements, dans le kit et le pattern du moment. */
+    struct Elements { uint32_t kick, snare, hat, hats, percs, clave, tout; };
+    Elements elements() const;
     static void poserKit (ddm::Modele& m, const ddm::usine::Kit& k, const ddm::KitPret& pret);
     struct Prets
     {
@@ -389,13 +418,16 @@ private:
         std::array<ddm::Macros, ddm::nbPistes> macros {};
         std::array<float, ddm::nbPistes> niveau {}, pan {}, delai {}, reverb {};
         float taille = 0.5f, ton = 0.2f;
+        int memoireLive = -1; // les macros de la page Live, avec ou sans kit
+        MacrosLive macrosLive {};
     };
     Prets prets;                              // sous verrouAudio
     std::unique_ptr<Prets> pretsAudio;        // fil audio
     uint32_t versionPrets = 0, versionPretsVue = 0; // sous verrouAudio
     // A la bascule, l'audio joue les reglages de pretsAudio et les muets de la memoire, jusqu'a ce que l'interface ait
     // pose ceux de cette bascule-la (son numero).
-    bool sonsForces = false, muetsForces = false;
+    bool sonsForces = false, muetsForces = false, macrosForcees = false;
+    MacrosLive macrosMemoire {};
     std::atomic<uint32_t> numeroBascule { 0 }, sonsPoses { 0 }, muetsPoses { 0 };
     uint32_t basculeForcee = 0;
     std::atomic<uint64_t> muetsAttendus { 0 }; // un bit par piste : muets, puis solos a partir du 32e
@@ -403,7 +435,8 @@ private:
     int basculeA = -1, basculeVers = -1;
     std::unique_ptr<ddm::Modele> modelePret;
     std::unique_ptr<juce::XmlElement> photoPrete;
-    int memoirePreparee = -1;
+    int memoirePreparee = -1, macrosPreparees = -1;
+    MacrosLive macrosPretes {};
     void lacherPret();
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)

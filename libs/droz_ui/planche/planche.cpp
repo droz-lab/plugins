@@ -1,15 +1,21 @@
 // Planche de l'habillage : tous les controles de droz::ui sur une image, sans DAW.
 //   droz_ui_planche docs/habillage.png [--echelle 2]
 //   droz_ui_planche docs/habillage-serie.png --serie      (les controles communs de la serie du live)
+//   droz_ui_planche docs/habillage-fond.png --fond --echelle 1.5  (fond tire des tableaux, sable, papier)
+//   droz_ui_planche_vegetal docs/habillage-vegetal.png  (la meme planche dans l'habillage vegetal, Humus et Compost)
 // Sert a regler l'habillage et a le montrer. Aucun plugin n'en depend.
 
+#include <droz/boutons.h>
 #include <droz/controles.h>
+#include <droz/fond.h>
 #include <droz/icones.h>
 #include <droz/ui.h>
 
 #include <cmath>
 #include <cstdio>
 #include <memory>
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -68,7 +74,7 @@ struct Planche final : juce::Component
         division.setSelectedId (3);
         synchro.setToggleState (true, juce::dontSendNotification);
         b.setToggleState (true, juce::dontSendNotification);
-        for (auto* c : std::initializer_list<juce::Component*> { &horizontal, &vertical, &division, &synchro, &libre, &a, &b, &visuel })
+        for (auto* c : std::initializer_list<juce::Component*> { &horizontal, &vertical, &division, &synchro, &libre, &a, &b, &visuel, &gestes })
             addAndMakeVisible (*c);
 
         setLookAndFeel (&look);
@@ -88,31 +94,36 @@ struct Planche final : juce::Component
         drawPanel (g, area.removeFromLeft (300), juce::String::fromUTF8 ("Réglages"));
         area.removeFromLeft (metrics::gap);
         drawPanel (g, area, "Couleurs");
-        const juce::Colour nuancier[] = { colours::background, colours::panel, colours::line, colours::dim, colours::text, colours::accent };
-        const char* noms[] = { "background", "panel", "line", "dim", "text", "accent" };
-        auto zone = area.reduced (metrics::gap).withTrimmedTop (18);
-        for (int i = 0; i < 6; ++i)
+        std::vector<std::pair<const char*, juce::Colour>> nuancier { { "background", colours::background }, { "panel", colours::panel },
+            { "line", colours::line }, { "dim", colours::dim }, { "text", colours::text }, { "accent", colours::accent } };
+        if constexpr (vegetal)
         {
-            auto ligne = zone.removeFromTop (20);
+            nuancier.push_back ({ "valeur", colours::valeur });
+            nuancier.push_back ({ "choix", colours::choix });
+        }
+        auto zone = area.reduced (metrics::gap).withTrimmedTop (18);
+        for (const auto& [nom, teinte] : nuancier)
+        {
+            auto ligne = zone.removeFromTop (vegetal ? 17 : 20);
             const auto pastille = ligne.removeFromLeft (28).reduced (0, 3).toFloat();
-            g.setColour (nuancier[i]);
+            g.setColour (teinte);
             g.fillRoundedRectangle (pastille, 2.0f);
             g.setColour (colours::line);
             g.drawRoundedRectangle (pastille, 2.0f, 1.0f);
             g.setColour (colours::text);
             g.setFont (body (12.0f));
-            g.drawText (juce::String (noms[i]) + "  #" + nuancier[i].toDisplayString (false), ligne.withTrimmedLeft (8), juce::Justification::centredLeft);
+            g.drawText (juce::String (nom) + "  #" + teinte.toDisplayString (false), ligne.withTrimmedLeft (8), juce::Justification::centredLeft);
         }
         // Couleurs de pistes (plusieurs courbes dans un meme visuel).
         zone.removeFromTop (4);
         auto pistes = zone.removeFromTop (20);
         g.setColour (colours::dim);
         g.setFont (body (12.0f));
-        g.drawText ("track (i)", pistes.removeFromRight (64), juce::Justification::centredRight);
+        g.drawText (vegetal ? "role (r)" : "track (i)", pistes.removeFromRight (64), juce::Justification::centredRight);
         for (int i = 0; i < colours::trackCount; ++i)
         {
             const auto pastille = pistes.removeFromLeft (24).reduced (2, 3).toFloat();
-            g.setColour (colours::track (i));
+            g.setColour (vegetal ? colours::role ((colours::Role) i) : colours::track (i));
             g.fillRoundedRectangle (pastille, 2.0f);
         }
     }
@@ -148,6 +159,8 @@ struct Planche final : juce::Component
         libre.setBounds (ligne);
         reglages.removeFromTop (metrics::gap);
         horizontal.setBounds (reglages.removeFromTop (metrics::row));
+        reglages.removeFromTop (metrics::gap);
+        gestes.setBounds (reglages.removeFromTop (metrics::row));
     }
 
     LookAndFeel look;
@@ -158,6 +171,10 @@ struct Planche final : juce::Component
     juce::ComboBox division;
     juce::ToggleButton synchro { "Synchro" }, libre { "Libre" };
     juce::TextButton a { "A" }, b { "B" };
+    // Un choix sans liste (droz/boutons.h) : la rangee de boutons reliee a un parametre a choix.
+    juce::AudioParameterChoice geste { juce::ParameterID { "geste", 1 }, "Geste",
+                                       { juce::String::fromUTF8 ("Frappé"), juce::String::fromUTF8 ("Pincé"), juce::String::fromUTF8 ("Soufflé"), "Tenu" }, 1 };
+    Boutons gestes { geste, geste.choices, { 0, 1, 2, 3 }, {} };
 };
 
 // Les controles de la serie du live (droz/controles.h) : Cosmogony, Drum Sequencer, Orbiter, Biocycles, Oreille.
@@ -271,6 +288,70 @@ struct PlancheSerie final : juce::Component
     BoutonIcone annuler { BoutonIcone::Icone::annuler }, retablir { BoutonIcone::Icone::retablir }, engrenage { BoutonIcone::Icone::engrenage };
     BoutonIcone de { BoutonIcone::Icone::de, "Varier" }, biblio { BoutonIcone::Icone::bibliotheque, "Choisir" }, flocon { BoutonIcone::Icone::flocon };
 };
+
+// Le fond tire des tableaux, avec de vrais controles dessus, le sable parmi les couleurs de pistes et la paire papier / encre.
+struct PlancheFond final : juce::Component
+{
+    PlancheFond()
+    {
+        for (auto* k : { &a, &b, &c })
+        {
+            k->slider.setRange (0.0, 1.0, 0.01);
+            addAndMakeVisible (*k);
+        }
+        a.slider.setValue (0.7);
+        b.slider.setValue (0.35);
+        c.slider.setValue (0.5);
+        addAndMakeVisible (visuel);
+        setLookAndFeel (&look);
+        setSize (960, 600);
+    }
+    ~PlancheFond() override { setLookAndFeel (nullptr); }
+
+    void paint (juce::Graphics& g) override
+    {
+        fond.dessiner (g, getLocalBounds());
+        drawHeader (g, getLocalBounds(), "Fond", "");
+        drawFooter (g, getLocalBounds(), juce::String::fromUTF8 ("Fond tiré d'un tableau de Clara  -  texte et libellés lisibles partout"));
+        const auto voix = [&g] (juce::Rectangle<int> zone, bool papier)
+        {
+            g.setColour (papier ? colours::papier : colours::panel);
+            g.fillRoundedRectangle (zone.toFloat(), metrics::corner);
+            g.setFont (caps (9.0f));
+            g.setColour (papier ? colours::encre : colours::dim);
+            g.drawText (papier ? "PAPIER, ENCRE" : "PISTES + SABLE", zone.reduced (12, 8).removeFromTop (14), juce::Justification::centredLeft);
+            auto rangs = zone.reduced (12).withTrimmedTop (22);
+            for (int i = 0; i <= colours::trackCount; ++i)
+            {
+                const auto teinte = i < colours::trackCount ? colours::track (i) : colours::sable;
+                auto r = rangs.removeFromTop (16);
+                g.setColour (papier ? colours::surPapier (teinte) : teinte);
+                g.fillRect (r.removeFromLeft (150).withSizeKeepingCentre (150, 3));
+                g.setFont (body (12.0f));
+                g.setColour (papier ? colours::encre : colours::text);
+                g.drawText (i < colours::trackCount ? "track (" + juce::String (i) + ")" : juce::String ("sable"), r.withTrimmedLeft (10), juce::Justification::centredLeft);
+            }
+        };
+        voix ({ 16, 380, 260, 190 }, false);
+        voix ({ 292, 380, 260, 190 }, true);
+    }
+
+    void resized() override
+    {
+        visuel.setBounds (16, 60, 536, 150);
+        int x = 16;
+        for (auto* k : { &a, &b, &c })
+        {
+            k->setBounds (x, 236, metrics::knobWidth, metrics::knobHeight);
+            x += metrics::knobWidth + metrics::gap;
+        }
+    }
+
+    LookAndFeel look;
+    Fond fond;
+    Onde visuel;
+    Knob a { "Taux", "", "" }, b { "Forme", "", "" }, c { juce::String::fromUTF8 ("Mélange"), "", "" };
+};
 } // namespace
 
 int main (int argc, char** argv)
@@ -285,14 +366,17 @@ int main (int argc, char** argv)
         if (juce::String (argv[i]) == "--echelle")
             echelle = juce::String (argv[i + 1]).getFloatValue();
 
-    bool serie = false;
+    bool serie = false, fond = false;
     for (int i = 2; i < argc; ++i)
+    {
         serie = serie || juce::String (argv[i]) == "--serie";
+        fond = fond || juce::String (argv[i]) == "--fond";
+    }
 
     juce::ScopedJuceInitialiser_GUI gui;
     int code = 0;
     {
-        const auto pointeur = serie ? std::unique_ptr<juce::Component> (new PlancheSerie()) : std::unique_ptr<juce::Component> (new Planche());
+        const auto pointeur = fond ? std::unique_ptr<juce::Component> (new PlancheFond()) : serie ? std::unique_ptr<juce::Component> (new PlancheSerie()) : std::unique_ptr<juce::Component> (new Planche());
         auto& planche = *pointeur;
         const auto image = planche.createComponentSnapshot (planche.getLocalBounds(), true, echelle);
         juce::File fichier (juce::File::getCurrentWorkingDirectory().getChildFile (juce::String::fromUTF8 (argv[1])));

@@ -1,8 +1,9 @@
-// La page Live : rien a regler, tout a jouer. Ce qu'on pousse (drop, freeze, fill, roll, base), les memoires et ce qui
+// La page Live : rien a regler, tout a jouer. Ce qu'on pousse (drop, freeze, fill, roll, build), les memoires et ce qui
 // invente, les macros et les pads au choix (Live.h), les groupes et les pistes a couper.
 #pragma once
 
 #include "../Sequenceur.h"
+#include "Cartes.h"
 #include "Outils.h"
 
 namespace ddm::ui
@@ -93,18 +94,22 @@ class PageLive final : public Page, private juce::MultiTimer
 {
 public:
     explicit PageLive (Contexte&);
-    ~PageLive() override { lacher(); }
+    ~PageLive() override { fenetreNom.deleteAndZero(); lacher(); }
     void rafraichir() override;
     void tic() override;
     void paint (juce::Graphics&) override;
     void resized() override;
     /** Relache tout ce que la main tient (rolls, fill, solo, pads). */
     void lacher();
+    /** Les macros et les pads montres, en une ligne ; le poser, le garder sous un nom (commun a toutes les Drum Machine). */
+    juce::String layoutEnCours() const;
+    void poserLayout (const juce::String& texte);
+    bool garderLayout (const juce::String& nom);
 
 private:
     static constexpr int nbM = live::Montre::nbM, nbP = live::Montre::nbP, nbGroupes = 4;
 
-    /** Une macro : son nom ouvre la liste, le potard la joue, ce qu'elle fait est ecrit dessous. */
+    /** Une macro : son nom ouvre la liste, le potard la joue, ce qu'elle bouge est ecrit dessous. */
     struct Potard final : juce::Component
     {
         explicit Potard (PageLive& p);
@@ -120,7 +125,9 @@ private:
     };
     struct Pad final : droz::ui::PadXY
     {
-        std::function<void()> lache;
+        std::function<void()> lache, prend;
+        std::array<float, 2> avant {};
+        void mouseDown (const juce::MouseEvent& e) override { if (prend) prend(); PadXY::mouseDown (e); }
         void mouseUp (const juce::MouseEvent& e) override { PadXY::mouseUp (e); if (lache) lache(); }
     };
     /** Le pad des rolls : le hat roule tant qu'on le tient. */
@@ -156,14 +163,21 @@ private:
     void montrerPad (int k, int pad);
     void poser (juce::RangedAudioParameter* p, float v01);
     void inventer (PluginProcessor::Geste g);
+    void relierEtapes();
+    void menuLayouts();
+    void nommerLayout();
 
     SeqProcessor& seq;
-    Pousse drop, freeze, fill, roll, base;
-    Fleches montee, respiration, intensite, longueurFreeze, choixBase;
+    Pousse drop, freeze, fill, roll, build;
+    Fleches montee, respiration, intensite, longueurFreeze, chemin, etape, rouleur;
+    int cheminVu = -1;
+    droz::ui::BoutonIcone layouts { droz::ui::BoutonIcone::Icone::bibliotheque, "Layouts" };
+    Rangement rangement { "layouts.xml" };
+    juce::Component::SafePointer<juce::AlertWindow> fenetreNom;
     std::array<droz::reperes::BoutonRepere, 3> gestes;
     droz::ui::BoutonIcone varier { droz::ui::BoutonIcone::Icone::de, "Varier" }, biblio { droz::ui::BoutonIcone::Icone::bibliotheque, fr ("Bibliothèque") };
     droz::reperes::BoutonRepere avant { droz::reperes::Repere::avant, "Avant" }, ressort { droz::reperes::Repere::ressort, "Ressort" };
-    Cran portee, bascule;
+    Cran portee, bascule, reprendre;
     PadsMemoire memoires { seq };
     juce::TextButton neutre;
     std::array<std::unique_ptr<Potard>, (size_t) nbM> potards;

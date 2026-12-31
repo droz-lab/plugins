@@ -163,7 +163,9 @@ const char* const patronsDuPlugin[] = {
     "batterie-steppers-simple", "batterie-steppers", "batterie-dembow", "batterie-bossa", "batterie-shuffle", "batterie-jazz",
     // Etape AL (regle batterie-mesures) : les patrons hors 4/4.
     "batterie-valse", "batterie-rock-trois-temps", "batterie-six-huit", "batterie-six-huit-roulee", "batterie-blues-douze-huit",
-    "batterie-douze-huit-triolets", "batterie-rock-cinq-temps", "batterie-cinq-temps-3-2", "batterie-sept-huit", "batterie-sept-huit-3-2-2"
+    "batterie-douze-huit-triolets", "batterie-rock-cinq-temps", "batterie-cinq-temps-3-2", "batterie-sept-huit", "batterie-sept-huit-3-2-2",
+    // Styles prioritaires de Fx (30/12).
+    "batterie-psytrance", "batterie-disco", "batterie-synthwave", "batterie-cloud"
 };
 const int nbPatrons = static_cast<int> (std::size (patronsDuPlugin));
 // Noms courts (les titres de la base sont des phrases ; deux commencent par "Rock"). Le simple d'un style d'abord, puis
@@ -173,7 +175,8 @@ const char* const nomsPatrons[] = {
     "Boom bap simple", "Hip-hop (NI)", "Trap simple", "Trap (NI)", "Drum and bass two-step", "Drum and bass (NI)",
     "Reggae one drop", "Reggae steppers simple", "Reggae steppers", "Dembow", "Bossa nova", "Blues shuffle", "Jazz swing",
     "Valse 3/4", "Rock 3/4", "Ballade 6/8", "Ballade 6/8 balancée", "Slow blues 12/8", "Triolets 12/8", "Rock 5/4",
-    "Jazz 5/4 (3 + 2)", "Rock 7/8", "Rock 7/8 (3 + 2 + 2)"
+    "Jazz 5/4 (3 + 2)", "Rock 7/8", "Rock 7/8 (3 + 2 + 2)",
+    "Psytrance", "Disco", "Synthwave", "Cloud rap"
 };
 static_assert (std::size (nomsPatrons) == std::size (patronsDuPlugin));
 static_assert (std::size (patronsDuPlugin) > static_cast<size_t> (patronDefaut));
@@ -195,7 +198,8 @@ std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base& base)
         { "house", "House" }, { "techno", "Techno" }, { "rock", "Rock" }, { "funk", "Funk" }, { "boom-bap", "Boom bap" },
         { "trap", "Trap" }, { "drum-and-bass", "Drum and bass" }, { "reggae", "Reggae" }, { "dembow", "Dembow" },
         { "bossa", "Bossa nova" }, { "shuffle", "Shuffle" }, { "jazz", "Jazz" },
-        { "valse", "Valse" }, { "ballade", "Ballade" }, { "blues", "Blues" } // etape AL
+        { "valse", "Valse" }, { "ballade", "Ballade" }, { "blues", "Blues" }, // etape AL
+        { "psytrance", "Psytrance" }, { "disco", "Disco" }, { "synthwave", "Synthwave" }
     };
     for (const auto& style : compost::stylesBatterie (base))
     {
@@ -466,6 +470,20 @@ std::vector<compost::NoteRythmee> notesDuRole (const Table& table, std::uint32_t
     std::vector<compost::MotifCompile> motifs;
     const auto accords = accordsDeTable (t, mesureNoires, cycles, motifs, true);
     auto notes = compost::rythmerAccords (accords, tenir, voix);
+    // Etape DB (regle fx-coupure) : les accords se taisent pendant la mesure coupee de chaque tour, comme a la lecture.
+    if (aCoupure (t) && t.cases > 0)
+    {
+        const double l = noiresParCase (t, mesureNoires), cycle = t.cases * l;
+        for (int k = 0; k < cycles; ++k)
+        {
+            const double d = k * cycle + t.coupureDebut * l, f = k * cycle + t.coupureFin * l;
+            for (auto& n : notes)
+                if (n.debut < d - 1.0e-9 && n.fin > d)
+                    n.fin = d;
+            notes.erase (std::remove_if (notes.begin(), notes.end(), [d, f] (const compost::NoteRythmee& n) { return n.debut >= d - compost::margeCoupureFx && n.debut < f - 1.0e-9; }),
+                         notes.end());
+        }
+    }
     // Etape AF : les voix laissees a la ligne des ornements se retirent, la ligne s'ajoute (aux voix du haut). Comme la
     // lecture : les frappes sans ces voix, la ligne sur le canal des accords.
     const bool orne = t.nbOrnements > 0 || std::any_of (std::begin (t.sansVoix), std::end (t.sansVoix), [] (std::uint8_t m) { return m != 0; });
@@ -571,7 +589,7 @@ std::vector<compost::NoteRythmee> notesDeLigne (const Table& t, int partie, doub
     const double l = noiresParCase (t, mesureNoires), cycle = t.cases * l;
     for (int k = 0; k < cycles; ++k)
         for (int i = 0; i < n; ++i)
-            if (ligne[i].debut * l < cycle - 1.0e-9)
+            if (ligne[i].debut * l < cycle - 1.0e-9 && ! (partie == partieFx && relanceFxMuette (t, ligne[i].hauteur, k)))
                 notes.push_back ({ k * cycle + ligne[i].debut * l, k * cycle + std::min (ligne[i].fin * l, cycle), 0, ligne[i].hauteur, ligne[i].force });
     return notes;
 }
@@ -956,6 +974,28 @@ void ecrireOrthographe (const compost::Base& base, const compost::Composition& c
 
 namespace
 {
+// 0.10.0 (demande de Fx du 31/12 : montee ou balayage discret) : dans une partie qui tourne sur elle-meme, apres l'impact
+// d'entree plus rien ne jouait. Toutes les "periode" mesures, un FX discret mene au tour suivant, sans impact : un bruit montant
+// en Plein, un balayage (aller-retour) sinon. Le cycle est souvent plus court que la periode : la table garde la frappe une
+// fois et la lecture ne la joue qu'un tour sur "relanceFxTours". Rien si la partie a deja un bruit montant ou un balayage.
+void relancerFx (Table& t, compost::ResultatFx& fx, std::vector<compost::RampeFx>& rampes, int periode, compost::JeuFx jeu, double mesure, double cycle)
+{
+    if (! fx.ligne || ! (mesure > 1.0e-6) || ! (cycle > 1.0e-6))
+        return;
+    for (const auto& n : fx.ligne.notes)
+        if (n.hauteur == compost::noteBruitMontant || n.hauteur == compost::noteBalayage)
+            return;
+    const bool plein = jeu == compost::JeuFx::plein;
+    const double debut = cycle - std::min (cycle, (plein ? 0.25 : 0.5) * periode * mesure);
+    t.relanceFxTours = std::max (1, static_cast<int> (std::lround (periode * mesure / cycle)));
+    t.relanceFxNote = plein ? compost::noteBruitMontant : compost::noteBalayage;
+    fx.ligne.notes.push_back ({ debut, cycle, 0, t.relanceFxNote, jeu == compost::JeuFx::discret ? 90 : 100 });
+    if (plein)
+        rampes = { { debut, cycle, 0.0, 0.6 } };
+    else
+        rampes = { { debut, 0.5 * (debut + cycle), 0.0, 0.6 }, { 0.5 * (debut + cycle), cycle, 0.6, 0.0 } };
+}
+
 // Copie une ligne du moteur dans un tableau de la table. Faux (avec le message) si elle n'y tient pas.
 template <int N>
 bool copierLigne (const compost::LigneRole& l, double noiresCase, NoteLigne (&dest)[N], int& n, const char* nom, std::string& erreur)
@@ -1526,6 +1566,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     // Etape CF (regles fx-*) : les FX de la partie, calees sur ses voisines dans la suite de la forme. Le cycle est la
     // partie entiere (une partie joue son cycle) ; une mesure de la grille.
     t.nbFx = t.nbRampesFx = 0;
+    t.partieFormeFx = r.partie;
     t.ccFx = numeroDeCourbeFx (r.fxCourbe);
     {
         const auto& connues = compost::partiesConnues();
@@ -1549,15 +1590,66 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
         rf.jeu = static_cast<compost::JeuFx> (std::clamp (r.fxJeu, 0, nbJeuxFx - 1));
         rf.montee = mesuresDeMonteeFx (r.fxMontee);
         rf.numero = t.ccFx;
-        const auto fx = compost::composerFx (cx, rf);
+        rf.echo = r.fxEcho != 0; // etape DB : les quatre options
+        rf.coupure = r.fxCoupure != 0;
+        rf.descente = r.fxDescente != 0;
+        rf.balayage = r.fxBalayage != 0;
+        auto fx = compost::composerFx (cx, rf);
+        std::vector<compost::RampeFx> relance;
+        t.relanceFxTours = t.relanceFxNote = 0;
+        if (r.fxEnBoucle && r.fxBalayage != 0)
+            relancerFx (t, fx, relance, r.fxBalayage == 2 ? 16 : 8, rf.jeu, cx.mesure, s.fin);
         if (std::string e6; ! copierLigne (fx.ligne, noiresCase, t.fx, t.nbFx, "fx", e6))
             erreur += (erreur.empty() ? "" : " ; ") + e6;
         for (const auto& x : fx.rampes)
             if (t.nbRampesFx < rampesFxMax)
                 t.rampesFx[t.nbRampesFx++] = { static_cast<float> (x.debut / noiresCase), static_cast<float> (x.fin / noiresCase),
                                                static_cast<float> (x.de), static_cast<float> (x.a) };
+        t.nbRampesRelance = 0;
+        for (const auto& x : relance)
+            if (t.nbRampesRelance < static_cast<int> (std::size (t.rampesRelance)))
+                t.rampesRelance[t.nbRampesRelance++] = { static_cast<float> (x.debut / noiresCase), static_cast<float> (x.fin / noiresCase),
+                                                         static_cast<float> (x.de), static_cast<float> (x.a) };
+        // Etape DB (regle fx-coupure) : une partie n'a qu'une sortie, donc une coupure au plus (sa derniere mesure).
+        t.coupureDebut = t.coupureFin = 0.0f;
+        if (! fx.coupures.empty())
+            couperTable (t, static_cast<float> (fx.coupures.front().debut / noiresCase), static_cast<float> (fx.coupures.front().fin / noiresCase));
     }
     return erreur.empty();
+}
+
+void couperTable (Table& t, float debut, float fin) noexcept
+{
+    t.coupureDebut = debut;
+    t.coupureFin = fin;
+    if (! aCoupure (t))
+    {
+        t.coupureDebut = t.coupureFin = 0.0f;
+        return;
+    }
+    const auto couper = [debut, fin] (NoteLigne* notes, int& nb, int max)
+    {
+        const int n = std::clamp (nb, 0, max);
+        int garde = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            auto x = notes[i];
+            if (x.debut >= debut - 1.0e-4f && x.debut < fin - 1.0e-4f)
+                continue;
+            if (x.debut < debut && x.fin > debut)
+                x.fin = debut;
+            if (! (x.fin > x.debut))
+                continue;
+            notes[garde++] = x;
+        }
+        nb = garde;
+    };
+    couper (t.basse, t.nbBasse, notesLigneMax);
+    couper (t.arpege, t.nbArpege, notesLigneMax);
+    couper (t.melodie, t.nbMelodie, notesLigneMax);
+    couper (t.nappe, t.nbNappe, notesLigneMax);
+    couper (t.contrechant, t.nbContrechant, notesContrechantMax);
+    couper (t.ornements, t.nbOrnements, notesLigneMax);
 }
 
 
@@ -2055,6 +2147,7 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     const Reglages& ru = d.decoupee ? d.reglages : r;
     if (! tableDe (composition, t, erreur))
         return false;
+    t.jeuxSons = r.jeuxSons;
     ecrireOrthographe (base, composition, t);
     if (! ecrireMotif (base, r.motif, t, erreur))
         return false;
@@ -2117,6 +2210,9 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
         std::memcpy (t.alerte, refus.data(), refus.size());
         t.alerte[refus.size()] = 0;
     }
+    // Etape DB (regle fx-coupure) : la ligne des ornements s'ecrit apres la coupe des autres lignes, on la coupe ici.
+    if (aCoupure (t))
+        couperTable (t, t.coupureDebut, t.coupureFin);
     // Etape Y : une basse tenue sur un accord de plusieurs cases tient tout l'accord (pas une note par case).
     if (d.decoupee && r.basseJeu == 1 && t.nbBasse > 1)
     {

@@ -114,6 +114,44 @@ inline void filtreEtat (EtatFiltre& e, float x, float g, float k, float& bas, fl
     haut = x - k * v1 - v2;
 }
 
+/** Le haut-parleur d'un ampli : coupe le bas sous 80 Hz et le haut au-dessus de 4 kHz (24 dB par octave), avec une bosse
+    vers 2,5 kHz. `dose` de 0 (rien) a 1 : les coupures descendent des bords vers ces valeurs. */
+class Baffle
+{
+public:
+    /** Fondu de 10 ms entre le son direct et le baffle : ses filtres partent vides, un saut du reglage claquerait. */
+    void allumer (bool oui) noexcept { visee = oui ? 1.0f : 0.0f; }
+    void caler() noexcept { melange = visee; }
+    bool actif() const noexcept { return visee > 0.0f || melange > 0.0f; }
+    void vider() noexcept { bas.vider(); haut1.vider(); haut2.vider(); presence.vider(); }
+    void regler (double cadence, float dose) noexcept
+    {
+        const auto g = [cadence] (float hertz) noexcept
+        { return static_cast<float> (std::tan (3.14159265358979323846 * std::min (static_cast<double> (hertz), 0.45 * cadence) / cadence)); };
+        gBas = g (15.0f * std::exp2 (2.415f * dose));       // 15 -> 80 Hz
+        gHaut = g (18000.0f * std::exp2 (-2.17f * dose));   // 18 -> 4 kHz
+        gPresence = g (2500.0f);
+        bosse = 0.9f * dose;
+        pas = static_cast<float> (100.0 / cadence);
+    }
+    float traiter (float x) noexcept
+    {
+        float b, m, h;
+        filtreEtat (bas, x, gBas, 1.41f, b, m, h);
+        float y = h;
+        filtreEtat (presence, y, gPresence, 1.0f, b, m, h);
+        y += bosse * m;
+        filtreEtat (haut1, y, gHaut, 1.85f, b, m, h);
+        filtreEtat (haut2, b, gHaut, 0.77f, y, m, h);
+        melange = visee > melange ? std::min (visee, melange + pas) : std::max (visee, melange - pas);
+        return x + (y - x) * melange;
+    }
+
+private:
+    EtatFiltre bas, haut1, haut2, presence;
+    float gBas = 0.0f, gHaut = 1.0f, gPresence = 0.1f, bosse = 0.0f, melange = 0.0f, visee = 0.0f, pas = 0.002f;
+};
+
 /** Coefficients d'une enveloppe, pour une cadence donnee : communs a toutes les voix. */
 struct FormeEnveloppe
 {

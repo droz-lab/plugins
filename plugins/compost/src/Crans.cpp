@@ -17,8 +17,8 @@ Crans::Crans()
 
 void Crans::resized()
 {
-    curseur.setVisible (! compact);
-    curseur.setBounds (compact ? getLocalBounds() : getLocalBounds().removeFromTop (hauteurCurseur));
+    curseur.setVisible (! compact && ! enListe);
+    curseur.setBounds (compact || enListe ? getLocalBounds() : getLocalBounds().removeFromTop (hauteurCurseur));
 }
 
 juce::Rectangle<float> Crans::zoneOption (int i) const
@@ -26,9 +26,19 @@ juce::Rectangle<float> Crans::zoneOption (int i) const
     auto zone = getLocalBounds().toFloat();
     if (libelleCompact.isNotEmpty())
         zone.removeFromLeft (juce::GlyphArrangement::getStringWidth (droz::ui::body (14.0f), libelleCompact) + 8.0f);
+    // Etape DG : chaque case a la largeur de son texte, plus la meme marge (egales avant : « Quatre sons » touchait les bords).
+    const auto police = droz::ui::body (14.0f);
     const int n = juce::jmax (1, options.size());
-    const float l = zone.getWidth() / static_cast<float> (n);
-    return { zone.getX() + l * static_cast<float> (i), zone.getY(), l, zone.getHeight() };
+    float textes = 0.0f, avant = 0.0f, ici = 0.0f;
+    for (int k = 0; k < options.size(); ++k)
+    {
+        const float l = juce::GlyphArrangement::getStringWidth (police, options[k]);
+        textes += l;
+        avant += k < i ? l : 0.0f;
+        ici = k == i ? l : ici;
+    }
+    const float marge = (zone.getWidth() - textes) / static_cast<float> (n);
+    return { zone.getX() + avant + marge * static_cast<float> (i), zone.getY(), ici + marge, zone.getHeight() };
 }
 
 int Crans::largeurCompacte() const
@@ -36,7 +46,7 @@ int Crans::largeurCompacte() const
     const auto police = droz::ui::body (14.0f);
     float l = libelleCompact.isNotEmpty() ? juce::GlyphArrangement::getStringWidth (police, libelleCompact) + 8.0f : 0.0f;
     for (const auto& o : options)
-        l += juce::GlyphArrangement::getStringWidth (police, o) + 10.0f; // etape CB : 5 points de chaque cote (8 avant, texte en 14)
+        l += juce::GlyphArrangement::getStringWidth (police, o) + 14.0f; // 7 points de chaque cote (5 avant l'etape DG)
     return static_cast<int> (std::ceil (l)) + 2;
 }
 
@@ -53,6 +63,26 @@ void Crans::paint (juce::Graphics& g)
     if (n == 0)
         return;
     const float alpha = isEnabled() ? 1.0f : 0.35f;
+    if (enListe)
+    {
+        // Etape DG : comme un menu de droz::ui (fond de cadre, filet, fleche), l'option courante a gauche.
+        auto zone = getLocalBounds();
+        g.setColour (c::panel);
+        g.fillRoundedRectangle (zone.toFloat().reduced (0.5f), m::corner);
+        g.setColour (isMouseOver() && isEnabled() ? c::dim : c::line);
+        g.drawRoundedRectangle (zone.toFloat().reduced (0.5f), m::corner, 1.0f);
+        const auto fleche = zone.removeFromRight (18).toFloat().withSizeKeepingCentre (8.0f, 4.0f);
+        juce::Path p;
+        p.startNewSubPath (fleche.getX(), fleche.getY());
+        p.lineTo (fleche.getCentreX(), fleche.getBottom());
+        p.lineTo (fleche.getRight(), fleche.getY());
+        g.setColour (c::dim.withMultipliedAlpha (alpha));
+        g.strokePath (p, juce::PathStrokeType (1.5f));
+        g.setColour (c::text.withMultipliedAlpha (alpha));
+        g.setFont (droz::ui::body (13.0f));
+        g.drawText (nomOption (choisie()), zone.withTrimmedLeft (7), juce::Justification::centredLeft, true);
+        return;
+    }
     if (compact)
     {
         // Une rangee d'options (les crans eux-memes) ; le libelle devant, en gris.
@@ -73,17 +103,15 @@ void Crans::paint (juce::Graphics& g)
             const auto z = zoneOption (i);
             if (i == courante)
             {
-                g.setColour (c::line.withMultipliedAlpha (alpha));
-                g.fillRect (z);
-                g.setColour (c::accent.withMultipliedAlpha (alpha));
-                g.fillRect (z.withTop (z.getBottom() - 2.0f));
+                g.setColour (c::choix.withMultipliedAlpha (alpha)); // habillage vegetal : a plat, l'orange reste a ce qui joue
+                g.fillRoundedRectangle (z, 3.0f);
             }
             else if (i > 0 && i - 1 != courante)
             {
                 g.setColour (c::line.withMultipliedAlpha (alpha));
                 g.fillRect (juce::Rectangle<float> (z.getX(), z.getY(), 1.0f, z.getHeight()));
             }
-            g.setColour ((i == courante ? c::text : c::dim).withMultipliedAlpha (alpha));
+            g.setColour ((i == courante ? c::surChoix : c::dim).withMultipliedAlpha (alpha));
             g.drawText (options[i], z, juce::Justification::centred, false);
         }
         g.setColour (c::line.withMultipliedAlpha (alpha));
@@ -116,17 +144,49 @@ void Crans::mouseUp (const juce::MouseEvent& e)
     // pas, le clic passait pour une automation).
     if (! isEnabled() || options.isEmpty() || e.mouseWasDraggedSinceMouseDown())
         return;
+    if (enListe)
+    {
+        juce::PopupMenu menu;
+        menu.setLookAndFeel (&getLookAndFeel());
+        for (int i = 0; i < options.size(); ++i)
+            menu.addItem (i + 1, nomOption (i), true, i == choisie());
+        if (curseur.isDoubleClickReturnEnabled()) // le double-clic, ici, ouvre et ferme le menu : le defaut y a sa ligne
+        {
+            menu.addSeparator();
+            menu.addItem (idDefaut, utf8 ("Défaut : ") + nomOption (defaut()));
+        }
+        menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()),
+                            [garde = juce::Component::SafePointer<Crans> (this)] (int id)
+                            {
+                                if (garde != nullptr && id > 0)
+                                    garde->choisir (id == idDefaut ? garde->defaut() : id - 1);
+                            });
+        return;
+    }
     int meilleure = 0;
     for (int i = 1; i < options.size(); ++i)
-        if (std::abs (xOption (i) - e.position.x) < std::abs (xOption (meilleure) - e.position.x))
+        if (compact ? e.position.x >= zoneOption (i).getX() : std::abs (xOption (i) - e.position.x) < std::abs (xOption (meilleure) - e.position.x))
             meilleure = i;
+    choisir (meilleure);
+}
+
+void Crans::choisir (int i)
+{
     {
         const juce::Slider::ScopedDragNotification geste (curseur);
-        curseur.setValue (curseur.getMinimum() + meilleure, juce::sendNotificationSync);
+        curseur.setValue (curseur.getMinimum() + i, juce::sendNotificationSync);
     }
     if (surChoix)
         surChoix();
     repaint();
+}
+
+int Crans::defaut() const { return juce::roundToInt (curseur.getDoubleClickReturnValue() - curseur.getMinimum()); }
+
+juce::String Crans::nomOption (int i) const
+{
+    const auto nom = options[i];
+    return nom.isNotEmpty() ? nom : juce::String (juce::roundToInt (curseur.getMinimum()) + i);
 }
 
 void Crans::mouseDoubleClick (const juce::MouseEvent&)
@@ -174,19 +234,24 @@ void Pastille::paintButton (juce::Graphics& g, bool survole, bool)
 void PanneauFlottant::paint (juce::Graphics& g)
 {
     const auto zone = getLocalBounds().toFloat();
-    // L'ombre (deux filets sombres) puis le panneau et son filet : il passe au-dessus de la partition.
-    g.setColour (c::background.withAlpha (0.6f));
-    g.fillRoundedRectangle (zone, m::corner);
-    const auto dedans = zone.reduced (2.0f);
-    g.setColour (c::panel);
-    g.fillRoundedRectangle (dedans, m::corner);
-    g.setColour (c::dim.withAlpha (0.6f));
-    g.drawRoundedRectangle (dedans.reduced (0.5f), m::corner, 1.0f);
+    if (fixe)
+        droz::ui::drawPanel (g, getLocalBounds());
+    else
+    {
+        // L'ombre (deux filets sombres) puis le panneau et son filet : il passe au-dessus de la partition.
+        g.setColour (c::background.withAlpha (0.6f));
+        g.fillRoundedRectangle (zone, m::corner);
+        const auto dedans = zone.reduced (2.0f);
+        g.setColour (c::panel);
+        g.fillRoundedRectangle (dedans, m::corner);
+        g.setColour (c::dim.withAlpha (0.6f));
+        g.drawRoundedRectangle (dedans.reduced (0.5f), m::corner, 1.0f);
+    }
     if (titre.isNotEmpty())
     {
         g.setColour (c::dim);
-        g.setFont (droz::ui::caps (13.0f));
-        g.drawText (droz::ui::upper (titre), getLocalBounds().reduced (14, 10).withHeight (14), juce::Justification::centredLeft);
+        g.setFont (droz::ui::policeLibelle (13.0f));
+        g.drawText (droz::ui::libelle (titre), getLocalBounds().reduced (14, 10).withHeight (14), juce::Justification::centredLeft);
     }
     g.setFont (droz::ui::body (13.0f));
     g.setColour (c::dim);
@@ -225,9 +290,9 @@ int TitreMenu::largeurVoulue() const
 void TitreMenu::paintButton (juce::Graphics& g, bool survole, bool enfonce)
 {
     // Le titre de l'en-tete (droz::ui::drawHeader : capitales 15, couleur du texte), centre avec sa fleche ; l'accent au
-    // survol et a l'appui ; grise sur un pupitre (la banque se pose sur le chef).
-    const auto couleur = ! isEnabled() ? c::text : (survole || enfonce ? c::accent : c::text);
-    const auto texte = droz::ui::upper (getButtonText());
+    // survol et a l'appui ; un pupitre y trouve les presets de l'utilisateur.
+    const auto couleur = ! isEnabled() ? c::text : (survole || enfonce ? c::valeur : c::text);
+    const auto texte = droz::ui::upper (getButtonText()); // le nom du plugin ou du preset garde la police de titre
     const auto police = droz::ui::caps (15.0f);
     const int lTexte = juce::roundToInt (juce::GlyphArrangement::getStringWidth (police, texte));
     const bool fleche = isEnabled();

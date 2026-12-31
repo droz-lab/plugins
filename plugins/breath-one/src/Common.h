@@ -9,6 +9,8 @@ namespace breath
 {
     // --- Dimensions générales ------------------------------------------------
     constexpr int kMaxInstances   = 16;     // instances max dans un projet
+    constexpr int kSidechain      = kMaxInstances;   // source « Sidechain » : l'entrée latérale de la piste creusée (Kick Bass)
+    constexpr int kNumSources     = kMaxInstances + 1;
     constexpr int kNumBands       = 128;    // grille d'analyse fine (le filtrage utilise 64 ou 128 bandes)
     constexpr int kHop            = 128;    // pas d'analyse (échantillons), aligné sur la timeline
     constexpr int kTick           = 32;     // pas de contrôle (calcul des gains), aligné sur la timeline
@@ -61,6 +63,14 @@ namespace breath
         return ((v + multiple - 1) / multiple) * multiple;
     }
 
+    // Niveau d'une piste sur un pas de 32 échantillons (Kick Bass).
+    struct FastLevel
+    {
+        float peak = kSilenceDb;   // crête du pas lui-même (dB)
+        float held = kSilenceDb;   // plus forte crête des « hold » dernières secondes (dB)
+        float hold = 0.003f;       // un peu plus qu'une demi-période de la note jouée (s)
+    };
+
     // Point de façonnage (« bell ») de la courbe de réduction max d'une relation.
     struct ShapeNode
     {
@@ -83,13 +93,15 @@ namespace breath
         bool  masking     = false;   // ne creuser que là où les deux pistes ont vraiment de l'énergie
         bool  autoThreshold = false; // seuil relatif au spectre moyen de la source
         bool  softMax     = false;   // la réduction s'adoucit en approchant du max au lieu de buter dessus
+        bool  kickBass    = false;   // source « Sidechain » seulement : suit son enveloppe et baisse d'un bloc tout ce qui est sous highHz
+        bool  replaced    = false;   // mise en bypass par Kick Bass : revient quand on le décoche
         float autoOffset  = 3.0f;    // seuil auto : dB au-dessus du spectre moyen
         float detailLow   = 0.0f;    // -1..1 : résolution plus grossière / plus fine dans le bas du spectre
         float detailHigh  = 0.0f;    // -1..1 : idem dans le haut du spectre
         float attackTiltLow = 1.0f, attackTiltHigh = 1.0f;     // ×0,1 .. ×10 : attaque dans le bas / le haut
         float releaseTiltLow = 1.0f, releaseTiltHigh = 1.0f;   // ×0,1 .. ×10 : release dans le bas / le haut
         int   slot        = -1;      // emplacement d'automation chez la piste creusée (0 = Self, 1..8 = sources)
-        float amount      = 0.5f;    // 0..1 (dB de réduction par dB au-dessus du seuil)
+        float amount      = 1.0f;    // 0..1 (dB de réduction par dB au-dessus du seuil)
         float maxReduction = 6.0f;   // dB (positif)
         float threshold   = -30.0f;  // dBFS
         float attackMs    = 5.0f;
@@ -112,8 +124,37 @@ namespace breath
         // Relation qui travaille réellement (affichée et pas en bypass).
         bool isActive (bool sourceIsAbove) const noexcept { return isVisible (sourceIsAbove) && enabled; }
 
+        static constexpr float kKickHighHz = 150.0f, kKickAttackMs = 1.0f, kKickReleaseMs = 10.0f;
         static constexpr float kMaxSoft = 24.0f, kMaxHard = 70.0f;
-        float maxLimit() const noexcept { return hard ? kMaxHard : kMaxSoft; }
+        float maxLimit() const noexcept { return hard || kickBass ? kMaxHard : kMaxSoft; }
+
+        // Réglages de départ de Kick Bass : coupure quasi totale du grave, attaque et release au plus court.
+        static RelationSettings kickDefaults() noexcept
+        {
+            RelationSettings r;
+            r.assigned = false;
+            r.followOrder = false;
+            r.kickBass = true;
+            r.maxReduction = 48.0f;
+            r.highHz = kKickHighHz;
+            r.attackMs = kKickAttackMs;
+            r.releaseMs = kKickReleaseMs;
+            return r;
+        }
+
+        // Ce qui agit vraiment (affichage) : Kick Bass ignore le bord bas et les points des courbes.
+        RelationSettings effective() const noexcept
+        {
+            auto s = *this;
+            if (kickBass)
+            {
+                s.lowHz = kMinFreq;
+                s.numNodes = s.numThrNodes = 0;
+                s.knee = 0.0f;
+                s.autoThreshold = false;
+            }
+            return s;
+        }
 
         // Pondération de la zone traitée à la fréquence f (0..1), bords en fondu selon la pente.
         float rangeWeight (float f) const noexcept
@@ -204,11 +245,11 @@ namespace breath
     // Version « atomique » lue par le thread audio (écrite par le thread de l'interface).
     struct AtomicRelation
     {
-        std::atomic<bool>  assigned { true }, enabled { true }, followOrder { true }, hard { false }, masking { false }, autoThreshold { false }, softMax { false };
+        std::atomic<bool>  assigned { true }, enabled { true }, followOrder { true }, hard { false }, masking { false }, autoThreshold { false }, softMax { false }, kickBass { false };
         std::atomic<float> autoOffset { 3.0f }, detailLow { 0.0f }, detailHigh { 0.0f };
         std::atomic<float> atkTiltLo { 1.0f }, atkTiltHi { 1.0f }, relTiltLo { 1.0f }, relTiltHi { 1.0f };
         std::atomic<int>   slot { -1 };
-        std::atomic<float> amount { 0.5f }, maxReduction { 6.0f }, threshold { -30.0f },
+        std::atomic<float> amount { 1.0f }, maxReduction { 6.0f }, threshold { -30.0f },
                            attackMs { 5.0f }, releaseMs { 120.0f },
                            lowHz { 20.0f }, highHz { 20000.0f }, lowSlope { 0.3f }, highSlope { 0.3f }, resolution { 0.6f };
         // Réduction max par bande (courbe façonnée), et facteur d'intensité associé.
@@ -244,6 +285,7 @@ namespace breath
             masking.store (s.masking, std::memory_order_relaxed);
             autoThreshold.store (s.autoThreshold, std::memory_order_relaxed);
             softMax.store (s.softMax, std::memory_order_relaxed);
+            kickBass.store (s.kickBass, std::memory_order_relaxed);
             autoOffset.store (s.autoOffset, std::memory_order_relaxed);
             detailLow.store (s.detailLow, std::memory_order_relaxed);
             detailHigh.store (s.detailHigh, std::memory_order_relaxed);
@@ -267,6 +309,7 @@ namespace breath
             s.masking      = masking.load (std::memory_order_relaxed);
             s.autoThreshold = autoThreshold.load (std::memory_order_relaxed);
             s.softMax      = softMax.load (std::memory_order_relaxed);
+            s.kickBass     = kickBass.load (std::memory_order_relaxed);
             s.autoOffset   = autoOffset.load (std::memory_order_relaxed);
             s.detailLow    = detailLow.load (std::memory_order_relaxed);
             s.detailHigh   = detailHigh.load (std::memory_order_relaxed);

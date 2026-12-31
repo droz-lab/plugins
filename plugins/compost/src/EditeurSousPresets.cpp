@@ -26,8 +26,15 @@ void MenuSousPresets::showPopup()
     }
     auto menu = menuComplet();
     int articles = 0;
-    for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+    for (juce::PopupMenu::MenuItemIterator it (menu, false); it.next();)
+    {
         ++articles;
+        if (const auto* sous = it.getItem().subMenu.get(); sous != nullptr)
+        {
+            for (juce::PopupMenu::MenuItemIterator s (*sous, true); s.next();)
+                ++articles;
+        }
+    }
     juce::PopupMenu::Options options;
     juce::Label* texte = nullptr;
     for (auto* c : getChildren())
@@ -223,6 +230,22 @@ void PluginEditor::releverSousPresets()
         auto& boite = menuDuRole (r);
         if (const auto t = processor.texteMenuVoix (r); t.isNotEmpty() && boite.getText() != t)
             boite.setText (t, juce::dontSendNotification);
+        // Etape DG : la barre de motif ecrit ce que le menu dit ; le bouton du preset, le preset de la banque de la voix.
+        auto& barre = glisses[static_cast<size_t> (r)];
+        if (barre.getProperties()["motif"].toString() != boite.getText())
+        {
+            barre.getProperties().set ("motif", boite.getText());
+            barre.repaint();
+        }
+        const int k = processor.principalDeVoix (r);
+        const auto nom = k >= 0 ? PluginProcessor::banquePrincipale()[static_cast<size_t> (k)].nom : utf8 ("Preset");
+        if (auto& preset = presetsVoix[static_cast<size_t> (r)]; preset.getButtonText() != nom)
+        {
+            preset.setButtonText (nom);
+            preset.setTooltip (utf8 ("Preset de ") + utf8 (nomDuRole (r)) + (k >= 0 ? utf8 (" : ") + nom + ". " : utf8 (" : aucun. "))
+                               + utf8 ("La voix prend le motif et les réglages d'un preset de la banque, et son son dans Humus, sans toucher aux "
+                                       "autres voix ni à la grille."));
+        }
         auto& cad = *cadenasRoles[static_cast<size_t> (r)];
         const bool ferme = processor.roleVerrouille (r);
         if (cad.getToggleState() != ferme)

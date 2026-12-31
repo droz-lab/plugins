@@ -11,14 +11,14 @@
 
 void BoutonSon::paintButton (juce::Graphics& g, bool survole, bool)
 {
-    // Etape BA2 (PALIER-5.md 8) : "M" (muet) dans un petit carre ; allume (le role est muet) : plein orange, "c'est regle
+    // Etape BA2 (PALIER-5.md 8) : "M" (muet) dans un petit carre ; allume (le role est muet) : plein, "c'est regle
     // ici" ; sinon un cadre fin, la lettre grise (claire au survol).
     const bool muet = getToggleState();
     const float alpha = isEnabled() ? 1.0f : 0.35f;
     const auto zone = getLocalBounds().toFloat().withSizeKeepingCentre (20.0f, 20.0f);
     if (muet)
     {
-        g.setColour (c::accent.withMultipliedAlpha (alpha));
+        g.setColour (c::choix.withMultipliedAlpha (alpha));
         g.fillRoundedRectangle (zone, 3.0f);
     }
     else
@@ -33,32 +33,22 @@ void BoutonSon::paintButton (juce::Graphics& g, bool survole, bool)
 
 juce::Colour Cycle::couleurVoix (int role, bool papier)
 {
-    // Etape BA2 (PALIER-5.md 8, code couleur des voix) : Accords bleu, Basse violet, Arpege vert d'eau, Melodie or, Nappe
-    // vert, Batterie rose ; Contrechant "sable" n'existe pas dans droz::ui : lavande (SUPPOSE, sable a proposer en PR
-    // commun:). L'orange (piste 0) reste a ce qui joue.
-    int piste = 1;
-    switch (role)
-    {
-        case compost_plugin::partieAccords: piste = 1; break;     // bleu ciel
-        case compost_plugin::partieBasse: piste = 4; break;       // violet
-        case compost_plugin::partieArpege: piste = 5; break;      // turquoise
-        case compost_plugin::partieMelodie: piste = 3; break;     // jaune
-        case compost_plugin::partieNappe: piste = 2; break;       // vert
-        case compost_plugin::partieContrechant: piste = 7; break; // lavande
-        case compost_plugin::partieBatterie: piste = 6; break;    // rose
-        case compost_plugin::partieFx:                            // etape CF : les huit couleurs de piste sont prises :
-            return papier ? c::dim.darker (0.9f) : c::dim.brighter (0.35f); // le gris de droz::ui (SUPPOSE, une 9e a proposer)
-        default: break;
-    }
-    const auto couleur = droz::ui::colours::track (piste);
-    return papier ? couleur.darker (0.9f) : couleur;
+    // Les couleurs de role de droz::ui, les memes dans Humus (Fx, 30/12/2026) ; l'orange reste a ce qui joue. L'ordre des
+    // roles est celui de compost_plugin::partie...
+    using Role = c::Role;
+    static_assert (compost_plugin::partieBasse == static_cast<int> (Role::basse) && compost_plugin::partieAccords == static_cast<int> (Role::accords)
+                   && compost_plugin::partieArpege == static_cast<int> (Role::arpege) && compost_plugin::partieMelodie == static_cast<int> (Role::melodie)
+                   && compost_plugin::partieBatterie == static_cast<int> (Role::batterie) && compost_plugin::partieNappe == static_cast<int> (Role::nappe)
+                   && compost_plugin::partieContrechant == static_cast<int> (Role::contrechant) && compost_plugin::partieFx == static_cast<int> (Role::fx));
+    const auto couleur = c::role (static_cast<Role> (juce::jlimit (0, c::nbRolesDroz - 1, role)));
+    return papier ? c::surPapier (couleur) : couleur;
 }
 
 Cycle::Encre Cycle::encre (bool papier)
 {
-    // Noir : le fond et l'encre de la page. Papier : le clair de droz::ui en fond, le fond de la page en encre.
+    // Noir : le fond et l'encre de la page. Papier : la paire papier / encre de droz::ui.
     if (papier)
-        return { c::text, c::background.withAlpha (0.55f), c::background, c::background.withAlpha (0.6f) };
+        return { c::papier, c::encre.withAlpha (0.55f), c::encre, c::encre.withAlpha (0.6f) };
     return { c::background, c::dim.withMultipliedAlpha (0.6f), c::text, c::dim };
 }
 
@@ -183,88 +173,60 @@ Cycle::Cycle (PluginProcessor& p) : processor (p)
     addChildComponent (retouche);
     // Etape CB (R10 de Fx) : le zoom de la partition, en haut a gauche (au-dessus des noms des voix).
     zoomMoins.setButtonText (juce::String::charToString (0x2212));
-    zoomMoins.setTooltip (utf8 ("Zoom arrière sur la partition (pas la fenêtre). Ctrl + molette : zoom autour du pointeur "
-                                "(Maj : mesures seules ; Alt : hauteur seule)."));
-    zoomMoins.onClick = [this] { zoomer (1.0f / 1.25f, 1.0f / 1.25f, getLocalBounds().getCentre().toFloat()); };
+    zoomMoins.setTooltip (utf8 ("Zoom arrière sur le temps : les mesures se resserrent. Les huit voix et leurs noms ne bougent "
+                                "pas. Ctrl + molette : zoom autour du pointeur."));
+    zoomMoins.onClick = [this] { zoomer (1.0f / 1.25f, (largeurNoms + static_cast<float> (getWidth())) * 0.5f); };
     zoomPlus.setButtonText ("+");
-    zoomPlus.setTooltip (utf8 ("Zoom avant sur la partition : les mesures et les portées grandissent, la molette les fait "
-                               "défiler (Maj + molette : les mesures). Ctrl + molette : zoom autour du pointeur."));
-    zoomPlus.onClick = [this] { zoomer (1.25f, 1.25f, getLocalBounds().getCentre().toFloat()); };
+    zoomPlus.setTooltip (utf8 ("Zoom avant sur le temps : les mesures s'élargissent, la molette les fait défiler. Les huit voix et "
+                               "leurs noms ne bougent pas. Ctrl + molette : zoom autour du pointeur."));
+    zoomPlus.onClick = [this] { zoomer (1.25f, (largeurNoms + static_cast<float> (getWidth())) * 0.5f); };
     zoomAjuster.setButtonText (utf8 ("Ajuster"));
-    zoomAjuster.setTooltip (utf8 ("Toute la partition dans la fenêtre (zoom 100 %). Les mesures et les portées reviennent à leur taille."));
+    zoomAjuster.setTooltip (utf8 ("Toutes les mesures dans la fenêtre (zoom 100 %)."));
     zoomAjuster.onClick = [this] { ajusterZoom(); };
     for (auto* b : { &zoomMoins, &zoomPlus, &zoomAjuster })
         addAndMakeVisible (*b);
 }
 
-void Cycle::zoomer (float facteurH, float facteurV, juce::Point<float> autour)
+void Cycle::zoomer (float facteur, float autour)
 {
-    // Le point sous le pointeur reste en place : le defilement suit le facteur reellement applique (borne 1 a zoomMax).
+    // Le temps sous le pointeur reste en place : le defilement suit le facteur reellement applique (borne 1 a zoomMax).
     const auto& table = processor.tableAffichee();
     const auto avant = table.cases > 0 && table.cases <= compost_plugin::casesMax ? geometrie (table) : Geometrie {};
-    const float h0 = processor.zoomH.load(), v0 = processor.zoomV.load();
-    const float h1 = juce::jlimit (1.0f, PluginProcessor::zoomMax, h0 * facteurH);
-    const float v1 = juce::jlimit (1.0f, PluginProcessor::zoomMax, v0 * facteurV);
-    if (std::abs (h1 - h0) < 1.0e-4f && std::abs (v1 - v0) < 1.0e-4f)
+    const float h0 = processor.zoomH.load();
+    const float h1 = juce::jlimit (1.0f, PluginProcessor::zoomMax, h0 * facteur);
+    if (std::abs (h1 - h0) < 1.0e-4f)
         return;
-    const float ax = juce::jmax (0.0f, autour.x - avant.xCasesFixe), ay = juce::jmax (0.0f, autour.y - avant.portees.getY());
+    const float ax = juce::jmax (0.0f, autour - avant.xCasesFixe);
     defilH = (defilH + ax) * (h1 / h0) - ax;
-    defilV = (defilV + ay) * (v1 / v0) - ay;
     processor.zoomH = h1;
-    processor.zoomV = v1;
     actualiser();
     repaint();
-    if (surVue)
-        surVue();
 }
 
 void Cycle::ajusterZoom()
 {
     processor.zoomH = 1.0f;
-    processor.zoomV = 1.0f;
-    defilH = defilV = 0.0f;
+    defilH = 0.0f;
     actualiser();
     repaint();
-    if (surVue)
-        surVue();
 }
 
-void Cycle::defiler (float dx, float dy)
+void Cycle::defiler (float dx)
 {
     defilH += dx;
-    defilV += dy;
     actualiser(); // la geometrie borne le defilement
     repaint();
-    if (surVue)
-        surVue();
 }
 
 void Cycle::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
     const float d = std::abs (w.deltaY) > std::abs (w.deltaX) ? w.deltaY : w.deltaX;
     if (e.mods.isCommandDown() || e.mods.isCtrlDown())
-    {
-        const float f = d > 0.0f ? 1.1f : (d < 0.0f ? 1.0f / 1.1f : 1.0f);
-        zoomer (e.mods.isAltDown() ? 1.0f : f, e.mods.isShiftDown() ? 1.0f : f, e.position);
-        return;
-    }
-    const bool rien = processor.zoomH.load() <= 1.0001f && processor.zoomV.load() <= 1.0001f;
-    if (rien)
-    {
+        zoomer (d > 0.0f ? 1.1f : (d < 0.0f ? 1.0f / 1.1f : 1.0f), e.position.x);
+    else if (processor.zoomH.load() <= 1.0001f)
         Component::mouseWheelMove (e, w); // rien a faire defiler : la molette va a qui la veut (hote)
-        return;
-    }
-    const float pas = 120.0f * d;
-    const bool horizontal = e.mods.isShiftDown() || std::abs (w.deltaX) > std::abs (w.deltaY);
-    if ((horizontal ? processor.zoomH.load() : processor.zoomV.load()) <= 1.0001f)
-    {
-        Component::mouseWheelMove (e, w); // cet axe n'a rien a faire defiler
-        return;
-    }
-    if (horizontal)
-        defiler (-pas, 0.0f);
     else
-        defiler (0.0f, -pas);
+        defiler (-120.0f * d);
 }
 
 void Cycle::annoncer (const juce::String& texte, bool refus)
@@ -350,7 +312,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     float fixe = 0.0f;
     // Etape AB2 (question 2 du 05/12, reponse a avec la nuance de Fx) : sur un pupitre, seule la portee affichee est
     // ouverte ; les autres tiennent sur une ligne fine avec leur nom (un clic les ouvre).
-    // Etape BA2 : sur un chef, la voix seule (clic sur son nom) s'ouvre de meme.
+    // Etape BA2 : sur un chef, la voix seule (double-clic sur son nom) s'ouvre de meme.
     const int ouverte = chef() ? seule : processor.roleAfficheVu();
     for (const int role : ordre)
     {
@@ -390,16 +352,10 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     // Etape CB (R9 de Fx, 09/12) : toutes les voix ouvertes a la meme hauteur, batterie comprise ; un interligne commun,
     // le plus grand qui laisse tenir chaque portee dans sa rangee (plafond : interligneMaxi, ou interligneSeule pour une
     // voix seule). La batterie : 8,5 ecarts (hampes raccourcies) et 8 de marge.
-    // Etape CB (R10, zoom) : la partition est mise en page sur une hauteur virtuelle (hauteur visible x zoom vertical),
-    // plafonds compris ; les rangees defilent sous la rangee des chiffrages (qui reste en haut).
-    const float zV = juce::jlimit (1.0f, PluginProcessor::zoomMax, processor.zoomV.load());
     const float zH = juce::jlimit (1.0f, PluginProcessor::zoomMax, processor.zoomH.load());
-    const float hVue = reste.getHeight();
-    const float hTout = hVue * zV;
     g.portees = reste;
-    defilV = juce::jlimit (0.0f, juce::jmax (0.0f, hTout - hVue), defilV);
-    const float hRangee = juce::jmax (8.0f, (hTout - fixe) / static_cast<float> (juce::jmax (1, ouvertes)));
-    const float plafond = (ouvertes <= 1 ? interligneSeule : interligneMaxi) * zV;
+    const float hRangee = juce::jmax (8.0f, (reste.getHeight() - fixe) / static_cast<float> (juce::jmax (1, ouvertes)));
+    const float plafond = (ouvertes <= 1 ? interligneSeule : interligneMaxi);
     g.interligne = plafond;
     for (int i = 0; i < g.n; ++i)
         if (const auto& r = g.rangees[static_cast<size_t> (i)]; ! rythmique (r.role) && ! r.repliee)
@@ -410,7 +366,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
         }
     g.interligne = juce::jmax (2.4f, g.interligne);
     const float demi = g.interligne * 0.5f;
-    float y = reste.getY() - defilV;
+    float y = reste.getY();
     for (int i = 0; i < g.n; ++i)
     {
         auto& r = g.rangees[static_cast<size_t> (i)];
@@ -426,7 +382,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
             // de la ligne du haut, des pieds 1,5 sous la ligne du bas (3,5 et 2 avant) ; l'ecart suit la rangee (4 a 10),
             // sans depasser deux interlignes et demi des autres voix.
             r.zone = { g.zone.getX(), y, g.zone.getWidth(), hRangee };
-            r.ecart = juce::jlimit (4.0f, 10.0f * zV, juce::jmin ((hRangee - 8.0f) / 8.5f, juce::jmax (6.0f, 2.5f * g.interligne)));
+            r.ecart = juce::jlimit (4.0f, 10.0f, juce::jmin ((hRangee - 8.0f) / 8.5f, juce::jmax (6.0f, 2.5f * g.interligne)));
             const float hauteurUtile = 8.5f * r.ecart;
             r.yDoCentral = y + juce::jmax (4.0f, (hRangee - hauteurUtile) * 0.5f) + 3.0f * r.ecart; // la ligne du haut
         }
@@ -446,8 +402,7 @@ Cycle::Geometrie Cycle::geometrie (const compost_plugin::Table& t)
     g.xPortees = g.zone.getX() + largeurNoms;
     // Etape BA4 : la batterie n'ecrit plus le nom de ses lignes (notation standard) ; sa cle tient dans 22.
     // Etape BA2 : le chiffre de mesure apres la cle et l'armure.
-    // Etape CB : la place des cles se compte a l'interligne sans zoom (le zoom vertical ne mange pas la largeur des mesures).
-    const float interligneCles = juce::jmin (g.interligne / zV, interligneMaxi);
+    const float interligneCles = g.interligne; // etape DG : a la taille dessinee (bornee avant : la premiere note mordait sur le chiffre de mesure)
     g.xCasesFixe = g.xPortees + juce::jmax (pt::largeurDebut (quintes, interligneCles), nbBatterie > 0 ? 22.0f : 0.0f) + pt::largeurMesure (interligneCles);
     // Etape CB (R10) : les mesures s'etirent du zoom horizontal et defilent sous les cles (qui restent).
     const float largeurVue = juce::jmax (1.0f, g.zone.getRight() - g.xCasesFixe);
@@ -469,8 +424,7 @@ juce::Rectangle<float> Cycle::boite (int k, const Geometrie& g) const
     const bool dedans = k >= 0 && k < compost_plugin::casesMax;
     const int debut = dedans ? g.debutAccord[static_cast<size_t> (k)] : k;
     const int n = dedans ? juce::jmax (1, static_cast<int> (g.casesAccord[static_cast<size_t> (k)])) : 1;
-    // Etape CB : jamais sous le bas de la vue (zoom vertical).
-    const float bas = g.n > 0 ? juce::jmin (g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom(), g.portees.getBottom()) : g.zone.getBottom();
+    const float bas = g.n > 0 ? g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom() : g.zone.getBottom();
     return juce::Rectangle<float> (g.xCases + g.largeurCase * static_cast<float> (debut), g.chiffrages.getY(), g.largeurCase * static_cast<float> (n),
                                    bas - g.chiffrages.getY())
         .reduced (2.0f, 0.0f);
@@ -535,7 +489,7 @@ int Cycle::roleSous (juce::Point<float> position) const
         return -1;
     const auto g = const_cast<Cycle*> (this)->geometrie (table);
     for (int i = 0; i < g.n; ++i)
-        if (g.rangees[static_cast<size_t> (i)].zone.contains (position) && g.portees.contains (position)) // etape CB
+        if (g.rangees[static_cast<size_t> (i)].zone.contains (position))
             return g.rangees[static_cast<size_t> (i)].role;
     return -1;
 }
@@ -597,10 +551,10 @@ void Cycle::actualiser()
         zoomMoins.setBounds (x0, y0, 24, 24);
         zoomPlus.setBounds (x0 + 26, y0, 24, 24);
         zoomAjuster.setBounds (x0 + 52, y0, 64, 24);
-        const bool zoome = processor.zoomH.load() > 1.0001f || processor.zoomV.load() > 1.0001f;
+        const bool zoome = processor.zoomH.load() > 1.0001f;
         zoomMoins.setEnabled (zoome);
         zoomAjuster.setEnabled (zoome);
-        zoomPlus.setEnabled (processor.zoomH.load() < PluginProcessor::zoomMax - 1.0e-3f || processor.zoomV.load() < PluginProcessor::zoomMax - 1.0e-3f);
+        zoomPlus.setEnabled (processor.zoomH.load() < PluginProcessor::zoomMax - 1.0e-3f);
         annuler.setBounds (x0 + 120, y0, 132, 24);
         // Etape BE : le bouton des retouches, a cote (ou a la place) d'Annuler la note.
         const bool annulable = processor.peutAnnulerRetouche();
@@ -628,8 +582,8 @@ void Cycle::actualiser()
         seule = -1;
     if (posees == porteesVues && mode == modeVu && affiche == afficheVu && getLocalBounds() == boundsVus && table.numero == numeroPlace && lignesPretes
         && table.numero == numeroVu && valeur (processor, "communes") + 2 * valeur (processor, "communes_basse") == communesVues
-        && seule == seuleVue && muetsMasque == muetsVus && processor.zoomH.load() == zoomHVu && processor.zoomV.load() == zoomVVu
-        && defilH == defilHVu && defilV == defilVVu)
+        && seule == seuleVue && muetsMasque == muetsVus && processor.zoomH.load() == zoomHVu
+        && defilH == defilHVu)
         return;
     seuleVue = seule;
     muetsVus = muetsMasque;
@@ -642,26 +596,10 @@ void Cycle::actualiser()
     const bool vide = table.cases <= 0 || table.cases > compost_plugin::casesMax;
     const auto g = vide ? Geometrie {} : geometrie (table);
     zoomHVu = processor.zoomH.load();
-    zoomVVu = processor.zoomV.load();
     defilHVu = defilH; // borne par la geometrie
-    defilVVu = defilV;
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
     {
-        const auto* trouvee = g.rangeeDe (r);
-        // Etape CB : une voix que le zoom a fait sortir de la vue cache ses boutons (nom, M, S, x, Clip).
-        const auto* rangee = trouvee != nullptr && g.portees.getY() - 1.0f <= trouvee->zone.getCentreY()
-                                     && trouvee->zone.getCentreY() <= g.portees.getBottom() + 1.0f ? trouvee : nullptr;
-        if (trouvee != nullptr && rangee == nullptr)
-        {
-            muets[static_cast<size_t> (r)].setVisible (false);
-            solos[static_cast<size_t> (r)].setVisible (false);
-            retraits[static_cast<size_t> (r)].setVisible (false);
-            if (placerClip)
-                placerClip (r, {});
-            if (placerTitre)
-                placerTitre (r, {}, {});
-            continue;
-        }
+        const auto* rangee = g.rangeeDe (r);
         auto& son = muets[static_cast<size_t> (r)];
         auto& x = retraits[static_cast<size_t> (r)];
         auto& solo = solos[static_cast<size_t> (r)];
@@ -672,44 +610,44 @@ void Cycle::actualiser()
             placerClip (r, rangee == nullptr ? juce::Rectangle<int>()
                                              : juce::Rectangle<int> (juce::roundToInt (g.zone.getRight()) + 6, juce::roundToInt (rangee->zone.getCentreY()) - 11,
                                                                      juce::roundToInt (largeurClip) - 6, 22));
+        if (placerVoix)
+        {
+            const bool deux = rangee != nullptr && ! rangee->repliee && rangee->zone.getHeight() >= hauteurDeuxLignes;
+            placerVoix (r, deux                                     ? rangee->zone.withWidth (largeurNoms - 8.0f).toNearestInt()
+                           : vide && ! estChef && r == affiche ? ligneSansTable()
+                                                               : juce::Rectangle<int>());
+        }
         if (rangee == nullptr)
-        {
-            if (placerTitre)
-                placerTitre (r, {}, {});
             continue;
-        }
-        // Etape BA2 (PALIER-5.md 8) : la croix a gauche du nom ; M et S a droite des noms.
-        // Etape CC (R8) : sur une portee assez haute, le nom monte d'une demi-ligne ; dessous, le menu de motifs de la voix
-        // et la roue de ses reglages.
+        // Etape DG : a droite du titre de la voix, M, S, le cadenas (a l'editeur) puis la croix.
         const int cy = juce::roundToInt (yDuNom (*rangee));
-        const int x0 = juce::roundToInt (rangee->zone.getX());
-        const int xNoms = x0 + juce::roundToInt (largeurNoms) - 10;
-        x.setBounds (x0 + 6, cy - 10, 20, 20);
-        son.setBounds (xNoms - 45, cy - 10, 20, 20); // etape BA4 : M et S plus pres du nom
-        solo.setBounds (xNoms - 22, cy - 10, 20, 20);
-        if (placerTitre)
-        {
-            const bool deux = ! rangee->repliee && rangee->zone.getHeight() >= hauteurDeuxLignes;
-            placerTitre (r, deux ? juce::Rectangle<int> (x0 + 6, cy + 12, xNoms - 28 - x0 - 6, 22) : juce::Rectangle<int>(),
-                         deux ? juce::Rectangle<int> (xNoms - 22, cy + 13, 20, 20) : juce::Rectangle<int>());
-        }
+        const int xFin = juce::roundToInt (rangee->zone.getX()) + 8 + largeurTitre;
+        son.setBounds (xFin - 86, cy - 10, 20, 20);
+        solo.setBounds (xFin - 64, cy - 10, 20, 20);
+        x.setBounds (xFin - 20, cy - 10, 20, 20);
         solo.setToggleState (estSolo (r), juce::dontSendNotification);
     }
     const bool manque = estChef && ! vide && posees != toutesLesPortees;
     ajout.setVisible (manque);
     if (manque)
         ajout.setBounds (juce::roundToInt (g.zone.getX()) + 2,
-                         g.n > 0 ? juce::roundToInt (juce::jmin (g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom(), g.portees.getBottom())) + 4 : juce::roundToInt (g.chiffrages.getBottom()) + 4,
+                         g.n > 0 ? juce::roundToInt (g.rangees[static_cast<size_t> (g.n - 1)].zone.getBottom()) + 4 : juce::roundToInt (g.chiffrages.getBottom()) + 4,
                          150, 22);
+}
+
+juce::Rectangle<int> Cycle::ligneSansTable() const
+{
+    return { m::gap, juce::roundToInt (hauteurChiffrages) + m::gap, juce::roundToInt (largeurNoms) - 8, 56 };
 }
 
 juce::String Cycle::aideDeCase (int k)
 {
     const auto& table = processor.tableAffichee();
     if (k < 0 || k >= table.cases || k >= compost_plugin::casesMax)
-        return utf8 ("La partition : une portée par voix, ce que chacune joue sur le cycle (figures de notes). Sous le nom de "
-                     "chaque voix : son menu de motifs et la roue de ses réglages (le rôle joué se choisit en haut, « Joue »). Sur un chef, clic sur le nom "
-                     "d'une voix : elle seule, en grand ; reclic : tout déplier. Clic sur une case : l'entendre et choisir son "
+        return utf8 ("La partition : une portée par voix, ce que chacune joue sur le cycle (figures de notes). À gauche, la "
+                     "ligne de chaque voix : son preset, son motif (à tirer) et ses réglages ; clic sur son nom : ses autres "
+                     "réglages dans le bandeau. Sur un chef, double-clic sur le nom : elle seule, en grand. Le rôle joué se choisit en haut "
+                     "(« Joue »). Clic sur une case : l'entendre et choisir son "
                      "accord ; clic sur une note : l'entendre seule.");
     juce::String t;
     t << utf8 ("Case ") << juce::String (compost_plugin::caseDuCycle (table, k) + 1) << " : " << affiche (table, k);
@@ -783,7 +721,7 @@ void Cycle::mouseMove (const juce::MouseEvent& e)
         for (int i = 0; i < g.n; ++i)
             if (g.rangees[static_cast<size_t> (i)].zone.contains (e.position) && g.portees.contains (e.position))
                 role = g.rangees[static_cast<size_t> (i)].role;
-        surNom = role >= 0 && e.position.x < g.xCasesFixe;
+        surNom = role >= 0 && e.position.x < g.zone.getX() + largeurDuNom;
     }
     const bool valide = table.cases > 0 && table.cases <= compost_plugin::casesMax;
     const auto geo = valide ? geometrie (table) : Geometrie {};
@@ -800,10 +738,11 @@ void Cycle::mouseMove (const juce::MouseEvent& e)
             numeroBulle = table.numero;
         }
         else if (r != nullptr && r->repliee)
-            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" repliée : clic pour l'ouvrir (son menu de motifs et la roue de ses réglages sous son nom) "
+            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" repliée : clic pour l'ouvrir, avec ses réglages "
                                                                              "(ce qu'on y change va au chef). Le rôle joué ne change pas."));
         else if (surNom)
-            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" : clic pour la voir seule, en grand (reclic : tout déplier). Dessous : son menu de motifs et la roue de ses réglages. Le rôle "
+            setTooltip (utf8 ("Portée ") + utf8 (nomDePortee (role)) + utf8 (" : clic, ses autres réglages dans le bandeau sous la partition. ")
+                        + (chef() ? utf8 ("Double-clic : elle seule, en grand (de nouveau : toutes). ") : juce::String()) + utf8 ("Le rôle "
                                                                              "joué par cette piste ne change pas : il se choisit en haut (« joue »)."));
         else
             setTooltip (aideDeCase (k));
@@ -952,7 +891,18 @@ void Cycle::mouseDoubleClick (const juce::MouseEvent& e)
     const auto g = geometrie (table);
     // Etape AB2 : le double-clic sur le nom d'une portee ne change plus le role joue (seul le menu "joue" de l'en-tete
     // le change, question 1 du 05/12) ; il reste celui qui libere une note imposee.
-    if (e.position.x < g.xCasesFixe || ! g.portees.contains (e.position) || ! chef())
+    if (! g.portees.contains (e.position) || ! chef())
+        return;
+    if (e.position.x < g.xPortees) // etape DG : le nom d'une voix : elle seule, en grand ; de nouveau : toutes
+    {
+        // Pas entre les reglages de sa ligne ; et le premier clic sur une voix repliee vient deja de l'ouvrir.
+        const int role = roleSous (e.position);
+        if (e.position.x < g.zone.getX() + largeurDuNom && role >= 0 && role != vientDOuvrir)
+            montrerSeule (role);
+        vientDOuvrir = -1;
+        return;
+    }
+    if (e.position.x < g.xCasesFixe)
         return;
     const auto* rangee = g.rangeeDe (compost_plugin::partieAccords);
     if (rangee == nullptr || ! rangee->zone.contains (e.position))
@@ -1021,19 +971,21 @@ void Cycle::mouseUp (const juce::MouseEvent& e)
     }
     const Rangee* rangee = nullptr;
     for (int i = 0; i < g.n; ++i)
-        if (g.rangees[static_cast<size_t> (i)].zone.contains (e.position) && g.portees.contains (e.position)) // etape CB : visible
+        if (g.rangees[static_cast<size_t> (i)].zone.contains (e.position))
             rangee = &g.rangees[static_cast<size_t> (i)];
     if (rangee == nullptr)
         return;
-    // Sur une portee ou son nom : elle est affichee, ses reglages dans le panneau de sa roue (etape CC), chef comme pupitre (etape AB2,
-    // question 1 du 05/12, reponse a). Le role JOUE ne change jamais ici : seul le menu "joue" de l'en-tete le change.
-    // Sur un pupitre, la portee affichee s'ouvre et les autres se replient (question 2). Une portee repliee : rien d'autre.
+    // Sur une portee ou son nom : la voix est choisie, ses autres reglages dans le bandeau (etape DG), chef comme pupitre
+    // (etape AB2, question 1 du 05/12, reponse a). Le role JOUE ne change jamais ici : seul le menu "joue" de l'en-tete le
+    // change. Sur un pupitre, la portee choisie s'ouvre et les autres se replient (question 2). Repliee : rien d'autre.
     if (isEnabled())
         processor.afficherRole (rangee->role);
-    // Etape BA2 (PALIER-5.md 8, chef) : clic sur le nom d'une voix (ou sur une voix repliee) : elle seule, en grand ; sur
-    // une autre : y passer ; reclic sur la meme : tout deplier.
-    if (chef() && isEnabled() && (rangee->repliee || e.position.x < g.xPortees))
+    // Voix seule (double-clic sur un nom) : un clic sur une voix repliee y passe.
+    if (e.getNumberOfClicks() <= 1)
+        vientDOuvrir = -1;
+    if (chef() && isEnabled() && rangee->repliee)
     {
+        vientDOuvrir = rangee->role;
         montrerSeule (rangee->role);
         return;
     }
@@ -1552,7 +1504,7 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
         if (imposeesSous (table, n).empty())
             continue;
         const auto b = pt::boiteNoteJouee (xNote (geo, n.debut), mise, n);
-        g.setColour (c::accent.withMultipliedAlpha (alpha));
+        g.setColour (c::valeur.withMultipliedAlpha (alpha));
         g.drawEllipse (b.withSizeKeepingCentre (b.getWidth() * 0.85f + 4.0f, geo.interligne + 6.0f), 1.5f);
         ++notesImposeesDessinees;
     }
@@ -1572,7 +1524,7 @@ void Cycle::dessinerRole (juce::Graphics& g, const compost_plugin::Table& table,
             fantome.alterationVisible = e.alterationVisible;
             fantome.decalee = false;
             const float x = xNote (geo, n.debut);
-            pt::dessinerNoteJouee (g, x, x, mise, fantome, rangee.cleDeFa, c::accent);
+            pt::dessinerNoteJouee (g, x, x, mise, fantome, rangee.cleDeFa, c::valeur);
             g.setColour (c::text);
             g.setFont (droz::ui::body (13.0f));
             g.drawText (pt::nom (e.lettre, e.alteration, e.octave), juce::Rectangle<float> (x + 14.0f, mise.y (e.pas, false) - 8.0f, 60.0f, 16.0f),
@@ -1660,19 +1612,32 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     // Etape BA2 (PALIER-5.md 8) : fond Noir (defaut) ou Papier (Preferences) ; l'encre suit.
     const bool papier = processor.partitionPapier.load();
     const auto ink = encre (papier);
-    if (papier)
-    {
-        g.setColour (ink.fond);
-        g.fillRoundedRectangle (area, m::corner);
-    }
+    juce::ignoreUnused (area);
 
     if (table.cases <= 0 || table.cases > compost_plugin::casesMax)
     {
         g.setColour (c::dim);
         g.setFont (droz::ui::body (14.0f));
         g.drawText (estChef ? utf8 ("Le chef compose...") : utf8 ("Aucun chef dans ce processus : le pupitre se tait."),
-                    area.reduced (static_cast<float> (m::gap)), juce::Justification::centred);
+                    area.reduced (static_cast<float> (m::gap)).withTrimmedLeft (estChef ? 0.0f : largeurNoms), juce::Justification::centred);
+        if (! estChef) // etape DG : un pupitre sans chef garde les reglages de sa voix
+        {
+            const auto z = ligneSansTable().toFloat();
+            g.setColour (couleurVoix (vu));
+            g.fillEllipse (z.getX() + 8.0f, z.getCentreY() - 15.5f, 7.0f, 7.0f);
+            g.setFont (droz::ui::body (15.0f));
+            g.drawFittedText (utf8 (nomDePortee (vu)), juce::Rectangle<float> (z.getX() + 19.0f, z.getCentreY() - 23.0f, 84.0f, 22.0f).toNearestInt(),
+                              juce::Justification::centredLeft, 1, 0.75f);
+        }
         return;
+    }
+
+    // Etape DG : le cadre porte les lignes des voix ; les portees et leurs chiffrages sur leur propre fond.
+    {
+        const auto fond = geometrie (table);
+        g.setColour (ink.fond);
+        g.fillRoundedRectangle (juce::Rectangle<float> (fond.xPortees - 4.0f, fond.chiffrages.getY(), fond.zone.getRight() - fond.xPortees + 6.0f,
+                                                        fond.zone.getBottom() - fond.chiffrages.getY()), m::corner);
     }
 
     // Cases imposees : celles du chef (sur un pupitre, on ne les connait pas : rien n'est marque).
@@ -1740,7 +1705,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         g.drawFittedText (affiche (table, k), titre.toNearestInt().reduced (12, 0).withTrimmedTop (4), juce::Justification::centred, 1, 0.8f);
         if (imposee) // accord garde : un carre plein ("c'est regle ici")
         {
-            g.setColour (c::accent);
+            g.setColour (c::valeur);
             g.fillRect (juce::Rectangle<float> (titre.getX() + 6.0f, titre.getCentreY() - 1.0f, 6.0f, 6.0f));
         }
         // Etape Y (PALIER-4.md 4.6) : une case qui a sa propre duree ou son propre motif porte une marque discrete, un
@@ -1759,8 +1724,6 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     g.saveState();
     if (geo.n == 0)
         return;
-    // Etape CB : les portees defilent sous la rangee des chiffrages.
-    g.reduceClipRegion (geo.portees.withX (0.0f).withWidth (static_cast<float> (getWidth())).toNearestInt());
 
     // Les portees : sur un chef toutes en clair ; sur un pupitre la portee ouverte en clair, les autres repliees (etape
     // AB2) ; un role muet s'efface (35 %, comme un controle desactive).
@@ -1774,32 +1737,35 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         // Etape BA2 : les notes dans la couleur de leur voix (la meme partout) ; l'orange reste a la note qui sonne.
         const auto clair = couleurVoix (rangee.role, papier);
 
+        if (rangee.role == vu && ! rangee.repliee) // etape DG : la voix choisie, celle du bandeau
+        {
+            g.setColour (c::line.withMultipliedAlpha (0.55f));
+            g.fillRoundedRectangle (rangee.zone.withWidth (largeurNoms - 6.0f).reduced (0.0f, 1.5f), m::corner);
+        }
         if (choisie) // le role de la piste : "c'est regle ici"
         {
-            g.setColour (c::accent);
+            g.setColour (couleurVoix (rangee.role));
             const float h = juce::jmin (24.0f, rangee.zone.getHeight() - 4.0f);
             g.fillRect (juce::Rectangle<float> (rangee.zone.getX(), rangee.zone.getCentreY() - h * 0.5f, 3.0f, h));
         }
-        // Etape BA2 : apres la croix (a gauche), un point et le nom dans la couleur de la voix ; le nom de la voix affichee en
+        // Etape BA2 : a gauche, un point et le nom dans la couleur de la voix ; le nom de la voix affichee en
         // clair. M et S a droite (boutons).
         {
-            const auto voix = couleurVoix (rangee.role, papier).withMultipliedAlpha (muette ? 0.6f : 1.0f);
-            const float xNom = rangee.zone.getX() + 28.0f;
+            const auto voix = couleurVoix (rangee.role).withMultipliedAlpha (muette ? 0.6f : 1.0f);
+            const float xNom = rangee.zone.getX() + 8.0f;
             const float yNom = yDuNom (rangee); // etape CC : le menu de motifs dessous
             g.setColour (voix);
             g.fillEllipse (xNom, yNom - 3.5f, 7.0f, 7.0f);
-            g.setColour ((rangee.role == vu || rangee.role == roleSurvole ? ink.texte : voix));
-            g.setFont (droz::ui::body (rangee.repliee ? 14.0f : 15.0f).withStyle (rangee.role == vu ? juce::Font::bold : juce::Font::plain));
-            g.drawFittedText (utf8 (nomDePortee (rangee.role)), juce::Rectangle<float> (xNom + 11.0f, yNom - 11.0f, largeurNoms - 10.0f - 49.0f - 28.0f - 11.0f, 22.0f).toNearestInt(),
+            g.setColour ((rangee.role == roleSurvole ? c::text : voix));
+            g.setFont (droz::ui::body (rangee.repliee ? 14.0f : 15.0f));
+            g.drawFittedText (utf8 (nomDePortee (rangee.role)), juce::Rectangle<float> (xNom + 11.0f, yNom - 11.0f, 84.0f, 22.0f).toNearestInt(),
                               juce::Justification::centredLeft, 1, 0.75f); // etape BA4 : "Contrechant" tient a 164
         }
         if (i > 0)
         {
-            g.setColour (ink.trait);
-            g.fillRect (juce::Rectangle<float> (rangee.zone.getX(), rangee.zone.getY() - 0.5f, largeurNoms - 10.0f, 1.0f));
+            g.setColour (c::line);
+            g.fillRect (juce::Rectangle<float> (rangee.zone.getX(), rangee.zone.getY() - 0.5f, largeurNoms - 6.0f, 1.0f));
         }
-        if (! rangee.zone.intersects (geo.portees))
-            continue; // etape CB : hors de la vue (zoom)
         if (rangee.repliee)
         {
             // Etape AB2 : une portee repliee : son nom et un filet de sa couleur, un clic l'ouvre.
@@ -1819,6 +1785,8 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         ++porteesDessinees;
     }
 
+    if (dessus)
+        dessus (g); // etape DG : les intitules des reglages de chaque ligne
     // Etape CB : ce qui suit (voyants, lecture, message, notes entrantes) dans les mesures visibles seulement.
     g.reduceClipRegion (geo.portees.withLeft (geo.xCasesFixe - 2.0f).withRight (static_cast<float> (getWidth())).toNearestInt());
     // Etape AJ (regle critique-voyants) : les voyants du critique, discrets, un par portee et par case remarquee. Une
@@ -1849,7 +1817,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
                 continue;
             const auto b = boiteVoyant (geo, *rangee, static_cast<int> (cle) % compost_plugin::casesMax);
             const bool survole = static_cast<int> (cle) == voyantSurvole;
-            g.setColour (c::accent.withMultipliedAlpha (survole ? 1.0f : 0.85f));
+            g.setColour (c::valeur.withMultipliedAlpha (survole ? 1.0f : 0.85f));
             if (vus[cle] == 2)
                 g.fillEllipse (b);
             else
@@ -1874,7 +1842,7 @@ void Cycle::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         const auto zone = juce::Rectangle<float> (geo.xCasesFixe, juce::jmax (geo.rangees[0].zone.getY(), geo.portees.getY()) - 2.0f, geo.zone.getRight() - geo.xCasesFixe, 18.0f);
         g.setColour (c::background.withAlpha (0.92f));
         g.fillRect (zone);
-        g.setColour (refus ? c::accent : c::text);
+        g.setColour (refus ? c::enregistre : c::text);
         g.setFont (droz::ui::body (13.0f));
         g.drawFittedText (messageNote, zone.toNearestInt().reduced (4, 0), juce::Justification::centredLeft, 1);
     }

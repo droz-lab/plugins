@@ -118,7 +118,7 @@ Groove groove (const juce::String& famille, const juce::String& id)
     if (famille == "Rock / Métal")
         return { 132.0, 4, 4, 0.0,
                  { { 36, "x   ..  x x     x x     x xxxx  " }, { 38, "    x       x       x       x x " }, { 42, "x x x x x x x x                 " }, { 51, "                x x x x x x x x " }, { 45, "                              x " }, { 49, "x               o               " } } };
-    if (famille == "Doum-tek" || famille == "Syncopes")
+    if (famille == "Doum-tek" || famille == "Syncopes" || famille == "Tribal")
         return { 108.0, 4, 4, 0.06,
                  { { 36, "x       x       x     x x       " }, { 38, "      x     x         x     x   " }, { 40, "   . .   .     .   . .   .    .." }, { 63, "x  o  x   o x . x  o  x   o x o " }, { 60, "  .  o   .  o   . o   .  o   .  " },
                    { 45, "        x               x       " }, { 56, "x  o  o   o o   x  o  o   o o   " }, { 70, "o . o . o . o . o . o . o . o . " }, { 42, "  o   o   o   o   o   o   o   o " } } };
@@ -775,8 +775,16 @@ int captures (const juce::File& dossier, const juce::String& idKit)
         image ("0-synthese");
         for (const char* id : { "live_vivant", "live_poids", "live_espace", "live_energie", "live_salete" })
             regler (p, id, 40.0f);
+        juce::AudioBuffer<float> son (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), 256);
+        juce::MidiBuffer midi;
+        son.clear();
+        p.processBlock (son, midi); // ce que les macros poussent se calcule la
         e->ouvrir (PluginEditor::live);
         image ("0-live");
+        e->montrer (PluginEditor::kit);
+        image ("0-kit-macros"); // les points cyan : ou Live pousse les effets
+        e->ouvrir (PluginEditor::sequences);
+        image ("0-sequences-macros");
         p.neutreLive();
         p.setPlayHead (nullptr);
         if (idKit == "pages") // les trois pages seulement

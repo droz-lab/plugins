@@ -330,6 +330,9 @@ void PluginProcessor::lireSousPresets (const juce::ValueTree& state)
             ok = ok && std::isfinite (x) && x >= 0.0 && x <= 1.0;
             lues.push_back (static_cast<float> (x));
         }
+        // Etape DB : la voix FX d'avant a trois valeurs (jeu, montee, courbe) ; ses quatre options, rangees apres, sont coupees.
+        if (ok && r == roleFx && lues.size() == 3)
+            lues.resize (valeursDuRole (r).size(), 0.0f);
         if (! ok || lues.size() != valeursDuRole (r).size()) // un reglage ajoute depuis : la reference du moment reste
             continue;
         const juce::ScopedLock v (verrouEmplacements);
