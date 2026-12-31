@@ -264,7 +264,7 @@ private:
                 if (peut (v, s) && 0.45 + H (v, s % t, 25) * 0.5 < x)
                     q.piste[v][s] = q.piste[v][s - t];
         for (int s = h; s < q.N; ++s)
-            if (peut (v, s) && H (v, s, 14) * 0.9 < x && ! (q.sorte[v] == Sorte::kick && q.piste[v][s - h].on && snareLa (s)))
+            if (peut (v, s) && H (v, s, 14) * H (v, s, 14) * 0.9 < x && ! (q.sorte[v] == Sorte::kick && q.piste[v][s - h].on && snareLa (s)))
                 q.piste[v][s] = q.piste[v][s - h];
     }
     /** La seconde moitie repond autrement : ses coups glissent, un tapis s'y troue. B glisse ailleurs que A. */

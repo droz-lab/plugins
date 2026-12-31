@@ -1915,6 +1915,15 @@ void PadXY::paint (juce::Graphics& g)
             }
         }
     }
+    // Drum Machine : ou les macros de Live poussent ces deux reglages en ce moment
+    if (const float a = processor.pousseVers (px), b = processor.pousseVers (py); a >= 0.0f || b >= 0.0f)
+    {
+        const auto la = point (a < 0.0f ? vx : a, b < 0.0f ? vy : inverserY ? 1.0f - b : b);
+        g.setColour (colours::variation.withAlpha (0.6f));
+        g.drawLine ({ p, la }, 1.2f);
+        g.setColour (colours::variation);
+        g.drawEllipse (juce::Rectangle<float> (9.0f, 9.0f).withCentre (la), 1.8f);
+    }
     g.setColour (colours::accent.withAlpha (tire ? 0.35f : 0.2f));
     g.fillEllipse (juce::Rectangle<float> (22.0f, 22.0f).withCentre (p));
     g.setColour (colours::accent);
@@ -5528,7 +5537,8 @@ Contenu::Contenu (PluginProcessor& p)
     };
 
     // gestes
-    forme.setTooltip (fr ("Forme : vers la droite plus complexe (rolls, décalages, ghosts), vers le haut plus asymétrique. En bas à gauche : basique ; en haut à droite : le plus complexe et asymétrique. Double-clic : défaut."));
+    forme.setTooltip (fr (integree() ? "Complexité, vers la droite : à quel point le rythme est imprévisible, du tout droit au très tordu. Asymétrie, vers le haut : la seconde moitié de la mesure répète la première, puis lui répond, puis s'en éloigne. Un rond cyan montre où une macro de Live les pousse. Double-clic : départ."
+                                     : "Forme : vers la droite plus complexe (rolls, décalages, ghosts), vers le haut plus asymétrique. En bas à gauche : basique ; en haut à droite : le plus complexe et asymétrique. Double-clic : défaut."));
     forme.inverserY = true;
     montee.setTooltip (fr ("Énergie : vers la droite plus dense, vers le haut plus d'énergie (vélocités, open hats, accents). Double-clic : défaut."));
     montee.montrerArc = true;
@@ -5792,8 +5802,9 @@ Contenu::Contenu (PluginProcessor& p)
         for (int k = 0; k < nbPagesUI; ++k)
         {
             const bool duRole = integree() && pageDeOnglet (k) == 2;
-            noms.add (fr (duRole ? "Rôles" : n[k]));
-            aides.add (fr (duRole ? "Pour chaque rôle : son swing, son placement, avec qui il joue dans le live, ce qu'il fait en fin de phrase." : a[k]));
+            const bool duPattern = integree() && k == 0; // 0.9 : « Live » n'est plus que la grande page
+            noms.add (fr (duPattern ? "Forme" : duRole ? "Rôles" : n[k]));
+            aides.add (fr (duPattern ? "La forme du pattern : quatre pads (complexité, densité, groove…) et les mémoires." : duRole ? "Pour chaque rôle : son swing, son placement, avec qui il joue dans le live, ce qu'il fait en fin de phrase." : a[k]));
         }
         for (auto* en : { &enteteBas, &enteteDroite })
         {

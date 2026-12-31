@@ -28,6 +28,8 @@ juce::String texteCible (const live::Cible& c)
 
 juce::String aideMacro (const live::Macro& m)
 {
+    if (const auto* r = live::raccourci (live::rangMacro (m.id)))
+        return fr (m.aide) + fr (r->sequences ? "\nC'est le même réglage que sur la page Séquences." : "\nC'est le même réglage que sur la page Synthèse.") + fr ("\nDouble-clic : valeur de départ.");
     juce::StringArray l;
     for (const auto& c : m.cibles)
         if (c.but < live::nbButs)
@@ -35,14 +37,24 @@ juce::String aideMacro (const live::Macro& m)
     return fr (m.aide) + fr ("\nElle bouge : ") + l.joinIntoString (", ") + fr (".\nDouble-clic : au neutre.");
 }
 
-/** Ce qu'une macro bouge, avec sa pastille : cyan pour le jeu, orange pour le son. Couleur transparente : un titre de rangee. */
+bool espace (uint8_t b)
+{
+    return b == live::kLoin || b == live::kLargeur || b == live::kTaille || b == live::kRetour || b == live::sDelai || b == live::sReverb || b == live::sEcart;
+}
+juce::Colour teinteDe (uint8_t but) { return but < live::nbJeu ? couleurs::variation : espace (but) ? couleurs::hauteur : couleurs::accent; }
+/** La couleur d'une macro : celle de ce qu'elle bouge d'abord. */
+juce::Colour teinteDe (const live::Macro& m) { return teinteDe (m.cibles[0].but); }
+
+/** Ce qu'une macro bouge, avec sa pastille : cyan le jeu, orange le son, vert d'eau l'espace. Couleur transparente : un titre de rangee. */
 using Effet = std::pair<juce::String, juce::Colour>;
 std::vector<Effet> effetsDe (const live::Macro& m)
 {
     std::vector<Effet> l;
+    if (const auto* r = live::raccourci (live::rangMacro (m.id)))
+        return { { fr (r->sequences ? "↔ Séquences" : "↔ Synthèse"), teinteDe (m) } };
     for (const auto& q : m.cibles)
         if (q.but < live::nbButs && (q.plus != 0.0f || q.moins != 0.0f))
-            l.push_back ({ texteCible (q), q.but < live::nbJeu ? couleurs::variation : couleurs::accent });
+            l.push_back ({ texteCible (q), teinteDe (q.but) });
     return l;
 }
 
@@ -95,9 +107,6 @@ struct LigneMacro final : juce::PopupMenu::CustomComponent
     std::vector<Effet> effets;
     bool choisie;
 };
-
-bool toucheJeu (const live::Macro& m) { return std::any_of (std::begin (m.cibles), std::end (m.cibles), [] (const live::Cible& q) { return q.but < live::nbJeu; }); }
-bool toucheSon (const live::Macro& m) { return std::any_of (std::begin (m.cibles), std::end (m.cibles), [] (const live::Cible& q) { return q.but >= live::nbJeu && q.but < live::nbButs; }); }
 
 juce::String titre (const char* t) { return droz::ui::upper (fr (t)); }
 } // namespace
@@ -406,7 +415,7 @@ void PageLive::Potard::montrer (int m)
         lien = std::make_unique<AttacheSlider> (page.c.p.apvts, PluginProcessor::idLive (m), bouton);
         bouton.setDoubleClickReturnValue (true, 0.0);
         bouton.setTooltip (aideMacro (live::macros[m]));
-        bouton.setColour (juce::Slider::rotarySliderFillColourId, toucheJeu (live::macros[m]) && ! toucheSon (live::macros[m]) ? couleurs::variation : couleurs::accent);
+        bouton.setColour (juce::Slider::rotarySliderFillColourId, teinteDe (live::macros[m]));
     }
     repaint();
 }
@@ -436,7 +445,7 @@ void PageLive::Potard::paint (juce::Graphics& g)
         y += pas;
     }
     // Ce que le drop ou un fill y ajoute en ce moment
-    const float voulue = (float) bouton.getValue() * 0.01f;
+    const float voulue = live::raccourci (macro) != nullptr ? 0.0f : (float) bouton.getValue() * 0.01f;
     if (std::abs (entendue - voulue) > 0.02f)
     {
         const float cx = (float) getWidth() * 0.5f, demi = 34.0f;
@@ -658,7 +667,7 @@ PageLive::PageLive (Contexte& contexte)
     layouts.setTooltip (fr ("Les huit macros, les quatre pads et le ressort de cette page : charger un layout, ou garder celui-ci. Les réglages ne bougent pas."));
     layouts.onClick = [this] { menuLayouts(); };
     neutre.setButtonText ("Neutre");
-    neutre.setTooltip (fr ("Toutes les macros de la page au neutre, même celles qui ne sont pas montrées."));
+    neutre.setTooltip (fr ("Toutes les macros au neutre, même celles qui ne sont pas montrées. Les raccourcis (↔) reviennent à leur valeur de départ, sauf le swing, qui vient du style."));
     neutre.onClick = [this] { c.p.neutreLive(); c.dire ("Macros au neutre."); };
     ressort.setClickingTogglesState (true);
     ressort.taille = 20.0f;
@@ -706,11 +715,18 @@ PageLive::PageLive (Contexte& contexte)
         auto& pad = pads[(size_t) k];
         pad.lache = [this, k] {
             if (const int m = padMontre[(size_t) k]; ressort.getToggleState() && m >= 0 && m != live::padRolls)
-                for (const char* id : { live::padsLive[m].x, live::padsLive[m].y })
+                for (int axe = 0; axe < 2; ++axe)
                 {
-                    auto* q = c.p.apvts.getParameter (PluginProcessor::idLive (live::rangMacro (id)));
-                    poser (q, q->getDefaultValue());
+                    const int rang = live::rangMacro (axe == 0 ? live::padsLive[m].x : live::padsLive[m].y);
+                    auto* q = c.p.apvts.getParameter (PluginProcessor::idLive (rang));
+                    // un raccourci revient ou il etait : c'est un reglage du morceau, pas un effet
+                    poser (q, live::raccourci (rang) != nullptr ? pads[(size_t) k].avant[(size_t) axe] : q->getDefaultValue());
                 }
+        };
+        pad.prend = [this, k] {
+            if (const int m = padMontre[(size_t) k]; m >= 0 && m != live::padRolls)
+                pads[(size_t) k].avant = { c.p.apvts.getParameter (PluginProcessor::idLive (live::rangMacro (live::padsLive[m].x)))->getValue(),
+                                           c.p.apvts.getParameter (PluginProcessor::idLive (live::rangMacro (live::padsLive[m].y)))->getValue() };
         };
         addChildComponent (pad);
         auto& pr = padsRolls[(size_t) k];
@@ -898,7 +914,7 @@ void PageLive::montrerPad (int k, int m)
     if (rolls)
         return;
     const auto &x = live::macros[live::rangMacro (live::padsLive[m].x)], &y = live::macros[live::rangMacro (live::padsLive[m].y)];
-    pad.couleur = toucheSon (x) || toucheSon (y) ? couleurs::accent : couleurs::variation;
+    pad.couleur = teinteDe (x);
     pad.setAxes (c.p.apvts.getParameter ("live_" + juce::String (x.id)), titre (x.nom), c.p.apvts.getParameter ("live_" + juce::String (y.id)), titre (y.nom));
     pad.setTooltip (fr ("→ ") + fr (x.nom) + " : " + fr (x.aide) + fr ("\n↑ ") + fr (y.nom) + " : " + fr (y.aide) + fr ("\nDouble-clic : au neutre."));
 }
@@ -1064,7 +1080,7 @@ void PageLive::paint (juce::Graphics& g)
     g.drawText ("Le drop pousse", dropMacro.getX() - 106, dropMacro.getY(), 100, 26, juce::Justification::centredRight);
     g.drawText ("les fills", fillMacro.getX() - 66, fillMacro.getY(), 60, 26, juce::Justification::centredRight);
     auto l = juce::Rectangle<int> (zMacros.getX() + 90, zMacros.getY() + 8, 200, 24);
-    for (auto [teinte, nom] : { std::pair { couleurs::variation, "le jeu" }, { couleurs::accent, "le son" } })
+    for (auto [teinte, nom] : { std::pair { couleurs::variation, "le jeu" }, { couleurs::accent, "le son" }, { couleurs::hauteur, "l'espace" } })
     {
         g.setColour (teinte);
         g.fillEllipse ((float) l.getX(), (float) l.getCentreY() - 2.5f, 5.0f, 5.0f);

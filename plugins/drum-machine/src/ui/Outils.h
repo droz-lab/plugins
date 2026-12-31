@@ -250,7 +250,7 @@ public:
     std::function<void()> onNom; // clic sur le nom
     void mouseUp (const juce::MouseEvent& e) override { if (onNom && surNom (e.getPosition()) && ! e.mouseWasDraggedSinceMouseDown()) onNom(); }
     void mouseMove (const juce::MouseEvent& e) override { setMouseCursor (onNom && surNom (e.getPosition()) ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor); }
-    juce::String getTooltip() override { return onNom ? fr ("Clic : montrer une autre macro à cette place.") : juce::String(); }
+    juce::String getTooltip() override { return onNom ? fr ("Clic : montrer un autre réglage à cette place.") : juce::String(); }
     void decrire (const juce::String& leNom, const juce::String& aide)
     {
         if (leNom == nom && slider.getTooltip() == aide)

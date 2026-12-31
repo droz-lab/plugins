@@ -3,6 +3,8 @@
 #include <set>
 #include "PluginEditor.h"
 #include "Fusion.h"
+#include "ui/PageLive.h"
+#include "ui/PageSon.h"
 
 #include <chrono>
 #include <cstdio>
@@ -485,6 +487,7 @@ void testLive()
         Banc h (p);
         return h.avancer (8.0);
     };
+    const float swing = lire (p.seq->apvts, "swing");
     const auto neutre = rendu();
     juce::StringArray sourdes, folles;
     for (int i = 0; i < live::nbLive; ++i)
@@ -500,7 +503,10 @@ void testLive()
                 sourdes.add (juce::String (live::macros[i].id) + (v > 0 ? "+" : "-"));
             if (! finie (s) || crete (s) >= 1.0f)
                 folles.add (live::macros[i].id);
-            p.neutreLive();
+            regler (p.apvts, PluginProcessor::idLive (i), 0.0f);
+            p.accorder();
+            regler (p.seq->apvts, "swing", swing);
+            p.accorder();
         }
     verifier (sourdes.isEmpty(), "live : chaque macro s'entend " + sourdes.joinIntoString (" "));
     verifier (folles.isEmpty(), "live : aucune ne deborde " + folles.joinIntoString (" "));
@@ -1003,6 +1009,174 @@ void testLeger()
     for (int i = 0; i < 5; ++i)
         t << (d[(size_t) i] = ecartDrop (i + 1)) << " ";
     verifier (d[0] <= d[1] && d[1] <= d[2] && d[2] < d[3] && d[3] < d[4] && d[0] <= 2, "drops : notes changees de 1 a 5 : " + t);
+}
+
+/** Complexite et Asymetrie changent vraiment le motif, sans toucher au 1 du kick, au backbeat ni a ce qu'on dessine. */
+void testForme()
+{
+    const auto cases = [] (const dds::Motif& a, const dds::Motif& b) {
+        int n = 0;
+        for (int v = 0; v < dds::maxPistes; ++v)
+            for (int s = 0; s < 16; ++s)
+            {
+                const auto &x = a.pistes[v].pas[s], &y = b.pistes[v].pas[s];
+                n += x.on != y.on || (x.on && x.roll != y.roll) ? 1 : 0;
+            }
+        return n;
+    };
+    static constexpr float crans[] = { 0.0f, 0.2f, 0.4f, 0.7f, 1.0f };
+    juce::StringArray faibles, casses;
+    double total[2][5] {};
+    int styles = 0;
+    for (int st = 0; st < dds::donnees::nbStyles; ++st)
+    {
+        const auto& style = dds::styleDuRang (st);
+        if (style.cache || style.pas != 16)
+            continue;
+        ++styles;
+        for (int quoi = 0; quoi < 2; ++quoi)
+        {
+            double course = 0.0;
+            for (int g = 1; g <= 8; ++g)
+            {
+                std::array<dds::Motif, 5> m;
+                dds::Motif b;
+                for (size_t k = 0; k < 5; ++k)
+                {
+                    dds::Reglages r;
+                    r.style = st;
+                    r.leger = true;
+                    r.graine = (uint32_t) (g * 131);
+                    (quoi == 0 ? r.complexite : r.symetrie) = quoi == 0 ? crans[k] : 1.0 - crans[k];
+                    dds::generer (r, m[k], b);
+                }
+                for (size_t k = 0; k < 5; ++k)
+                {
+                    if (m[k].pistes[0].pas[0].on != m[2].pistes[0].pas[0].on)
+                        casses.addIfNotAlreadyThere (style.nom);
+                    if (k != 2)
+                    {
+                        const int n = cases (m[k], m[k < 2 ? k + 1 : k - 1]);
+                        total[quoi][k] += n / 8.0;
+                        course += n / 8.0;
+                    }
+                }
+            }
+            if (course < 10.0)
+                faibles.add (juce::String (style.nom) + (quoi == 0 ? " complexite " : " asymetrie ") + juce::String (course, 1));
+        }
+    }
+    juce::String t;
+    bool assez = true;
+    for (auto& q : total)
+        for (int k : { 0, 1, 3, 4 })
+        {
+            t << juce::String (q[k] / styles, 1) << " ";
+            assez = assez && q[k] / styles >= 4.0;
+        }
+    verifier (assez, "forme : chaque quart de tour change au moins quatre cases en moyenne : " + t);
+    verifier (faibles.size() <= 2, "forme : aucun style ne reste sourd : " + faibles.joinIntoString (", ")); // le metal est deja tout droit
+    verifier (casses.isEmpty(), "forme : le 1 du kick ne bouge pas " + casses.joinIntoString (" "));
+}
+
+/** 0.9 : un raccourci de Live et son reglage d'origine sont le meme bouton, dans les deux sens. */
+void testRaccourcis()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    bool departs = true, aller = true, retour = true;
+    for (int k = 0; k < live::nbRaccourcis; ++k)
+    {
+        const auto& r = live::raccourcis[k];
+        auto* la = p.reglageDuRaccourci (k);
+        const auto id = PluginProcessor::idLive (live::rangMacro (r.id));
+        const auto vu = [&] { return live::versReglage (r, la->convertFrom0to1 (la->getValue())); };
+        if (juce::String (r.id) != "swing") // celui du style
+            departs = departs && std::abs (live::versReglage (r, la->convertFrom0to1 (la->getDefaultValue())) - r.depart) < 0.01f;
+        for (float v : { 60.0f, 100.0f, 0.0f })
+        {
+            regler (p.apvts, id, v);
+            p.accorder();
+            aller = aller && std::abs (vu() - live::lu (r, v)) <= 0.51f && std::abs (lire (p.apvts, id) - v) < 0.1f;
+        }
+        const float x = r.bas + 0.8f * (r.haut - r.bas);
+        la->setValueNotifyingHost (la->convertTo0to1 (live::versReglage (r, x)));
+        p.accorder();
+        retour = retour && std::abs (live::lu (r, lire (p.apvts, id)) - vu()) < 0.1f && p.apvts.getParameter (id)->getCurrentValueAsText() == juce::String (juce::roundToInt (vu()));
+        p.accorder();
+        retour = retour && std::abs (vu() - x) <= 0.51f;
+    }
+    verifier (departs, "raccourcis : le milieu du potard est le depart du reglage");
+    verifier (aller, "raccourcis : tourner dans Live tourne le reglage");
+    verifier (retour, "raccourcis : tourner le reglage tourne Live, avec la meme valeur ecrite");
+    juce::MemoryBlock etat;
+    const float x = lire (p.seq->apvts, "complexite");
+    p.getStateInformation (etat);
+    const auto tas_q = std::make_unique<PluginProcessor>();
+    tas_q->setStateInformation (etat.getData(), (int) etat.getSize());
+    tas_q->accorder();
+    verifier (juce::exactlyEqual (lire (tas_q->seq->apvts, "complexite"), x), "raccourcis : un projet relu garde le reglage");
+    p.neutreLive();
+    p.accorder();
+    verifier (juce::exactlyEqual (lire (p.seq->apvts, "complexite"), 40.0f) && juce::exactlyEqual (lire (p.apvts, "kit_largeur"), 100.0f), "raccourcis : Neutre les ramene au depart");
+    // Une macro qui pousse un reglage se voit sur sa page
+    regler (p.apvts, "live_energie", 80.0f);
+    regler (p.apvts, "live_poids", 80.0f);
+    Banc h (p);
+    h.avancer (0.2);
+    verifier (p.seq->pousseVers ("energie") > 0.6f && p.seq->pousseVers ("complexite") < 0.0f && p.decalagesPiece[(size_t) (live::kGrave - live::nbJeu)].load() > 0.3f, "macros : ce qu'elles poussent se lit sur les autres pages");
+}
+
+/** Le point d'entree du kick seul, les exclusions des hats, les layouts de Live. */
+void testRetouches()
+{
+    Kick k;
+    k.etendue = 24.0f;
+    k.hauteur.n = 3;
+    k.hauteur.p[0] = { 0.0f, 1.0f, 0.0f };
+    k.hauteur.p[1] = { 0.3f, 0.25f, 0.0f };
+    k.hauteur.p[2] = { 1.0f, 0.0f, 0.0f };
+    ui::GrandVisuel::poserHauteur (k, 0, 48.0f, 1.0f);
+    const bool monte = std::abs (k.hauteur.p[0].y * k.etendue - 48.0f) < 0.01f && std::abs (k.hauteur.p[1].y * k.etendue - 6.0f) < 0.01f && k.hauteur.p[2].y < 1.0e-6f;
+    ui::GrandVisuel::poserHauteur (k, 0, 12.0f, 1.0f);
+    verifier (monte && std::abs (k.hauteur.p[0].y * k.etendue - 12.0f) < 0.01f && std::abs (k.hauteur.p[1].y * k.etendue - 6.0f) < 0.01f, "kick : le point d'entree bouge seul");
+
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    p.modifier ([] (Modele& m) { m.r.pistes[3].coupePar = (1u << 2) | (1u << 5); });
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    const auto tas_q = std::make_unique<PluginProcessor>();
+    tas_q->setStateInformation (etat.getData(), (int) etat.getSize());
+    verifier (tas_q->modele().r.pistes[3].coupePar == ((1u << 2) | (1u << 5)), "exclusions : plusieurs pistes, gardees avec le projet");
+
+    std::unique_ptr<PluginEditor> e (dynamic_cast<PluginEditor*> (p.createEditor()));
+    e->ouvrir (PluginEditor::live);
+    std::function<ui::PageLive* (juce::Component&)> chercher = [&] (juce::Component& c) -> ui::PageLive* {
+        if (auto* q = dynamic_cast<ui::PageLive*> (&c))
+            return q;
+        for (auto* f : c.getChildren())
+            if (auto* q = chercher (*f))
+                return q;
+        return nullptr;
+    };
+    auto* page = chercher (*e);
+    verifier (page != nullptr, "layouts : la page Live s'ouvre");
+    if (page == nullptr)
+        return;
+    const auto depart = page->layoutEnCours();
+    p.changerMontre ([] (live::Montre& m) { std::swap (m.m[0], m.m[5]); m.p[0] = (int8_t) live::padRolls; m.ressort = true; });
+    const auto autre = page->layoutEnCours();
+    page->poserLayout (depart);
+    const bool revenu = page->layoutEnCours() == depart;
+    page->poserLayout (autre);
+    verifier (autre != depart && revenu && page->layoutEnCours() == autre, "layouts : garder et reprendre");
+    page->poserLayout ("n'importe quoi");
+    verifier (page->layoutEnCours() == autre, "layouts : un texte illisible ne change rien");
+    page->poserLayout ("vide vide energie poids sec dub radio metal 5 5 0 1 0");
+    auto m = p.montre().m;
+    std::sort (m.begin(), m.end());
+    verifier (std::adjacent_find (m.begin(), m.end()) == m.end() && std::none_of (m.begin(), m.end(), [] (int8_t x) { return live::retiree (x); }), "layouts : une macro retiree est remplacee, sans doublon");
 }
 
 /** Ce qu'on dessine dans la grille gagne sur les macros, les variations, l'evolution et la densite des pads. */
@@ -1580,7 +1754,7 @@ int testsFusion (const juce::String& seul)
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
-                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
+                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

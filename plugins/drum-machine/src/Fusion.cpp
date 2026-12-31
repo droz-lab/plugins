@@ -14,6 +14,13 @@ juce::String fr (const char* t) { return juce::String::fromUTF8 (t); }
 constexpr int valeurDuJeu[] = { dds::vDensite, dds::vComplexite, dds::vSymetrie, dds::vEnergie, dds::vVariation, dds::vSwing, dds::vHumain, dds::vEvolution, dds::nbValeurs };
 static_assert (std::size (valeurDuJeu) == (size_t) live::nbJeu);
 
+constexpr auto estRaccourci = [] {
+    std::array<bool, (size_t) live::nbLive> t {};
+    for (int i = 0; i < live::nbLive; ++i)
+        t[(size_t) i] = live::raccourci (i) != nullptr;
+    return t;
+}();
+
 /** Reglages du sequenceur sans objet ici : ils ne sont pas montres a l'hote. */
 bool inutileIci (const juce::String& id) { return id == "canal" || id == "canal_commandes" || id == "ecoute" || id == "volume_ecoute" || id == "dialogue"; }
 } // namespace
@@ -36,6 +43,7 @@ void PluginProcessor::creerSequenceur()
     seq = std::make_unique<SeqProcessor>();
     seq->integrer (pont.get());
     pDropIntensite = seq->apvts.getRawParameterValue ("drop_intensite");
+    accorderRaccourcis();
     if (horsLigne)
         seq->isoler();
     seq->veiller (horsLigne);
@@ -112,6 +120,36 @@ void PluginProcessor::accorder()
         }
     muetConnu = true;
     muetsPoses.store (vue, std::memory_order_release);
+    accorderRaccourcis();
+}
+
+juce::RangedAudioParameter* PluginProcessor::reglageDuRaccourci (int k)
+{
+    const auto& r = live::raccourcis[k];
+    return (r.sequences ? seq->apvts : apvts).getParameter (r.reglage);
+}
+
+void PluginProcessor::accorderRaccourcis()
+{
+    const auto poser = [] (juce::RangedAudioParameter* q, float v) {
+        if (const float n = q->convertTo0to1 (v); std::abs (n - q->getValue()) > 1.0e-4f)
+            q->setValueNotifyingHost (n);
+    };
+    for (int k = 0; k < live::nbRaccourcis; ++k)
+    {
+        const auto& r = live::raccourcis[k];
+        const int m = live::rangMacro (r.id);
+        auto *ici = apvts.getParameter (idLive (m)), *la = reglageDuRaccourci (k);
+        const auto lire = [] (juce::RangedAudioParameter* q) { return q->convertFrom0to1 (q->getValue()); };
+        const float v = lire (ici), x = lire (la);
+        if (! raccourcisConnus || std::abs (x - reglageVu[(size_t) k]) > 0.01f) // projet qui s'ouvre, ou tourne sur sa page
+            poser (ici, live::position (r, live::versReglage (r, x)));
+        else if (std::abs (v - liveVu[(size_t) k]) > 0.01f)
+            poser (la, live::versReglage (r, live::lu (r, v)));
+        liveVu[(size_t) k] = lire (ici);
+        reglageVu[(size_t) k] = lire (la);
+    }
+    raccourcisConnus = true;
 }
 
 /** Le texte d'un kit et de ses macros, sans y toucher : la photo d'ici avec celles-la. */
@@ -436,7 +474,8 @@ bool PluginProcessor::avantLive()
 void PluginProcessor::neutreLive()
 {
     for (int i = 0; i < live::nbLive; ++i)
-        if (auto* q = apvts.getParameter (idLive (i)); q != nullptr && ! juce::exactlyEqual (q->getValue(), q->getDefaultValue()))
+        if (auto* q = apvts.getParameter (idLive (i)); q != nullptr && i != live::rangMacro ("swing") && // le swing vient du style
+            ! juce::exactlyEqual (q->getValue(), q->getDefaultValue()))
         {
             q->beginChangeGesture();
             q->setValueNotifyingHost (q->getDefaultValue());
@@ -565,7 +604,7 @@ void PluginProcessor::calculerLive (double ppq, int n, bool joue) noexcept
 {
     std::array<float, (size_t) live::nbLive> v;
     for (size_t i = 0; i < v.size(); ++i)
-        v[i] = (macrosForcees ? macrosMemoire[i] : pLive[i]->load()) * 0.01f;
+        v[i] = estRaccourci[i] ? 0.0f : (macrosForcees ? macrosMemoire[i] : pLive[i]->load()) * 0.01f; // un raccourci agit par son reglage
     const bool sequence = seqActif() && joue;
     // Le drop pousse sa macro pendant la montee, la lache a l'impact ; chaque fill dose la sienne un peu autrement
     const int phase = sequence ? seq->dropPhase.load() : 0;
@@ -598,6 +637,8 @@ void PluginProcessor::calculerLive (double ppq, int n, bool joue) noexcept
         valeursLive[i].store (juce::jlimit (-1.0f, 1.0f, v[i]), std::memory_order_relaxed);
     for (size_t i = 0; i < effets.jeu.size(); ++i) // par crans : le sequenceur ne refait son motif que quand il change
         decalagesJeu[i].store (std::round (effets.jeu[i]), std::memory_order_relaxed);
+    for (size_t i = 0; i < effets.piece.size(); ++i)
+        decalagesPiece[i].store (effets.piece[i], std::memory_order_relaxed);
 }
 
 void PluginProcessor::lireParametres() noexcept
@@ -903,7 +944,9 @@ void PluginProcessor::Pont::memoireAppliquee (int i)
     if (p.macrosPreparees == i && i >= 0)
     {
         for (int k = 0; k < live::nbLive; ++k)
-            if (auto* q = p.apvts.getParameter (idLive (k)))
+            if (const auto* r = live::raccourci (k); r != nullptr && r->sequences)
+                continue; // il fait partie du pattern : la memoire du sequenceur s'en occupe
+            else if (auto* q = p.apvts.getParameter (idLive (k)))
                 if (const float v = q->convertTo0to1 (p.macrosPretes[(size_t) k]); ! juce::exactlyEqual (v, q->getValue()))
                     q->setValueNotifyingHost (v);
         p.macrosPreparees = -1;

@@ -665,6 +665,19 @@ float PluginProcessor::valeurJouee (int i) const noexcept
     return plage.snapToLegalValue (juce::jlimit (plage.start, plage.end, v + d));
 }
 
+float PluginProcessor::pousseVers (const juce::String& id) const
+{
+    if (integration == nullptr)
+        return -1.0f;
+    const auto* p = apvts.getParameter (id);
+    if (id == "vie")
+        return std::abs (vieJouee() - pVie->load()) < 0.5f || p == nullptr ? -1.0f : p->convertTo0to1 (vieJouee());
+    for (int i = 0; i < dds::nbValeurs; ++i)
+        if (p != nullptr && paramVal[(size_t) i] == p)
+            return std::abs (integration->decalage (i)) < 0.5f ? -1.0f : p->convertTo0to1 (valeurJouee (i));
+    return -1.0f;
+}
+
 float PluginProcessor::vieJouee() const noexcept
 {
     return integration == nullptr ? pVie->load() : juce::jlimit (0.0f, 100.0f, pVie->load() + integration->decalage (dds::nbValeurs));

@@ -60,7 +60,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     pistes.pourLesSons->menu = [this] (int i) { c.choisir (i); ddm::ui::menuPiste (c, i, &colonne, pistes.engrenage (i)); };
 
     static constexpr const char* noms[] = { "Kit", "Son", "Mix", "Bibliothèque" };
-    static constexpr const char* aides[] = { "Les seize pistes et les macros du kit (touche 1)", "Tout le détail du son de la piste choisie (touche 2)", "Niveaux, envois et sorties (touche 3)", "Choisir un kit ou un son (touche 4)" };
+    static constexpr const char* aides[] = { "Les seize pistes et les effets du kit (touche 1)", "Tout le détail du son de la piste choisie (touche 2)", "Niveaux, envois et sorties (touche 3)", "Choisir un kit ou un son (touche 4)" };
     for (int i = 0; i < nbOnglets; ++i)
     {
         auto& b = onglets[(size_t) i];
@@ -480,7 +480,7 @@ void PluginEditor::montrerAide()
                        "Bibliothèque > Sons > Carte : promène-toi d'un son à l'autre pendant que le motif tourne. Molette : zoom. Glisser le vide : se déplacer. Proches : ceux qui ressemblent au son de la piste.\n\n"
                        "Derniers sons (sous la carte) : tout ce que tu as essayé, en temporaire. Flèches gauche et droite : le son d'avant, d'après. E : l'épingler. F, ou l'étoile : favori, gardé pour de bon.\n\n"
                        "Glisser un son sur une piste du bas le pose dessus. Sur la page Kit, glisser le nom d'une piste l'échange avec une autre.\n\n"
-                       "Macros : la page Son montre les douze de chaque son et deux pads XY. Sur la page Kit, un clic sur le nom d'une macro la remplace par une autre.\n\n"
+                       "Son : la page Son montre les douze réglages de chaque son et deux pads XY. Sur la page Kit, un clic sur le nom d'un réglage le remplace par un autre.\n\nMacros : elles sont toutes sur la page Live. Celles marquées d'une double flèche sont le même bouton que sur Séquences ou Synthèse. Un point cyan sur ces pages montre où une macro pousse un réglage.\n\n"
                        "Ajouter un dossier (même page) : tes samples prennent place sur la carte. Clic sur un dossier : le montrer ou le cacher. Ctrl + clic : lui seul.\n\n"
                        "Son > Présnare, Prékick ou Préperc : ce qui monte juste avant le coup.\n\n"
                        "Ctrl + D recopie la piste choisie (pas et son) sur celle du dessous. Ce que tu dessines dans la grille s'affiche et joue toujours tel quel, quelles que soient les macros et les variations. Varier repart de là.\n\n"

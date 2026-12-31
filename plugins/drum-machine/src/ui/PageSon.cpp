@@ -772,7 +772,7 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte), excl
     de.onClick = [this] { c.varier (c.piste); };
     bProches.setTooltip (fr ("Les sons d'usine qui ressemblent le plus à celui-ci"));
     bProches.onClick = [this] { c.sonsProches (c.piste); };
-    infoMacros.setTooltip (fr ("Les réglages propres à ce type de son. Les six premiers le fabriquent, les six autres le transforment et ne font rien au départ. Ils sont lus à chaque coup : le changement s'entend au coup suivant. Double-clic : valeur du son d'origine. La page Kit en montre six : clique le nom d'une macro là-bas pour en montrer une autre."));
+    infoMacros.setTooltip (fr ("Les réglages propres à ce type de son. Les six premiers le fabriquent, les six autres le transforment et ne font rien au départ. Ils sont lus à chaque coup : le changement s'entend au coup suivant. Double-clic : valeur du son d'origine. La page Kit en montre six : clique le nom d'un réglage là-bas pour en montrer un autre."));
     ecouter.setTooltip ("Joue la piste");
     ecouter.onClick = [this] { c.p.ecouter (c.piste); };
     reglages.setTooltip (fr ("Groupe, note MIDI, sortie, coupure"));
@@ -894,7 +894,7 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte), excl
     for (int i = 0; i < 2; ++i)
     {
         addAndMakeVisible (pads[(size_t) i]);
-        pads[(size_t) i].setTooltip (fr ("Glisser : les deux macros à la fois. Double-clic : valeurs du son."));
+        pads[(size_t) i].setTooltip (fr ("Glisser : les deux réglages à la fois. Double-clic : valeurs du son."));
         pads[(size_t) i].onNeutre = [this, i] {
             const auto q = c.p.affichage().de (c.laPiste().machine).pads[(size_t) i];
             for (int k : { (int) q.x, (int) q.y })
@@ -905,12 +905,12 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte), excl
                     a->endChangeGesture();
                 }
         };
-        axes[(size_t) i].setTooltip (fr ("Choisir les deux macros de ce pad"));
+        axes[(size_t) i].setTooltip (fr ("Choisir les deux réglages de ce pad"));
         axes[(size_t) i].onClick = [this, i] { menuAxes (i); };
         addAndMakeVisible (axes[(size_t) i]);
     }
-    facePlus.setTooltip (fr ("Six macros de plus, neutres au départ : elles transforment le kick"));
-    facePads.setTooltip (fr ("Deux macros à la fois, sous le doigt"));
+    facePlus.setTooltip (fr ("Six réglages de plus, neutres au départ : ils transforment le kick"));
+    facePads.setTooltip (fr ("Deux réglages à la fois, sous le doigt"));
 
     // Avant le coup
     for (auto* b : { &faceMatiere, &faceElan, &facePlus, &facePads })
@@ -1150,7 +1150,7 @@ void PageSon::rafraichir()
     typeElan.setVisible (elan);
     infoBas.setTooltip (elan ? fr ("Un son qui monte juste avant le coup et le rend plus massif. La machine l'apprend du motif déjà joué : il part dès la deuxième mesure. Présence : à gauche il ne marque que les fins de phrase, à droite il joue devant chaque coup. Le dé n'y touche pas.")
                              : k && face == plusF ? facePlus.getTooltip()
-                             : k && face == padsF ? fr ("Chaque pad règle deux macros qui jouent l'une contre l'autre. Le bouton au-dessus en choisit d'autres.")
+                             : k && face == padsF ? fr ("Chaque pad tourne deux réglages qui jouent l'un contre l'autre. Le bouton au-dessus en choisit d'autres.")
                              : k ? fr ("La matière de l'attaque, la saturation et les filtres du kick.") : fr ("Un fichier audio joué avec la synthèse. Il reste sur ton ordinateur : le projet garde son chemin. Le dé le laisse en place."));
     typeElan.setSelectedId (p.elan.type + 1, juce::dontSendNotification);
     longueurElan.setSelectedId (p.elan.longueur + 1, juce::dontSendNotification);
@@ -1364,7 +1364,7 @@ void PageSon::paint (juce::Graphics& g)
         g.drawText ("COUCHES", 0, 298, 80, 18, juce::Justification::centredLeft);
         g.setFont (droz::ui::body (11.0f));
         g.drawText (fr ("glisser l'onde pour décaler, Alt pour tourner la phase, clic pour écouter la couche seule"), 78, 298, 600, 18, juce::Justification::centredLeft);
-        droz::ui::drawPanel (g, rMacros, "Macros du kick");
+        droz::ui::drawPanel (g, rMacros, fr ("Réglages du kick"));
         droz::ui::drawPanel (g, rForme, {});
         if ((face == elanF) && c.laPiste().elan.type == 0)
             dessinerAideElan (g, rForme);
@@ -1392,7 +1392,7 @@ void PageSon::paint (juce::Graphics& g)
         }
         return;
     }
-    droz::ui::drawPanel (g, rMacros, "Macros");
+    droz::ui::drawPanel (g, rMacros, fr ("Réglages du son"));
     droz::ui::drawPanel (g, rSample, {});
     droz::ui::drawPanel (g, rMix, "Mixage");
     if (! liees.empty())

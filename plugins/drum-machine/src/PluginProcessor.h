@@ -203,6 +203,11 @@ public:
     void reglerRouleur (int r);
     /** Accorde le sequenceur au kit : pistes, noms, muets, canal des commandes. 25 fois par seconde (public : tests). */
     void accorder();
+    /** Le potard d'un raccourci de Live et son reglage d'origine : le dernier qui a bouge a raison. */
+    void accorderRaccourcis();
+    juce::RangedAudioParameter* reglageDuRaccourci (int k);
+    /** Ce que les macros ajoutent en ce moment aux effets du kit, dans l'ordre de live::But depuis kFiltre. */
+    std::array<std::atomic<float>, (size_t) ddm::live::nbPiece> decalagesPiece {};
     droz::kit::Kit kitPartage() const;
     /** L'export audio : il continue si la fenetre se ferme. Fil des messages. */
     ExportAudio& exporteur();
@@ -355,6 +360,8 @@ private:
     uint32_t revisionSeq = 0xffffffffu;
     std::array<bool, ddm::nbPistes> muetVu {}, soloVu {};
     bool muetConnu = false;
+    bool raccourcisConnus = false;
+    std::array<float, (size_t) ddm::live::nbRaccourcis> liveVu {}, reglageVu {};
 
     // Fil audio
     struct NoteRecue { int quand; uint8_t o[3]; };

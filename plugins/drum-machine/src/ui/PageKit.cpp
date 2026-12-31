@@ -299,7 +299,7 @@ const std::array<PageKit::Macro, 10>& PageKit::macros()
         { "kit_punch", "Punch", "Attaques adoucies à gauche, plus pointues à droite." },
         { "kit_grave", "Grave", "Le bas s'allège ou s'épaissit." },
         { "kit_court", "Court", "Tous les sons raccourcissent, le kit devient sec." },
-        { "kit_sale", "Sale", "Grain numérique, comme un vieux sampler." },
+        { "kit_sale", "Grain", "Grain numérique, comme un vieux sampler." },
         { "kit_loin", "Loin", "Le kit recule dans la reverb." },
         { "kit_largeur", "Largeur", "Du mono au très large." },
         { "kit_basse", "Basse libre", "La queue du kick raccourcit et les autres sons quittent le grave." },
@@ -341,7 +341,7 @@ PageKit::PageKit (Contexte& contexte) : Page (contexte)
         addAndMakeVisible (*knobs[i]);
         liens.push_back (std::make_unique<AttacheSlider> (c.p.apvts, m.id, knobs[i]->slider));
     }
-    infoMacros.setTooltip (fr ("Dix effets sur tout le kit, faits pour être joués en direct. Au repos ils ne changent rien au son. Le dé et l'annulation n'y touchent pas. Double-clic : valeur neutre. Dans les tuiles, un clic sur le nom d'une macro en montre une autre à sa place."));
+    infoMacros.setTooltip (fr ("Dix effets sur tout le kit. Un point cyan montre où une macro de Live pousse l'effet. Au repos ils ne changent rien au son. Le dé et l'annulation n'y touchent pas. Double-clic : valeur neutre. Dans les tuiles, un clic sur le nom d'un réglage en montre un autre à sa place."));
     addAndMakeVisible (infoMacros);
 }
 
@@ -422,6 +422,19 @@ void PageKit::tic()
             ++refaites;
     }
     ++tour;
+    static constexpr live::But buts[] = { live::kFiltre, live::kDisto, live::kClipper, live::kPunch, live::kGrave, live::kCourt, live::kSale, live::kLoin, live::kLargeur, live::finPiece };
+    static_assert (std::size (buts) == std::tuple_size_v<decltype (knobs)>);
+    for (size_t i = 0; i < knobs.size(); ++i)
+    {
+        auto& s = knobs[i]->slider;
+        const float d = buts[i] == live::finPiece ? 0.0f : c.p.decalagesPiece[(size_t) (buts[i] - live::nbJeu)].load() * 100.0f;
+        const float ici = std::abs (d) < 0.5f ? -1.0f : (float) s.valueToProportionOfLength (juce::jlimit (s.getMinimum(), s.getMaximum(), s.getValue() + d));
+        if (std::abs (ici - pousses[i]) > 0.004f)
+        {
+            pousses[i] = ici;
+            repaint (knobs[i]->getBounds());
+        }
+    }
 }
 
 void PageKit::paint (juce::Graphics& g)
@@ -466,13 +479,25 @@ void PageKit::paint (juce::Graphics& g)
     g.fillRoundedRectangle (barre.toFloat(), droz::ui::metrics::corner);
     g.setColour (couleurs::dim);
     g.setFont (droz::ui::caps (9.0f));
-    g.drawText ("MACROS DU KIT", barre.getX() + 12, y + 10, 104, 14, juce::Justification::centredLeft);
+    g.drawText ("EFFETS DU KIT", barre.getX() + 12, y + 10, 104, 14, juce::Justification::centredLeft);
     g.setFont (droz::ui::body (11.0f));
     g.drawFittedText (fr ("effets de live, sur tout le kit"), barre.getX() + 12, y + 28, 96, 30, juce::Justification::topLeft, 2);
 }
 
 void PageKit::paintOverChildren (juce::Graphics& g)
 {
+    // Ou les macros de Live poussent l'effet : un point cyan sur la course du potard
+    for (size_t i = 0; i < knobs.size(); ++i)
+        if (pousses[i] >= 0.0f)
+        {
+            auto& s = knobs[i]->slider;
+            const auto z = s.getLookAndFeel().getSliderLayout (s).sliderBounds.toFloat().reduced (8.0f);
+            const auto o = getLocalPoint (&s, z.getCentre());
+            const auto a = s.getRotaryParameters();
+            const float r = std::min (z.getWidth(), z.getHeight()) * 0.5f, t = a.startAngleRadians + pousses[i] * (a.endAngleRadians - a.startAngleRadians);
+            g.setColour (couleurs::variation);
+            g.fillEllipse (juce::Rectangle<float> (7.0f, 7.0f).withCentre ({ o.x + r * std::sin (t), o.y - r * std::cos (t) }));
+        }
     if (glissee < 0)
         return;
     if (cible >= 0 && cible < (int) places.size())

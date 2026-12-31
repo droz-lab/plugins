@@ -134,7 +134,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (reel ("kit_punch", "Kit : Punch", -100, 100, 0, "%"));
     layout.add (reel ("kit_grave", "Kit : Grave", -100, 100, 0, "%"));
     layout.add (reel ("kit_court", "Kit : Court", 0, 100, 0, "%"));
-    layout.add (reel ("kit_sale", "Kit : Sale", 0, 100, 0, "%"));
+    layout.add (reel ("kit_sale", "Kit : Grain", 0, 100, 0, "%"));
     layout.add (reel ("kit_loin", "Kit : Loin", 0, 100, 0, "%"));
     layout.add (reel ("kit_largeur", "Kit : Largeur", 0, 200, 100, "%"));
     layout.add (reel ("kit_basse", "Kit : Basse libre", 0, 100, 0, "%"));
@@ -180,7 +180,14 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (choix ("live_fill_macro", "Live : Macro des fills", nomsLive, 1 + live::rangMacro ("espace")));
     layout.add (reel ("live_fill_dose", "Live : Dose des fills", -100, 100, 25, "%"));
     for (int i = 0; i < live::nbLive; ++i)
-        layout.add (reel (idLive (i), "Live : " + fr (live::macros[i].nom), live::macros[i].deuxSens ? -100.0f : 0.0f, 100, 0, "%"));
+        if (const auto* r = live::raccourci (i)) // il se lit comme sur sa page d'origine
+            layout.add (std::make_unique<juce::AudioParameterFloat> (juce::ParameterID { idLive (i), 1 }, "Live : " + fr (live::macros[i].nom),
+                                                                     juce::NormalisableRange<float> (live::macros[i].deuxSens ? -100.0f : 0.0f, 100.0f, 0.01f), 0.0f,
+                                                                     juce::AudioParameterFloatAttributes().withLabel ("%")
+                                                                         .withStringFromValueFunction ([r] (float v, int) { return juce::String (juce::roundToInt (live::lu (*r, v))); })
+                                                                         .withValueFromStringFunction ([r] (const juce::String& t) { return live::position (*r, juce::jlimit (r->bas, r->haut, t.getFloatValue())); })));
+        else
+            layout.add (reel (idLive (i), "Live : " + fr (live::macros[i].nom), live::macros[i].deuxSens ? -100.0f : 0.0f, 100, 0, "%"));
     layout.add (choix ("son_actif", fr ("Synthèse"), { "Non", "Oui" }, 1));
     return layout;
 }
@@ -1529,17 +1536,14 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     apvts.replaceState (juce::ValueTree::fromXml (*xml));
     if (! avecSequenceur) // un projet d'avant la 0.6 : joue par des notes, comme avant
         poser ("seq_actif", 0.0f);
-    // Projet d'avant la 0.8 : une macro retiree des menus ne reste pas allumee sans potard pour l'eteindre ; le drop et les fills prennent la remplacante
-    const bool avant08 = ! xml->getBoolAttribute ("swing_par_role", false);
-    if (avant08)
-    {
-        for (int i = 0; i < live::nbLive; ++i)
-            if (live::retiree (i))
-                poser (idLive (i).toRawUTF8(), 0.0f);
-        for (const char* s : { "live_drop_macro", "live_fill_macro" })
-            if (const int m = juce::roundToInt (apvts.getRawParameterValue (s)->load()) - 1; m >= 0)
-                poser (s, (float) (1 + live::macroActuelle (juce::jmin (m, live::nbLive - 1))));
-    }
+    // Une macro retiree des menus ne reste pas allumee sans potard pour l'eteindre ; le drop et les fills prennent la remplacante
+    for (int i = 0; i < live::nbLive; ++i)
+        if (live::retiree (i))
+            poser (idLive (i).toRawUTF8(), 0.0f);
+    for (const char* s : { "live_drop_macro", "live_fill_macro" })
+        if (const int m = juce::roundToInt (apvts.getRawParameterValue (s)->load()) - 1; m >= 0)
+            poser (s, (float) (1 + live::macroActuelle (juce::jmin (m, live::nbLive - 1))));
+    raccourcisConnus = false; // le reglage d'origine a raison
     muetConnu = false;
     etatNeuf = true; // l'historique repart de ce projet
     revision.fetch_add (1);

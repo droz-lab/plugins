@@ -111,6 +111,8 @@ struct Integration
 class PluginProcessor final : public juce::AudioProcessor
 {
 public:
+    /** Drum Machine : ou une macro de Live pousse ce reglage, de 0 a 1 ; -1 si rien ne le pousse. */
+    float pousseVers (const juce::String& id) const;
     PluginProcessor();
     ~PluginProcessor() override
     {

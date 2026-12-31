@@ -125,7 +125,9 @@ private:
     };
     struct Pad final : droz::ui::PadXY
     {
-        std::function<void()> lache;
+        std::function<void()> lache, prend;
+        std::array<float, 2> avant {};
+        void mouseDown (const juce::MouseEvent& e) override { if (prend) prend(); PadXY::mouseDown (e); }
         void mouseUp (const juce::MouseEvent& e) override { PadXY::mouseUp (e); if (lache) lache(); }
     };
     /** Le pad des rolls : le hat roule tant qu'on le tient. */
