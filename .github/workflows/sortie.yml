@@ -5,6 +5,8 @@ name: Sortie
 #     toute version presente dans main et pas encore publiee part toute seule) ;
 #   - onglet Actions > Sortie > Run workflow, en donnant le dossier du plugin ;
 #   - pousser une etiquette <dossier>-v<version>.
+# Un plugin deja compile et teste sur sa branche n'est pas recompile si ses sources sont exactement les memes dans main :
+# son installeur est repris tel quel (job "reprendre", droz.py reprendre). Sinon il est compile ici, comme avant.
 # Resultat : une Release <dossier>-v<version> (installeur Windows, zips Linux et Windows)
 # et l'installeur Windows sur la page fixe "dernier", celle que pointe le README.
 # Pas de Mac a la sortie : il se compile a la demande (compilation.yml, case "mac").
@@ -94,14 +96,52 @@ jobs:
           echo "dossiers=$dossiers" >> "$GITHUB_OUTPUT"
           echo "centre=$centre" >> "$GITHUB_OUTPUT"
 
-  compiler:
+  reprendre:
+    name: Installeurs deja testes
     needs: lire
-    if: needs.lire.outputs.dossiers != '' || needs.lire.outputs.centre == 'oui'
+    if: needs.lire.outputs.dossiers != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read        # les fichiers du run de la branche
+      pull-requests: read  # quelle branche vient d'etre fusionnee
+    outputs:
+      a_compiler: ${{ steps.reprise.outputs.a_compiler }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # comparer la branche et main
+      # Deux branches vertes chacune de leur cote peuvent se marcher dessus une fois fusionnees (meme code, meme nom).
+      - name: Registre des plugins
+        run: python3 tools/droz.py verifier
+      - id: reprise
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DOSSIERS: ${{ needs.lire.outputs.dossiers }}
+        run: |
+          reste=$(python3 tools/droz.py reprendre "$DOSSIERS" reprise 2> journal.txt) || { cat journal.txt; exit 1; }
+          cat journal.txt
+          cat journal.txt >> "$GITHUB_STEP_SUMMARY"
+          echo "a_compiler=$reste" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reprise
+          path: reprise/
+          retention-days: 5
+          if-no-files-found: ignore
+
+  compiler:
+    needs: [lire, reprendre]
+    # Rien a compiler : le job est saute, la publication part quand meme. Une reprise en echec bloque tout.
+    if: >-
+      !cancelled() && needs.lire.result == 'success' &&
+      (needs.reprendre.result == 'success' || needs.reprendre.result == 'skipped') &&
+      (needs.reprendre.outputs.a_compiler != '' || needs.lire.outputs.centre == 'oui')
     uses: ./.github/workflows/compilation.yml
     secrets: inherit # le jeton SignPath (docs/SIGNATURE.md), absent tant que le projet n'est pas accepte
     with:
       # Le centre seul : on compile quand meme le modele, pour ne pas recompiler tous les plugins.
-      plugins: ${{ needs.lire.outputs.dossiers || '_modele' }}
+      plugins: ${{ needs.reprendre.outputs.a_compiler || '_modele' }}
       # Pas de Mac a la sortie (decision de Fx du 30/11 : le collectif travaille sous Windows). Le 04/12, faute de
       # machine Mac libre, le job Mac a ete annule deux fois, le Verdict l'a compte comme abandonne et Compost 0.1.14
       # n'est pas sortie. Le Mac reste possible a la main : Actions > Compilation > Run workflow, case "mac".
@@ -110,7 +150,13 @@ jobs:
 
   publier:
     name: Publication
-    needs: [lire, compiler]
+    needs: [lire, reprendre, compiler]
+    if: >-
+      !cancelled() && needs.lire.result == 'success' &&
+      (needs.lire.outputs.dossiers != '' || needs.lire.outputs.centre == 'oui') &&
+      (needs.compiler.result == 'success' ||
+       (needs.compiler.result == 'skipped' && needs.reprendre.result == 'success' &&
+        needs.reprendre.outputs.a_compiler == '' && needs.lire.outputs.centre != 'oui'))
     runs-on: ubuntu-latest
     permissions:
       contents: write # seulement pour creer les Releases
@@ -130,6 +176,8 @@ jobs:
               --notes "Le Droz Software Center et un installeur Windows par plugin, toujours la derniere version."
           }
           champ() { python3 tools/droz.py champ "$1" "$2"; }
+          # Les installeurs repris de la branche rejoignent ceux qui viennent d'etre compiles.
+          if [ -d recu/reprise ]; then cp -R recu/reprise/. recu/; fi
           for dossier in ${DOSSIERS//,/ }; do
             nom=$(champ "$dossier" nom)
             version=$(champ "$dossier" version)
@@ -179,7 +227,7 @@ jobs:
     # Tourne meme s'il n'y avait rien a publier, jamais si une publication a echoue ou a ete sautee parce que la
     # compilation a echoue (le 04/12, la 0.1.13 de Compost a ete retiree alors que la 0.1.14 n'etait pas sortie).
     needs: [lire, compiler, publier]
-    if: always() && needs.lire.result == 'success' && (needs.publier.result == 'success' || (needs.publier.result == 'skipped' && needs.compiler.result == 'skipped'))
+    if: always() && needs.lire.result == 'success' && (needs.publier.result == 'success' || (needs.publier.result == 'skipped' && needs.lire.outputs.dossiers == '' && needs.lire.outputs.centre != 'oui'))
     runs-on: ubuntu-latest
     permissions:
       contents: write # supprimer des Releases et leurs etiquettes
