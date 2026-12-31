@@ -3,6 +3,20 @@
 Responsable : fx
 
 
+> Set pret a jouer (31/12, demande de Fx : "integrer le template routing MIDI avec le patch max + le humus integre") :
+> `m4l/Compost 8 voix.als`, pose dans les Templates de Live par l'installeur, avec `Compost.amxd`. Huit pistes, device puis Humus,
+> Psytrance. Retenu : un Template, parce que le meme fichier s'ouvre comme nouveau Set et se glisse dans un Set ouvert. Ecartes :
+> un rack (une chaine par voix, mais plus de volume, d'envoi ni de clip par piste), un Pack (.alp, a installer a la main, hors du
+> Software Center). `m4l/fabriquer_set.py` y met les etats sortis du banc d'essai et controle les roles. A relancer quand le preset de
+> depart change. Essaye dans Live 12.4.17 sur Backup (31/12) : s'ouvre sans titre, device retrouve sans chemin absolu, roles justes, les
+> huit voix sonnent, silence a l'arret. Pas essaye : le glisser dans un Set ouvert. LIMITES : Live 12.4 et plus ; desinstaller Compost par le Software Center laisse le device et le Set.
+>
+> Canopee dans le Set, et sa carte dans le Software Center (31/12, demande de Fx : "on y greffera aussi canopee"). Canopee est en
+> retour C, preset Dub, "Queues seules", departs fermes : Humus a deja les memes effets voix par voix, une Canopee par piste les
+> doublerait, et un depart ouvert changerait l'equilibre mesure. Pompe a zero pour la meme raison. Le retour est fabrique par le
+> script (copie du retour B et d'un Humus, etat ecrit en clair dans `CANOPEE`), sur le modele du retour C du Set de test de Fx.
+> Sorti en 0.13.0 avec le Set, moteur et fenetre inchanges. `set_live` dans `plugin.json` et `carte-set.jpg` font sa carte. Essaye dans Live 12.4.17 (Windows, 31/12) : s'ouvre par son chemin en nouveau Set sans titre, 8 voix sonnent, retour C muet departs fermes, queues presentes a -6 dB puis silence apres l'arret (niveaux mesures, pas ecoute).
+>
 > Etape EC (31/12, Compost 0.12.1, moteur inchange ; retours de Fx sur la 0.12.0) :
 > - Curseur des presets : titre, rang et tempo suivent le glisser (`presetMontre`). Le preset se pose apres 250 ms d'arret sur un
 >   cran, ou au lacher (`suivreCurseurPresets`) ; pas a chaque cran traverse, qui rechargerait huit voix.
@@ -64,7 +78,7 @@ Responsable : fx
 > 3. Role perdu a l'ouverture (constate dans Live : menu Nappe, etat nappe=0, la piste joue la Basse) : l'etat garde par vst~ se
 > pose apres le menu. Le device renvoie le role une seconde apres (`m4l/build.py`), Compost garde un role choisi dans sa
 > fenetre (`roleFenetre`). LIMITE : un Set enregistre avant la 0.10.0 ne dit pas d'ou vient le role ; si le menu du device et
-> la fenetre y different, le menu gagne a l'ouverture. Le .amxd n'est PAS installe par le Software Center : le recopier dans la User Library. Le Mode a la
+> la fenetre y different, le menu gagne a l'ouverture. Le .amxd est pose par l'installeur depuis la version suivante. Le Mode a la
 > meme faiblesse, pas constatee : laisse. Ecarte : un retour de Compost vers le menu (le device n'a pas de sortie pour ca).
 > Relecture par un second agent, corrige : role de la fenetre perdu au rappel d'un preset "tous", relance jamais jouee dans une
 > boucle de l'hote plus courte que sa periode, geste au menu avale apres le chargement d'une autre piste (corrections pas

@@ -1064,6 +1064,10 @@ Etape DG (0.9.0) : `etapeDG`, `etapeDB`, `etapeBA2`, `etapeCB` : les huit lignes
 (toutes tailles, mode Assigner compris), zoom en largeur seule, menu du titre, preset par voix, double-clic (voix seule, et
 une voix repliee qui ne se referme pas), defaut des listes, nom propose par Sauver.
 
+Set pret a jouer (demande de Fx du 31/12/2026) : installer Compost pose aussi, dans la User Library de Live, le device
+`Compost.amxd` et le Template `Compost 8 voix` : huit pistes, une par role, device puis Humus, preset Psytrance pose, 145 BPM.
+La piste Batterie est le chef. Retour C « Queues Canopée » : délai et réverbe seuls, départs fermés. Sans Humus, sans Max for Live ou avant Live 12.4, ce Set ne joue pas ; le plugin, lui, marche.
+
 ## Hors perimetre
 
 Interface definitive (vues geometriques et bande de tension : palier 4), ecoute d'un accord au survol, bibliotheque de presets par style, styles hors ChoCo (Chordonomicon), nuances, batterie (palier 3), melodie, plusieurs sections, ecriture de clips dans le

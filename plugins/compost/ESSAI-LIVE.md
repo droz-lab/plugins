@@ -7,11 +7,26 @@ et en fait l'etape CB de `paliers/CHAINE-8.md`.
 ## Installer (une fois par version)
 
 1. Live ferme. Droz Software Center > Compost > Installer (ou la Release `compost-v0.1.44`, `Compost-Setup.exe`).
-2. Le device `m4l/Compost.amxd` du depot dans la User Library :
-   `Documents\Ableton\User Library\Presets\MIDI Effects\Max MIDI Effect\Compost.amxd`. Le Software Center ne le pose pas
-   encore : le recopier a chaque changement de `m4l/`.
+2. Rien a copier : l'installeur pose le device `Compost.amxd` et le Set `Compost 8 voix.als` dans la User Library de Live
+   (`Presets\MIDI Effects\Max MIDI Effect\` et `Templates\`). Absents (compte Windows sans droits, disque reseau) : les
+   copier la depuis `plugins/compost/m4l`. Installer aussi Humus.
 3. Live > Preferences > Plug-ins > Rescanner. La version se lit dans le titre des Preferences de Compost (roue en haut a
    droite) : "Preferences · v0.1.44".
+
+## Partir du Set pret a jouer : `Compost 8 voix`
+
+Pour qui installe Compost et veut jouer sans rien cabler. Il faut Live 12.4 ou plus avec Max for Live (Suite), Humus et
+Canopee. Le Droz Software Center (0.8.0) a une carte pour ce Set : elle installe le tout, puis l'ouvre.
+
+- Nouveau morceau : navigateur de Live > Templates > `Compost 8 voix`. Live ouvre un Set sans titre, l'original reste intact.
+- Dans un morceau deja ouvert : glisser `Compost 8 voix` du navigateur vers la zone vide a droite des pistes.
+- Lecture : les huit voix jouent (Psytrance, 145 BPM). Piste Batterie, bouton Ouvrir du device : c'est le chef, tout s'y
+  choisit. Le tempo de Live ne suit pas le preset.
+- Retour C, `Queues Canopée` : l'echo et la reverbe du preset Dub de Canopee, sans le son direct. Ferme au depart ; monter le
+  depart C d'une piste pour la jeter dedans. Sans Canopee, Live le signale et le reste joue.
+- Un Set modifie se garde sous un autre nom : la version suivante de Compost remplace celui-ci.
+
+Fabrique hors de Live par `m4l/fabriquer_set.py` (mode d'emploi en tete du fichier).
 
 ## Le Set de test
 
