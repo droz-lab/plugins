@@ -54,7 +54,9 @@ enum class JeuBasse
     drumAndBass,         // notes tenues et syncopees : la cible au 1, rejouee au "et" du 3 (avec le kick a deux pas)
     hipHop,              // 808, boom bap : notes longues sur les kicks types (1, le "a" du 2, le "et" du 3)
     bossa,               // bossa nova : noire pointee et croche, la cible au 1, la quinte au 3 avec sa croche avant
-    afrobeat             // riff court et syncope autour des temps, repete (afrobeat, Fela Kuti, Tony Allen)
+    afrobeat,            // riff court et syncope autour des temps, repete (afrobeat, Fela Kuti, Tony Allen)
+    // 0.15.0 : mesure dans les morceaux de Fx (NOTES.md, « D'apres les morceaux de Fx »).
+    deuxDoubles          // les deux dernieres doubles croches du temps, le kick respire (psy groovy, acidcore)
 };
 
 // La note qui precede une cible (regles basse-approche et basse-approche-corpus).

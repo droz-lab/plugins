@@ -56,8 +56,19 @@ class Banc {
     const m = Math.max(...e); return Array.from(e, v => Math.round(100 * v / m) / 100);
   }
 }
+/** L'energie par double croche dans deux bandes hautes : 2 a 6 kHz (caisse) et au-dessus de 6 kHz (charleys), 0..1. */
+function pasHauts(x, tempo) {
+  const n = 1024, d = 60 / tempo / 4 * FS, e = [new Float64Array(16), new Float64Array(16)], c = new Float64Array(16);
+  for (let i = 0; i + n <= x.length; i += n / 2) {
+    const re = new Float64Array(n), im = new Float64Array(n), k = Math.floor((i + n / 2) / d) % 16;
+    for (let j = 0; j < n; j++) re[j] = x[i + j] * (.5 - .5 * Math.cos(2 * Math.PI * j / n));
+    fft(re, im); c[k]++;
+    for (let j = 43; j < 341; j++) e[j < 128 ? 0 : 1][k] += re[j] * re[j] + im[j] * im[j];
+  }
+  return e.map(v => { const l = Array.from(v, (y, i) => y / (c[i] || 1)), m = Math.max(...l) + 1e-20; return l.map(y => y / m); });
+}
 const db = v => Math.round(100 * Math.log10(v + 1e-14)) / 10;
-module.exports = { Banc, bandes, db, LIM, FS };
+module.exports = { Banc, bandes, pasHauts, db, LIM, FS };
 
 if (require.main === module) (async () => {
   const b = await Banc.ouvrir(process.argv[2]), R = [];

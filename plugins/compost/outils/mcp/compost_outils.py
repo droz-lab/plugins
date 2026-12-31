@@ -152,7 +152,7 @@ def generer_progression(tonique: str = "", mode: str = "", style: str = "", grai
     et les chemins. `recette` : une recette complete, qui remplace tous les autres reglages (sauf dossier, nom).
     `basse` (jeu : motif, tenue, pulsee, fondamentale-quinte, octaves, marchante, croches, contretemps, pedale,
     fondamentale-quinte-octave, arpege-1-3-5, poussee, reggae, tumbao, funk, shuffle, roulante, psytrance, pointee, galop,
-    slap, dub, drum-and-bass, hip-hop, bossa, afrobeat), `approche`, `arpege` (ordre) et
+    slap, dub, drum-and-bass, hip-hop, bossa, afrobeat, deux-doubles), `approche`, `arpege` (ordre) et
     `vitesse` posent la section "roles" (palier 3, etape M) ; `melodie` (densite : blanches, noires, croches) pose une
     melodie liee aux accords (etape O) ; `motif` : le jeu d'accords (harmonie.motif). `elastiques` : voix elastiques
     (voix.elastiques, palier 4, etape S : le nombre de voix suit les roles poses) ; `sorties` : roles, un-canal ou

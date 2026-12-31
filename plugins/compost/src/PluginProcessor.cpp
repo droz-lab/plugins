@@ -413,7 +413,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                             juce::String::fromUTF8 ("Poussée"), "Reggae", "Tumbao", "Funk", "Shuffle",
                             // Etape AG (question 7 de Fx) : dix jeux de plus, au bout de la liste.
                             "Roulante", "Psytrance", juce::String::fromUTF8 ("Pointée"), "Galop", "Slap", "Dub", "Drum and bass",
-                            "Hip-hop", "Bossa", "Afrobeat" }, 0));
+                            "Hip-hop", "Bossa", "Afrobeat", "Deux doubles" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "basse_approche", 1 }, juce::String::fromUTF8 ("Basse : approche"),
         juce::StringArray { "Selon le jeu", "Aucune", "Diatonique", "Par la quinte", "Chromatique", "Corpus jazz" }, 0));

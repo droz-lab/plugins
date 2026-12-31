@@ -243,7 +243,7 @@ std::vector<EntreeMotifs> ordreDesJeuxBasse()
         { "Alternances et arpèges", { 3, 9, 10 } },     // fondamentale-quinte, 1-5-8, 1-3-5
         { "Styles", { 11, 12, 13, 14, 15 } },           // poussee, reggae, tumbao, funk, shuffle
         // Etape AG (question 7 de Fx) : les jeux ajoutes, par familles d'ecoute.
-        { "Électro", { 16, 17, 22, 23 } },              // roulante, psytrance, drum and bass, hip-hop
+        { "Électro", { 16, 17, 26, 22, 23 } },          // roulante, psytrance, deux doubles, drum and bass, hip-hop
         { "Rock et funk", { 18, 19, 20 } },             // pointee, galop, slap
         { "Reggae, latin, afro", { 21, 24, 25 } },      // dub, bossa, afrobeat
         { "Ligne", { 5 } }                              // marchante
@@ -263,9 +263,9 @@ std::vector<EntreeMotifs> ordreDesJeuxBasse()
 // croches, shuffle) ; a egalite, les plus statiques d'abord.
 std::vector<int> echelleDesJeuxBasse()
 {
-    // Etape AG : drum and bass 2, dub et hip-hop 3, bossa 4, pointee 5, afrobeat 6, slap 9, galop et psytrance 12,
+    // Etape AG : drum and bass 2, dub et hip-hop 3, bossa 4, pointee 5, afrobeat 6, deux doubles 8, slap 9, galop et psytrance 12,
     // roulante 16 (mesures de recettes/ecoute/mesures-ag.md).
-    return { 0, 8, 1, 13, 22, 11, 21, 23, 2, 3, 9, 10, 7, 12, 5, 24, 14, 18, 25, 4, 6, 15, 20, 19, 17, 16 };
+    return { 0, 8, 1, 13, 22, 11, 21, 23, 2, 3, 9, 10, 7, 12, 5, 24, 14, 18, 25, 4, 6, 15, 26, 20, 19, 17, 16 };
 }
 
 // Vitesses d'arpege (etape N) : les noms que la recette accepte (roles.arpege.vitesse), de la plus lente a la plus
