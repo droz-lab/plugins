@@ -2,7 +2,8 @@
 
 usage : python outils/mesurer_morceaux.py <liste.json> <dossier de sortie> [fils coeurs]      (numpy, librosa, torch, demucs, psutil)
 liste.json : [{"n": 1, "titre": "...", "f": "<fichier>", "temps": [secondes de chaque temps], "rang": [1, 2, 3, 4, ...]}]
-`temps` et `rang` (la place du temps dans la mesure) viennent d'une grille Rekordbox ; sans eux, le tempo est cherche ici.
+`temps` et `rang` (la place du temps dans la mesure) viennent d'une grille Rekordbox ; sans eux, le tempo est cherche ici
+(autour de `bpm` s'il est donne) et le premier temps de la mesure reste inconnu.
 On garde des nombres (<n>.npz) : par double croche, l'energie de chaque piste en sept bandes et celle de ses notes ;
 par morceau, le timbre moyen de la basse et du reste. MESURER_PISTES=<dossier> garde aussi les pistes (<n>-bass.flac, ...),
 pour d'autres mesures sans refaire la separation : une centaine de Mo par morceau, a effacer apres. Relance, il reprend ou il s'est arrete.
@@ -26,8 +27,21 @@ def grille(e, x):
     if e.get("temps") and len(e["temps"]) > 32:
         return np.array(e["temps"]), np.array(e["rang"]), "rekordbox"
     y = librosa.resample(x.mean(0), orig_sr=FE, target_sr=22050)
-    _, b = librosa.beat.beat_track(y=y, sr=22050, units="time", tightness=400)
-    return np.asarray(b), 1 + np.arange(len(b)) % 4, "librosa"
+    tempo, b = librosa.beat.beat_track(y=y, sr=22050, units="time", tightness=400)
+    # Tempo fixe ? On cherche le battement regulier qui suit le mieux les coups du grave ; sa phase donne le temps.
+    g = librosa.feature.melspectrogram(y=y, sr=22050, n_fft=1024, hop_length=128, n_mels=8, fmax=180).sum(0)
+    g = np.maximum(np.diff(np.log(g + 1e-3 * g.max()), prepend=0), 0)
+    g[:2] = 0
+    t, base = np.arange(len(g)) * 128 / 22050, float(e.get("bpm") or np.atleast_1d(tempo)[0])
+    force = lambda q: abs((g * np.exp(-2j * np.pi * t * q / 60)).sum()) / (g.sum() + 1e-9)
+    Q = np.arange(base * .97, base * 1.03, 2.0 / t[-1])
+    q = max(Q, key=force)
+    q = max(np.linspace(q - 3 / t[-1], q + 3 / t[-1], 41), key=force)
+    if force(q) < .25:
+        return np.asarray(b), 1 + np.arange(len(b)) % 4, "librosa"
+    phase = -np.angle((g * np.exp(-2j * np.pi * t * q / 60)).sum()) / (2 * np.pi) * 60 / q
+    T = np.arange(phase % (60 / q), t[-1], 60 / q)
+    return T, 1 + np.arange(len(T)) % 4, "tempo fixe"
 
 
 def spectre(m, n=4096, h=1024):
