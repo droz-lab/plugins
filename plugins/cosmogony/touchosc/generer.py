@@ -198,7 +198,7 @@ def machine():
     p.bascule(*a, 'FREEZE', S + 'freeze', c=CYAN, encre='0E0F11'); p.touche(*b, 'BUILD', 14, etiq=dict(fn='choix_live', n=4, v=1), a=note, v=249)
     p.menu(x, 354, w, 42, 'Longueur du freeze', S + 'freeze_longueur', ordre='4.5.6.0.1.2.3') # de ½ temps a 4 mesures
     p.menu(x, 402, w, 42, 'Chemin', None, dict(a=note, v=254), dict(a=note, v=255), dict(fn='chemin'), taille=11)
-    p.menu(x, 450, w, 42, 'Étape', None, dict(a=note, v=250), dict(a=note, v=251), dict(fn='etape'), taille=11)
+    p.menu(x, 450, w, 42, 'Étape', None, dict(a=note, v=250), dict(a=note, v=251), dict(fn='etape'), taille=10)
     a, b = cases(x, 498, w, 34, 2, 1)
     p.touche(*a, 'Neutre', 13, a=note, v=238); p.touche(*b, 'Ressort', 13, etiq=dict(fn='choix_live', n=1, v=1), a=note, v=239)
     for n, r in enumerate(cases(212, 62, 980, 226, 4, 1, 8), 1):
