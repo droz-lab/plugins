@@ -51,6 +51,35 @@ Couleurs de pistes : `colours::track (i)`, 8 teintes (la 1 est l'orange). Seulem
 - L'orange veut dire "ca joue" ou "c'est regle ici". Jamais en decoration ; en fond, seulement un choix ou un bouton allume.
 - Controle desactive : meme dessin a 35 % d'opacite.
 
+### Habillage vegetal (Humus et Compost)
+
+Demande par Fx le 30/12/2026 : Humus et Compost vont ensemble, avec un imaginaire vegetal et le meme code couleur. C'est
+une variante de cette charte, dans `droz::ui`, qu'un plugin active dans son `plugin.json` : `"habillage": "vegetal"`.
+Sans cette ligne, un plugin garde l'habillage de base et rien ne change pour lui.
+
+![Planche de l'habillage vegetal](habillage-vegetal.png)
+
+| Nom | Base | Vegetal | Usage |
+|---|---|---|---|
+| `background` | #0E0F11 | #0C110D | fond |
+| `panel` | #22262B | #151C15 | cadres, menus, boutons eteints |
+| `line` | #3A4047 | #33402F | filets, pistes |
+| `dim` | #8E979F | #95A28B | libelles |
+| `text` | #ECEFF1 | #E9EEE0 | texte, reperes |
+| `valeur` | orange | #A9BD94 | arc d'un potard, course d'un curseur |
+| `choix`, texte `surChoix` | orange, texte sombre | #3C5433, texte clair | bouton choisi, case cochee |
+| `accent` | #FF5B1F | #FF5B1F | dans le vegetal : seulement ce qui joue (tete de lecture, note, frappe) |
+
+- `colours::role (Role::basse)` donne la couleur d'une voix : Basse violet, Accords bleu ciel, Arpege turquoise, Melodie
+  jaune, Batterie rose, Nappe vert, Contrechant sable, FX gris clair. Meme voix, meme couleur partout. Une pastille, un nom,
+  un trait, des notes : jamais en fond, jamais pour autre chose qu'une voix dans un plugin qui montre des roles.
+- Libelles, boutons et titres de cadre en Hanken Grotesk, avec une seule majuscule (`libelle`, `policeLibelle`). Lexend Exa
+  reste au nom du plugin.
+- Pas encore adaptes, ils gardent l'orange et les capitales : `Curseur`, `PadXY`, `BoutonIcone`, `EnteteOnglets`. A adapter le
+  jour ou un plugin vegetal s'en sert.
+- A plat : pas de contour autour d'un bouton, pas de lueur, pas de degrade, pas de texture ajoutee. Une image de plante vient
+  d'une vraie planche (herbier, libre de droits, source notee dans le plugin), jamais d'une image generee.
+
 ### Les tableaux
 
 La charte part des tableaux de Clara, l'artiste du Droz (Fx, 30/12/2026) : fond noir peint, reseaux de fils blancs, quelques
@@ -307,9 +336,10 @@ PR `commun:` (relecture bienvenue, pas obligatoire), avec la planche refaite :
 
 ```
 cmake -S . -B build -DDROZ_PLANCHE=ON
-cmake --build build --target droz_ui_planche
+cmake --build build --target droz_ui_planche droz_ui_planche_vegetal
 xvfb-run -a <chemin>/droz_ui_planche docs/habillage.png
 xvfb-run -a <chemin>/droz_ui_planche docs/habillage-serie.png --serie
+xvfb-run -a <chemin>/droz_ui_planche_vegetal docs/habillage-vegetal.png
 xvfb-run -a <chemin>/droz_ui_planche docs/habillage-fond.png --fond --echelle 1.5
 ```
 

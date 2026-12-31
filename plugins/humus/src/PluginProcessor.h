@@ -96,6 +96,14 @@ public:
     std::array<std::atomic<std::uint32_t>, humus::nombreDePieces> frappees {};
     std::atomic<int> essai { -1 };
 
+    // Pour la plante de l'ecran : la sortie des derniers instants, voie gauche puis droite, dans un anneau que le fil
+    // audio remplit seulement quand une fenetre l'ecoute. `teteEcoute` est la prochaine case, donc la plus ancienne.
+    static constexpr int tailleEcoute = 4096;
+    std::array<std::array<std::atomic<float>, tailleEcoute>, 2> ecoute {};
+    std::atomic<std::uint32_t> teteEcoute { 0 };
+    std::atomic<int> ecoutes { 0 };
+    std::atomic<std::uint32_t> notesJouees { 0 };
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
     void lireTransport() noexcept;

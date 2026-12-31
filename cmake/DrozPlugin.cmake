@@ -20,6 +20,7 @@ function(droz_add_plugin dir)
   _droz_json(fabricant "${meta}" fabricant "Droz")
   _droz_json(code_fabricant "${meta}" code_fabricant "Droz")
   _droz_json(description "${meta}" description "")
+  _droz_json(habillage "${meta}" habillage "")
   if(cible STREQUAL "" OR nom STREQUAL "" OR code STREQUAL "")
     message(FATAL_ERROR "${dir}/plugin.json : 'cible', 'nom' et 'code' sont obligatoires")
   endif()
@@ -58,6 +59,12 @@ function(droz_add_plugin dir)
     JUCE_DISPLAY_SPLASH_SCREEN=0
     JUCE_REPORT_APP_USAGE=0
     DROZ_PLUGIN_DOSSIER="${dossier}")
+  # "habillage": "vegetal" : couleurs et formes de Humus et Compost (docs/HABILLAGE.md). Absent : habillage de base.
+  if(habillage STREQUAL "vegetal")
+    target_compile_definitions(${cible} PUBLIC DROZ_UI_VEGETAL=1)
+  elseif(NOT habillage STREQUAL "")
+    message(FATAL_ERROR "${dir}/plugin.json : habillage '${habillage}' inconnu (seul choix : vegetal)")
+  endif()
   target_link_libraries(${cible}
     PRIVATE
       droz::dsp

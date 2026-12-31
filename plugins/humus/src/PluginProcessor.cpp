@@ -472,7 +472,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         const int piece = enBatterie ? batterie.noteOn (note, force) : (clic ? fx.essayer (note, force) : fx.noteOn (note, force));
         (enBatterie ? reposBatterie : reposFx) = 0;
         if (piece >= 0)
+        {
             frappees[(size_t) piece].fetch_add (1, std::memory_order_relaxed);
+            notesJouees.fetch_add (1, std::memory_order_relaxed);
+        }
     };
     if (const int piece = essai.exchange (-1); frappes && juce::isPositiveAndBelow (piece, humus::nombreDePieces))
         frapper (enBatterie ? notesBatterie[piece] : notesFx[piece], 0.8f, true);
@@ -486,7 +489,10 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (message.isNoteOn() && frappes)
             frapper (message.getNoteNumber(), message.getFloatVelocity());
         else if (message.isNoteOn())
+        {
             moteur.noteOn (message.getNoteNumber(), message.getFloatVelocity());
+            notesJouees.fetch_add (1, std::memory_order_relaxed);
+        }
         else if (message.isNoteOff())
         {
             moteur.noteOff (message.getNoteNumber());
@@ -522,6 +528,18 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         buffer.clear (ch, 0, numSamples);
 
     niveauSortie.store (crete, std::memory_order_relaxed);
+    if (ecoutes.load (std::memory_order_relaxed) > 0 && numChannels > 0)
+    {
+        const auto* sortieG = buffer.getReadPointer (0);
+        const auto* sortieD = buffer.getReadPointer (numChannels > 1 ? 1 : 0);
+        auto tete = teteEcoute.load (std::memory_order_relaxed);
+        for (int i = juce::jmax (0, numSamples - tailleEcoute); i < numSamples; ++i, ++tete)
+        {
+            ecoute[0][tete % (std::uint32_t) tailleEcoute].store (sortieG[i], std::memory_order_relaxed);
+            ecoute[1][tete % (std::uint32_t) tailleEcoute].store (sortieD[i], std::memory_order_relaxed);
+        }
+        teteEcoute.store (tete, std::memory_order_release);
+    }
     voixActives.store (moteur.voixActives() + (reposBatterie < reposMax ? 1 : 0) + (reposFx < reposMax ? 1 : 0), std::memory_order_relaxed);
     for (int i = 0; i < humus::nombreDeSources; ++i)
         sources[(size_t) i].store (moteur.valeurSource (i), std::memory_order_relaxed);

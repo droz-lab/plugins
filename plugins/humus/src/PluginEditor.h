@@ -1,5 +1,6 @@
 #pragma once
 
+#include "Plante.h"
 #include "PluginProcessor.h"
 
 #include <droz/boutons.h>
@@ -10,22 +11,47 @@
 
 using droz::ui::Boutons;
 
-/** Le visuel, au centre : a gauche l'onde de chaque couche (A en blanc, B en gris), a droite la courbe des filtres (le
-    filtre 1 au repos en blanc, ouvert par le balayage en gris fonce ; le filtre 2 en gris quand le routage s'en sert)
-    et, en grise, le grave que le role laisse a la basse. Tout bouge avec le mouvement, comme le son.
-    Le point orange sur la coupure grossit avec le niveau de sortie : il montre que ca joue. */
-class EcranHumus final : public droz::ui::Visual
+/** L'onde d'une couche, deux periodes, telle que la Forme et le Timbre la reglent, avec le mouvement. Estompee quand la
+    couche est a zero. */
+class CourbeOnde final : public juce::Component
 {
 public:
-    explicit EcranHumus (PluginProcessor& p) : processor (p) {}
-    void draw (juce::Graphics&, juce::Rectangle<float> area, double seconds) override;
+    CourbeOnde (PluginProcessor& p, int laCouche) : processor (p), couche (laCouche) { setInterceptsMouseClicks (false, false); }
+    void paint (juce::Graphics&) override;
 
 private:
-    void dessinerFrappes (juce::Graphics&, juce::Rectangle<float> area, humus::Role);
     PluginProcessor& processor;
+    int couche;
+};
+
+/** La courbe d'un filtre de 20 Hz a 20 kHz, la ou l'Eclat le place. Le filtre 1 montre aussi, en sombre, jusqu'ou le
+    balayage l'ouvre ; le point orange sur sa coupure grossit avec le niveau de sortie. En voile, a gauche : ce que le
+    role laisse a la basse. */
+class CourbeFiltre final : public juce::Component
+{
+public:
+    CourbeFiltre (PluginProcessor& p, int leFiltre) : processor (p), filtre (leFiltre) { setInterceptsMouseClicks (false, false); }
+    void paint (juce::Graphics&) override;
+
+private:
+    PluginProcessor& processor;
+    int filtre;
     float niveau = 0.0f;
-    float lueur[humus::nombreDePieces] {};
-    std::uint32_t vues[humus::nombreDePieces] {};
+};
+
+/** Batterie et FX : le nom d'une piece. Un clic la fait sonner ; elle s'allume en orange a chaque frappe. */
+class ToucheDePiece final : public juce::TextButton
+{
+public:
+    ToucheDePiece (PluginProcessor& p, int laPiece) : processor (p), piece (laPiece), vues (p.frappees[(size_t) laPiece].load()) {}
+    void rafraichir();
+    void paintButton (juce::Graphics&, bool survol, bool appui) override;
+
+private:
+    PluginProcessor& processor;
+    int piece;
+    std::uint32_t vues;
+    float lueur = 0.0f;
 };
 
 /** Le nom d'une piece des roles Batterie et FX (UTF-8). */
@@ -60,7 +86,7 @@ private:
 //==============================================================================
 // Le mouvement : on attrape une source, on la lache sur un potard.
 
-/** La pastille d'une source : sa couleur, son nom, et sa valeur en ce moment (un point sur l'onde, ou une jauge pour la
+/** Une source a attraper : son dessin, et sa valeur en ce moment (un point sur l'onde, ou une jauge pour la
     pression). On la glisse sur un potard pour creer un lien. */
 class Poignee final : public juce::Component, public juce::SettableTooltipClient
 {
@@ -80,7 +106,7 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Poignee)
 };
 
-/** Un potard qui recoit une source. Un anneau par lien, de la couleur de la source, montre jusqu'ou le reglage va ; un
+/** Un potard qui recoit une source. Un anneau par lien, avec la pastille de sa source, montre jusqu'ou le reglage va ; un
     point montre ou il en est. */
 class PotardMobile final : public droz::ui::Knob, public juce::DragAndDropTarget
 {
@@ -113,7 +139,7 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PotardMobile)
 };
 
-/** Une ligne du cadre « Liens » : la couleur de la source, le reglage qui bouge, la dose, et une croix. */
+/** Une ligne de lien : la pastille de la source, le reglage qui bouge, la dose, et une croix. */
 class LigneLien final : public juce::Component
 {
 public:
@@ -202,27 +228,30 @@ private:
     struct Contenu final : public juce::Component
     {
         void paint (juce::Graphics&) override;
-        /** Ce qui se montre toujours, avec les voix, ou avec la Batterie et les FX. */
-        enum Groupe { tous, voix, frappes };
-        struct Cadre { juce::Rectangle<int> zone; juce::String titre; Groupe groupe = tous; int piece = -1; };
-        struct Libelle { juce::Rectangle<int> zone; juce::String texte; float alpha; Groupe groupe = tous; };
+        /** Ce qui se montre toujours, avec les voix, avec la Batterie et les FX, ou toujours mais estompe chez ces deux-la. */
+        enum Groupe { tous, voix, frappes, estompe };
+        struct Libelle { juce::Rectangle<int> zone; juce::String texte; bool titre; Groupe groupe = tous; };
         Groupe montre = voix;
-        juce::Array<Cadre> cadres;
+        struct Filet { int x, y, largeur; Groupe groupe; };
+        juce::Array<Filet> filets;
         juce::Array<Libelle> libelles;
         juce::String aide;
-        juce::Rectangle<int> aucunLien; // la place du mode d'emploi tant qu'il n'y a pas de lien
+        juce::Array<juce::Rectangle<int>> placesLibres; // les liens qui restent a creer
+        Boutons* roles = nullptr;
+        humus::Role role = humus::Role::libre; // celui dont le trait est epais
     };
 
     Potard* potard (juce::Rectangle<int> zone, const char* id, const char* nom, const char* bulle, const char* suffixe);
     Boutons* boutons (juce::Rectangle<int> zone, const char* id, const juce::StringArray& noms, const juce::Array<int>& valeurs,
                       const juce::StringArray& bulles);
-    void libelle (juce::Rectangle<int> zone, const char* nom);
+    void libelle (juce::Rectangle<int> zone, const char* nom, bool titre = false);
+    void filet (int x, int y, int largeur) { contenu.filets.add ({ x, y, largeur, groupe }); }
     /** Ajoute un controle au groupe en cours de construction (`groupe`). */
     void ajouter (juce::Component&);
     void montrerLeRole();
-    /** Une rangee de potards cote a cote, repartis sur la largeur de la zone. */
+    /** Une rangee de potards repartis sur la zone, chacun large de `largeur`. A l'envers : en miroir de la colonne d'en face. */
     struct Reglage { const char* id; const char* nom; const char* bulle; const char* suffixe; };
-    void rangee (juce::Rectangle<int> zone, std::initializer_list<Reglage> reglages, juce::Array<juce::Component*>* liste = nullptr);
+    void rangee (juce::Rectangle<int> zone, int largeur, bool envers, std::initializer_list<Reglage> reglages, juce::Array<juce::Component*>* liste = nullptr);
 
     void timerCallback() override { rafraichir(); }
     /** Remet a jour ce que montre le mouvement : anneaux, liste des liens, messages du pied. */
@@ -238,7 +267,10 @@ private:
 
     droz::ui::LookAndFeel look; // declare avant les controles : ils s'en servent jusqu'a leur destruction
     Contenu contenu;
-    EcranHumus ecran;
+    Plante plante;
+    juce::OwnedArray<CourbeOnde> courbesOndes;
+    juce::OwnedArray<CourbeFiltre> courbesFiltres;
+    int ticsCourbes = 0;
     juce::OwnedArray<Potard> potards;
     juce::OwnedArray<Boutons> choix;
     juce::OwnedArray<ChoixMoteur> moteurs;
@@ -254,12 +286,11 @@ private:
     void voisin (int sens);
     int annonceMontree = 0, ticsSon = 0;
 
-    juce::Rectangle<int> zoneLiens;
     juce::String aideDeBase;
     int resteMessage = 0, liensMontres = -1; // tics avant que le pied reprenne son texte ; nombre de lignes placees
     Contenu::Groupe groupe = Contenu::tous;
-    juce::Array<juce::Component*> groupeVoix, groupeFrappes;
-    juce::OwnedArray<juce::TextButton> essais;
+    juce::Array<juce::Component*> groupeVoix, groupeFrappes, groupeEstompe;
+    juce::OwnedArray<ToucheDePiece> essais;
     humus::Role roleMontre = static_cast<humus::Role> (-1);
     juce::Array<juce::Component*> filtre2; // les controles du filtre 2 : estompes tant que le routage ne s'en sert pas
 
