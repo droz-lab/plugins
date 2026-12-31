@@ -773,7 +773,8 @@
        "parameter_unitstyle": 5
       }
      },
-     "varname": "Macro 1"
+     "varname": "Macro 1",
+     "shownumber": 0
     }
    },
    {
@@ -792,14 +793,14 @@
      "presentation": 1,
      "presentation_rect": [
       104,
-      52,
+      42,
       64,
-      30
+      40
      ],
      "text": "",
      "fontsize": 8.5,
      "textjustification": 1,
-     "linecount": 2
+     "linecount": 3
     }
    },
    {
@@ -1075,7 +1076,8 @@
        "parameter_unitstyle": 5
       }
      },
-     "varname": "Macro 2"
+     "varname": "Macro 2",
+     "shownumber": 0
     }
    },
    {
@@ -1094,14 +1096,14 @@
      "presentation": 1,
      "presentation_rect": [
       170,
-      52,
+      42,
       64,
-      30
+      40
      ],
      "text": "",
      "fontsize": 8.5,
      "textjustification": 1,
-     "linecount": 2
+     "linecount": 3
     }
    },
    {
@@ -1377,7 +1379,8 @@
        "parameter_unitstyle": 5
       }
      },
-     "varname": "Macro 3"
+     "varname": "Macro 3",
+     "shownumber": 0
     }
    },
    {
@@ -1396,14 +1399,14 @@
      "presentation": 1,
      "presentation_rect": [
       236,
-      52,
+      42,
       64,
-      30
+      40
      ],
      "text": "",
      "fontsize": 8.5,
      "textjustification": 1,
-     "linecount": 2
+     "linecount": 3
     }
    },
    {
@@ -1679,7 +1682,8 @@
        "parameter_unitstyle": 5
       }
      },
-     "varname": "Macro 4"
+     "varname": "Macro 4",
+     "shownumber": 0
     }
    },
    {
@@ -1698,14 +1702,14 @@
      "presentation": 1,
      "presentation_rect": [
       302,
-      52,
+      42,
       64,
-      30
+      40
      ],
      "text": "",
      "fontsize": 8.5,
      "textjustification": 1,
-     "linecount": 2
+     "linecount": 3
     }
    },
    {
@@ -1981,7 +1985,8 @@
        "parameter_unitstyle": 5
       }
      },
-     "varname": "Macro 5"
+     "varname": "Macro 5",
+     "shownumber": 0
     }
    },
    {
@@ -2000,14 +2005,14 @@
      "presentation": 1,
      "presentation_rect": [
       104,
-      134,
+      124,
       64,
-      30
+      40
      ],
      "text": "",
      "fontsize": 8.5,
      "textjustification": 1,
-     "linecount": 2
+     "linecount": 3
     }
    },
    {
@@ -2283,7 +2288,8 @@
        "parameter_unitstyle": 5
       }
      },
-     "varname": "Macro 6"
+     "varname": "Macro 6",
+     "shownumber": 0
     }
    },
    {
@@ -2302,14 +2308,14 @@
      "presentation": 1,
      "presentation_rect": [
       170,
-      134,
+      124,
       64,
-      30
+      40
      ],
      "text": "",
      "fontsize": 8.5,
      "textjustification": 1,
-     "linecount": 2
+     "linecount": 3
     }
    },
    {
@@ -2585,7 +2591,8 @@
        "parameter_unitstyle": 5
       }
      },
-     "varname": "Macro 7"
+     "varname": "Macro 7",
+     "shownumber": 0
     }
    },
    {
@@ -2604,14 +2611,14 @@
      "presentation": 1,
      "presentation_rect": [
       236,
-      134,
+      124,
       64,
-      30
+      40
      ],
      "text": "",
      "fontsize": 8.5,
      "textjustification": 1,
-     "linecount": 2
+     "linecount": 3
     }
    },
    {
@@ -2887,7 +2894,8 @@
        "parameter_unitstyle": 5
       }
      },
-     "varname": "Macro 8"
+     "varname": "Macro 8",
+     "shownumber": 0
     }
    },
    {
@@ -2906,14 +2914,14 @@
      "presentation": 1,
      "presentation_rect": [
       302,
-      134,
+      124,
       64,
-      30
+      40
      ],
      "text": "",
      "fontsize": 8.5,
      "textjustification": 1,
-     "linecount": 2
+     "linecount": 3
     }
    },
    {

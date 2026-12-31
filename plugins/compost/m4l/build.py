@@ -168,9 +168,9 @@ for k in range(NB):
     v = saved(nom, nom, typ=0)
     v["valueof"].update({"parameter_mmin": 0.0, "parameter_mmax": 100.0, "parameter_unitstyle": 5})
     ui(f"m{k}", "live.dial", [x, y, 44, 48], 1, 2, ["", "float"], [px + 9, py, 44, 48],
-       parameter_enable=1, saved_attribute_attributes=v, varname=nom)
-    ui(f"n{k}", "comment", [x, 480, 64, 30], 1, 0, [], [px, py + 48, 64, 30], text="", fontsize=8.5,
-       textjustification=1, linecount=2)
+       parameter_enable=1, saved_attribute_attributes=v, varname=nom, shownumber=0)
+    ui(f"n{k}", "comment", [x, 480, 64, 30], 1, 0, [], [px, py + 38, 64, 40], text="", fontsize=8.5,
+       textjustification=1, linecount=3)
     # Aller : ferme le retour, le rouvre 600 ms plus tard, retient la valeur, l'envoie.
     obj(f"mt{k}", "t f f b 0", [x, 120, 60, 22], 1, 4, ["float", "float", "bang", "int"])
     obj(f"md{k}", "delay 600", [x + 60, 150, 60, 22], 2, 1, ["bang"])
