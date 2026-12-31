@@ -613,6 +613,7 @@ struct Table
     NoteLigne contrechant[notesContrechantMax] {};
     // Etape CF : les FX (compost::composerFx), frappes 36 a 41, memes dates en cases ; la courbe et son CC (0 : aucun).
     int nbFx = 0;
+    int partieFormeFx = -1; // la partie de la forme (rang dans compost::partiesConnues) : ses frappes d'entree ne jouent qu'une fois
     NoteLigne fx[notesFxMax] {};
     int nbRampesFx = 0;
     RampeTable rampesFx[rampesFxMax] {};

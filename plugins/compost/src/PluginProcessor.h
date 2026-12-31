@@ -774,6 +774,12 @@ private:
     std::atomic<bool> etatRelu { false }; // setStateInformation -> fil audio : "batterie" relu fait foi
     std::int64_t toursLigne[lignesMax] {};
     int indicesLigne[lignesMax] {};
+    // Une partie qui tourne en boucle ne rejoue pas son entree (demande de Fx du 31/12) : l'impact, son crash et la descente
+    // de 808 sortent au premier debut de cycle apres un depart ou un changement de partie, pas aux tours suivants.
+    int partieEntreeFx = -1;     // partie de la table jouee
+    bool entreeFxFaite = false;
+    double dateEntreeFx = 0.0;   // en noires : les frappes de la meme date vont ensemble
+    bool entreeFxDejaJouee (const compost_plugin::NoteLigne* notes, int n, const compost_plugin::NoteLigne& note, double date) noexcept;
     void rendreTemoin (juce::AudioBuffer<float>& buffer) noexcept;
     void voixOn (int canal, int hauteur, int velocite) noexcept;
     void voixOff (int canal, int hauteur) noexcept;
