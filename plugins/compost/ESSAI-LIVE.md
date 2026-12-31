@@ -47,7 +47,7 @@ l'ancien Set. Huit pistes, une par role, sans piste en double (demande de Fx) : 
 | FX | FX | `humus-psytrance-fx` |
 | C-Queues Canopee (retour) | - | Canopee, style Dub, « Queues seules » ; departs C fermes |
 
-Accords, Arpege et Contrechant sont coupes, comme Fx les avait laisses.
+Les huit pistes sont actives (Accords, Arpege et Contrechant etaient coupes dans la version d'avant).
 
 Deux essais Canopee, pas encore ecoutes :
 1. Piste Nappe, allumer Canopee (style Techno).
