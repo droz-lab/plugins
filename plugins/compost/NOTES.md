@@ -15,7 +15,7 @@ Responsable : fx
 > retour C, preset Dub, "Queues seules", departs fermes : Humus a deja les memes effets voix par voix, une Canopee par piste les
 > doublerait, et un depart ouvert changerait l'equilibre mesure. Pompe a zero pour la meme raison. Le retour est fabrique par le
 > script (copie du retour B et d'un Humus, etat ecrit en clair dans `CANOPEE`), sur le modele du retour C du Set de test de Fx.
-> `set_live` dans `plugin.json` et `carte-set.jpg` font sa carte. PAS essaye dans Live : la version avec Canopee.
+> `set_live` dans `plugin.json` et `carte-set.jpg` font sa carte. Essaye dans Live 12.4.17 (Windows, 31/12) : s'ouvre par son chemin en nouveau Set sans titre, 8 voix sonnent, retour C muet departs fermes, queues presentes a -6 dB puis silence apres l'arret (niveaux mesures, pas ecoute).
 >
 > Etape EA (31/12, Compost 0.11.0, moteur inchange ; demandes de Fx du 31/12 : "calquer le design sur notre DA biologique",
 > "l'etape compost comme etant anterieure au vegetal", "la plus grande largeur possible pour la portee", "ergonomique et
