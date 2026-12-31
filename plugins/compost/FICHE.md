@@ -144,9 +144,9 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
   le rallume) ; l'ecoute au clic reste audible. Regles sur le chef, suivis par les pupitres ; un pupitre qui en change
   un l'ecrit dans le chef. Une portee retiree ("x") rend son role muet et garde ses reglages.
 - Lien avec Humus (0.1.52 ; numero du preset depuis la 0.1.54) : quand un preset de la banque principale est pose, chaque
-  piste envoie 20 + le numero du preset (21 a 65 pour les 45 presets) en CC 119 sur le canal de son role ; Humus, sur cette piste, charge le son qui va avec. Le numero est le champ `numero` de
+  piste envoie 20 + le numero du preset (21 a 81 pour les 61 presets) en CC 119 sur le canal de son role ; Humus, sur cette piste, charge le son qui va avec. Le numero est le champ `numero` de
   `recettes/banque/repertoire.json`, fige par preset : un preset ajoute prend le suivant, quel que soit son cran. Humus
-  0.6.0 ou plus ; une 0.5.0 ignore ces valeurs. La 0.1.52 envoyait l'esthetique (1 a 15) : un Set enregistre avec elle
+  0.6.0 ou plus (0.8.0 pour les numeros 46 a 61, une version d'avant garde son son) ; une 0.5.0 ignore ces valeurs. La 0.1.52 envoyait l'esthetique (1 a 15) : un Set enregistre avec elle
   garde cette valeur jusqu'a ce qu'un preset soit pose (le meme, par le grand menu, suffit), Humus comprend les deux. Canaux des notes : Basse 1, Accords 2, Arpege 3,
   Melodie 4, Nappe 5, Contrechant 6, FX 8, Batterie 10 (ces deux-la depuis la 0.1.54 ; un Drum Rack
   ignore ce message). Envoye quand le numero change (a l'arret tout de suite, en lecture avec les notes du
@@ -341,7 +341,7 @@ cales sur le tempo de l'hote. Pour composer et jouer en live a partir de progres
 | melodie_glide | Glide | Eteint, Allume | Eteint | Deux notes differentes qui se touchent se chevauchent d'une triple croche (au plus la moitie de la suivante) : un synthe mono en mode legato glisse (regle `melodie-glide`). L'Ecoute n'a pas de portamento : le glide s'entend sur le synthe. Pour un synthe sans portamento : Pitch bend (etape AM). Depuis 0.1.18 (72e) |
 | melodie_accents | Accents (crans, en facade de la Melodie) | Libre, Batterie, Accords | Libre | Etape AH (0.1.26, regles `accents-grille-commune`, `melodie-caisse-claire`). Batterie : chaque attaque de la melodie hors des accents de la batterie va a l'accent le plus proche a une double croche au plus, sans sortir de sa case ni passer une autre note (la note d'avant suit, legato et glide gardes) ; Accords : la meme chose sur les attaques des accords (frappes du motif, ou de la batterie si les Accents des accords sont sur Batterie). Avec une caisse claire ou un clap sur 2 et 4 (backbeat), la melodie evite de la doubler et appuie 1, 3 ou les contretemps (au contretemps voisin, avant d'abord), sauf la derniere note de la phrase (Biamonte 2018). Libre : la melodie d'avant, a la note pres. Recette : `roles.melodie.accents`. Range, suivi. 83e reglage
 | batterie | Joue la batterie | Eteint, Allume | Eteint | Allume : la piste joue la batterie (canal 10), quel que soit `partie`. Cliquer la portee Batterie l'allume, cliquer une autre portee l'eteint (0.1.11 ; avant : le curseur Role) ; le menu Role du device Max aussi (48e reglage) ; un changement de `partie` ou `role` (device Max, automation) l'eteint (dernier geste gagnant). Hors de `partie` pour que le device Max, qui regle `partie` en k / 3, et les Sets existants ne bougent pas. Depuis 0.1.10, declare en dernier |
-| batterie_patron | Batterie : patron | les 30 patrons de `savoir/batterie/patrons.json` (dix hors 4/4 depuis 0.1.30, en fin de liste) (valeur = rang dans `patronsDuPlugin`, ordre fige) ; menu par style, du plus simple au plus dense (`ordreDesPatrons`) | Rock simple | Le rythme de la batterie (regles `batterie-lecture`, `batterie-densite`). Reglage du chef, edite aussi par un pupitre Batterie (synchro des roles). Pas range dans les emplacements (choix fait). Depuis 0.1.10 |
+| batterie_patron | Batterie : patron | les 34 patrons de `savoir/batterie/patrons.json` (dix hors 4/4 depuis 0.1.30 ; Psytrance, Disco, Synthwave et Cloud rap depuis 0.1.56, en fin de liste) (valeur = rang dans `patronsDuPlugin`, ordre fige) ; menu par style, du plus simple au plus dense (`ordreDesPatrons`) | Rock simple | Le rythme de la batterie (regles `batterie-lecture`, `batterie-densite`). Reglage du chef, edite aussi par un pupitre Batterie (synchro des roles). Pas range dans les emplacements (choix fait). Depuis 0.1.10 |
 | batterie_basse_kick | Basse et kick | Libre, Suit, Evite | Libre | Suit : une note de basse sur chaque kick, plus une au changement d'accord sans kick ; Evite : une note entre deux kicks, coupee au kick suivant (regles `batterie-basse-suit`, `batterie-basse-evite`). Sans effet avec "Suivre le motif". Depuis 0.1.10 |
 | batterie_remplissage | Remplissage | Aucun, Toutes les 4 mesures, Toutes les 8 mesures, Fin du cycle | Aucun | Une mesure (ou demi-mesure) de remplissage en fin de phrase, crash et kick au temps qui suit (regle `batterie-remplissage`) ; jazz et shuffle n'en ont pas. Depuis 0.1.10 |
 | batterie_vitesse | Vitesse de batterie | /4, /2, x1, x2, x4 | x1 | Le patron lu plus vite ou plus lentement, cale sur la mesure : x2 deux fois par mesure, /2 une mesure du patron sur deux (regle `batterie-vitesse`, d'apres la macro Vitesse du rack FLX_MIDI de Fx) ; repart a chaque section ; le remplissage garde x1. Range dans les emplacements, suivi par les pupitres. Depuis 0.1.16 (67e reglage, retour 16 du 04/12) ; un etat d'avant : x1 |
@@ -379,7 +379,7 @@ mode et les accords : `Compost-Accords-la-eolien-i-VI-III-VII.mid`), sur un chef
 
 ## Interface
 
-Etat 0.1.55 (etape DG, chaine 9 ; maquette annotee par Fx le 30/12/2026 : disposition C, 16:9, tableau de Clara en fond).
+Etat 0.1.57 (etape DG, chaine 9 ; maquette annotee par Fx le 30/12/2026 : disposition C, 16:9, tableau de Clara en fond).
 Cette section fait foi ; plus bas, les details des etapes d'avant valent la ou ils ne la contredisent pas.
 
 - Page de 1600 x 900 (16:9), dessinee puis mise a l'echelle, rapport fixe ; 85 % au depart (1360 x 765). Taille : menu de
@@ -538,7 +538,7 @@ Details par etape :
   preset principal pose ("COMPOST" sans preset, et toujours sur un pupitre, sans menu). Un clic ouvre le grand menu : une
   colonne par famille (Savant ; Chanson et guitares ; Blues, jazz, soul, hip-hop ; Caraibes et Amerique latine ;
   Electronique), les presets du plus lent au plus rapide avec leur tempo conseille (et la mesure si ce n'est pas 4/4), le
-  preset pose coche. Le curseur "Banque principale" de la ligne Morceau les parcourt : 45 crans, par tempo croissant (a
+  preset pose coche. Le curseur "Banque principale" de la ligne Morceau les parcourt : 61 crans (45 avant la 0.1.56), par tempo croissant (a
   tempo egal : l'ordre du grand menu ; reponse 2 b de Fx), double-clic : le premier ; le cran se pose quand on lache le
   curseur (clavier, molette : tout de suite). Un preset principal (repertoire `recettes/banque/repertoire.json`, embarque
   a part de la base, reponse 5 a) pose sur le chef, comme des gestes : la forme (la premiere partie devient la partie
@@ -552,7 +552,7 @@ Details par etape :
   pose (le grand menu le peut, pour revenir a son etat de depart) ; la molette ne le tourne pas. Le tempo et la
   mesure sont conseilles (l'hote garde les siens). Garde dans l'etat (`principal`, identifiant stable "banque-..." ;
   inconnu ou absent : aucun) ; un preset d'usine ou de l'utilisateur "tous les roles" l'efface (un preset sauve n'emporte
-  pas le principal), un preset d'un role non ; poser un principal remplace le nom au titre. 45 presets, trois par esthetique (reponse
+  pas le principal), un preset d'un role non ; poser un principal remplace le nom au titre. 61 presets : 45, trois par esthetique, et les seize des styles prioritaires de Fx (0.1.56), numeros 46 a 61 (reponse
   1 c) ; salsa avec le patron bossa en attendant un patron de salsa (reponse 3 b, dit dans le repertoire) ; psytrance,
   Goa et dark psy en mineur+ (`fx-mineur-plus`, reponse 4 b). Blues en 7 accords (le cycle en tient 8 au plus : sans le
   IV de la mesure 2). Pas encore : cadenas par role (CD), "(modifie)" quand on touche un reglage apres (CD).
@@ -1003,7 +1003,8 @@ l'arret, aucune allocation, Tous les roles et muet, clip (frappes et courbe), po
 device Max. Mesures (toutes les formes de la base) : `recettes/ecoute/mesures-cf.md`. Ecoute :
 `recettes/ecoute/mp3/cf-fx-transitions.mp3`.
 
-Etape CE2 (0.1.46, `etapeCE2`, test moteur `compost_repertoire`) : 45 presets principaux embarques, 15 esthetiques
+Etape CE2 (0.1.46, `etapeCE2`, test moteur `compost_repertoire` ; chiffres a 45 presets, les memes controles passent sur
+61 depuis la 0.1.56) : 45 presets principaux embarques, 15 esthetiques
 (trois au moins chacune), crans 1 a 45 par tempo croissant, identifiants uniques, 5 familles ; chacun se pose sur un chef
 (reglages gouvernes, poids, muets, forme, grille relue) ; salsa avec le patron bossa et la batterie jouee ; psytrance,
 Goa et dark psy en mineur+ ; garde dans l'etat (identifiant inconnu : aucun ; un preset d'usine l'efface) ; refuse sur un
@@ -1011,7 +1012,7 @@ pupitre ; grand menu (5 colonnes, 45 articles, le pose coche) ; le curseur pose 
 toucher au nom du preset de l'utilisateur ; pupitre : ses presets seuls. Mesure : 45 / 45 poses ; entre deux crans voisins (44 paires),
 le style change 39 fois, la forme 40, le motif d'accords 43. Ecoute : `recettes/ecoute/mp3/ce2-banque-principale.mp3`.
 
-Etape DG (0.1.55) : `etapeDG`, `etapeDB`, `etapeBA2`, `etapeCB` : les huit lignes visibles et leurs reglages dans la ligne
+Etape DG (0.1.57) : `etapeDG`, `etapeDB`, `etapeBA2`, `etapeCB` : les huit lignes visibles et leurs reglages dans la ligne
 (toutes tailles, mode Assigner compris), zoom en largeur seule, menu du titre, preset par voix, double-clic (voix seule, et
 une voix repliee qui ne se referme pas), defaut des listes, nom propose par Sauver.
 

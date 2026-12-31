@@ -98,7 +98,7 @@ Tranche 2 (apres le point d'essai) :
   d'avant relu sans planter.
 - **DG1 a DG3** refonte selon la maquette : en-tete et ligne Morceau ; partition et lignes de voix ; selecteur,
   palette et panneaux. G4, G5 et G8 y entrent. Captures a 75, 100 et 150 %, test des 5 taches de `PALIER-5.md`.
-  **Faite en une seule etape, DG (0.1.55, 31/12)**, avec DE (maquette annotee par Fx le 30/12) et les retraits de DF visibles
+  **Faite en une seule etape, DG (0.1.57, 31/12)**, avec DE (maquette annotee par Fx le 30/12) et les retraits de DF visibles
   dans la fenetre. Reportes : G1 cote application (.txt), G4, G5 et G8.
 - **DH1 a DHn** fonctions, une etape chacune : G2 (curseur du glisse), G3 (ducking a la double croche), puis R4 :
   la suite du lien avec Humus, le jeu de sons etant fait en 0.1.52 (ce que Compost envoie a une instance Humus par role : role, 8 macros fixes, ducking ; a cadrer

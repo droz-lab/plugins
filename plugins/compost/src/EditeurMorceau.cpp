@@ -11,7 +11,7 @@
 // Etape BA3 (PALIER-5.md 8) ----------------------------------------------------------------------------------------
 juce::String PluginEditor::textePresets() const
 {
-    // Etape CE2 : le cran du preset principal pose et son nom ("12 / 45 Bossa nova") ; aucun : "– / 45".
+    // Etape CE2 : le cran du preset principal pose et son nom ("12 / 61 Bossa nova") ; aucun : "– / 61".
     if (messagePrincipal.isNotEmpty())
         return messagePrincipal;
     const auto& b = PluginProcessor::banquePrincipale();

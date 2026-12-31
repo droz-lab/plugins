@@ -204,7 +204,7 @@ void PluginEditor::placer()
             ternaire.compact = true;
             const int lTernaire = ternaire.largeurCompacte();
             constexpr int lBanque = 140, lGroove = 130;
-            const int fixe = 8 + lBanque + 6 + 170 + 6 + m::row; // etape CE2 : 45 crans, "12 / 45 Bossa nova"
+            const int fixe = 8 + lBanque + 6 + 170 + 6 + m::row; // etape CE2 : 61 crans, "12 / 61 Bossa nova"
             const int lProg = juce::jmax (0, juce::jmin (ligne.getWidth() - fixe - lTernaire - lGroove - 3 * m::gap, juce::jlimit (120, 260, progression.largeurVoulue())));
             auto z = ligne.removeFromLeft (lProg + fixe);
             libelleDe (&progression) = z.withHeight (14).withWidth (lProg);

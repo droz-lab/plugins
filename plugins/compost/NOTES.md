@@ -3,7 +3,7 @@
 Responsable : fx
 
 
-> Etape DG (31/12, chaine 9, tranche 2, Compost 0.1.55, moteur inchange) : la fenetre au format d'un ecran, d'apres la maquette
+> Etape DG (31/12, chaine 9, tranche 2, Compost 0.1.57, moteur inchange) : la fenetre au format d'un ecran, d'apres la maquette
 > annotee par Fx. 1600 x 900, une ligne par voix avec ses reglages (plus de roue ni de "Plus"), bandeau fixe pour les autres
 > (`src/EditeurVoix.cpp`), palette au-dessus des suggestions, zoom en largeur seule, un seul menu de presets (le titre), Croches et
 > Groove sur la ligne Morceau, FX en haut. Habillage vegetal et couleurs de role communs avec Humus (`"habillage": "vegetal"`,
@@ -18,6 +18,19 @@ Responsable : fx
 > corrections n'ont pas ete relues une seconde fois).
 > Laisse : en mode capture seulement (`COMPOST_CAPTURE`), le test de la liste "fx-mineur-plus" ne repere pas la case jouee
 > (-1) ; la CI ne passe pas par la, cause pas cherchee. A 200 %, un etat d'avant s'ouvre en 2720 x 1530.
+> Styles prioritaires (30/12, Compost 0.1.56, moteur inchange ; demande de Fx, sans liste a valider ni pre-ecoute : il fait
+> ses retours dans Live) : seize presets, numeros 46 a 61, dans son ordre. Psychill, Psybient, Chillgressive, Psy
+> progressive, Psy groovy (offbeat), Full-on, Forest, Hitech, Mentalcore, Acidcore, Tribe, Disco, Synthwave, Cloud rap,
+> Post-rock, Rock psyche. L'electro tourne sur un seul accord, les autres ont une suite. Chaque choix a sa source ou son
+> niveau I dans les `liens` de `repertoire.json` (`repertoire.py verifier`). Quatre patrons de batterie ajoutes en fin de liste
+> (`batterie-psytrance`, `-disco`, `-synthwave`, `-cloud`) ; Psytrance et Dark psy passent sur le premier. Les crans suivent le
+> tempo ; le numero, lui, est fige. LIMITE : la liste des patrons passe de 30 a 34, donc une automation de "Batterie : patron"
+> dessinee dans Live, ou une macro qui le vise, tombe sur un patron voisin des le cinquieme de la liste (comme au passage de
+> 20 a 30). Le patron enregistre dans un Set, lui, ne bouge pas. Aucun preset d'avant
+> n'est renumerote. SUPPOSE : "groovy" = psy a basse sur le contretemps (offbeat) ; a confirmer par Fx.
+> Relecture par un second agent (31/12), corrige : le balayage allume ne joue qu'en cycle de 16 mesures (dit dans les `liens`),
+> la coupure manquait a Psy groovy, ordre de Chillgressive et Deep house. Laisse : un Set de la 0.1.52 qui n'a garde que
+> l'esthetique, si on y choisit un preset de la meme esthetique, ne change pas le son de Humus (`memeChoix`).
 > Preset pour une seule voix (30/12, Compost 0.1.54, moteur inchange ; demande de Fx : "switch de presets par role") :
 > `poserPrincipalVoix`, sous-menu "Preset pour cette voix" du menu de chaque voix. Le preset d'une voix n'a pas d'etat a
 > lui : c'est le numero de `jeux_sons` (`principalDeVoix`), donc le son et la coche ne peuvent pas se contredire. Pose dans

@@ -964,7 +964,7 @@ void PluginEditor::construirePreferences()
         // Etape CE2 (CHAINE-8.md, R4) : le titre au centre ouvre la banque principale en grand menu, classe par familles ;
         // etape DG : suivie des presets de l'utilisateur (BF : Sauver et Renommer dans un panneau flottant sous lui).
         titre.setButtonText ("Compost");
-        titre.setTooltip (utf8 ("Les presets. Banque principale : environ 45 presets, trois par esthétique, classés par familles (du plus lent "
+        titre.setTooltip (utf8 ("Les presets. Banque principale : 61 presets, trois au moins par esthétique, classés par familles (du plus lent "
                                 "au plus rapide, tempo conseillé à droite). Un preset pose d'un coup le motif de chaque voix, les voix "
                                 "coupées, le style, la tonalité, la forme et la grille, qui vont ensemble ; un cadenas fermé garde sa "
                                 "voix. Le curseur « Banque principale » (ligne Morceau) les parcourt cran par cran. Mes presets : des "
