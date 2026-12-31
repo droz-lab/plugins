@@ -29,6 +29,7 @@ inline double noires (int pas) noexcept
 struct Reglages
 {
     Role role = Role::libre;
+    float ouverture = 0.0f; // 0 a 1 : une montee (Cosmogony) ouvre les queues, jusqu'au double
     float espace = 0.5f; // la macro Espace : 0 = pas de queue, 0,5 = les doses telles quelles, 1 = le double
 
     struct { float dose = 0.0f, couleur = 0.5f; int sorte = Chene::chaude; } chene;
@@ -122,6 +123,7 @@ public:
         const auto garder = [] (float neuf, float& vieux, float bas, float haut) { if (std::isfinite (neuf)) vieux = std::clamp (neuf, bas, haut); };
         cible.role = r.role;
         garder (r.espace, cible.espace, 0.0f, 1.0f);
+        garder (r.ouverture, cible.ouverture, 0.0f, 1.0f);
         garder (r.chene.dose, cible.chene.dose, 0.0f, 1.0f);
         garder (r.chene.couleur, cible.chene.couleur, 0.0f, 1.0f);
         cible.chene.sorte = r.chene.sorte;
@@ -235,7 +237,7 @@ private:
         return cible.chene.dose > 0.0f || cible.tremble.dose > 0.0f || envoi (cible.saule.dose) > 0.0f || envoi (cible.sequoia.dose) > 0.0f
                || (cible.pompe.dose > 0.0f && cible.pompe.tout);
     }
-    float envoi (float dose) const noexcept { return std::min (1.0f, dose * 2.0f * cible.espace); }
+    float envoi (float dose) const noexcept { return std::min (1.0f, dose * 2.0f * cible.espace * (1.0f + cible.ouverture)); }
 
     /** Ce que le role laisse entrer dans les queues : le grave reste sec, plus haut pour la basse et la batterie. */
     struct Place { float saule, sequoia, tremble; };

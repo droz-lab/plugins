@@ -1,10 +1,13 @@
 #pragma once
 
 #include <juce_audio_utils/juce_audio_utils.h>
+#include <droz/boson.h>
 #include <droz/dsp.h>
 
 #include "Cibles.h"
+#include "Effets.h"
 #include "Sons.h"
+#include "canopee/Canopee.h"
 #include "frappes/Batterie.h"
 #include "frappes/Fx.h"
 
@@ -32,7 +35,12 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return joueDesFrappes (role()) ? 12.0 : 4.0; } // la reverb d'un kit, ou le plus long relachement (Frotte)
+    double getTailLengthSeconds() const override
+    {
+        // La reverb d'un kit, ou le plus long relachement (Frotte) ; avec un saule ou un sequoia, leur queue en plus.
+        const bool queues = lu.saule.dose->load() > 0.0f || lu.sequoia.dose->load() > 0.0f;
+        return (joueDesFrappes (role()) ? 12.0 : 4.0) + (queues ? 16.0 : 0.0);
+    }
 
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
@@ -47,6 +55,8 @@ public:
     humus::Reglages lireReglages() const noexcept;
     /** Pareil pour les roles Batterie et FX : les huit pieces, et les macros telles que le mouvement les deplace. */
     humus::ReglagesFrappes lireFrappes (const humus::Reglages&) const noexcept;
+    /** Les effets, tels que les parametres les reglent (sans le mouvement). */
+    canopee::Reglages lireCanopee (const humus::Reglages&) const noexcept;
     static constexpr bool joueDesFrappes (humus::Role r) noexcept { return r == humus::Role::batterie || r == humus::Role::fx; }
 
     //==============================================================================
@@ -86,6 +96,9 @@ public:
     // Pour le visuel : niveau de sortie (crete du dernier bloc) et nombre de voix qui sonnent.
     std::atomic<float> niveauSortie { 0.0f };
     std::atomic<int> voixActives { 0 };
+    std::atomic<float> ouverturePompe { 1.0f }; // ce que la pompe laisse passer
+    /** Qui a donne le dernier coup de kick : 0 personne, 1 Compost (par un Humus Batterie), 2 le Drum Sequencer. */
+    std::atomic<int> sourceDuKick { 0 };
     // Le mouvement a la fin du dernier bloc : la valeur de chaque source, et ce qui s'ajoute a chaque reglage (en part
     // de sa course).
     std::array<std::atomic<float>, humus::nombreDeSources> sources {};
@@ -146,6 +159,11 @@ private:
         struct { std::atomic<float>*forme, *calage, *pas, *hertz, *depart; } ondes[humus::nombreDOndes];
         struct { std::atomic<float>*source, *cible, *dose; } liens[humus::nombreDeLiens];
         struct { std::atomic<float>*hauteur, *longueur, *couleur, *niveau; } pieces[humus::nombreDePieces];
+        struct { std::atomic<float>*dose, *couleur, *sorte; } chene;
+        struct { std::atomic<float>*dose, *hertz, *pas, *sorte; } tremble;
+        struct { std::atomic<float>*dose, *retours, *couleur, *pas, *sorte; } saule;
+        struct { std::atomic<float>*dose, *taille, *couleur, *recul; } sequoia;
+        struct { std::atomic<float>*dose, *retour, *sur, *cible; } pompe;
     } lu {};
     droz::Smoother volume;
     humus::Moteur moteur;
@@ -158,6 +176,20 @@ private:
     bool etaitEnFx = false;
     int grille = 0; // le mouvement regle les frappes tous les 64 echantillons, quelle que soit la taille du bloc
     bool enLecture = false;
+
+    // Les effets, apres tout le reste. Le kick vient de Boson : un Humus Batterie l'y ecrit au nom de Compost, le Drum
+    // Sequencer y ecrit le sien.
+    void ecouterBoson (int numSamples) noexcept;
+    void reglerLesEffets (const humus::Reglages&) noexcept;
+    canopee::Canopee effets;
+    droz::boson::Lien boson;
+    std::uint32_t curseurBoson = 0;
+    droz::boson::Etat live {};
+    double frequence = 48000.0;                  // celle de prepareToPlay
+    double tempo = 120.0, positionNoires = 0.0; // au debut du bloc
+    double depuisCompost = 1.0e9;               // secondes depuis le dernier kick joue par Compost
+    bool compostLa = false;                     // Compost a parle : il passe devant Cosmogony
+    float ouvertureDuLive = 0.0f;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

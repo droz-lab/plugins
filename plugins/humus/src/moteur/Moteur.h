@@ -59,7 +59,10 @@ enum Cible : int
     cCoupure2, cResonance2, cBalayage2, cSuivi2,
     cEnergie, cSouffle, cEclat, cTimbre, cEpaisseur, cEspace,
     cHauteur, cSaturation,
-    nombreDeCibles
+    // Les effets de Canopee (src/canopee) : ce moteur calcule leur mouvement, le plugin l'applique apres lui.
+    cChene, cTremble, cSaule, cRetours, cSequoia,
+    nombreDeCibles,
+    nombreDeCiblesDuMoteur = cSaturation + 1
 };
 
 /** Calage au tempo : la duree d'un tour d'Onde, en noires (une mesure = quatre noires). De 8 mesures a la triple

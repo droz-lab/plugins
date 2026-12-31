@@ -1,5 +1,6 @@
 // Tests des sons d'usine de Humus : la table (sans JUCE), puis le plugin (pose, retouche, role, cadenas, message de
 // Compost, etat, projet d'avant). Lances par ctest : humus_sons.
+#include "PluginEditor.h"
 #include "PluginProcessor.h"
 
 #include <cstdio>
@@ -539,6 +540,173 @@ void testerLesFrappes()
               std::to_string (avecCourbe) + " " + std::to_string (sansCourbe));
 }
 
+/** Un hote qui joue. */
+struct Hote final : public juce::AudioPlayHead
+{
+    juce::Optional<PositionInfo> getPosition() const override
+    {
+        PositionInfo i;
+        i.setBpm (120.0);
+        i.setPpqPosition (noires);
+        i.setIsPlaying (true);
+        return i;
+    }
+    void avancer() { noires += 512.0 * 120.0 / (60.0 * 48000.0); }
+    double noires = 0.0;
+};
+
+/** Les effets de Canopee dans le plugin : anciens projets, presets, et le kick qui voyage par Boson. */
+void testerLesEffets()
+{
+    static constexpr const char* doses[] = { "chene_dose", "tremble_dose", "saule_dose", "sequoia_dose", "pompe_dose" };
+    const auto total = [] (PluginProcessor& p) {
+        float t = 0.0f;
+        for (const auto* id : doses)
+            t += valeur (p, id);
+        return t;
+    };
+
+    // La table : toutes les valeurs dans leur course, la basse sans queue, et chaque preset au moins un effet.
+    bool bornes = true, basseSeche = true, chacun = true;
+    for (int n = 1; n <= humus::nombreDePresets; ++n)
+    {
+        float somme = 0.0f;
+        for (int role = 0; role < humus::nombreDeRoles; ++role)
+        {
+            const auto e = humus::effetsDuPreset (humus::preset (n).id, (humus::Role) role);
+            for (const float v : { e.chene.dose, e.chene.couleur, e.tremble.dose, e.saule.dose, e.saule.retours, e.saule.couleur, e.sequoia.dose, e.sequoia.taille, e.sequoia.couleur, e.pompe.dose })
+                bornes = bornes && v >= 0.0f && v <= 1.0f;
+            bornes = bornes && e.saule.retours <= 0.65f && e.sequoia.recul <= 0.2f && e.saule.pas < canopee::nombreDePas;
+            if (role == (int) humus::Role::basse)
+                basseSeche = basseSeche && e.saule.dose <= 0.0f && e.sequoia.dose <= 0.0f;
+            somme += e.saule.dose + e.sequoia.dose;
+        }
+        chacun = chacun && somme > 0.0f;
+    }
+    verifier (bornes && basseSeche && chacun, "effets des presets : dans leur course, la basse sans queue, chaque preset a son espace");
+
+    // Un projet de la 0.8.0, pose sur un preset : ses effets restent a zero et son son ne change pas d'un bit.
+    PluginProcessor p;
+    p.prepareToPlay (48000.0, 512);
+    regler (p, "role", 3.0f);
+    p.poserSon (humus::rangDuSon (psy, humus::Role::nappe));
+    verifier (total (p) > 0.0f && ! p.sonModifie(), "un preset apporte ses effets");
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    {
+        PluginProcessor q;
+        q.prepareToPlay (48000.0, 512);
+        q.setStateInformation (etat.getData(), (int) etat.getSize());
+        verifier (std::abs (total (q) - total (p)) < 0.01f && ! q.sonModifie(), "le projet garde ses effets");
+    }
+    if (auto xml = juce::AudioProcessor::getXmlFromBinary (etat.getData(), (int) etat.getSize()))
+    {
+        xml->setAttribute ("version_etat", 8);
+        juce::Array<juce::XmlElement*> aRetirer;
+        for (auto* e : xml->getChildIterator())
+            for (const auto* arbre : { "chene_", "tremble_", "saule_", "sequoia_", "pompe_" })
+                if (e->getStringAttribute ("id").startsWith (arbre))
+                    aRetirer.add (e);
+        verifier (aRetirer.size() == 20, "vingt reglages d'effets dans l'etat");
+        for (auto* e : aRetirer)
+            xml->removeChildElement (e, true);
+        juce::MemoryBlock ancien;
+        juce::AudioProcessor::copyXmlToBinary (*xml, ancien);
+        PluginProcessor v;
+        v.prepareToPlay (48000.0, 512);
+        v.poserSon (humus::rangDuSon (techno, humus::Role::melodie)); // un autre son, avec d'autres effets, etait la
+        v.setStateInformation (ancien.getData(), (int) ancien.getSize());
+        envoyerCode (v, codeDe (psy));
+        verifier (total (v) <= 0.0f && v.sonCourant() == p.sonCourant(), "un projet d'avant les effets se rouvre sans effet, meme si Compost redit son preset");
+    }
+
+    // La pompe : un kick de Compost (un autre Humus, en Batterie), puis ceux des autres.
+    droz::boson::Lien lien;
+    const auto coup = [&lien] (droz::boson::Source source, double noires) {
+        droz::boson::Evenement e;
+        e.type = droz::boson::TypeEvenement::frappe;
+        e.source = source;
+        e.note = 36;
+        e.valeur = 100;
+        e.positionNoires = noires;
+        lien.envoyer (e);
+    };
+    Hote hote;
+    PluginProcessor nappe, batterie;
+    for (auto* q : { &nappe, &batterie })
+    {
+        q->setPlayHead (&hote);
+        q->prepareToPlay (48000.0, 512);
+    }
+    regler (nappe, "role", 3.0f);
+    regler (nappe, "pompe_dose", 100.0f);
+    regler (nappe, "pompe_cible", 1.0f);
+    regler (batterie, "role", 7.0f);
+    const auto accord = juce::MidiMessage::noteOn (1, 60, 0.8f); // sans son a baisser, les effets dorment
+    regler (nappe, "geste", 3.0f);
+    bloc (nappe, &accord);
+    // Rend la plus petite ouverture de la pompe sur `blocs` blocs.
+    const auto jouer = [&] (int blocs, bool frapper) {
+        float mini = 1.0f;
+        for (int i = 0; i < blocs; ++i)
+        {
+            const auto kick = juce::MidiMessage::noteOn (1, 36, 0.9f);
+            bloc (nappe);
+            bloc (batterie, frapper && i == 0 ? &kick : nullptr);
+            mini = juce::jmin (mini, nappe.ouverturePompe.load());
+            hote.avancer();
+        }
+        return mini;
+    };
+    verifier (jouer (50, false) > 0.999f, "pompe : sans kick, le son reste entier");
+    const float parCompost = jouer (60, true);
+    verifier (parCompost < 0.4f && nappe.sourceDuKick.load() == 1, "pompe : le kick d'un Humus Batterie baisse le son d'un autre Humus", std::to_string (parCompost) + " " + std::to_string (nappe.sourceDuKick.load()) + " " + std::to_string (batterie.frappees[0].load()));
+    coup (droz::boson::Source::drumSequencer, hote.noires);
+    verifier (jouer (40, false) > 0.999f && nappe.sourceDuKick.load() == 1, "pompe : Compost joue, le Drum Sequencer ne compte pas");
+    jouer (800, false); // plus de huit secondes sans Compost
+    coup (droz::boson::Source::drumSequencer, hote.noires);
+    verifier (jouer (40, false) < 0.4f && nappe.sourceDuKick.load() == 2, "pompe : sans Compost, le kick du Drum Sequencer compte");
+    for (auto* q : { &nappe, &batterie })
+        q->setPlayHead (nullptr);
+
+    // Cosmogony prepare un drop : les queues s'ouvrent, sauf si Compost est la.
+    const auto queue = [&lien] (bool montee, bool compost) {
+        constexpr std::uint64_t instance = 77;
+        Hote h;
+        h.noires = 14.0;
+        PluginProcessor q;
+        q.setPlayHead (&h);
+        q.prepareToPlay (48000.0, 512);
+        regler (q, "role", 3.0f);
+        regler (q, "cadenas", 1.0f);
+        regler (q, "sequoia_dose", 50.0f);
+        regler (q, "volume", 0.0f);
+        if (compost)
+            envoyer (q, codeDe (psy));
+        droz::boson::Etat e;
+        e.drop = montee ? droz::boson::PhaseDrop::montee : droz::boson::PhaseDrop::aucun;
+        e.monteeMesures = 4;
+        e.mesureImpact = 16.0;
+        float crete = 0.0f;
+        const auto debut = juce::MidiMessage::noteOn (1, 60, 0.8f), fin = juce::MidiMessage::noteOff (1, 60);
+        for (int i = 0; i < 80; ++i)
+        {
+            lien.devenirMeneur (instance, juce::Time::getMillisecondCounter() + 1);
+            lien.publier (e);
+            const float ici = bloc (q, i == 0 ? &debut : i == 20 ? &fin : nullptr);
+            if (i >= 70) // la note est finie depuis une demi-seconde
+                crete = juce::jmax (crete, ici);
+            h.avancer();
+        }
+        lien.quitterMeneur (instance);
+        q.setPlayHead (nullptr);
+        return crete;
+    };
+    const float calme = queue (false, false), monte = queue (true, false), devant = queue (true, true);
+    verifier (monte > 1.2f * calme, "Cosmogony : la montee ouvre les queues", std::to_string (calme) + " " + std::to_string (monte));
+    verifier (std::abs (devant - calme) < 0.2f * calme, "... mais Compost passe devant", std::to_string (devant));
+}
+
 /** L'interface : la grille s'ouvre d'un clic sur le nom, une case pose son son. `image` garde une capture grille ouverte. */
 void testerLaGrille (const juce::String& image)
 {
@@ -546,7 +714,7 @@ void testerLaGrille (const juce::String& image)
     p.prepareToPlay (48000.0, 512);
     p.poserSon (humus::rangDuSon (psy, humus::Role::basse));
     std::unique_ptr<juce::AudioProcessorEditor> fenetre (p.createEditor());
-    fenetre->setSize (1200, 880);
+    fenetre->setSize (PluginEditor::largeurBase, PluginEditor::hauteurBase);
     std::function<juce::TextButton*(juce::Component&, const juce::String&)> trouver = [&] (juce::Component& c, const juce::String& nom) -> juce::TextButton* {
         for (auto* enfant : c.getChildren())
         {
@@ -635,6 +803,7 @@ int main (int argc, char** argv)
         prise = std::make_unique<juce::MessageManagerLock>();
         testerLePlugin();
         testerLesFrappes();
+        testerLesEffets();
         testerLaGrille (image);
         prise.reset();
         juce::MessageManager::getInstance()->stopDispatchLoop();
