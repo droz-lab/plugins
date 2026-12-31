@@ -131,8 +131,9 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   Compost, et sur un accord tenu pour les nappes, à 3 dB près), par leur réglage Niveau : il agit après la saturation, qui ne change pas.
 - L'équilibre des huit voix : au même niveau, elles ne tiennent pas toutes ensemble. Chaque preset pose donc en plus, voix par
   voix, un Équilibre, tout au bout, après les effets : le timbre ne bouge pas. Mesuré les huit ensemble avec le vrai Compost
-  (16 s par preset) : aucun preset ne dépasse 0 dB (crête la plus haute : -1,2 dB), basse et grosse caisse pèsent pareil dans
-  le grave en psytrance, la grosse caisse passe devant et la nappe derrière en tekno, la basse passe devant en dub.
+  (34 s par preset) : aucun preset ne dépasse 0 dB (crête la plus haute : -0,6 dB), basse et grosse caisse pèsent pareil dans
+  le grave en psytrance, la grosse caisse passe devant et la nappe derrière en tekno, la basse passe devant en dub. En Chillgressive, Psy progressive, Psy groovy,
+  Forest, Dark psy, Hitech, Mentalcore, Acidcore et Tribe, les voix mélodiques sont en retrait, comme dans les morceaux de référence de Fx.
 - Baffle : le haut-parleur d'un ampli, après la saturation. Il retire ce qui est sous 80 Hz et au-dessus de 4 kHz
   (24 dB par octave en haut), avec une bosse à 2,5 kHz. À zéro, il n'est pas calculé.
 - Le lien avec Compost : CC 119, sur n'importe quel canal. Valeur 21 à 81 : 20 + le numéro du preset. Valeur 1 à 15 :
@@ -403,6 +404,8 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   même ampleur, à 0,6 % près sur le vibrato. Un projet où Mouvement était à zéro se rouvre sans lien, Mouvement à
   100 % (une automation de Mouvement partie de zéro n'a donc plus d'effet). La fenêtre a grandi (1200 x 880) : une taille gardée par un état plus ancien est oubliée.
 - Toutes les doses d'effets à zéro : le son passe au bit près, et rien n'est calculé.
+- Projet enregistré avec la 0.11.1 ou avant : même son. Pour les neuf presets réglés en 0.12.0, le nom est suivi de « (modifié) » : recliquer
+  dessus dans la grille apporte le nouveau son.
 - Projet enregistré avec la 0.10.1 ou avant : même son, Équilibre à 0. Si le preset a un équilibre, son nom est suivi de
   « (modifié) » : recliquer dessus dans la grille l'apporte. Tant qu'il est « (modifié) », changer de rôle garde le son.
 - Projet enregistré avec la 0.9.0 ou avant : même son, effets à zéro. Le nom du preset est suivi de « (modifié) », puisque

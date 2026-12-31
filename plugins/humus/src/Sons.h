@@ -1142,10 +1142,12 @@ inline std::vector<SonUsine> fabriquer()
 
     // --- 39. Dark psy
     ajouter (39, B, "Basse noire", [] (Reglages& r) {
-        bassePsy (r, 210.0f, 0.6f, 0.44f);
-        r.a.forme = 0.12f;
+        // References de Fx : Ingraval, puis Egon's Embrace
+        r.a.octave = -1;
+        r.f1 = { echelle, 870.0f, 0.05f, 0.08f, 0.27f };
+        r.geste = tenu; r.duree = 0.65f; r.saturation = 0.56f; r.baffle = 0.1f;
         r.ondes[0] = { FormeOnde::hasard, true, p16, 1.0f, false };
-        lier (r, sOnde1, cCoupure1, 0.05f);
+        lier (r, sOnde1, cCoupure1, 0.03f);
     });
     ajouter (39, M, "Créature", [] (Reglages& r) {
         r.a = { fmCreuse, 0.55f, 0.0f, 1.0f, -1, 0.0f, 0.0f };
@@ -1357,8 +1359,10 @@ inline std::vector<SonUsine> fabriquer()
     });
     // --- 48. Chillgressive
     ajouter (48, B, "Basse roulante douce", [] (Reglages& r) {
-        bassePsy (r, 230.0f, 0.3f, 0.5f);
-        r.f1.resonance = 0.14f; r.grave = 0.0f;
+        // References de Fx : Third Dimension, Lost Seqence (NOTES.md, « References de Fx »)
+        r.a.octave = -1;
+        r.f1 = { echelle, 180.0f, 0.13f, 0.05f, 0.71f };
+        r.geste = tenu; r.duree = 0.65f; r.saturation = 0.6f;
     });
     ajouter (48, M, "Lead de brume", [] (Reglages& r) {
         r.a = { analogique, 0.5f, 0.16f, 0.9f, -1, 0.0f, 0.0f };
@@ -1382,8 +1386,10 @@ inline std::vector<SonUsine> fabriquer()
     });
     // --- 49. Psy progressive
     ajouter (49, B, "Basse progressive", [] (Reglages& r) {
-        bassePsy (r, 260.0f, 0.42f, 0.53f);
-        r.f1.resonance = 0.18f; r.accent = 0.55f;
+        // References de Fx : Or, Alice in Orbit
+        r.a.octave = -1;
+        r.f1 = { echelle, 184.0f, 0.11f, 0.19f, 0.04f };
+        r.geste = tenu; r.duree = 0.65f; r.saturation = 0.5f; r.accent = 0.55f;
     });
     ajouter (49, M, "Lead qui s'ouvre", [] (Reglages& r) {
         r.a = { analogique, 0.0f, 0.3f, 1.0f, -1, 0.0f, 0.0f };
@@ -1406,10 +1412,11 @@ inline std::vector<SonUsine> fabriquer()
     });
     // --- 50. Psy groovy (offbeat)
     ajouter (50, B, "Basse à contretemps", [] (Reglages& r) {
+        // References de Fx : Funky Micheal, Bad Boy (lecture moins sure : reglage a mi-chemin)
         r.a = { analogique, 0.0f, 0.0f, 1.0f, -1, 0.0f, 0.0f };
-        r.b = { analogique, 0.5f, 0.0f, 0.45f, -1, 0.0f, 0.0f };
-        r.f1 = { echelle, 290.0f, 0.3f, 0.5f, 0.3f };
-        r.geste = frappe; r.duree = 0.6f; r.saturation = 0.55f; r.accent = 0.55f;
+        r.b = { analogique, 0.6f, 0.0f, 0.38f, -1, 0.0f, 0.0f };
+        r.f1 = { echelle, 160.0f, 0.36f, 0.25f, 0.15f };
+        r.geste = tenu; r.duree = 0.65f; r.saturation = 0.45f; r.baffle = 0.3f; r.accent = 0.55f;
     });
     ajouter (50, M, "Lead qui couine", [] (Reglages& r) {
         r.a = { analogique, 0.0f, 0.1f, 1.0f, -1, 0.0f, 0.0f };
@@ -1461,10 +1468,13 @@ inline std::vector<SonUsine> fabriquer()
     });
     // --- 52. Forest
     ajouter (52, B, "Basse de sous-bois", [] (Reglages& r) {
-        bassePsy (r, 220.0f, 0.55f, 0.43f);
-        r.b = { fmCreuse, 0.3f, 0.0f, 0.3f, -1, 0.0f, 0.0f };
+        // References de Fx : Egon's Embrace, puis Ingraval
+        r.a.octave = -1;
+        r.b = { fmCreuse, 0.3f, 0.0f, 0.1f, -1, 0.0f, 0.0f };
+        r.f1 = { echelle, 540.0f, 0.05f, 0.05f, 0.46f };
+        r.geste = tenu; r.duree = 0.65f; r.saturation = 0.64f; r.baffle = 0.35f;
         r.ondes[0] = { FormeOnde::derive, true, p4, 1.0f, false };
-        lier (r, sOnde1, cCoupure1, 0.05f);
+        lier (r, sOnde1, cCoupure1, 0.03f);
     });
     ajouter (52, M, "Bestiole", [] (Reglages& r) {
         r.a = { resonance, 0.22f, 0.0f, 0.9f, -1, 0.0f, 0.0f };
@@ -1492,8 +1502,10 @@ inline std::vector<SonUsine> fabriquer()
     });
     // --- 53. Hitech
     ajouter (53, B, "Basse éclair", [] (Reglages& r) {
-        bassePsy (r, 340.0f, 0.55f, 0.36f);
-        r.f1.resonance = 0.26f; r.f1.balayage = 0.6f; r.accent = 0.6f;
+        // References de Fx : Decryption, Last Deadly Tango
+        r.a.octave = -1;
+        r.f1 = { echelle, 740.0f, 0.05f, 0.17f, 0.47f };
+        r.geste = frappe; r.duree = 0.65f; r.saturation = 0.51f; r.baffle = 0.1f; r.accent = 0.6f;
     });
     ajouter (53, M, "Laser tordu", [] (Reglages& r) {
         r.a = { fmCreuse, 0.45f, 0.0f, 1.0f, -1, 0.0f, 0.0f };
