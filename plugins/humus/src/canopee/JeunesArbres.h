@@ -343,6 +343,7 @@ public:
     {
         sr = frequence;
         raccord = static_cast<int> (0.003 * sr);
+        patienceCourte = static_cast<int> (0.25 * sr);
         grain = static_cast<int> (0.18 * sr);
         const int longueurMax = static_cast<int> (secondesMax * sr) + raccord + 4;
         for (auto& l : vive)
@@ -359,6 +360,7 @@ public:
     {
         for (auto& l : vive)
             l.oublier();
+        depuis = trou = 0;
         lacher();
     }
     void recommencer() noexcept { hasard.seed (graine); }
@@ -385,6 +387,7 @@ public:
             secondes *= 0.5;
             n *= 0.5;
         }
+        pasVoulu = r.pas;
         longueurVoulue = std::max (raccord * 2, static_cast<int> (std::lround (secondes * sr)));
         // Au moins un temps de memoire quand on tient : la boucle peut ensuite s'allonger.
         reserve = tenu ? std::max (longueurVoulue, static_cast<int> (std::min (secondesMax, 60.0 / bpm) * sr)) : longueurVoulue;
@@ -410,18 +413,22 @@ public:
     {
         vive[0].ecrire (x.g);
         vive[1].ecrire (x.d);
+        // Depuis quand le morceau joue : un quart de seconde sans rien, et on recompte.
+        trou = std::abs (x.g) + std::abs (x.d) > audible_ ? 0 : std::min (trou + 1, 1 << 30);
+        depuis = trou > patienceCourte ? 0 : std::min (depuis + 1, 1 << 30);
     }
 
-    /** `ajoute` : ce qu'il rend, pour l'ecran. `coupes` : deux passe-haut pour ce qu'il rejoue, a hauteur de `part`, ou rien. */
-    Stereo traiter (Stereo x, double position, Stereo& ajoute, droz::FiltreSVF* coupes = nullptr, float part = 0.0f) noexcept
+    /** `ajoute` : ce qu'il rend, pour l'ecran. `memoire` : ce qu'il retient de cet instant. `coupes` : deux
+        passe-haut pour ce qu'il rejoue, a hauteur de `part`, ou rien. */
+    Stereo traiter (Stereo x, double position, Stereo memoire, Stereo& ajoute, droz::FiltreSVF* coupes = nullptr, float part = 0.0f) noexcept
     {
         ajoute = {};
-        ecouter (x);
+        ecouter (memoire);
         silence = std::abs (x.g) + std::abs (x.d) > audible_ ? 0 : std::min (silence + 1, 1 << 30);
         const bool depart = bascule.avancer (allume, voulue);
         if (dort())
         {
-            avant = -1.0;
+            avant = jamais;
             return x;
         }
         if (depart)
@@ -435,7 +442,7 @@ public:
             if (bascule.sorte == gel && std::abs (periode - avant) > 0.5 && fondu >= 1.0f)
             {
                 prendre (std::min (2 * grain + static_cast<int> (0.2 * sr), static_cast<int> (secondesMax * sr)));
-                fondu = avant < 0.0 ? 1.0f : 0.0f;
+                fondu = avant <= jamais ? 1.0f : 0.0f;
                 avant = periode;
             }
             if (longueur != longueurVoulue)
@@ -472,8 +479,8 @@ private:
         ouvert = 0.0f;
         fondu = 1.0f;
         actif = false;
-        avant = -1.0;
-        silence = attente = 0;
+        avant = jamais;
+        silence = 0;
         longueur = longueurVoulue;
         prises[0].audible = prises[1].audible = false;
         for (int i = 0; i < nombreDeGrains; ++i)
@@ -488,12 +495,11 @@ private:
         p.longueur = std::min (n + raccord, static_cast<int> (p.son[0].size()));
         float crete = 0.0f;
         for (int c = 0; c < 2; ++c)
-            for (int i = 0; i < p.longueur; ++i)
-            {
-                const float v = vive[c].lire (p.longueur - i);
-                p.son[c][static_cast<size_t> (i)] = v;
-                crete = std::max (crete, std::abs (v));
-            }
+        {
+            vive[c].copier (p.son[c].data(), p.longueur);
+            for (int i = 0; i < p.longueur; i += 7)
+                crete = std::max (crete, std::abs (p.son[c][static_cast<size_t> (i)]));
+        }
         p.audible = crete > audible_;
         p.reste = 1.0f;
     }
@@ -516,15 +522,11 @@ private:
     {
         const double lieu = (position + 1.0e-7) / cycle;
         const bool veut = tenu ? silence < patience() : lieu - std::floor (lieu) >= 0.75;
-        attente = std::max (0, attente - 1);
-        if (veut && ! actif && ouvert <= 0.0f && attente == 0)
+        // Tenue, elle attend que le morceau ait joue une duree entiere : sinon elle bouclerait sur du silence.
+        if (veut && ! actif && ouvert <= 0.0f && (! tenu || depuis >= longueurVoulue + raccord))
         {
             prendre (reserve);
-            if (! prises[ici].audible) // rien n'a encore sonne : le son passe, et on reessaie
-            {
-                attente = longueurVoulue;
-                return {};
-            }
+            pasPris = pasVoulu;
             longueur = ancienne = std::min (longueurVoulue, prises[ici].longueur - raccord);
             age = 0;
             tour = 0;
@@ -538,9 +540,14 @@ private:
         ouvert = std::clamp (ouvert + (actif ? pasOuverture : -pasOuverture), 0.0f, 1.0f);
         if (ouvert <= 0.0f)
             return {};
-        // Une autre duree pendant qu'on tient : la meme prise, relue plus court ou plus long.
-        if (const int l = std::min (longueurVoulue, prises[ici].longueur - raccord); tenu && l != longueur && fondu >= 1.0f)
+        // Une autre duree pendant qu'on tient : la meme prise, relue plus court ou plus long. Un tempo qui tremble n'y change
+        // rien ; a plus d'un centieme d'ecart, la boucle le suit.
+        if (const int l = std::min (longueurVoulue, prises[ici].longueur - raccord);
+            tenu && fondu >= 1.0f && l != longueur && (pasVoulu != pasPris || std::abs (l - longueur) > longueur / 100))
         {
+            pasPris = pasVoulu;
+            age %= longueur;
+            tour = age / l;
             ancienne = longueur;
             longueur = l;
             fondu = 0.0f;
@@ -623,11 +630,12 @@ private:
         return fondu >= 1.0f ? neuf : fondu * neuf + (1.0f - fondu) * un (prises[ici ^ 1]);
     }
 
+    static constexpr double jamais = -1.0e15;
     static constexpr float audible_ = canopee::audible;
     static constexpr int nombreDeGrains = 4;
     static constexpr std::uint32_t graine = 1771; // l'annee ou Linne a nomme l'arbre
-    double sr = 48000.0, cycle = 4.0, periodeGel = 1.0, avant = -1.0;
-    int voulue = 0, longueurVoulue = 12000, longueur = 12000, ancienne = 12000, reserve = 12000, raccord = 144, grain = 8640, ici = 0, age = 0, tour = 0, silence = 0, attente = 0;
+    double sr = 48000.0, cycle = 4.0, periodeGel = 1.0, avant = jamais;
+    int voulue = 0, longueurVoulue = 12000, longueur = 12000, ancienne = 12000, reserve = 12000, raccord = 144, grain = 8640, ici = 0, age = 0, tour = 0, silence = 0, depuis = 0, trou = 0, patienceCourte = 12000, pasVoulu = 0, pasPris = 0;
     bool allume = false, tenu = false, actif = false;
     float chute = 0.0f, ouvert = 0.0f, fondu = 1.0f, gain = 1.0f, suivant = 1.0f, pasOuverture = 0.005f;
     Ligne vive[2];
@@ -651,9 +659,10 @@ public:
         bouleau.preparer (sr);
         ginkgo.preparer (sr);
         protege.reset (sr, 15.0f);
-        compense.reset (sr, 60.0f);
+        compense.reset (sr, lent);
         bord.reset (sr, 60.0f);
         mesure = 1.0f - std::exp (-1.0f / (0.3f * static_cast<float> (sr)));
+        mesureVive = 1.0f - std::exp (-1.0f / (0.03f * static_cast<float> (sr)));
         for (auto& f : graves)
             f.regle (sr, 160.0f, 0.70710678f);
     }
@@ -664,7 +673,13 @@ public:
         hetre.vider();
         for (auto& f : graves)
             f.reset();
-        forceEntree = forceSortie = 0.0f;
+        repartir();
+    }
+    /** Le son sort du repos : le gain d'avant ne veut plus rien dire. */
+    void repartir() noexcept
+    {
+        forceEntree = forceSortie = forceVive = 0.0f;
+        compense.snap (1.0f);
     }
     void poser (const Reglages& r, double bpm) noexcept
     {
@@ -678,7 +693,8 @@ public:
         suitLeVolume = r.volumeCompense;
         vider();
     }
-    void regler (const Reglages& r, double position, double bpm) noexcept
+    /** `agit` : un effet au moins est en route. */
+    void regler (const Reglages& r, double position, double bpm, bool agit) noexcept
     {
         erable.regler (r.erable);
         hetre.regler (r.hetre, position);
@@ -687,9 +703,16 @@ public:
         protege.setTarget (r.graveProtege ? 1.0f : 0.0f);
         bord.setTarget (r.morceauEntier ? 1.0f : 0.0f);
         suitLeVolume = r.volumeCompense;
-        // De 6 dB de moins a 3 dB de plus. Sans rien a l'entree, le dernier gain reste : les queues finissent a leur niveau.
-        if (! suitLeVolume)
+        // De 6 dB de moins a 3 dB de plus. Tout relache : le morceau revient vite a son niveau exact.
+        if (const bool vite = ! agit; vite != presse)
+        {
+            presse = vite;
+            compense.reset (sr, vite ? 20.0f : lent);
+        }
+        if (! suitLeVolume || ! agit)
             compense.setTarget (1.0f);
+        else if (faible())
+            compense.setTarget (compense.current()); // plus rien n'entre : les queues finissent a leur niveau
         else if (forceEntree > 1.0e-6f)
             compense.setTarget (std::clamp (std::sqrt (forceEntree / std::max (1.0e-9f, forceSortie)), 0.5f, 1.41f));
     }
@@ -722,12 +745,13 @@ public:
         broye = erable.traiter (sature);
         return filtre = hetre.traiter (broye, p > 0.0f ? &grave : nullptr);
     }
-    /** Du tremble aux queues. Rend le son entier ; `pomper` rend ce qui sort en direct. */
-    Stereo fin (Stereo x, double position) noexcept
+    /** Du tremble aux queues. Rend le son entier ; `pomper` rend ce qui sort en direct. `brut`, `part` : le son d'origine et
+        la part des effets. Au repos le ginkgo retient le son d'origine : il y revient sans marche dans sa memoire. */
+    Stereo fin (Stereo x, double position, Stereo brut, float part) noexcept
     {
         coupe = bouleau.traiter (x, position);
         // Le ginkgo rejoue aussi ce qui a sonne avant la separation : sa boucle n'a droit qu'au haut.
-        haut = ginkgo.traiter (coupe, position, repete, p > 0.0f ? &graves[4] : nullptr, p);
+        haut = ginkgo.traiter (coupe, position, { brut.g + part * (coupe.g + grave.g - brut.g), brut.d + part * (coupe.d + grave.d - brut.d) }, repete, p > 0.0f ? &graves[4] : nullptr, p);
         return { haut.g + grave.g, haut.d + grave.d };
     }
     /** La pompe sur le son direct. */
@@ -738,7 +762,11 @@ public:
     {
         if (suitLeVolume)
         {
-            forceEntree += mesure * (entre.g * entre.g + entre.d * entre.d - forceEntree);
+            const float e = entre.g * entre.g + entre.d * entre.d;
+            forceVive += mesureVive * (e - forceVive);
+            if (faible())
+                return compense.next();
+            forceEntree += mesure * (e - forceEntree);
             forceSortie += mesure * (sort.g * sort.g + sort.d * sort.d - forceSortie);
         }
         return compense.next();
@@ -756,9 +784,12 @@ public:
     Stereo vuGinkgo() const noexcept { return repete; }
 
 private:
+    bool faible() const noexcept { return forceVive < 0.03f * forceEntree; }
+
+    static constexpr float lent = 60.0f;
     double sr = 48000.0;
-    float p = 0.0f, mesure = 0.0f, forceEntree = 0.0f, forceSortie = 0.0f;
-    bool suitLeVolume = false;
+    float p = 0.0f, mesure = 0.0f, mesureVive = 0.0f, forceEntree = 0.0f, forceSortie = 0.0f, forceVive = 0.0f;
+    bool suitLeVolume = false, presse = false;
     Stereo grave, broye, filtre, coupe, haut, repete;
     Erable erable;
     Hetre hetre;

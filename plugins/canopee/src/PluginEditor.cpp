@@ -396,7 +396,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                 lireFiltre (k);
         }
         auto* t = tenirs.add (new Tenir (*p.apvts.getParameter ("tenir_" + id)));
-        t->setTooltip (texte (dit.nom) + texte (" à fond tant que tu appuies. S'assigne à un pad de ton contrôleur."));
+        t->setTooltip (texte (dit.nom) + texte (" à fond tant que tu appuies. Sur un contrôleur : un pad qui envoie un CC momentané. Dans Live, un pad en mode note tient au premier appui et relâche au suivant."));
         t->setBounds (milieu (i) - 54, yTenir, 108, m::row);
         contenu.addAndMakeVisible (t);
         montrerSi (t, mix);

@@ -44,6 +44,11 @@ le kick du live. Fiche : `FICHE.md`.
 - En Piste, une boucle tenue sans fin n'aurait aucun sens : elle revient au dernier quart de chaque mesure.
 - Le hêtre et le bouleau enlèvent du son : leur branche montre ce qui PASSE, pas la différence. Le filtre fermé ne laisse
   donc que le bas de la branche éclairé.
+- Relecture par un second agent avant la PR. Corrigé : la boucle tenue pouvait se prendre sur du silence et remplacer le
+  morceau ; un clic à chaque tour quand on tenait le ginkgo juste après un autre effet (sa mémoire passait du son brut à la
+  bande haute) ; elle sautait à chaque tremblement du tempo ; le volume compensé baissait les queues et gardait le gain de
+  l'effet d'avant ; « Tout relâcher » pouvait rester enfoncé ; la prise coûtait trop d'un coup à 192 kHz. Laissé : un appui
+  venu de l'hôte prévient l'interface par un message JUCE depuis le fil audio, comme les liens de paramètres de JUCE.
 - Les seize pas tiennent dans un seul paramètre entier : seize interrupteurs auraient noyé la liste d'automation.
 - Chaque branche analyse son son quinze fois par seconde au lieu de trente, la moitié des arbres à la fois.
 

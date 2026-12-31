@@ -120,7 +120,7 @@ struct ParametresHuit
     struct { Lu dose, resonance, balayage, pas, sorte; } hetre {};
     struct { Lu dose, longueur, pente, pas, sorte, motif; } bouleau {};
     struct { Lu dose, chute, pas, sorte; } ginkgo {};
-    Lu mode = nullptr, relacher = nullptr, graveProtege = nullptr, volumeCompense = nullptr, mixPompe = nullptr;
+    Lu mode = nullptr, graveProtege = nullptr, volumeCompense = nullptr, mixPompe = nullptr;
     std::array<Lu, nombreDArbres> mix {}, tenir {};
 
     void lier (const juce::AudioProcessorValueTreeState& etat)
@@ -132,7 +132,6 @@ struct ParametresHuit
         bouleau = { lire ("bouleau_dose"), lire ("bouleau_longueur"), lire ("bouleau_pente"), lire ("bouleau_pas"), lire ("bouleau_type"), lire ("bouleau_motif") };
         ginkgo = { lire ("ginkgo_dose"), lire ("ginkgo_chute"), lire ("ginkgo_pas"), lire ("ginkgo_type") };
         mode = lire ("mode");
-        relacher = lire ("relacher");
         graveProtege = lire ("grave_protege");
         volumeCompense = lire ("volume_compense");
         mixPompe = lire ("mix_pompe");
@@ -145,8 +144,8 @@ struct ParametresHuit
 
     bool enMix() const noexcept { return mode->load() > 0.5f; }
 
-    /** Tout sauf le role, l'espace et l'ouverture, qui sont au plugin. */
-    Reglages lire (double bpm) const noexcept
+    /** Tout sauf le role, l'espace et l'ouverture, qui sont au plugin. `rendu` : « Tout relacher » vient d'arriver. */
+    Reglages lire (double bpm, bool rendu) const noexcept
     {
         const auto part = [] (Lu p) { return 0.01f * p->load(); };
         const auto rang = [] (Lu p) { return juce::roundToInt (p->load()); };
@@ -154,7 +153,7 @@ struct ParametresHuit
         if (enMix())
         {
             Mix m;
-            if (! allume (relacher)) // tenu, « Tout relacher » rend le morceau tel quel
+            if (! rendu)
             {
                 for (size_t i = 0; i < m.gestes.size(); ++i)
                     m.gestes[i] = allume (tenir[i]) ? Mix::tenus[i] : part (mix[i]);

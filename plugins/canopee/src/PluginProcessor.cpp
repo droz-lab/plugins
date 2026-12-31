@@ -56,7 +56,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
 
 canopee::Reglages PluginProcessor::lire() const noexcept
 {
-    auto r = arbres.lire (bpm.load (std::memory_order_relaxed));
+    auto r = arbres.lire (bpm.load (std::memory_order_relaxed), aRelacher.load (std::memory_order_relaxed));
     r.espace = 0.01f * espaceLu->load();
     if (! enMix())
     {
@@ -304,7 +304,8 @@ void PluginProcessor::updateTrackProperties (const TrackProperties& piste)
 
 void PluginProcessor::parameterChanged (const juce::String&, float valeur)
 {
-    // « Tout relacher » depuis un controleur ou une automation : le son est rendu tout de suite (Huit.h), les potards suivent.
+    // « Tout relacher » depuis un controleur ou une automation : le son est rendu tout de suite (Huit.h), les potards suivent,
+    // et le bouton remonte seul, pret pour l'appui suivant.
     if (valeur > 0.5f)
     {
         aRelacher = true;
@@ -328,11 +329,13 @@ void PluginProcessor::toutRelacher()
         remettre (juce::String ("tenir_") + canopee::nomDArbre (i));
     }
     remettre ("mix_pompe");
+    remettre ("relacher");
+    aRelacher = false;
 }
 
 void PluginProcessor::handleAsyncUpdate()
 {
-    if (aRelacher.exchange (false))
+    if (aRelacher.load())
         toutRelacher();
     if (nomArrive.exchange (false))
         suivreLeNom();

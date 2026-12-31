@@ -261,6 +261,101 @@ void testerLeMix()
         }
 }
 
+/** Des coups brefs et repetes, comme en jouant, avec le grave protege et le volume compense. */
+void testerLesCoups()
+{
+    for (int a = 0; a < nombreDArbres; ++a)
+        for (const int repos : { 2400, 9600, 24000 })
+        {
+            Banc b;
+            double pire = 0.0;
+            for (int k = 0; k < 16; ++k)
+            {
+                Mix m;
+                if (k % 2 == 1)
+                    m.gestes[(size_t) a] = Mix::tenus[(size_t) a];
+                auto r = m.reglages (120.0);
+                r.graveProtege = r.volumeCompense = true;
+                const int depart = (int) b.faits;
+                const auto y = b.jouer (r, [depart] (int i) { return 0.3f * (float) std::sin (2.0 * pi * 110.0 * (i + depart) / sr); }, k % 2 == 1 ? 30000 : repos);
+                pire = std::max (pire, cassure (y, 0, (int) y.size()));
+            }
+            if (a != Prises::erable) // lui fait des marches : c'est son metier
+                verifier (pire < 0.012, std::string ("« Tenir » repete sans clic : ") + nomDArbre (a) + ", repos de " + std::to_string (repos / 48) + " ms", pire);
+        }
+}
+
+void testerLesReprises()
+{
+    const auto muet = [] (int) { return 0.0f; };
+    // Le ginkgo reste monte, le morceau s'arrete dix secondes puis reprend.
+    Mix m;
+    m.gestes[Prises::ginkgo] = 0.3f;
+    auto r = m.reglages (120.0);
+    for (const bool protege : { false, true })
+        for (const bool ancien : { false, true })
+        {
+            r.graveProtege = protege;
+            Banc b;
+            if (ancien)
+            {
+                b.jouer (r, bruit(), 96000);
+                b.jouer (r, muet, 480000);
+            }
+            const auto s = b.jouer (r, bruit(), 240000), e = [] { const auto son = bruit(); std::vector<float> v (240000); for (int i = 0; i < 240000; ++i) v[(size_t) i] = son (i); return v; }();
+            double creux = 100.0;
+            for (int i = 0; i + 12000 <= 240000; i += 6000)
+                creux = std::min (creux, db (force (s, i, i + 12000) / force (e, 0, 240000)));
+            verifier (creux > -3.0, std::string (ancien ? "ginkgo reste monte, dix secondes de silence, reprise" : "ginkgo monte avant le premier son") + (protege ? ", grave protege" : "") + " : le morceau est la (dB au plus bas)", creux);
+        }
+
+    // Un tempo qui tremble (Link, horloge MIDI) : la boucle ne bouge pas.
+    Banc t;
+    t.jouer (Mix().reglages (120.0), bruit(), 60000);
+    std::vector<float> s;
+    r.graveProtege = false;
+    for (int k = 0; k < 400; ++k)
+    {
+        t.bpm = 120.0 + (k % 2 == 0 ? 0.1 : -0.1);
+        const auto y = t.jouer (r, bruit(), 256);
+        s.insert (s.end(), y.begin(), y.end());
+    }
+    double ecart = 0.0; // la noire au tempo de la prise, 120,1 : 23980 echantillons
+    for (int i = 60000; i < 100000; ++i)
+        ecart = std::max (ecart, (double) std::abs (s[(size_t) i] - s[(size_t) i - 23980]));
+    verifier (ecart < 0.02, "un tempo qui tremble : la boucle tient", ecart);
+
+    // Le volume compense ne touche pas aux queues, et ne garde rien d'un effet a l'autre.
+    const auto queue = [&muet] (bool compense) {
+        Mix q;
+        q.gestes[Prises::sequoia] = 0.8f;
+        auto z = q.reglages (120.0);
+        z.volumeCompense = compense;
+        Banc b;
+        b.jouer (z, bruit(), 144000);
+        const double avant = force (b.jouer (z, muet, 9600), 0, 9600);
+        return db (force (b.jouer (z, muet, 48000), 24000, 48000) / avant);
+    };
+    const double fuite = queue (true) - queue (false);
+    verifier (std::abs (fuite) < 0.7, "volume compense : la queue de la reverbe tombe comme sans lui (dB)", fuite);
+    Banc g;
+    Mix h1, h2;
+    h1.gestes[Prises::hetre] = -1.0f;
+    h2.gestes[Prises::hetre] = -0.05f;
+    auto fort = h1.reglages (120.0), leger = h2.reglages (120.0), rien = Mix().reglages (120.0);
+    fort.volumeCompense = leger.volumeCompense = rien.volumeCompense = true;
+    g.jouer (rien, bruit(), 24000);
+    g.jouer (fort, bruit(), 96000);
+    g.jouer (rien, bruit(), 96000);
+    const auto y = g.jouer (leger, bruit(), 9600);
+    const auto son = bruit();
+    std::vector<float> e (9600);
+    for (int i = 0; i < 9600; ++i)
+        e[(size_t) i] = son (i);
+    const double saut = db (force (y, 0, 9600) / force (e, 0, 9600));
+    verifier (saut < 0.3 && saut > -1.5, "volume compense : l'effet suivant ne part pas avec le gain du precedent (dB)", saut);
+}
+
 Reglages auHasard (std::minstd_rand& h)
 {
     const auto t = [&h] { return std::uniform_real_distribution<float> (0.0f, 1.0f) (h); };
@@ -410,6 +505,8 @@ int main (int argc, char** argv)
     testerLeGinkgo();
     testerLeMix();
     testerLesClics();
+    testerLesCoups();
+    testerLesReprises();
     testerLaSolidite();
     testerLesDosages();
     std::printf (echecs == 0 ? "Tous les tests passent.\n" : "%d echec(s).\n", echecs);

@@ -317,8 +317,13 @@ void testerLeMix()
     regler (p, "relacher", 1.0f);
     for (int i = 0; i < 40; ++i)
         crete = bloc (p, h, 0.5f);
-    verifier (std::abs (crete - 0.5f) < 1.0e-4f && valeur (p, "mix_hetre") < -99.0f, "« Tout relacher » tenu rend le son avant meme que les potards bougent", crete);
-    regler (p, "relacher", 0.0f);
+    verifier (std::abs (crete - 0.5f) < 1.0e-4f && valeur (p, "mix_hetre") < -99.0f, "« Tout relacher » rend le son avant meme que les potards bougent", crete);
+    p.toutRelacher();
+    verifier (valeur (p, "relacher") < 0.5f, "... et le bouton remonte seul");
+    regler (p, "mix_hetre", -100.0f);
+    for (int i = 0; i < 40; ++i)
+        crete = bloc (p, h, 0.5f);
+    verifier (crete < 0.1f, "... les potards rejouent aussitot", crete);
     p.toutRelacher();
     verifier (juce::exactlyEqual (valeur (p, "mix_hetre"), 0.0f) && juce::exactlyEqual (valeur (p, "mix_pompe"), 0.0f) && std::abs (valeur (p, "chene_dose") - 60.0f) < 0.1f,
               "« Tout relacher » remet les gestes a zero, pas le mode Piste");

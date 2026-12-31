@@ -231,7 +231,8 @@ public:
                 if (jeunes != nullptr)
                     jeunes->vider();
             }
-            presence.avancer (enService, 0);
+            if (presence.avancer (enService, 0) && jeunes != nullptr)
+                jeunes->repartir();
             Stereo entre = x, sature, filtre, bouge, direct;
             if (jeunes == nullptr)
             {
@@ -244,7 +245,7 @@ public:
                 sature = chene.traiter (entre);
                 filtre = jeunes->milieu (sature);
                 bouge = tremble.traiter (filtre);
-                direct = jeunes->fin (bouge, position);
+                direct = jeunes->fin (bouge, position, x, presence.part);
             }
             const auto e = saule.traiter (direct);
             const auto r = sequoia.traiter ({ direct.g + 0.5f * e.g, direct.d + 0.5f * e.d });
@@ -334,7 +335,7 @@ private:
         saule.regler (envoi (c.saule.dose), c.saule.sorte, noires (c.saule.pas) * 60.0 / bpm, c.saule.retours, c.saule.couleur, place.saule);
         sequoia.regler (envoi (c.sequoia.dose), c.sequoia.taille, c.sequoia.couleur, c.sequoia.recul, place.sequoia);
         if (jeunes != nullptr)
-            jeunes->regler (c, position, bpm);
+            jeunes->regler (c, position, bpm, veut());
         pompe.viser (position + tranche * bpm / (60.0 * sr));
         partDirecte.setTarget (c.direct ? 1.0f : 0.0f);
         doseQueues.setTarget (c.pompe.dose);

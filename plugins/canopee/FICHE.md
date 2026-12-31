@@ -64,8 +64,10 @@ Mode Mix, tout à zéro au repos :
 
 - `mix_chene`, `mix_erable`, `mix_tremble`, `mix_bouleau`, `mix_ginkgo`, `mix_saule`, `mix_sequoia`, `mix_pompe` : 0 à 100 %
   (0 %) ; `mix_hetre` : -100 à 100 % (0 %). Un geste par effet. Ginkgo : la boucle passe de la noire à la triple croche.
-- `tenir_chene` et les sept autres `tenir_...` : l'effet à fond tant qu'on appuie. S'assignent à des pads.
-- `relacher`, Tout relâcher : tenu, le morceau passe tel quel ; les potards reviennent à zéro. Les queues finissent seules.
+- `tenir_chene` et les sept autres `tenir_...` : l'effet à fond tant qu'on appuie. S'assignent à des pads qui envoient un CC momentané ; dans
+  Live, un pad en mode note tient au premier appui et relâche au suivant (à vérifier dans Live).
+- `relacher`, Tout relâcher : le morceau est rendu aussitôt, les potards reviennent à zéro et le bouton remonte seul. Les
+  queues finissent seules.
 - `grave_protege`, Grave protégé (allumé) ; `volume_compense`, Volume compensé (allumé).
 
 Autour de chaque dose, les réglages fins (identifiant, nom, plage, défaut entre parenthèses) :
@@ -128,8 +130,9 @@ compte, renommer ensuite la piste ne change plus rien.
 - Plugin désactivé : le son passe tel quel, les queues finissent en silence et ne ressortent pas au réveil.
 - Projet de la 0.1.0 : il se rouvre avec le même son, les nouveaux effets à zéro. Reposer le preset les apporte.
 - Mode Mix : le rôle, « Queues seules » et les doses du mode Piste ne comptent pas. Passer d'un mode à l'autre fond.
-- Boucle tenue et plus rien à l'entrée : elle continue huit secondes, puis se tait. Tenue avant le premier son : le son passe,
-  et elle attrape dès que quelque chose a sonné. Au-delà de trois secondes, la durée se divise par deux.
+- Boucle tenue et plus rien à l'entrée : elle continue huit secondes, puis se tait. Tenue avant le premier son, ou
+  pendant un silence : le son passe, et elle l'attrape une fois qu'il a joué une durée entière. Un tempo qui tremble ne la
+  bouge pas. Au-delà de trois secondes, la durée se divise par deux.
 - Entrée non finie : remplacée par du silence.
 
 ## Qualite attendue
