@@ -13,6 +13,13 @@ float Alea::operator()() noexcept
     return (float) ((t ^ (t >> 14)) >> 8) / 16777216.0f;
 }
 
+/** Verrouille, ou vitesse et dose d'un LFO qui bouge un pitch verrouille : la hauteur changerait quand meme. */
+static bool lfoTenu (const Lane& l, int j) noexcept { const int c = l.lfo[(size_t) j].cible; return toucheAuPitch (c) && l.verrous[(size_t) c]; }
+static bool tenu (const Lane& l, int id) noexcept
+{
+    return l.verrous[(size_t) id] || ((id == l1_spd || id == l1_amt) && lfoTenu (l, 0)) || ((id == l2_spd || id == l2_amt) && lfoTenu (l, 1));
+}
+
 static float borne (float x) noexcept { return juce::jlimit (0.0f, 1.0f, x); }
 
 /** Garde : le nombre de points, leur ordre, le sens de chaque segment, les extremites et le centre en p, et (garde = true)
@@ -71,7 +78,7 @@ static std::array<bool, Etat::maxMaitresses> tenues (const Etat& e)
     e.chaque ([&o] (const Lane& l)
     {
         for (int i = 0; i < nbIds; ++i)
-            if (const auto& k = l.liens[(size_t) i]; k.actif() && k.m < Etat::maxMaitresses && (l.verrou || l.verrous[(size_t) i] || i == m_in))
+            if (const auto& k = l.liens[(size_t) i]; k.actif() && k.m < Etat::maxMaitresses && (l.verrou || tenu (l, i) || i == m_in))
                 o[(size_t) k.m] = true;
     });
     return o;
@@ -251,7 +258,7 @@ static void sauvage (Etat& s, float w, juce::uint32 graine, int uid, bool potard
         for (int i : reglagesDe (l.type))
         {
             const auto z = (size_t) i;
-            if (l.verrous[z] || i == m_in || ! sert (l, i))
+            if (tenu (l, i) || i == m_in || ! sert (l, i))
                 continue;
             if (l.liens[z].actif())
             {
@@ -297,7 +304,7 @@ Etat varier (const Etat& e, float a, juce::uint32 graine, int uid)
         {
             const auto& q = reglage (i);
             const auto z = (size_t) i;
-            if (! q.auHasard() || l.verrous[z] || ! sert (l, i))
+            if (! q.auHasard() || tenu (l, i) || ! sert (l, i))
                 continue;
             if (l.liens[z].actif())
                 varierLien (l.liens[z], k, R);
@@ -321,7 +328,7 @@ Etat varier (const Etat& e, float a, juce::uint32 graine, int uid)
         if (l.type == Type::noise) // son propre bruit reste
             tirer (chNoise, l.perso.isEmpty() && sert (l, nz_lvl), .3f, .7f);
         for (int j = 0; j < 2; ++j)
-            if (l.lfo[(size_t) j].on && ! l.verrousChoix[(size_t) (vForme1 + j)] && proba (.3f, .7f))
+            if (l.lfo[(size_t) j].on && ! lfoTenu (l, j) && ! l.verrousChoix[(size_t) (vForme1 + j)] && proba (.3f, .7f))
                 l.lfo[(size_t) j].forme = autreIndex (nomsFormes().size(), l.lfo[(size_t) j].forme, R);
         tirer (chCrush, l.fx[fxCrush], .4f, .6f);
         tirer (chDisto, l.fx[fxDisto], .4f, .6f);
@@ -391,7 +398,7 @@ Etat varierAutomations (const Etat& e, float a, juce::uint32 graine, int uid)
         for (int i = 0; i < nbIds; ++i)
         {
             const auto z = (size_t) i;
-            if (l.verrous[z] || i == m_in) // l'entree du master est toujours gardee
+            if (tenu (l, i) || i == m_in) // l'entree du master est toujours gardee
                 continue;
             if (! l.tirees[z].empty() && l.tirees[z] == l.courbes[z]) // nee du tirage d'avant, pas retouchee : remplacee
                 l.courbes[z].clear();
@@ -417,7 +424,7 @@ Etat varierAutomations (const Etat& e, float a, juce::uint32 graine, int uid)
 
         std::vector<int> libres;
         for (int i : reglagesDe (l.type))
-            if (roleDe (i).poids > 0 && automatisable (i) && ! l.verrous[(size_t) i] && ! l.automatise (i) && sert (l, i))
+            if (roleDe (i).poids > 0 && automatisable (i) && ! tenu (l, i) && ! l.automatise (i) && sert (l, i))
                 libres.push_back (i);
         for (int n = juce::jmin ((int) libres.size(), 1 + juce::roundToInt (a * (M ? 1.0f : 3.0f))); n > 0; --n)
         {
@@ -476,10 +483,21 @@ Etat varierAutomations (const Etat& e, float a, juce::uint32 graine, int uid)
 // ---------------------------------------------------------------- lier au hasard
 int nbLiensAuHasard (float dose) noexcept { return juce::jlimit (1, 15, juce::roundToInt (dose * 10.0f)); }
 
+/** Les niveaux et le Passage restent a la main ; une courbe deja dessinee aussi. */
+static bool liable (const Lane& l, int i) { return ! l.verrou && ! tenu (l, i) && roleDe (i).poids > 0 && automatisable (i) && ! l.automatise (i) && sert (l, i); }
+
+int nbLibres (const Etat& e, int m)
+{
+    int n = 0;
+    if (m >= 0 && m < (int) e.maitresses.size())
+        e.chaque ([&n] (const Lane& l) { for (int i : reglagesDe (l.type)) n += liable (l, i) ? 1 : 0; });
+    return n;
+}
+
 Etat lierAuHasard (const Etat& e, int m, float a, juce::uint32 graine)
 {
     auto s = e;
-    if (m < 0 || m >= (int) s.maitresses.size())
+    if (m < 0 || m >= (int) s.maitresses.size() || nbLibres (e, m) == 0)
         return s;
     Alea R (graine);
     struct Place { int uid, id; };
@@ -491,12 +509,11 @@ Etat lierAuHasard (const Etat& e, int m, float a, juce::uint32 graine)
         for (int i : reglagesDe (l.type))
         {
             const auto z = (size_t) i;
-            if (l.verrous[z])
+            if (tenu (l, i))
                 continue;
             if (l.liens[z].m == m && l.liens[z].hasard) // ceux du tirage d'avant
                 l.liens[z] = {};
-            // les niveaux et le Passage restent a la main ; une courbe deja dessinee aussi
-            if (roleDe (i).poids > 0 && automatisable (i) && ! l.automatise (i) && sert (l, i))
+            if (liable (l, i))
                 libres.push_back ({ l.uid, i });
         }
     });
@@ -547,6 +564,21 @@ static const InfoModule& infoModule (Module m)
 bool moduleDe (Type t, Module m) noexcept { return infoModule (m).type == t; }
 bool moduleSonne (const Lane& l, Module m) noexcept { return infoModule (m).niveau < 0 || sert (l, infoModule (m).niveau); }
 
+int cleAGarder (const Lane& l, const juce::String& son, const Cles& cle) { return l.accord.tire.isNotEmpty() && l.accord.tire == son ? l.accord.cle : cle (son); }
+/** Pitchs verrouilles : seulement des sons de la meme tonalite, ou qui n'en ont pas. */
+static juce::StringArray accordes (const Etat& e, const Lane& l, const juce::StringArray& sons, const Cles& cle)
+{
+    if (! e.verrouPitch || cle == nullptr || l.type != Type::grain)
+        return sons;
+    // un bruit tire a la place d'un son accorde ne fait pas oublier la tonalite de depart
+    const int k = cleAGarder (l, l.smp.id, cle);
+    juce::StringArray o;
+    for (const auto& s : sons)
+        if (vaAvec (k, cle (s)))
+            o.add (s);
+    return o;
+}
+
 static void changerSon (Lane& l, Module m, const juce::StringArray& sons, Alea& R)
 {
     const int c = infoModule (m).choix;
@@ -571,8 +603,16 @@ static void changerSon (Lane& l, Module m, const juce::StringArray& sons, Alea& 
     else
         l.ch[(size_t) c] = autreIndex (nomsChoix (c).size(), l.ch[(size_t) c], R);
 }
+static void tirerSon (const Etat& e, Lane& l, Module m, const juce::StringArray& sons, const Cles& cle, Alea& R)
+{
+    const bool garde = e.verrouPitch && cle != nullptr && l.type == Type::grain;
+    const int k = garde ? cleAGarder (l, l.smp.id, cle) : -1;
+    changerSon (l, m, accordes (e, l, sons, cle), R);
+    if (garde)
+        l.accord = { l.smp.id, k };
+}
 
-Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray& sons, int uid)
+Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray& sons, int uid, const Cles& cle)
 {
     auto s = e;
     Alea R (graine);
@@ -580,11 +620,11 @@ Etat varierSources (const Etat& e, juce::uint32 graine, const juce::StringArray&
         if (! l.verrou && (uid < 0 || uid == l.uid))
             for (auto m : { Module::onde, Module::noise, Module::grain })
                 if (moduleDe (l.type, m) && moduleSonne (l, m))
-                    changerSon (l, m, sons, R);
+                    tirerSon (s, l, m, sons, cle, R);
     return s;
 }
 
-Etat varierModule (const Etat& e, int uid, Module m, float a, juce::uint32 graine, const juce::StringArray& sons)
+Etat varierModule (const Etat& e, int uid, Module m, float a, juce::uint32 graine, const juce::StringArray& sons, const Cles& cle)
 {
     auto s = e;
     a = juce::jmin (1.0f, a);
@@ -592,7 +632,7 @@ Etat varierModule (const Etat& e, int uid, Module m, float a, juce::uint32 grain
     auto* l = s.lane (uid);
     if (l == nullptr || l->verrou || ! moduleDe (l->type, m))
         return s;
-    changerSon (*l, m, sons, R);
+    tirerSon (s, *l, m, sons, cle, R);
     for (int i : infoModule (m).ids)
     {
         const float r0 = norme (i, reglage (i).r0), c = r0 + R() * (norme (i, reglage (i).r1) - r0), k = .6f + .4f * R();

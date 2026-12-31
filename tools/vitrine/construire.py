@@ -6,7 +6,7 @@
 Demandes de Fx (31/12/2026) : ses plugins seulement, a l'habillage vegetal ou terre ; pas de tableau, pas de mention du Droz, pas de
 texte autour. Le collage va de la canopee au sol, dans l'ordre de vitrine.json.
 Evolutif : la capture est celle que le Verdict a prise pour la derniere Release de chaque plugin (<dossier>.png). Un plugin
-d'un des "auteurs" qui porte l'un des "habillages" apparait tout seul, en haut s'il n'est pas dans la liste. Par plugin, vitrine.json
+d'un des "auteurs" dont la version sortie porte l'un des "habillages" apparait tout seul, en haut s'il n'est pas dans la liste. Par plugin, vitrine.json
 dit la part de la capture coupee en haut (en-tete, logo) et en bas, et la palette des feuilles posees au-dessus de lui.
 
 captures/<dossier>-<version>.webp, facultatif, passe devant la Release tant qu'aucune version plus recente n'est sortie.
@@ -93,7 +93,7 @@ def plugins_montres(reglages):
     for meta in sorted([*RACINE.glob("plugins/*/plugin.json"), *RACINE.glob("plugins/*/*/plugin.json")]):
         d = meta.parent.name
         p = json.loads(meta.read_text(encoding="utf-8"))
-        if p["auteur"].lower() not in [x.lower() for x in reglages["auteurs"]] or p.get("habillage") not in reglages["habillages"]:
+        if p["auteur"].lower() not in [x.lower() for x in reglages["auteurs"]]:
             continue
         if d not in captures and d not in posees:
             print(d, ": aucune Release avec sa capture, absent de la vitrine")
@@ -102,7 +102,12 @@ def plugins_montres(reglages):
         if d in posees and numero(posees[d][0]) >= numero(version):
             version, source = posees[d]
         else:
-            source = io.BytesIO(lire(source))
+            # L'habillage de la version sortie, celle de la capture : main peut etre en avance sur elle.
+            p = json.loads(lire(f"https://raw.githubusercontent.com/{DEPOT}/{d}-v{version}/{meta.relative_to(RACINE).as_posix()}"))
+            source = io.BytesIO(lire(source)) if p.get("habillage") in reglages["habillages"] else None
+        if p.get("habillage") not in reglages["habillages"]:
+            print(d, version, ": pas encore l'habillage, absent de la vitrine")
+            continue
         montres.append((d, Image.open(source).convert("RGB")))
         print(d, version)
     ordre = list(reglages["plugins"])
@@ -153,8 +158,11 @@ def collage(montres, reglages):
         masque = np.repeat((np.clip(bord, 0, 1) * 255)[:, None], LARGEUR, 1).astype("uint8")
         image.paste(im, (0, ty), Image.fromarray(masque))
     poser(image, BOUQUET_CIME, tranches[0][2], CIME / 2)
-    for _, ty, palette in tranches[1:]:
-        poser(image, BOUQUETS[palette], palette, ty - JOINT / 2)
+    for i, (_, ty, palette) in enumerate(tranches[1:]):
+        bouquet = BOUQUETS[palette]
+        if i and tranches[i][2] == palette:  # deux fois la meme palette de suite : le second bouquet en miroir
+            bouquet = [(a, t, -angle, 1 - m, l, LARGEUR - x, dy) for a, t, angle, m, l, x, dy in bouquet]
+        poser(image, bouquet, palette, ty - JOINT / 2)
     poser(image, BOUQUET_SOL, tranches[-1][2], hauteur - SOL / 2)
     return image
 

@@ -41,6 +41,7 @@ static const std::vector<Fabrique>& fabriques()
         } },
         { "Mystic", 0, 2.5, 2.16, nullptr, "mystic" },
         { "Basic Woosh", 0, 4.7, 2.88, nullptr, "basic-woosh" },
+        { "Crunchy woosh", 0, -2.2, 1.8, nullptr, "crunchy-woosh" },
         { "Sweep atonal", 1, -5.9, 0, sweepAtonal },
         { "Voiture qui passe", 1, -5.2, 1.98, voiture },
         { "Plastique aspiré", 1, 2, 5.7, plastique },
@@ -337,6 +338,8 @@ static const std::vector<Fabrique>& fabriques()
             a.lane (A).pic ("instru-hang-clara", { .entree = .3, .pitch = -12, .gain = -4 }).rev (30, 5).fx ({ fxReverb }).c (out, { { -1, 0 }, { 0, 0 }, { 0, -10 }, { 1, -60 } });
             return a.fini();
         } },
+        { "Suspicious piano", 7, -5.2, 0.88, nullptr, "suspicious-piano" },
+        { "Scoring", 7, -0.9, 0, nullptr, "scoring" },
         { "Deep Boom", 8, 0, 0, nullptr, "deep-boom" },
         { "Deep Wob", 8, -1.8, 0, nullptr, "deep-wob" },
     };

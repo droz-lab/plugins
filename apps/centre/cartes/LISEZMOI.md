@@ -26,4 +26,4 @@ Refaites par `fabrique.py`, depuis les images deja dans les plugins, avec leurs 
 | Humus | Ses plantes, une par voix | Herbier du Smithsonian, CC0. Numeros dans `plugins/humus/NOTES.md` |
 | Canopee | Ses quatre arbres : chene, tremble, saule, sequoia | Herbier du Smithsonian, CC0. Numeros dans `plugins/canopee/NOTES.md` |
 | Set Live de Compost (`carte-set.jpg`) | Les cartes de Compost, Humus et Canopee, fondues cote a cote | Celles du dessus |
-| Roseau | Les plumets d'un roseau (*Phragmites*) | Herbier du Smithsonian, CC0, NMNH-04360454 : `https://smithsonian-open-access.s3-us-west-2.amazonaws.com/media/nmnh/NMNH-04360454.jpg`. Le papier est retire |
+| Roseau | Les deux roseaux de son ecran, face a face | Herbier du Smithsonian, CC0, NMNH-04360454. Detail dans `plugins/roseau/NOTES.md` |

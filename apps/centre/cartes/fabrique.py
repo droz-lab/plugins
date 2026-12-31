@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Refait les cartes des plugins de Fx dans le Droz Software Center : plugins/<dossier>/carte.jpg, 1200 x 480.
 
-  python apps/centre/cartes/fabrique.py [--roseau <scan NMNH-04360454.jpg>] [--compost <dossier images de Compost>]
+  python apps/centre/cartes/fabrique.py [--compost <dossier images de Compost>]
 
 Python 3.9+, Pillow et numpy. Rien n'est dessine ni genere : ce sont les planches deja dans les plugins (sources dans leurs
 NOTES.md), teintes comme dans le plugin. Le milieu (864 x 480) doit se suffire : une carte etroite coupe les bords.
@@ -13,7 +13,7 @@ import argparse
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageFilter
+from PIL import Image
 
 RACINE = Path(__file__).resolve().parents[3]
 L, H = 1200, 480
@@ -25,16 +25,18 @@ def rvb(c: int) -> np.ndarray:
 
 # Memes teintes que plugins/humus/src/Plante.cpp et plugins/canopee/src/Arbre.cpp.
 SOMBRE, VIVE, CLAIRE, TERRE, BOIS = rvb(0x1E2A1E), rvb(0x688E52), rvb(0xDAE2B4), rvb(0x967854), rvb(0xB58C58)
+EPI = rvb(0x3A3122), rvb(0xB58C58), rvb(0xF2E2BC)  # le plumet, plugins/roseau/src/Roseaux.cpp
 VERT = rvb(0x0C110D)  # fond de l'habillage vegetal
 BRUN = rvb(0x0F0C09)  # fond de l'habillage terre
 # colours::role (libs/droz_ui), dans l'ordre des rangees de Compost : FX, Melodie, Contrechant, Arpege, Accords, Nappe, Basse, Batterie.
 VOIX = [rvb(c) for c in (0xABB2B8, 0xE8C547, 0xD9B796, 0x45C9AD, 0x4FB8E8, 0x9CCF63, 0xB48CF2, 0xF27BA3)]
 
 
-def feuille(clarte: np.ndarray, e: float) -> np.ndarray:
+def feuille(clarte: np.ndarray, e: float, teintes=(SOMBRE, VIVE, CLAIRE)) -> np.ndarray:
     """Une feuille plus ou moins eclairee (`e` de 0 a 1), comme Humus et Canopee la peignent quand elle sonne."""
     l = clarte[..., None]
-    return np.clip((SOMBRE + (VIVE - SOMBRE) * e) * (0.45 + 0.95 * l) + (CLAIRE - VIVE) * max(0.0, e - 0.45) * 1.5 * l, 0, 255)
+    sombre, vive, claire = teintes
+    return np.clip((sombre + (vive - sombre) * e) * (0.45 + 0.95 * l) + (claire - vive) * max(0.0, e - 0.45) * 1.5 * l, 0, 255)
 
 
 def poser(toile: np.ndarray, couleur: np.ndarray, alpha: np.ndarray, x: int, y: int) -> None:
@@ -142,35 +144,22 @@ SPORES = [(10.1, 214.1), (1.0, 290.7), (0.0, 342.0), (0.0, 391.2), (0.0, 441.9),
 DECALE = (0, 0)
 
 
-def roseau(planche: Path) -> None:
-    """Le haut de la planche de roseau, au-dessus des bandes de papier : le plugin du souffle. Fond du site, comme sa fenetre."""
-    fond = rvb(0x0E0F11)
-    Image.MAX_IMAGE_PIXELS = None  # le scan fait 63 millions de points
-    im = Image.open(planche)
-    im.draft("RGB", (im.width // 4, im.height // 4))
-    im = im.convert("RGB")
-    l = im.width * 0.7069
-    x, y = im.width * 0.1131, im.height * 0.0236
-    a = np.array(im.crop((round(x), round(y), round(x + l), round(y + l * H / L))).resize((L, H), Image.LANCZOS), float)
-    # Le papier : sa teinte la plus courante. Ce qui s'en ecarte est la plante.
-    papier = np.percentile(a.reshape(-1, 3), 90, axis=0)
-    ecart = np.sqrt((((papier - a) * [0.6, 1.0, 1.5]) ** 2).sum(2))
-    # Une ombre est du papier plus sombre, de la meme teinte : elle ne compte pas.
-    part = a / papier
-    ombre = np.clip(1 - (part[..., 0] - part[..., 2] - 0.03) / 0.05, 0, 1) * np.clip((part.mean(2) - 0.5) / 0.12, 0, 1)
-    al = np.clip((ecart - 26) / 60, 0, 1) * (1 - ombre)
-    # Les poussieres du papier : des points isoles, presque rien autour.
-    voisins = np.array(Image.fromarray((al * 255).astype("uint8")).filter(ImageFilter.BoxBlur(9)), float) / 255
-    al *= np.clip((voisins - 0.03) / 0.03, 0, 1)
-    # On retire la part de papier des points a moitie couverts : pas de lisere clair autour des plumets.
-    c = (a - (1 - al[..., None]) * papier) / np.maximum(al[..., None], 0.08)
-    c = np.clip((c - 40) * 1.12, 0, 255)
-    finir(fond * (1 - al[..., None]) + c * al[..., None], fond, "roseau", 0.6)
+def roseau() -> None:
+    """Les deux roseaux de l'ecran, face a face : feuilles vertes, plumets blonds."""
+    toile = np.tile(VERT, (H, L, 1))
+    im = Image.open(RACINE / "plugins/roseau/planche/roseau.png").convert("RGB")  # rouge = clarte, vert = plumet, bleu = opacite
+    im = im.resize((round(im.width * 900 / im.height), 900), Image.LANCZOS)
+    a = np.array(im, float) / 255
+    clarte, part, alpha = a[..., 0], a[..., 1][..., None], a[..., 2]
+    couleur = feuille(clarte, .75) * (1 - part) + feuille(clarte, .75, EPI) * part
+    haut = int(np.argmax(alpha.max(1) > 0.3))
+    poser(toile, couleur, alpha, L // 2 + 24, 12 - haut)
+    poser(toile, couleur[:, ::-1], alpha[:, ::-1], L // 2 - 24 - im.width, 12 - haut)
+    finir(toile, VERT, "roseau", 0.62)
 
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("--roseau", type=Path)
     p.add_argument("--compost", type=Path, default=RACINE / "plugins/compost/images")
     a = p.parse_args()
     humus()
@@ -178,5 +167,4 @@ if __name__ == "__main__":
     if (a.compost / "asque.png").exists():
         compost(a.compost)
     set_de_compost()
-    if a.roseau:
-        roseau(a.roseau)
+    roseau()

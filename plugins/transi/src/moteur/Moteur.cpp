@@ -45,7 +45,7 @@ static juce::uint64 empreinte (const Lane& l, bool master)
                 m ((juce::uint64) s.num);
                 m ((juce::uint64) s.id.hashCode64());
                 m ((s.envers ? 1u : 0u) + (s.boucle ? 4u : 0u) + (s.warp ? 8u : 0u));
-                for (double x : { s.depart * 1.0e9, s.fin * 1.0e9, s.phase * 1.0e9, s.tours * 1.0e6, s.vitesse * 1.0e6, s.warp ? s.tempo * 1.0e4 : 0.0, s.fondus[0] * 1.0e6, s.fondus[1] * 1.0e6,
+                for (double x : { s.depart * 1.0e9, s.fin * 1.0e9, s.phase * 1.0e9, s.tours * 1.0e6, s.vitesse * s.etire() * 1.0e6, s.warp ? s.tempo * 1.0e4 : 0.0, s.fondus[0] * 1.0e6, s.fondus[1] * 1.0e6,
                                   (s.pentes[0] + 1.0) * 1.0e5, (s.pentes[1] + 1.0) * 1.0e5 })
                     m ((juce::uint64) x);
                 somme += h;
@@ -484,7 +484,7 @@ void Voie::jouerBlocs (const Plan& p, int i, const Instant& t, float* L, float* 
             continue;
         }
         float g[Effets::maxMorceau] {}, d[Effets::maxMorceau] {};
-        q->lecteur.rendre (*b.son, quoi, b.s.envers, e, v[pitch] + b.s.pitch + p.e.hauteur, g, d, n);
+        q->lecteur.rendre (*b.son, quoi, b.s.envers, e, v[pitch] + b.s.hauteur() + p.e.hauteur, g, d, n);
         const float g1 = versCible (q->gain, juce::Decibels::decibelsToGain (b.s.gain));
         rampe (g, n, q->gain, g1);
         rampe (d, n, q->gain, g1);

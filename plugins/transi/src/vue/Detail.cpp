@@ -14,7 +14,10 @@ Potard::Potard (Contexte& contexte, int u, int i)
     valeur.valueFromTextFunction = [this] (const juce::String& t) { return (double) normeDepuisTexte (id, t); };
     valeur.setWantsKeyboardFocus (false);
     if (id == pitch)
+    {
         valeur.cran = [] (double v) { return (double) norme (pitch, std::round (vraie (pitch, (float) v))); };
+        valeur.unCran = norme (pitch, 1) - norme (pitch, 0);
+    }
     valeur.onValueChange = [this]
     {
         ctx.p.modifier ([this] (Etat& x) { if (auto* l = x.lane (uid)) l->v[(size_t) id] = (float) valeur.getValue(); });
@@ -22,7 +25,7 @@ Potard::Potard (Contexte& contexte, int u, int i)
             ctx.suite();
     };
     valeur.onDragEnd = [this] { ctx.fini(); };
-    cadenas.onClick = [this] { ctx.changerLane (uid, [this] (Lane& l) { l.verrous.flip ((size_t) id); }); };
+    cadenas.onClick = [this] { ctx.changerLane (uid, [this] (Lane& l) { l.verrous.flip ((size_t) id); l.verrousBouton.reset ((size_t) id); }); };
     vague.couleur = couleurDe (id);
     vague.action = [this] (const juce::ModifierKeys& k)
     {
@@ -51,7 +54,7 @@ void Potard::synchroniser()
     const bool mort = sansEffet (*l, id);
     valeur.setEnabled (! mort);
     valeur.setTooltip (mort ? id == pitch ? fr ("Pitch : un bruit calculé n'a pas de hauteur, sauf Digital. Il sert aussi si tu mets ton propre bruit.") : fr ("Drive : sans effet en mode Clean. Choisis Ladder ou Diode pour l'entendre.")
-                            : transi::nomDe (id) + fr (". Glisser pour régler, double-clic : valeur par défaut. La valeur se tape au clavier.") + (id == pitch ? fr (" Maj : par demi-tons pleins.") : juce::String()));
+                            : transi::nomDe (id) + fr (". Glisser pour régler, double-clic : valeur par défaut. La valeur se tape au clavier.") + (id == pitch ? fr (" Par demi-tons, Maj : réglage fin.") : juce::String()));
     cadenas.setToggleState (l->verrous[(size_t) id], juce::dontSendNotification);
     cadenas.setTooltip (transi::nomDe (id) + (l->verrous[(size_t) id] ? fr (" : verrouillé, aucun random n'y touche") : fr (" : protéger des randoms")));
     vague.setToggleState (a, juce::dontSendNotification);
@@ -118,17 +121,33 @@ PotardBloc::PotardBloc (Contexte& contexte, int u, int n, Quoi q) : ctx (context
     valeur.setWantsKeyboardFocus (false);
     if (q == Quoi::pitch)
         valeur.cran = [] (double v) { return std::round (v); };
-    valeur.setTooltip (q == Quoi::gain ? fr ("Gain de ce sample. Double-clic : 0 dB.") : q == Quoi::pitch ? fr ("Hauteur de ce sample, qui s'ajoute au Pitch de la lane. Maj : par demi-tons pleins. Double-clic : 0.")
+    valeur.setTooltip (q == Quoi::gain ? fr ("Gain de ce sample. Double-clic : 0 dB.") : q == Quoi::pitch ? fr ("Hauteur de ce sample, en plus du Pitch de la lane. Sans warp, sa durée suit. Par demi-tons, Maj : réglage fin. Double-clic : 0.")
                                                                                               : fr ("Décalage de ce sample en Hz, qui s'ajoute à celui de la lane. Double-clic : 0."));
     valeur.onValueChange = [this]
     {
         ctx.p.modifier ([this] (Etat& x)
         {
             auto* l = x.lane (uid);
-            if (auto* s = l != nullptr ? blocDe (*l, num) : nullptr)
-                (quoi == Quoi::gain ? s->gain : quoi == Quoi::pitch ? s->pitch : s->hz) = (float) valeur.getValue();
+            if (l != nullptr && quoi == Quoi::pitch)
+            {
+                if (l->blocs != rendu) // autre chose a bouge depuis : on repart d'ici
+                    avant = l->blocs;
+                l->blocs = avant;
+            }
+            auto* s = l != nullptr ? blocDe (*l, num) : nullptr;
+            if (s == nullptr)
+                return;
+            if (quoi != Quoi::pitch)
+            {
+                (quoi == Quoi::gain ? s->gain : s->hz) = (float) valeur.getValue();
+                return;
+            }
+            auto x1 = *s;
+            pitcherBloc (x1, (float) valeur.getValue());
+            poserBloc (*l, x1, Bouge::rien, ctx.p.banque.durees(), ctx.p.bpm());
+            rendu = l->blocs;
         });
-        if (quoi == Quoi::gain)
+        if (quoi != Quoi::hz)
             ctx.suite(); // la waveform suit
     };
     valeur.onDragEnd = [this] { ctx.fini(); };
@@ -382,7 +401,7 @@ void Ecran::peindreSample (juce::Graphics& g)
     if (s == nullptr)
     {
         g.setColour (c::dim);
-        g.drawText (fr ("Son introuvable : choisis-en un, ou dépose un fichier sur la lane."), getLocalBounds().reduced (10), juce::Justification::centred, true);
+        g.drawText (fr ("Son introuvable : choisis-en un, ou dépose-le ici."), getLocalBounds().reduced (10), juce::Justification::centred, true);
         return;
     }
     const bool gr = quoi == Quoi::grain;
@@ -713,7 +732,7 @@ std::unique_ptr<juce::Component> Detail::de (Module q)
         if (! moduleSonne (*ctx.lane (rang), q))
             return ctx.dire (fr ("Ce module est à zéro : monte son niveau pour l'entendre changer."));
         ctx.oublierPoints();
-        ctx.changer ([&] (Etat& x) { x = varierModule (x, rang, q, (float) ctx.dose(), ctx.graine(), ctx.p.banque.tirables (sonsUtiles (x))); });
+        ctx.changer ([&] (Etat& x) { x = varierModule (x, rang, q, (float) ctx.dose(), ctx.graine(), ctx.p.banque.tirables (sonsUtiles (x)), ctx.cles()); });
     };
     return b;
 }
@@ -763,7 +782,7 @@ void Detail::source (const Lane& l)
     else if (l.type == Type::noise)
     {
         auto& n = carte ("Noise", { nz_lvl, nz_tone });
-        choixDuSon (n, fr ("Prendre un fichier comme bruit : il tourne en boucle, sans couture. On peut aussi le déposer sur la lane."));
+        choixDuSon (n, fr ("Prendre un fichier comme bruit : il tourne en boucle, sans couture. On peut aussi le déposer ici."));
         if (l.perso.isEmpty())
             n.tete (cadenasChoix (chNoise, "Type de bruit"), 16);
         n.tete (de (Module::noise), 24);
@@ -775,7 +794,7 @@ void Detail::source (const Lane& l)
         contenu.addAndMakeVisible (*ec);
         cartes.push_back (std::move (ec));
         auto& q = carte ("Granulaire", { gr_pos, gr_size, gr_dens, gr_spray, gr_rev, gr_wide });
-        choixDuSon (q, fr ("Choisir un fichier audio. On peut aussi le déposer sur la lane."));
+        choixDuSon (q, fr ("Choisir un fichier audio. On peut aussi le déposer ici."));
         q.tete (cadenasChoix (vSample, "Son"), 16);
         q.tete (de (Module::grain), 24);
     }
@@ -869,7 +888,7 @@ void Detail::sourceAudio (const Lane&)
             z->addAndMakeVisible (*z->b.back());
         };
         auto sur = [this, num] (std::function<void (RefSample&)> f) { return [this, num, f] { ctx.changerBloc (rang, num, f); }; };
-        pose ("Warp", "Allumé : l'étirement garde la hauteur, et le sample suit le tempo. Éteint : étirer change aussi la hauteur, et il garde sa vitesse.", s->warp, sur ([this] (RefSample& x) { warperBloc (x, ! x.warp, ctx.p.bpm()); }));
+        pose ("Warp", "Allumé : durée et hauteur sont séparées, et le sample suit le tempo. Éteint : comme une bande, pitcher change la durée et étirer change la hauteur.", s->warp, sur ([this] (RefSample& x) { warperBloc (x, ! x.warp, ctx.p.bpm()); }));
         pose ("Boucle", "Répéter le morceau. Tirer le bord droit du bloc ajoute des tours.", s->boucle, sur ([] (RefSample& x) { bouclerBloc (x, ! x.boucle); }));
         pose ("Envers", "Le même morceau à l'envers, à la même place (R)", s->envers, sur ([] (RefSample& x) { retournerBloc (x); }));
         pose ("Couper", "Couper à la tête de lecture (Ctrl + E)", false, [this] { ctx.couper (rang, ctx.vue.debut); });
@@ -1065,6 +1084,27 @@ void Detail::construire()
     vue.setViewPosition (cle == nouvelleCle ? pos : juce::Point<int>());
     cle = nouvelleCle;
     repaint();
+}
+
+bool Detail::recoit() const
+{
+    const auto* l = ctx.lane (ctx.vue.rang);
+    return l != nullptr && (l->type == Type::grain || l->type == Type::noise) && ctx.vue.onglet == 0;
+}
+void Detail::recevoir (const Echantillon& s)
+{
+    viser (false);
+    if (! recoit())
+        return;
+    ctx.oublierPoints();
+    ctx.remplacerSon (ctx.vue.rang, s);
+}
+void Detail::paintOverChildren (juce::Graphics& g)
+{
+    if (! vise)
+        return;
+    g.setColour (c::accent);
+    g.drawRect (vue.getBounds(), 2);
 }
 
 void Detail::synchroniser()

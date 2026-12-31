@@ -220,6 +220,7 @@ bool Bibliotheque::ecrirePreset (const juce::File& f, const Etat& e, const juce:
 {
     auto x = e;
     figerHauteur (x); // un preset se recharge avec le Pitch general a zero
+    verrouillerPitchs (x, false); // le bouton est a la personne, pas au preset
     x.preset = nom;
     juce::ValueTree t ("PRESET");
     t.setProperty ("version_etat", 3, nullptr);

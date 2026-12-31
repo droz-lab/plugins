@@ -588,6 +588,15 @@ void Contexte::choisirBloc (int uid, int num)
         suite();
 }
 
+void Contexte::ouvrirSource (int uid, int num)
+{
+    choisir (uid);
+    vue.bloc = num;
+    vue.onglet = 0;
+    vue.module = -1;
+    suite();
+}
+
 int Contexte::blocEn (int uid, double u) const
 {
     const auto* l = lane (uid);
@@ -712,12 +721,28 @@ void Contexte::parcourir (int uid, int d)
 
 void Contexte::auHasard (int uid)
 {
-    const auto tous = samples();
+    const auto* l = lane (uid);
+    if (l == nullptr)
+        return;
+    auto tous = samples();
     const auto id = sonDe (uid);
-    for (int essais = 0; essais < 8; ++essais)
-        if (const auto& s = tous[(size_t) (graine() % (juce::uint32) tous.size())]; s.id != id || id.isEmpty())
-            if (remplacerSon (uid, s))
-                return;
+    // pitchs verrouilles : la meme tonalite, ou aucune
+    const bool garde = e().verrouPitch && id.isNotEmpty();
+    const int cle = garde ? cleAGarder (*l, id, cles()) : -1;
+    std::erase_if (tous, [&] (const auto& s) { return (id.isNotEmpty() && s.id == id) || (garde && ! vaAvec (cle, p.banque.cleTirage (s))); });
+    for (int essais = 0; essais < 20 && ! tous.empty(); ++essais) // un fichier illisible se saute
+    {
+        const auto i = (std::ptrdiff_t) (graine() % (juce::uint32) tous.size());
+        if (remplacerSon (uid, tous[(size_t) i]))
+        {
+            if (garde)
+                p.montrer ([&] (Etat& x) { if (auto* z = x.lane (uid)) z->accord = { sonDe (uid), cle }; });
+            return;
+        }
+        tous.erase (tous.begin() + i);
+    }
+    if (tous.empty())
+        dire (fr ("Aucun autre sample possible."));
 }
 
 juce::PopupMenu Contexte::menuBloc (int uid, int num, double u)
@@ -736,8 +761,8 @@ juce::PopupMenu Contexte::menuBloc (int uid, int num, double u)
     menu.addSeparator();
     ligne (menu, fr ("À l'envers (R)"), sur ([] (RefSample& x) { retournerBloc (x); }), {}, true, s->envers);
     ligne (menu, "Boucle", sur ([] (RefSample& x) { bouclerBloc (x, ! x.boucle); }), {}, true, s->boucle);
-    ligne (menu, fr ("Warp : garde la hauteur et suit le tempo"), sur ([bpm] (RefSample& x) { warperBloc (x, ! x.warp, bpm); }), {}, true, s->warp);
-    ligne (menu, fr ("Vitesse d'origine"), sur ([bpm] (RefSample& x) { x.vitesse = 1; x.tempo = bpm; }), {}, std::abs (s->vitesseA (bpm) - 1) > 1.0e-4);
+    ligne (menu, fr ("Warp : la durée ne dépend plus du pitch, et suit le tempo"), sur ([bpm] (RefSample& x) { warperBloc (x, ! x.warp, bpm); }), {}, true, s->warp);
+    ligne (menu, fr ("Vitesse d'origine"), sur ([bpm] (RefSample& x) { x.vitesse = 1; x.tempo = bpm; }), {}, std::abs (s->vitesseA (bpm) / s->etire() - 1) > 1.0e-4);
     menu.addSeparator();
     ligne (menu, "Enlever les fondus", sur ([] (RefSample& x) { x.fondus = { 0, 0 }; x.pentes = { 0, 0 }; }), {}, s->fondus[0] > 0 || s->fondus[1] > 0);
     ligne (menu, "Reprendre le fichier entier", sur ([] (RefSample& x) { bouclerBloc (x, false); x.depart = 0; x.fin = 1; }), {}, s->boucle || s->depart > 0 || s->fin < 1);
@@ -757,7 +782,7 @@ void Contexte::tirer (int uid, Quoi q)
     changer ([&] (Etat& x)
     {
         if (q != Quoi::automations)
-            x = varierSources (x, graine(), p.banque.tirables (sonsUtiles (x)), uid);
+            x = varierSources (x, graine(), p.banque.tirables (sonsUtiles (x)), uid, cles());
         if (q == Quoi::tout)
             x = varier (x, d, graine(), uid);
         if (q != Quoi::source)
