@@ -78,6 +78,7 @@ struct SonUsine
     // Batterie et FX seulement : le kit de la Drum Machine (son identifiant) et les huit pieces.
     const char* kit = nullptr;
     std::array<ReglagesPiece, nombreDePieces> pieces {};
+    int saveur = 0;    // Batterie : la saveur du kick (SaveursKick.h), 0 = celui du kit
 };
 
 /** La fin de l'identifiant d'un son. Stable a vie. */

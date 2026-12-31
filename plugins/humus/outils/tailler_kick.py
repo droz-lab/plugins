@@ -8,6 +8,7 @@ et on fait la moyenne des temps : ce qui ne se repete pas s'efface. Le kick et s
 Regler donne un kick commun a plusieurs morceaux d'une meme famille : le caractere, pas la copie d'un seul.
 """
 import argparse, json, re, subprocess, sys
+from functools import lru_cache
 from multiprocessing import Pool, cpu_count
 from pathlib import Path
 import numpy as np
@@ -76,20 +77,27 @@ def plier(tache):
 
 
 # --- regler
-def bandes(x, w, h, n, bas, haut, m):
-    f = np.fft.rfftfreq(4096, 1 / FE)
+@lru_cache(None)
+def banc(w, bas, haut, m, N):
+    """Les bandes, en triangles, et la fenetre : calculees une fois."""
+    f = np.fft.rfftfreq(N, 1 / FE)
     bords = np.geomspace(bas, haut, m + 1)
     B = np.stack([np.clip(np.minimum((f - a) / (c - a), (d - f) / (d - c)), 0, None) for a, c, d in zip(np.r_[bas * .94, bords[:-2]], bords[:-1], bords[1:])])
-    B /= B.sum(1, keepdims=True) + 1e-9
-    y = np.r_[np.zeros(w // 2), x, np.zeros(w)]
-    P = np.abs(np.fft.rfft(np.stack([y[i * h:i * h + w] for i in range(n)]) * np.hanning(w), 4096)) ** 2 / w
-    return 10 * np.log10(P @ B.T + 1e-12)
+    return (B / (B.sum(1, keepdims=True) + 1e-9)).T.astype("f4"), np.hanning(w).astype("f4")
+
+
+def bandes(x, w, h, n, bas, haut, m, N):
+    from scipy.fft import rfft
+    B, fenetre = banc(w, bas, haut, m, N)
+    y = np.lib.stride_tricks.sliding_window_view(np.r_[np.zeros(w // 2), x, np.zeros(w)].astype("f4"), w)[:n * h:h]
+    Z = rfft(y * fenetre, N)
+    return 10 * np.log10((Z.real ** 2 + Z.imag ** 2) @ B / w + 1e-12)
 
 
 def dessin(x):
     """Deux regards : lent et fin en hauteur sur tout le temps, rapide sur les 90 premieres millisecondes."""
     n = len(x) // 480
-    return bandes(x, 2048, 480, n, 32, 12000, 56), bandes(x, 384, 96, 45, 180, 12000, 22)
+    return bandes(x, 2048, 480, n, 32, 12000, 56, 4096), bandes(x, 384, 96, 45, 180, 12000, 22, 2048)
 
 
 def comparer(cible, essai):

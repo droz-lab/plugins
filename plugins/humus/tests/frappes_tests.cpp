@@ -197,6 +197,122 @@ void testsBatterie()
     }
 }
 
+/** Les saveurs du kick : elles prennent la place du kick du kit, suivent le tempo, et rien d'autre ne bouge. */
+void testsKick()
+{
+    const auto coup = [] (int saveur, double bpm, const humus::ReglagesFrappes& r, int note, int bloc, int n)
+    {
+        auto b = batterie (18);
+        b->transport (bpm);
+        b->poserSaveur (saveur);
+        b->regler (r, {});
+        Rendu s;
+        s.ajouter (*b, 4800, bloc);
+        b->noteOn (note, 1.0f);
+        s.ajouter (*b, n, bloc);
+        return s;
+    };
+    const auto efficace = [] (const Rendu& r, double de, double a) { return db (r.efficace (4800 + static_cast<size_t> (de * 48000.0), 4800 + static_cast<size_t> (a * 48000.0))); };
+    std::string sales, longs, mous, identiques, blocs, ecarts;
+    const auto duKit = coup (0, 170.0, {}, 36, 512, 48000);
+    double haut = -200.0, bas = 200.0;
+    for (int k = 1; k < humus::nombreDeSaveurs; ++k)
+    {
+        const std::string nom = std::string (" ") + humus::saveursKick[static_cast<size_t> (k)].nom;
+        const double temps = 60.0 / 170.0;
+        const auto r = coup (k, 170.0, {}, 36, 512, 96000);
+        if (! r.propre() || r.crete() > 1.0 || r.crete() < 0.2)
+            sales += nom + " " + std::to_string (db (r.crete()));
+        if (r.crete (96000, 100800) != 0.0)
+            longs += nom;
+        const double niveau = efficace (r, 0.0, temps);
+        haut = std::max (haut, niveau);
+        bas = std::min (bas, niveau);
+        // La basse tient : la seconde moitie du temps reste a portee de la premiere.
+        if (efficace (r, 0.5 * temps, 0.9 * temps) < efficace (r, 0.0, 0.5 * temps) - 15.0)
+            mous += nom;
+        if (r.g == duKit.g)
+            identiques += nom;
+        if (coup (k, 170.0, {}, 36, 37, 9600).g != coup (k, 170.0, {}, 36, 9600, 9600).g)
+            blocs += nom;
+        // Deux fois plus lent : la basse dure deux fois plus.
+        if (efficace (coup (k, 85.0, {}, 36, 512, 96000), 1.05 * temps, 1.5 * temps) < -45.0)
+            ecarts += nom;
+    }
+    verifier (sales.empty(), "kick : chaque saveur sonne, sans depasser 0 dB", sales);
+    verifier (longs.empty(), "kick : silence exact une fois le coup fini", longs);
+    verifier (mous.empty(), "kick : la basse remplit le temps", mous);
+    verifier (identiques.empty(), "kick : aucune saveur n'est le kick du kit", identiques);
+    verifier (blocs.empty(), "kick : meme rendu quelle que soit la taille du bloc", blocs);
+    verifier (ecarts.empty(), "kick : la basse suit le tempo", ecarts);
+    verifier (haut - bas < 3.0, "kick : les saveurs pesent pareil", std::to_string (haut - bas) + " dB d'ecart");
+    {
+        auto b = batterie (18);
+        bool memes = true;
+        for (const int note : { 38, 42, 45, 51 })
+            memes = memes && coup (0, 170.0, {}, note, 512, 24000).g == coup (12, 170.0, {}, note, 512, 24000).g;
+        b->poserSaveur (12);
+        verifier (memes && b->noteOn (36, 1.0f) == humus::pKick, "kick : les autres pieces ne bougent pas, et le kick reste le kick pour la pompe");
+    }
+    {
+        std::string rates;
+        const auto reference = coup (12, 170.0, {}, 36, 512, 24000);
+        const auto essayer = [&] (const char* nom, const std::function<void (humus::ReglagesFrappes&)>& changer)
+        {
+            humus::ReglagesFrappes r;
+            changer (r);
+            const auto s = coup (12, 170.0, r, 36, 512, 24000);
+            if (s.g == reference.g || ! s.propre() || s.crete() > 1.0)
+                rates += std::string (" ") + nom;
+        };
+        essayer ("Hauteur", [] (auto& r) { r.pieces[humus::pKick].hauteur = -5.0f; });
+        essayer ("Longueur", [] (auto& r) { r.pieces[humus::pKick].longueur = 0.2f; });
+        essayer ("Couleur", [] (auto& r) { r.pieces[humus::pKick].couleur = 1.0f; });
+        essayer ("Niveau", [] (auto& r) { r.pieces[humus::pKick].niveau = 12.0f; });
+        essayer ("Saturation", [] (auto& r) { r.saturation = 1.0f; });
+        essayer ("Epaisseur", [] (auto& r) { r.epaisseur = 1.0f; });
+        essayer ("Eclat", [] (auto& r) { r.eclat = 0.0f; });
+        verifier (rates.empty(), "kick : les reglages de la piece et les macros agissent, sans depasser 0 dB", rates);
+        humus::ReglagesFrappes muet;
+        muet.pieces[humus::pKick].niveau = humus::niveauMuet;
+        verifier (coup (12, 170.0, muet, 36, 512, 24000).crete() < 1.0e-4, "kick : Niveau tout en bas, silence");
+    }
+    {
+        // Toutes les saveurs, a toutes les frequences, aux deux bouts des tempos, en rafale : rien d'infini.
+        bool propre = true;
+        for (const double fe : { 8000.0, 44100.0, 192000.0 })
+            for (int k = 1; k < humus::nombreDeSaveurs; ++k)
+                for (const double bpm : { 20.0, 999.0 })
+                {
+                    auto b = batterie (18, fe);
+                    b->transport (bpm);
+                    b->poserSaveur (k);
+                    Rendu r;
+                    for (int i = 0; i < 6; ++i)
+                    {
+                        b->noteOn (36, 1.0f);
+                        r.ajouter (*b, 700);
+                    }
+                    propre = propre && r.propre() && r.crete() <= 1.0;
+                }
+        verifier (propre, "kick : toute frequence, tout tempo, en rafale");
+    }
+    {
+        auto b = batterie (18);
+        b->poserSaveur (12);
+        Rendu r;
+        r.g.reserve (48000);
+        r.d.reserve (48000);
+        r.ajouter (*b, 1024);
+        allocations = 0;
+        compter = true;
+        b->noteOn (36, 1.0f);
+        r.ajouter (*b, 9600);
+        compter = false;
+        verifier (allocations == 0, "kick : aucune allocation", std::to_string (allocations));
+    }
+}
+
 void testsFx()
 {
     {
@@ -484,6 +600,7 @@ int main (int argc, char** argv)
     }
     testsEmpreintes (false);
     testsBatterie();
+    testsKick();
     testsFx();
     testsFxDeLaRelecture();
     testsCommuns<humus::Batterie> ("batterie", [] (double fe) { return batterie (18, fe); }, { std::begin (notesDeCompost), std::end (notesDeCompost) });
