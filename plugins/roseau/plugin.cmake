@@ -15,3 +15,16 @@ add_test(NAME roseau_jeu COMMAND roseau_jeu_tests)
 add_executable(${cible}_demo "${dir}/outils/demo.cpp")
 target_include_directories(${cible}_demo PRIVATE "${dir}/src" "${moteur_humus}")
 set_target_properties(${cible}_demo PROPERTIES FOLDER "plugins/${dossier}")
+
+# Le roseau de l'ecran (planche d'herbier du Smithsonian, CC0 : NOTES.md, « Le roseau »).
+juce_add_binary_data(roseau_planche NAMESPACE RoseauPlanche HEADER_NAME RoseauPlanche.h SOURCES "${dir}/planche/roseau.png")
+set_target_properties(roseau_planche PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
+target_link_libraries(${cible} PRIVATE roseau_planche)
+
+# Dans le plugin : la fenetre d'un ancien projet, le roseau qui suit le souffle. Avec `captures <dossier>` : l'ecran en jeu.
+add_executable(${cible}_plugin_tests "${dir}/tests/plugin_tests.cpp")
+target_link_libraries(${cible}_plugin_tests PRIVATE ${cible} droz::dsp)
+target_compile_definitions(${cible}_plugin_tests PRIVATE $<TARGET_PROPERTY:${cible},COMPILE_DEFINITIONS>)
+target_include_directories(${cible}_plugin_tests PRIVATE $<TARGET_PROPERTY:${cible},INCLUDE_DIRECTORIES>)
+set_target_properties(${cible}_plugin_tests PROPERTIES FOLDER "plugins/${dossier}")
+add_test(NAME ${dossier}_plugin COMMAND ${cible}_plugin_tests)

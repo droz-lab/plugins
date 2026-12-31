@@ -59,7 +59,7 @@ void PluginEditor::placer()
     // Etape BA3 : la ligne Morceau (tonalite, progression, presets, de, ton et passage de la partie) et la ligne Parties
     // (forme, parties, energie, Enchainer) sur un chef deplie ; la banque, flottante, dans son panneau.
     const bool deplie = chef && ! processor.morceauReplie.load();
-    juce::Component* duChef[] = { &tonique, &gamme, &de, &forme, &parties, &enchainer, &energie, &tonalite, &passage, &progression, &presets,
+    juce::Component* duChef[] = { &tonique, &gamme, &de, &forme, &parties, &enchainer, &energie, &tonalite, &passage, &progression,
                                   &ajoutPartie, // etape CD : + ajouter, supprimer une partie
                                   &ternaire, &groove }; // etape DG (Q4 de Fx) : sortis des Preferences
     for (auto* x : duChef)
@@ -113,8 +113,21 @@ void PluginEditor::placer()
         zoneJoue = {};
         // Etape CE2 : le titre est le bouton de la banque principale (le nom du preset pose ; il se resserre au-dela). Etape
         // DG : il ouvre aussi les presets de l'utilisateur, le bouton Preset a gauche disparait (doublon, Fx le 30/12/2026).
-        constexpr int demiTitre = 190;
+        // Etape EB (Fx, 31/12/2026) : ses fleches de part et d'autre, le curseur de la banque dessous, entre le rang et le tempo.
+        constexpr int demiTitre = 170, demiCurseur = 110, lFleche = 24;
         poserEnTete (titre, { largeurBase / 2 - demiTitre, 0, 2 * demiTitre, 0 });
+        for (juce::Component* x : { static_cast<juce::Component*> (&presets), static_cast<juce::Component*> (&presetAvant), static_cast<juce::Component*> (&presetApres) })
+            x->setVisible (chef);
+        zoneTextePresets = zoneTempoPreset = {};
+        if (chef)
+        {
+            titre.setBounds (titre.getBounds().withY (3).withHeight (22));
+            presetAvant.setBounds (titre.getX() - lFleche, 2, lFleche, 24);
+            presetApres.setBounds (titre.getRight(), 2, lFleche, 24);
+            presets.setBounds (largeurBase / 2 - demiCurseur, 25, 2 * demiCurseur, 16);
+            zoneTextePresets = { presets.getX() - 8 - 70, 25, 70, 16 };
+            zoneTempoPreset = { presets.getRight() + 8, 25, 70, 16 };
+        }
 
         int d = largeurBase - m::margin;
         preferences.setBounds (d - 34, yControle, 34, m::row);
@@ -151,7 +164,7 @@ void PluginEditor::placer()
 
     // Etape BA3 : la ligne du morceau, chaque intitule au-dessus de son controle, puis celle des parties. Entre les deux, une
     // fleche les replie en une phrase : la partition gagne la place.
-    zoneMorceau = zoneResume = zoneTextePresets = zoneTitrePupitre = {};
+    zoneMorceau = zoneResume = zoneTitrePupitre = {};
     int yPartition = 120;
     if (! deplie)
     {
@@ -168,8 +181,8 @@ void PluginEditor::placer()
         ternaire.compact = true;
         const auto largeurTexte = [] (const juce::String& t) { return juce::roundToInt (juce::GlyphArrangement::getStringWidth (droz::ui::body (14.0f), t)); };
         const int lGamme = juce::jlimit (110, 210, largeurTexte (gamme.getText()) + 44), lTernaire = ternaire.largeurCompacte();
-        constexpr int lTonique = 64, lBanque = 90, lTextePresets = 124, lGroove = 110, lTonalite = 124, lPassage = 104, largeurMax = 1240;
-        const int fixe = lTonique + 6 + lGamme + 8 + lBanque + 6 + lTextePresets + 6 + m::row + lTernaire + lGroove + lTonalite + lPassage + 5 * ecartMorceau;
+        constexpr int lTonique = 64, lGroove = 110, lTonalite = 124, lPassage = 104, largeurMax = 1240;
+        const int fixe = lTonique + 6 + lGamme + 6 + m::row + lTernaire + lGroove + lTonalite + lPassage + 5 * ecartMorceau;
         // Le bouton de la grille prend sa largeur, borne par la place (son texte finit alors par "...").
         const int lProg = juce::jmin (largeurMax - fixe, juce::jlimit (110, 260, progression.largeurVoulue()));
         auto ligne = juce::Rectangle<int> (centreX - (fixe + lProg) / 2, 88, fixe + lProg, 14 + m::row);
@@ -184,19 +197,14 @@ void PluginEditor::placer()
             gamme.setBounds (z);
         }
         {
-            // Progression : la grille en cours (ouvre la banque), les Presets en crans "n / N", le de.
-            auto z = ligne.removeFromLeft (lProg + 8 + lBanque + 6 + lTextePresets + 6 + m::row);
+            // Progression : la grille en cours (ouvre la banque) et le de.
+            auto z = ligne.removeFromLeft (lProg + 6 + m::row);
             ligne.removeFromLeft (ecartMorceau);
             const auto titres = z.removeFromTop (14);
             progression.setBounds (z.removeFromLeft (lProg));
-            z.removeFromLeft (8);
-            presets.setBounds (z.removeFromLeft (lBanque));
-            z.removeFromLeft (6);
-            zoneTextePresets = z.removeFromLeft (lTextePresets);
             z.removeFromLeft (6);
             de.setBounds (z.reduced (1));
             libelleDe (&progression) = titres.withX (progression.getX()).withWidth (lProg);
-            libelleDe (&presets) = titres.withX (presets.getX()).withWidth (lBanque);
         }
         colonne (ligne, lTernaire, &ternaire);
         colonne (ligne, lGroove, &groove);
@@ -232,8 +240,21 @@ void PluginEditor::placer()
     constexpr int xPartition = 142, basPartition = 650;
     const auto area = juce::Rectangle<int> (xPartition, yPartition, largeurBase - 2 * xPartition, basPartition - yPartition);
     cycle.setBounds (area);
-    filets.push_back (656);
-    placerBandeau ({ centreX - 595, 659, 1190, 82 });
+    // Etape EB : au pied de la page, de part et d'autre de l'etat, ce qui peut s'annuler (la partition les montre ou les cache).
+    cycle.boutonAnnuler().setBounds (modeAssigner ? juce::Rectangle<int>() : juce::Rectangle<int> (bordG, hauteurBase - 25, 130, 20));
+    cycle.boutonRetouche().setBounds (modeAssigner ? juce::Rectangle<int>() : juce::Rectangle<int> (bordD - 130, hauteurBase - 25, 130, 20));
+    vueReglages.setVisible (chef);
+    vueReglages.setBounds (cycle.getX() + cycle.xDroite() + Cycle::largeurBloc - 136, cycle.getY() + 2, 136, 26);
+    if (cycle.sansPortees)
+    {
+        cycle.setBounds (area.withBottom (740)); // les reglages sont sur les lignes : elles prennent la place du bandeau
+        placerTable();
+    }
+    else
+    {
+        filets.push_back (656);
+        placerBandeau ({ centreX - 595, 659, 1190, 82 });
+    }
     if (chef)
     {
         filets.push_back (746);
