@@ -1529,8 +1529,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     apvts.replaceState (juce::ValueTree::fromXml (*xml));
     if (! avecSequenceur) // un projet d'avant la 0.6 : joue par des notes, comme avant
         poser ("seq_actif", 0.0f);
-    // Une macro retiree des menus ne reste pas allumee sans potard pour l'eteindre ; le drop et les fills prennent la remplacante
-    for (int i = 0; i < live::nbLive; ++i)
+    // Projet d'avant : une macro retiree des menus ne reste pas allumee sans potard pour l'eteindre ; le drop et les fills prennent la remplacante
+    for (int i = 0; avant09 && i < live::nbLive; ++i)
         if (live::retiree (i))
             poser (idLive (i).toRawUTF8(), 0.0f);
     for (const char* s : { "live_drop_macro", "live_fill_macro" })
