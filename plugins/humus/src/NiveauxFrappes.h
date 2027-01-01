@@ -34,34 +34,34 @@ constexpr float niveauxDesFrappes[124] = {
     -1.0f, // Dub techno
     1.3f, // Electro (house)
     -0.1f, // Bossa nova
-    0.9f, // Techno
-    1.8f, // Techno roulante
-    2.6f, // Goa
+    0.4f, // Techno
+    0.1f, // Techno roulante
+    5.8f, // Goa
     1.0f, // Metal
     4.9f, // Jazz
     -1.7f, // Trap
     0.2f, // Ska
-    2.7f, // Psytrance
+    1.0f, // Psytrance
     1.7f, // Jazz valse
-    2.3f, // Dark psy
+    -1.3f, // Dark psy
     -0.1f, // Valse
     3.2f, // Drum and bass
     0.6f, // Punk
     2.2f, // Pop punk
     2.1f, // Son et salsa (montuno)
     -0.6f, // Hardcore
-    2.2f, // Psychill
-    2.9f, // Psybient
-    2.2f, // Chillgressive
-    2.6f, // Psy progressive
-    2.8f, // Psy groovy (offbeat)
-    2.2f, // Full-on
-    2.1f, // Forest
-    1.6f, // Hitech
-    -0.8f, // Mentalcore
-    -1.9f, // Acidcore
-    -1.1f, // Tribe
-    1.7f, // Disco
+    -1.6f, // Psychill
+    -0.2f, // Psybient
+    -0.7f, // Chillgressive
+    -1.6f, // Psy progressive
+    0.0f, // Psy groovy (offbeat)
+    -0.5f, // Full-on
+    0.6f, // Forest
+    0.3f, // Hitech
+    -2.4f, // Mentalcore
+    -1.6f, // Acidcore
+    -2.0f, // Tribe
+    1.4f, // Disco
     0.7f, // Synthwave
     1.2f, // Cloud rap
     1.9f, // Post-rock
