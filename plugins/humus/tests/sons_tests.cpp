@@ -444,8 +444,8 @@ void testerLesFrappes()
     const float coupure = valeur (p, "f1_coupure");
     regler (p, "role", 7.0f);
     p.roleChoisi();
-    attendreLeSon (p, humus::rangDuSon (humus::numeroDuPreset ("drum-and-bass"), humus::Role::batterie));
-    verifier (p.sonCourant() == humus::rangDuSon (humus::numeroDuPreset ("drum-and-bass"), humus::Role::batterie) && juce::roundToInt (valeur (p, "kit")) == humus::Batterie::rangDuKit ("hangar"),
+    attendreLeSon (p, humus::rangDuSon (techno, humus::Role::batterie));
+    verifier (p.sonCourant() == humus::rangDuSon (techno, humus::Role::batterie) && juce::roundToInt (valeur (p, "kit")) == humus::Batterie::rangDuKit ("hangar"),
               "role Batterie : le kit du preset arrive");
     verifier (std::abs (valeur (p, "f1_coupure") - coupure) < 0.5f, "... et les reglages des voix restent");
     std::string muettes;
