@@ -60,12 +60,14 @@ int lancerEssai (const juce::StringArray& arguments)
     const auto donnees = valeur (arguments, "--donnees");
     if (m.source.isEmpty() || dossier.isEmpty() || donnees.isEmpty())
     {
-        j.ligne ("usage : --essai --catalogue <fichier ou adresse> [--suite <catalogue plus recent>] --dossier <dossier VST3 d'essai> --donnees <dossier temporaire> [--journal <fichier>]");
+        j.ligne ("usage : --essai --catalogue <fichier ou adresse> [--suite <catalogue plus recent>] --dossier <dossier VST3 d'essai> --donnees <dossier temporaire> [--live <fausse User Library>] [--journal <fichier>]");
         return 2;
     }
     m.dossierVst3 = ici.getChildFile (dossier);
     m.dossierDonnees = ici.getChildFile (donnees);
     m.dossierVst3.createDirectory();
+    if (const auto live = valeur (arguments, "--live"); live.isNotEmpty()) // une fausse User Library (Mac)
+        m.userLibrary = ici.getChildFile (live);
 
     j.ligne ("Droz Software Center " DROZ_CENTRE_VERSION " : essai");
     j.verifier (correspond ("Canopee", fr ("canopée")) && correspond ("Canopee", fr ("CANOPÉE ")) && correspond (fr ("Séquoia"), "sequoia") && correspond ("Canopee", fr ("canope\xcc\x81" "e")) && ! correspond ("Canopee", "humus"),
@@ -110,7 +112,7 @@ int lancerEssai (const juce::StringArray& arguments)
     auto* p = m.trouver (nom);
     j.verifier (p != nullptr && p->etat() == Etat::installe, fr ("la ligne passe à « installé »"));
     j.verifier (p != nullptr && p->versionInstallee == premiere, "version lue sur le disque : " + (p != nullptr ? p->versionInstallee : juce::String ("?")));
-   #if JUCE_WINDOWS
+   #if JUCE_WINDOWS || JUCE_MAC
     j.verifier (Moteur::binaire (m.dossierVst3, nom).existsAsFile(), "fichier pose : " + Moteur::binaire (m.dossierVst3, nom).getFullPathName());
    #else
     j.verifier (Moteur::paquet (m.dossierVst3, nom).isDirectory(), "paquet pose : " + Moteur::paquet (m.dossierVst3, nom).getFullPathName());
@@ -135,6 +137,26 @@ int lancerEssai (const juce::StringArray& arguments)
     else
         j.ligne ("         pas de Set Live dans ce catalogue");
 
+   #if ! JUCE_WINDOWS
+    {
+        // Un zip abime, ou d'une autre version : refuse, et le plugin en place ne bouge pas.
+        auto* q = m.trouver (nom);
+        const auto bon = q->installeur, bonne = q->version;
+        const auto abime = m.dossierDonnees.getChildFile ("abime.zip");
+        m.dossierDonnees.createDirectory();
+        abime.replaceWithText ("ceci n'est pas un zip");
+        q->installeur = abime.getFullPathName();
+        r = m.installer (nom);
+        j.verifier (! r.ok && m.trouver (nom)->versionInstallee == premiere, fr ("zip abîmé refusé, plugin intact : ") + r.message);
+        m.trouver (nom)->installeur = bon;
+        m.trouver (nom)->version = "9.9.9";
+        r = m.installer (nom);
+        j.verifier (! r.ok && m.trouver (nom)->versionInstallee == premiere, fr ("mauvaise version refusée, plugin intact : ") + r.message);
+        m.trouver (nom)->version = bonne;
+        j.verifier (! m.dossierVst3.getChildFile (".droz-installation").exists(), fr ("aucun reste dans le dossier VST3"));
+    }
+   #endif
+
     j.ligne (fr ("3. Sans réseau"));
     {
         Moteur coupe;
@@ -156,7 +178,7 @@ int lancerEssai (const juce::StringArray& arguments)
         if (j.verifier (p != nullptr && p->etat() == Etat::miseAJour, fr ("la ligne affiche « mise à jour »")))
         {
             const auto nouvelle = p->version;
-           #if JUCE_WINDOWS
+           #if JUCE_WINDOWS || JUCE_MAC
             // Plugin charge dans un DAW : rien ne doit etre touche, et l'appli doit dire lequel est verrouille.
             void* prise = systeme::tenir (Moteur::binaire (m.dossierVst3, nom));
             if (j.verifier (prise != nullptr, fr ("plugin chargé comme dans un DAW")))

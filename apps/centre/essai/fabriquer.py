@@ -5,12 +5,14 @@
       Ecrit <sortie>/a.json (version 0.0.1) et <sortie>/b.json (version 0.0.2), deux catalogues qui pointent
       vers deux vrais installeurs. C'est ce que lance le controle Verdict sous Windows avec --essai.
 
+      Sur Mac, les memes options prennent deux zips (tools/mac.sh paquet).
+
   python apps/centre/essai/fabriquer.py <sortie> --faux
-      Sans Windows : memes catalogues avec de faux installeurs (scripts qui posent un paquet vide),
+      Sans Windows : memes catalogues avec de faux zips Mac (un paquet vide et un Set vide),
       plus un catalogue d'exemple et un dossier VST3 d'exemple pour les captures de l'interface.
 
 Ensuite :
-  DrozSoftwareCenter --essai --catalogue <sortie>/a.json --suite <sortie>/b.json --dossier <sortie>/vst3 --donnees <sortie>/donnees
+  DrozSoftwareCenter --essai --catalogue <sortie>/a.json --suite <sortie>/b.json --dossier <sortie>/vst3 --donnees <sortie>/donnees --live <sortie>/live
   DrozSoftwareCenter --capture <sortie>/captures --catalogue <sortie>/exemple.json --dossier <sortie>/vst3-exemple
 """
 from __future__ import annotations
@@ -19,33 +21,21 @@ import argparse
 import json
 import os
 import shutil
-import stat
+import zipfile
 from pathlib import Path
 
-FAUX = """#!/bin/sh
-# Faux installeur d'essai : pose un paquet vide dans le dossier donne par /DIR=, comme tools/installeur.iss.
-for a in "$@"; do case "$a" in /DIR=*) dir="${a#/DIR=}" ;; esac; done
-[ -n "$dir" ] || exit 3
-ici="$(cd "$(dirname "$0")" && pwd)"
-paquet="$dir/@NOM@.vst3"
-mkdir -p "$paquet/Contents/Resources" "$paquet/Contents/x86_64-linux" || exit 4
-: > "$paquet/Contents/x86_64-linux/@NOM@.so"
-printf '[droz]\\nversion=@VERSION@\\nbuild=@BUILD@\\n' > "$paquet/Contents/Resources/droz.ini"
-: > "$ici/@SET@.als"
-printf '%s\\n' "$ici/@SET@.als" > "$paquet/Contents/Resources/live.txt"
-"""
 SET = "Set d'essai"
 
 
 def catalogue(plugins: list[dict], atelier: dict | None = None, centre: str = "0.1.0") -> dict:
-    return {"format": 1, "genere": "essai", "centre": {"version": centre, "installeur": "https://github.com/droz-lab/plugins/releases/tag/dernier"},
+    return {"format": 1, "genere": "essai", "centre": {**(c := {"version": centre, "installeur": "https://github.com/droz-lab/plugins/releases/tag/dernier"}), "mac": c},
             "plugins": plugins, "atelier": atelier or {"pr": [], "fiches_a_ecrire": [], "message": "", "liens": []}}
 
 
 def plugin(nom: str, version: str, build: str, installeur: str, **plus) -> dict:
     base = {"dossier": nom.lower().replace("droz ", "").replace(" ", "-"), "nom": nom, "auteur": "equipe",
             "description": "Plugin d'essai du Droz Software Center.", "version": version, "build": build, "etat": "publie",
-            "installeur": installeur, "page": ""}
+            "installeur": installeur, "page": "", "mac": {"installeur": installeur, "version": version, "build": build}}
     base.update(plus)
     return base
 
@@ -58,10 +48,14 @@ def ecrire(chemin: Path, contenu: dict) -> None:
     chemin.write_text(json.dumps(contenu, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
-def faux_installeur(chemin: Path, nom: str, version: str, build: str) -> str:
+def faux_zip(chemin: Path, nom: str, version: str, build: str) -> str:
+    """Un zip Mac d'essai, avec la forme de ceux de tools/mac.sh : <Nom>.vst3 et Live/."""
     chemin.parent.mkdir(parents=True, exist_ok=True)
-    chemin.write_text(FAUX.replace("@NOM@", nom).replace("@SET@", SET).replace("@VERSION@", version).replace("@BUILD@", build), encoding="utf-8", newline="\n")
-    chemin.chmod(chemin.stat().st_mode | stat.S_IXUSR | stat.S_IXGRP | stat.S_IXOTH)
+    with zipfile.ZipFile(chemin, "w") as z:
+        for binaire in (f"x86_64-linux/{nom}.so", f"MacOS/{nom}"):
+            z.writestr(f"{nom}.vst3/Contents/{binaire}", "essai")
+        z.writestr(f"{nom}.vst3/Contents/Resources/droz.ini", f"[droz]\nversion={version}\nbuild={build}\n")
+        z.writestr(f"Live/{SET}.als", "")
     return str(chemin.resolve())
 
 
@@ -92,9 +86,10 @@ def main() -> int:
     carte = cartes.get("compost", "")
 
     v1, v2 = a.v1, a.v2
-    if a.faux and os.name != "nt":
-        v1 = faux_installeur(sortie / "v1" / "installeur.sh", a.nom, "0.0.1", "essai01")
-        v2 = faux_installeur(sortie / "v2" / "installeur.sh", a.nom, "0.0.2", "essai02")
+    (sortie / "live").mkdir(exist_ok=True)  # une fausse User Library de Live
+    if a.faux and os.name != "nt" and not v1:
+        v1 = faux_zip(sortie / "v1" / "essai-Mac.zip", a.nom, "0.0.1", "essai01")
+        v2 = faux_zip(sortie / "v2" / "essai-Mac.zip", a.nom, "0.0.2", "essai02")
     if v1 and v2:
         ecrire(sortie / "a.json", catalogue([plugin(a.nom, "0.0.1", "essai01", str(Path(v1).resolve()), carte=carte, set_live=set_live(SET, []))]))
         ecrire(sortie / "b.json", catalogue([plugin(a.nom, "0.0.2", "essai02", str(Path(v2).resolve()), carte=carte, set_live=set_live(SET, []))]))
@@ -116,7 +111,7 @@ def main() -> int:
              plugin("Droz Exemple Trois", "0.2.0", "", "absent.exe", auteur="YoY", famille="effet audio", collections=["CCB"], description="Exemple : plugin publié, pas encore installé, sans fiche : sa description courte s'affiche."),
              plugin("Droz Exemple Quatre", "0.1.0", "a1b2c3d", "absent.exe", auteur="YoY", famille="effet audio", etat="essai", description="Exemple.",
                     fiche="Exemple : chantier à l'essai, installé, et une compilation plus récente existe.", reglages=["Grain", "Taille"]),
-             plugin("Droz Exemple Cinq", "0.1.0", "e4f5a6b", "absent.exe", auteur="Zomban", famille="generateur MIDI", etat="essai", description="Exemple : chantier à l'essai, pas encore installé.")],
+             plugin("Droz Exemple Cinq", "0.1.0", "e4f5a6b", "absent.exe", auteur="Zomban", famille="generateur MIDI", etat="essai", mac={}, description="Exemple : chantier à l'essai, pas encore installé, et pas encore sur Mac.")],
             centre="9.9.9")
         # Les vrais plugins illustres, avec leur description : ce que voit quelqu'un qui ouvre l'appli.
         for d, image in cartes.items():

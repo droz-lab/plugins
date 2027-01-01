@@ -41,7 +41,7 @@ MODELE = PLUGINS / "_modele"
 COMMUN = ("CMakeLists.txt", "cmake/", "libs/", "tools/outil/", ".github/workflows/")
 # Le Droz Software Center (apps/centre) : recompile et reessaye quand un de ces chemins change.
 CENTRE = RACINE / "apps" / "centre"
-CENTRE_DEPEND = ("apps/", "libs/droz_ui/", "CMakeLists.txt", "cmake/", "tools/centre.iss", "tools/installeur.iss", ".github/workflows/")
+CENTRE_DEPEND = ("apps/", "libs/droz_ui/", "CMakeLists.txt", "cmake/", "tools/centre.iss", "tools/mac.sh", "tools/installeur.iss", ".github/workflows/")
 # Noms de dossier pris par autre chose qu'un plugin (etiquettes centre-v<version>, page "dernier", essais).
 RESERVES = ("centre", "dernier", "essais")
 # Cibles de plugins retires du depot : une vieille branche qui les contient encore ne les fait pas revenir
@@ -418,6 +418,7 @@ DEPOT = "https://github.com/droz-lab/plugins"
 BLOB = f"{DEPOT}/blob/main"
 BRUT = "https://raw.githubusercontent.com/droz-lab/plugins/main"
 INSTALLEUR_CENTRE = "Droz-Software-Center-Setup.exe"
+IMAGE_CENTRE_MAC = "Droz-Software-Center-Mac.dmg"
 AUTEURS = {"yoy": "YoY", "zomban": "Zomban", "fx": "Fx", "equipe": "equipe"}
 
 
@@ -629,6 +630,94 @@ def cmd_essais(a) -> int:
     return 0
 
 
+# --- Mac : compile a part (mac.yml), apres chaque sortie, sans jamais la retarder. mac.json, sur la page "dernier", dit
+# ce qui y est pour Mac : {"plugins": {dossier: {version, build, fichier}}, "centre": {version, fichier},
+# "rates": {dossier: version}}. Une version ratee n'est pas retentee toute seule.
+
+def fichier_mac(nom: str) -> str:
+    return nom.replace(" ", "-") + "-Mac.zip"
+
+
+def lire_mac(chemin) -> dict:
+    try:
+        contenu = json.loads(Path(chemin).read_text(encoding="utf-8")) if chemin else {}
+    except (OSError, json.JSONDecodeError):
+        contenu = {}
+    contenu = contenu if isinstance(contenu, dict) else {}
+    return {cle: contenu[cle] if isinstance(contenu.get(cle), dict) else {} for cle in ("plugins", "centre", "rates")}
+
+
+def mac_de(mac: dict, dossier: str, m: dict) -> dict:
+    """Le champ "mac" d'un plugin du catalogue, vide s'il n'a pas de version Mac (ou s'il a change de nom depuis)."""
+    e = mac["plugins"].get(dossier)
+    if not e or e.get("fichier") != fichier_mac(str(m.get("nom"))):
+        return {}
+    return {"mac": {"version": str(e.get("version")), "build": "", "installeur": lien_essai(e["fichier"])}}
+
+
+def centre_mac(mac: dict) -> dict:
+    c = mac["centre"]
+    return {"version": str(c["version"]), "installeur": lien_essai(c["fichier"])} if c.get("version") and c.get("fichier") else {}
+
+
+def phrase_centre_mac(mac: dict) -> str:
+    """Ou telecharger l'appli Mac, pour les pages. Vide tant qu'elle n'y est pas."""
+    c = centre_mac(mac)
+    return (f"**[Telecharger pour Mac]({c['installeur']})** (macOS 11 et plus). Au premier lancement, macOS la bloque : "
+            "Reglages Systeme > Confidentialite et securite > \"Ouvrir quand meme\".") if c else ""
+
+
+def cmd_mac_a_faire(a) -> int:
+    """Ce qui manque pour Mac sur la page "dernier", en JSON : {"plugins": [dossiers], "centre": bool}.
+    --demande : ces dossiers-la ("tous", "centre"), meme deja faits ou rates."""
+    mac = lire_mac(a.mac)
+    connus = {d: m for d, m in metas().items() if not d.startswith("_")}
+    version_centre = str(meta_centre().get("version", ""))
+    demande = [x for x in re.split(r"[,\s]+", a.demande) if x]
+    if demande:
+        inconnus = [x for x in demande if x not in connus and x not in ("tous", "centre")]
+        if inconnus:
+            print(f"Plugin inconnu : {', '.join(inconnus)}", file=sys.stderr)
+            return 1
+        plugins = sorted(connus) if "tous" in demande else sorted(set(demande) & set(connus))
+        centre = "centre" in demande
+    else:
+        def fait(d: str, m: dict) -> bool:
+            e, v = mac["plugins"].get(d, {}), str(m.get("version"))
+            return mac["rates"].get(d) == v or (e.get("version") == v and e.get("fichier") == fichier_mac(str(m.get("nom"))))
+        plugins = sorted(d for d, m in connus.items() if not fait(d, m))
+        centre = bool(version_centre) and version_centre not in (mac["centre"].get("version"), mac["rates"].get("centre"))
+    print(json.dumps({"plugins": plugins, "centre": centre}))
+    return 0
+
+
+def cmd_mac_note(a) -> int:
+    """Apres mac.yml : inscrit dans mac.json ce qui a ete compile (<recu>/*-Mac.zip, le .dmg) et ce qui a rate
+    (<recu>/rate-<dossier>), oublie les plugins partis de main, et donne les fichiers a poser, un par ligne."""
+    recu, mac = Path(a.recu), lire_mac(a.mac)
+    connus = {d: m for d, m in metas().items() if not d.startswith("_")}
+    mac["plugins"] = {d: e for d, e in mac["plugins"].items() if d in connus}
+    mac["rates"] = {d: v for d, v in mac["rates"].items() if d in connus or d == "centre"}
+    poser = []
+    for d, m in [*connus.items(), ("centre", meta_centre())]:
+        version = str(m.get("version", ""))
+        fichier = IMAGE_CENTRE_MAC if d == "centre" else fichier_mac(str(m.get("nom")))
+        trouves = sorted(recu.rglob(fichier)) if recu.is_dir() else []
+        if trouves:
+            note = {"version": version, "fichier": fichier}
+            if d == "centre":
+                mac["centre"] = note
+            else:
+                mac["plugins"][d] = note
+            mac["rates"].pop(d, None)
+            poser.append(str(trouves[0]))
+        elif recu.is_dir() and any(recu.rglob(f"rate-{d}")):
+            mac["rates"][d] = version
+    Path(a.mac).write_text(json.dumps(mac, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+    print("\n".join(poser))
+    return 0
+
+
 # --- Etat de l'atelier : commun a la page "dernier" et au catalogue du Droz Software Center. ---
 
 def etat_atelier(essais: dict[str, dict]) -> dict:
@@ -752,6 +841,7 @@ def cmd_catalogue(a) -> int:
     import datetime
     essais = essais_en_cours(a.essais)
     etat = etat_atelier(essais)
+    mac = lire_mac(a.mac)
     plugins = []
     for dossier, m in publies():
         plugins.append({
@@ -760,6 +850,7 @@ def cmd_catalogue(a) -> int:
             **fiche_de(dossier), "version": str(m.get("version")), "build": "", "etat": "publie",
             "chantier": bool(m.get("chantier")),
             "installeur": lien_installeur(str(m.get("nom"))), "carte": carte_de(dossier),
+            **mac_de(mac, dossier, m),
             **({"set_live": s} if (s := set_live_de(dossier, m)) else {}),
             "page": f"{BLOB}/{rel(dossier)}/{'FICHE.md' if (chemin(dossier) / 'FICHE.md').exists() else 'NOTES.md'}",
         })
@@ -782,7 +873,7 @@ def cmd_catalogue(a) -> int:
         "format": 1,
         "genere": datetime.datetime.now(datetime.timezone.utc).strftime("%d/%m/%Y %H:%M UTC"),
         "centre": {"version": version_centre, "installeur": f"{DEPOT}/releases/download/dernier/{INSTALLEUR_CENTRE}",
-                   "page": f"{DEPOT}/releases/tag/dernier"},
+                   "page": f"{DEPOT}/releases/tag/dernier", **({"mac": c} if (c := centre_mac(mac)) else {})},
         "plugins": plugins,
         "atelier": {
             "pr": [{k: d[k] for k in ("numero", "titre", "auteur", "verdict", "brouillon", "url")} for d in etat["demandes"]],
@@ -814,6 +905,8 @@ def cmd_centre(a) -> int:
                 f"**[Telecharger le Droz Software Center]({DEPOT}/releases/download/dernier/{INSTALLEUR_CENTRE})** (Windows). "
                 "Une seule appli pour installer, mettre a jour et desinstaller tous les plugins Droz, chantiers compris. "
                 "Windows signale un editeur inconnu : \"Informations complementaires\" puis \"Executer quand meme\".", ""]
+        if phrase := phrase_centre_mac(lire_mac(a.mac)):
+            out += [phrase, ""]
     out += ["## Plugins", "",
             "Sans l'appli : clique sur \"Installer\", double-clique sur le fichier, choisis ton dossier VST3. "
             "Le lien donne toujours la derniere version : pour mettre a jour, reinstalle par-dessus.", "",
@@ -890,7 +983,8 @@ def cmd_accueil(a) -> int:
            "# DROZ LAB",
            "Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>",
            f"**[Telecharger le Droz Software Center]({DEPOT}/releases/download/dernier/{INSTALLEUR_CENTRE})** (Windows) : "
-           "installe et met a jour tous les plugins d'un clic.", "",
+           "installe et met a jour tous les plugins d'un clic."
+           + (f"<br>\n{phrase}" if (phrase := phrase_centre_mac(lire_mac(a.mac))) else ""), "",
            "| Plugin | Version | Par | Ce que ca fait | Installer |", "|---|---|---|---|---|"]
     vide = len(out)
     for dossier, m in metas().items():
@@ -921,7 +1015,8 @@ def cmd_attendus(a) -> int:
     main, ceux des essais en cours, l'appli, le catalogue. `sortie.yml` retire le reste."""
     noms = {str(m.get("nom")).replace(" ", "-") + "-Setup.exe" for d, m in metas().items() if not d.startswith("_")}
     noms |= {str(e.get("fichier")) for e in lire_essais(a.essais).values()}
-    noms |= {INSTALLEUR_CENTRE, "catalogue.json", "essais.json"}
+    noms |= {fichier_mac(str(m.get("nom"))) for d, m in metas().items() if not d.startswith("_")}
+    noms |= {INSTALLEUR_CENTRE, IMAGE_CENTRE_MAC, "catalogue.json", "essais.json", "mac.json"}
     print("\n".join(sorted(noms)))
     return 0
 
@@ -1278,14 +1373,25 @@ def main() -> int:
     sub.add_parser("vitrine").set_defaults(f=cmd_vitrine)
     ce = sub.add_parser("centre")
     ce.add_argument("--essais", default="")
+    ce.add_argument("--mac", default="")
     ce.set_defaults(f=cmd_centre)
     for nom, fonction in (("accueil", cmd_accueil), ("attendus", cmd_attendus)):
         sp = sub.add_parser(nom)
         sp.add_argument("--essais", default="")
+        sp.add_argument("--mac", default="")
         sp.set_defaults(f=fonction)
     ca = sub.add_parser("catalogue")
     ca.add_argument("--essais", default="")
+    ca.add_argument("--mac", default="")
     ca.set_defaults(f=cmd_catalogue)
+    mf = sub.add_parser("mac-a-faire")
+    mf.add_argument("mac")
+    mf.add_argument("--demande", default="")
+    mf.set_defaults(f=cmd_mac_a_faire)
+    mn = sub.add_parser("mac-note")
+    mn.add_argument("mac")
+    mn.add_argument("recu")
+    mn.set_defaults(f=cmd_mac_note)
     es = sub.add_parser("essais")
     es.add_argument("commit")
     es.add_argument("branche")

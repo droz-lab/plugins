@@ -14,7 +14,7 @@ on:
   push:
     branches: [main]
   workflow_run:
-    workflows: [Compilation, Sortie, Essais]
+    workflows: [Compilation, Sortie, Essais, Mac]
     types: [completed]
   schedule:
     - cron: "17 * * * *" # toutes les heures, pour suivre les branches et les PR
@@ -55,6 +55,8 @@ jobs:
         run: |
           # Les essais des chantiers (essais.yml) : absents tant qu'aucune branche n'a eu de Verdict vert.
           gh release download dernier --pattern essais.json --output essais.json 2> /dev/null || echo '{}' > essais.json
+          # Ce qui existe pour Mac (mac.yml) : absent tant que rien n'y a ete publie.
+          gh release download dernier --pattern mac.json --output mac.json 2> /dev/null || echo '{}' > mac.json
           # Reparation : un plugin de main dont l'installeur manque sur la page "dernier" (retire par erreur, ou
           # envoi rate) le retrouve depuis sa Release <dossier>-v<version>. Sans lui, le catalogue l'oublie.
           if gh release view dernier > /dev/null 2>&1; then
@@ -73,8 +75,8 @@ jobs:
               fi
             done
           fi
-          python3 tools/droz.py centre --essais essais.json > centre.md
-          python3 tools/droz.py catalogue --essais essais.json > catalogue.json
+          python3 tools/droz.py centre --essais essais.json --mac mac.json > centre.md
+          python3 tools/droz.py catalogue --essais essais.json --mac mac.json > catalogue.json
           python3 -c "import json; c = json.load(open('catalogue.json')); print(len(c['plugins']), 'plugin(s) dans le catalogue')"
           cat centre.md >> "$GITHUB_STEP_SUMMARY"
           if ! gh release view dernier > /dev/null 2>&1; then
@@ -87,7 +89,7 @@ jobs:
       - name: Page d'accueil (README), poussee sur main
         run: |
           dire() { echo "$1"; echo "$1" >> "$GITHUB_STEP_SUMMARY"; }
-          python3 tools/droz.py accueil --essais essais.json > accueil.md
+          python3 tools/droz.py accueil --essais essais.json --mac mac.json > accueil.md
           if cmp -s accueil.md README.md; then
             dire "Page d'accueil : a jour."
             exit 0

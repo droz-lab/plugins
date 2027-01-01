@@ -1,0 +1,231 @@
+name: Mac
+
+# Le Mac, a cote du reste : compile pour Mac les plugins et le Droz Software Center deja sortis, et les pose sur la page
+# fixe "dernier" (<Nom>-Mac.zip, Droz-Software-Center-Mac.dmg, mac.json). Le catalogue les propose alors a l'appli Mac.
+#   - apres chaque Sortie reussie : tout ce qui n'a pas encore sa version Mac ;
+#   - a la main : Actions > Mac > Run workflow, en donnant des dossiers, "centre" ou "tous" ;
+#   - push d'une branche qui touche a l'appli : l'appli Mac est compilee et essayee, rien n'est publie.
+# Separe de Compilation et de Sortie expres (lecon du 04/12/2026) : une machine Mac absente, ou un plugin qui ne compile
+# pas sur Mac, ne bloque ni un Verdict ni une sortie Windows. Un plugin rate n'est pas retente avant sa version suivante.
+
+on:
+  workflow_run:
+    workflows: [Sortie]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      dossiers:
+        description: "Dossiers a refaire, separes par des virgules ; centre ; tous. Vide : ce qui manque"
+        required: false
+        default: ""
+  push:
+    branches-ignore: [main]
+    paths: ["apps/centre/**", "libs/droz_ui/**", "tools/mac.sh", ".github/workflows/mac.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mac-${{ github.event_name == 'push' && github.ref || 'publication' }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
+
+env:
+  PLUGINVAL: v1.0.4
+
+jobs:
+  lire:
+    name: Ce qui manque pour Mac
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    outputs:
+      plugins: ${{ steps.choix.outputs.plugins }}
+      centre: ${{ steps.choix.outputs.centre }}
+      publier: ${{ steps.choix.outputs.publier }}
+      commit: ${{ steps.choix.outputs.commit }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: choix
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENEMENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          DEMANDE: ${{ inputs.dossiers }}
+        run: |
+          set -o pipefail
+          # Les jobs suivants et la publication partent du meme commit, meme si main bouge entre-temps.
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          if [ "$EVENEMENT" = "push" ]; then
+            { echo 'plugins=[]'; echo centre=oui; echo publier=non; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Un telechargement rate ne doit pas passer pour "rien n'existe" : mac.json serait refait a vide.
+          if gh release view dernier --json assets --jq '.assets[].name' | grep -qxF mac.json; then
+            gh release download dernier --pattern mac.json --output mac.json --clobber
+          else echo '{}' > mac.json; fi
+          python3 tools/droz.py mac-a-faire mac.json --demande "$DEMANDE" > faire.json
+          cat faire.json | tee -a "$GITHUB_STEP_SUMMARY"
+          python3 - << 'PY' >> "$GITHUB_OUTPUT"
+          import json, os
+          f = json.load(open("faire.json"))
+          print("plugins=" + json.dumps(f["plugins"]))
+          print("centre=" + ("oui" if f["centre"] else "non"))
+          # Depuis une branche, on compile pour voir, on ne publie jamais.
+          print("publier=" + ("oui" if os.environ["REF"] == "refs/heads/main" and (f["plugins"] or f["centre"]) else "non"))
+          PY
+
+  plugins:
+    name: ${{ matrix.dossier }}
+    needs: lire
+    if: needs.lire.outputs.plugins != '[]'
+    runs-on: macos-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        dossier: ${{ fromJSON(needs.lire.outputs.plugins) }}
+    env:
+      DOSSIER: ${{ matrix.dossier }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.lire.outputs.commit }}
+      - name: Cache de compilation (ccache)
+        uses: hendrikmuhs/ccache-action@v1.2.24
+        with:
+          key: mac-${{ matrix.dossier }}
+          max-size: 300M
+          save: ${{ github.ref == 'refs/heads/main' }}
+      - name: Compilation (puce Apple et Intel)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache "-DDROZ_PLUGINS=$DOSSIER"
+          cmake --build build --parallel 4
+      - name: Tests communs
+        run: ctest --test-dir build --output-on-failure
+      - name: Zip pour le Droz Software Center
+        run: |
+          nom=$(python3 tools/droz.py champ "$DOSSIER" nom)
+          vst=$(find build -type d -name "$nom.vst3" -path '*/VST3/*' -prune | head -n 1)
+          [ -n "$vst" ] || { echo "$nom.vst3 pas produit"; exit 1; }
+          tools/mac.sh paquet "$vst" "$(python3 tools/droz.py champ "$DOSSIER" version)" "$(git rev-parse --short=7 HEAD)" \
+            "dist/${nom// /-}-Mac.zip" "$(python3 tools/droz.py chemin "$DOSSIER")/m4l"
+      - name: pluginval, sur le plugin tel qu'il sera telecharge
+        run: |
+          curl -fsSL -o pluginval.zip "https://github.com/Tracktion/pluginval/releases/download/$PLUGINVAL/pluginval_macOS.zip"
+          unzip -q -o pluginval.zip
+          ditto -x -k dist/*-Mac.zip verifier
+          nom=$(python3 tools/droz.py champ "$DOSSIER" nom)
+          ./pluginval.app/Contents/MacOS/pluginval --strictness-level "$(python3 tools/droz.py niveau "$nom")" --validate-in-process \
+            --skip-gui-tests --timeout-ms 600000 --validate "$PWD/verifier/$nom.vst3"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mac-${{ matrix.dossier }}
+          path: dist/
+          retention-days: 30
+          if-no-files-found: error
+      - name: Noter l'echec (pas de nouvel essai avant la version suivante)
+        if: failure()
+        run: mkdir -p rate && echo "$DOSSIER" > "rate/rate-$DOSSIER"
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rate-${{ matrix.dossier }}
+          path: rate/
+
+  centre:
+    name: Droz Software Center
+    needs: lire
+    if: needs.lire.outputs.centre == 'oui'
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.lire.outputs.commit }}
+      - name: Compilation (l'appli, et le plugin modele qui sert a l'essai)
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DDROZ_CENTRE=ON "-DDROZ_PLUGINS=_modele"
+          cmake --build build --parallel 4 --target DrozSoftwareCenter DrozModele_VST3
+      - name: Image disque, et deux versions du plugin modele
+        run: |
+          appli=$(find build -type d -name 'DrozSoftwareCenter.app' -prune | head -n 1)
+          tools/mac.sh appli "$appli" dist/Droz-Software-Center-Mac.dmg
+          vst=$(find build -type d -name 'Droz Modele.vst3' -path '*/VST3/*' -prune | head -n 1)
+          mkdir -p essai/m4l && echo essai > "essai/m4l/Set d'essai.als"
+          tools/mac.sh paquet "$vst" 0.0.1 essai01 essai/v1/Droz-Modele-Mac.zip essai/m4l
+          tools/mac.sh paquet "$vst" 0.0.2 essai02 essai/v2/Droz-Modele-Mac.zip essai/m4l
+          python3 apps/centre/essai/fabriquer.py essai --v1 essai/v1/Droz-Modele-Mac.zip --v2 essai/v2/Droz-Modele-Mac.zip --faux
+      - name: Installation de l'appli depuis l'image disque
+        run: |
+          hdiutil attach -quiet -nobrowse -mountpoint "$RUNNER_TEMP/image" dist/Droz-Software-Center-Mac.dmg
+          ditto "$RUNNER_TEMP/image/Droz Software Center.app" "$RUNNER_TEMP/Droz Software Center.app"
+          hdiutil detach -quiet "$RUNNER_TEMP/image"
+          codesign --verify --deep --strict "$RUNNER_TEMP/Droz Software Center.app"
+          echo "APPLI=$RUNNER_TEMP/Droz Software Center.app/Contents/MacOS/DrozSoftwareCenter" >> "$GITHUB_ENV"
+      - name: Essai sans fenetre (installation, zip abime, sans reseau, plugin ouvert, mise a jour, desinstallation)
+        timeout-minutes: 10
+        run: |
+          code=0
+          "$APPLI" --essai --catalogue essai/a.json --suite essai/b.json --dossier "$RUNNER_TEMP/VST3-essai" \
+            --donnees "$RUNNER_TEMP/centre-donnees" --live essai/live --journal essai/journal.txt || code=$?
+          { echo '```'; cat essai/journal.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          exit $code
+      - name: Captures de la fenetre
+        timeout-minutes: 10
+        run: |
+          "$APPLI" --capture apercu-centre --catalogue essai/exemple.json --dossier essai/vst3-exemple
+          ls apercu-centre/centre.png apercu-centre/centre-sans-reseau.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: centre-Mac
+          path: dist/Droz-Software-Center-Mac.dmg
+          retention-days: 30
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apercu-centre-Mac
+          path: |
+            apercu-centre/
+            essai/journal.txt
+      - name: Noter l'echec (pas de nouvel essai avant la version suivante)
+        if: failure()
+        run: mkdir -p rate && echo centre > rate/rate-centre
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: rate-centre
+          path: rate/
+
+  publier:
+    name: Publication
+    needs: [lire, plugins, centre]
+    # Ce qui a reussi est publie, meme si un autre plugin a rate.
+    if: ${{ !cancelled() && needs.lire.outputs.publier == 'oui' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # poser les fichiers sur la page "dernier"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.lire.outputs.commit }}
+      - uses: actions/download-artifact@v4
+        with:
+          path: recu
+      - name: Page "dernier"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          # Un telechargement rate ne doit pas passer pour "rien n'existe" : mac.json serait refait a vide.
+          if gh release view dernier --json assets --jq '.assets[].name' | grep -qxF mac.json; then
+            gh release download dernier --pattern mac.json --output mac.json --clobber
+          else echo '{}' > mac.json; fi
+          python3 tools/droz.py mac-note mac.json recu > poser.txt
+          # Les fichiers d'abord, mac.json ensuite : le catalogue n'annonce que ce qui est deja telechargeable.
+          while IFS= read -r fichier; do
+            [ -n "$fichier" ] || continue
+            gh release upload dernier "$fichier" --clobber
+            echo "Pose : $(basename "$fichier")" | tee -a "$GITHUB_STEP_SUMMARY"
+          done < poser.txt
+          gh release upload dernier mac.json --clobber

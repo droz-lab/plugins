@@ -32,6 +32,17 @@ inline juce::Image fond()
    #endif
 }
 
+/** Windows demande les droits a chaque installation, Mac jamais (le dossier VST3 par defaut est celui de la personne). */
+inline juce::String siWindows (const char* texte)
+{
+   #if JUCE_WINDOWS
+    return fr (texte);
+   #else
+    juce::ignoreUnused (texte);
+    return {};
+   #endif
+}
+
 /** Opacites sur le tableau : le voile general, la pastille des titres de section, les cartes. */
 constexpr float voileFond = 0.45f, voileBande = 0.82f, voileCarte = 0.86f;
 
@@ -48,7 +59,7 @@ public:
 
     Carte()
     {
-        principal.setTooltip (fr ("Pose le plugin dans le dossier VST3 choisi. Windows demande les droits à chaque fois."));
+        principal.setTooltip (fr ("Pose le plugin dans le dossier VST3 choisi.") + siWindows (" Windows demande les droits à chaque fois."));
         retirer.setTooltip (fr ("Retire le plugin du dossier VST3."));
         retirer.setButtonText (fr ("Désinstaller"));
         principal.onClick = [this] { cliquer (true); };
@@ -81,14 +92,14 @@ public:
         enCours = occupe;
         resultat = dernier;
         const auto etat = p.etat();
-        principal.setVisible (p.dansCatalogue && etat != Etat::installe);
+        principal.setVisible (p.dansCatalogue && p.disponible && etat != Etat::installe);
         principal.setButtonText (resultat.verrouille ? fr ("Réessayer") : etat == Etat::miseAJour ? fr ("Mettre à jour") : fr ("Installer"));
         retirer.setVisible (p.installe);
         if (p.estUnSet())
         {
             retirer.setButtonText (fr ("Ouvrir dans Live"));
             retirer.setTooltip (fr ("Ouvre un nouveau Set à partir de celui-ci. L'original reste intact."));
-            principal.setTooltip (fr ("Installe ce qui manque et pose le Set dans les Templates de Live. Windows demande les droits à chaque plugin."));
+            principal.setTooltip (fr ("Installe ce qui manque et pose le Set dans les Templates de Live.") + siWindows (" Windows demande les droits à chaque plugin."));
         }
         principal.setEnabled (! bloque);
         retirer.setEnabled (! bloque);
@@ -192,7 +203,7 @@ public:
         }
         else
         {
-            un = "version " + plugin.version;
+            un = plugin.disponible ? "version " + plugin.version : fr ("pas encore sur Mac");
         }
         g.setColour (couleur);
         g.setFont (ui::caps (9.0f));
@@ -854,7 +865,7 @@ private:
         if (lecture)
             return "Lecture du catalogue...";
         if (! occupes.isEmpty())
-            return fr ("En cours : ") + occupes.joinIntoString (", ") + fr (". Windows peut demander les droits.");
+            return fr ("En cours : ") + occupes.joinIntoString (", ") + "." + siWindows (" Windows peut demander les droits.");
         if (dernierMessage.isNotEmpty())
             return dernierMessage;
         return fr ("Droz Software Center, par Fx") + (fond().isValid() ? fr ("  -  fond : tableau de Clara") : juce::String())
