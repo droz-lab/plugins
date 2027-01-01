@@ -58,9 +58,9 @@ constexpr float niveauxDesFrappes[124] = {
     -0.5f, // Full-on
     0.6f, // Forest
     0.3f, // Hitech
-    -2.4f, // Mentalcore
-    -1.6f, // Acidcore
-    -2.0f, // Tribe
+    -1.5f, // Mentalcore
+    -1.4f, // Acidcore
+    -0.6f, // Tribe
     1.4f, // Disco
     0.7f, // Synthwave
     1.2f, // Cloud rap

@@ -444,8 +444,8 @@ void testerLesFrappes()
     const float coupure = valeur (p, "f1_coupure");
     regler (p, "role", 7.0f);
     p.roleChoisi();
-    attendreLeSon (p, humus::rangDuSon (techno, humus::Role::batterie));
-    verifier (p.sonCourant() == humus::rangDuSon (techno, humus::Role::batterie) && juce::roundToInt (valeur (p, "kit")) == humus::Batterie::rangDuKit ("hangar"),
+    attendreLeSon (p, humus::rangDuSon (humus::numeroDuPreset ("drum-and-bass"), humus::Role::batterie));
+    verifier (p.sonCourant() == humus::rangDuSon (humus::numeroDuPreset ("drum-and-bass"), humus::Role::batterie) && juce::roundToInt (valeur (p, "kit")) == humus::Batterie::rangDuKit ("hangar"),
               "role Batterie : le kit du preset arrive");
     verifier (std::abs (valeur (p, "f1_coupure") - coupure) < 0.5f, "... et les reglages des voix restent");
     std::string muettes;
@@ -507,7 +507,7 @@ void testerLesFrappes()
             r.setStateInformation (neuf.getData(), (int) neuf.getSize());
         }
         verifier (juce::roundToInt (valeur (r, "kick")) == 0, "un projet d'avant garde le kick du kit");
-        q.poserSon (humus::rangDuSon (techno, humus::Role::batterie));
+        q.poserSon (humus::rangDuSon (humus::numeroDuPreset ("drum-and-bass"), humus::Role::batterie));
         verifier (juce::roundToInt (valeur (q, "kick")) == 0, "un preset sans saveur rend le kick du kit");
     }
 
@@ -604,9 +604,9 @@ void testerLEquilibre()
     struct Attendu { const char* preset; humus::Role forte, faible; };
     bool range = true;
     for (const auto& a : { Attendu { "dub", humus::Role::basse, humus::Role::accords }, { "hitech", humus::Role::accords, humus::Role::arpege },
-                           { "dub", humus::Role::arpege, humus::Role::melodie }, { "tribe", humus::Role::melodie, humus::Role::nappe },
+                           { "dub", humus::Role::arpege, humus::Role::melodie }, { "afrobeat", humus::Role::melodie, humus::Role::nappe },
                            { "dub", humus::Role::nappe, humus::Role::contrechant }, { "ska", humus::Role::batterie, humus::Role::contrechant },
-                           { "acidcore", humus::Role::fx, humus::Role::batterie } })
+                           { "country", humus::Role::fx, humus::Role::batterie } })
     {
         const int preset = humus::numeroDuPreset (a.preset);
         range = range && deLaTable (preset, a.forte) >= deLaTable (preset, a.faible) + 0.9f;
