@@ -18,7 +18,6 @@ constexpr AccordBasse accordsBasse[] = {
     { "goa", 93.0f, 0.466f, 0.67f, 0.437f, 0.186f, 0.076f },
     { "hitech", 577.0f, 0.137f, 0.186f, 0.673f, 0.319f, 0.059f },
     { "house", 1260.0f, 0.206f, 0.531f, 0.216f, 0.061f, 0.638f },
-    { "mentalcore", 91.0f, 0.009f, 0.414f, 0.223f, 0.78f, 0.0f },
     { "post-rock", 92.0f, 0.039f, 0.317f, 0.568f, 0.383f, 0.6f },
     { "psy-groovy", 92.0f, 0.6f, 0.196f, 0.57f, 0.437f, 0.067f },
     { "psy-progressive", 119.0f, 0.404f, 0.475f, 0.503f, 0.218f, 0.033f },

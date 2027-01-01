@@ -58,7 +58,7 @@ constexpr float niveauxDesSons[186] = {
     -1.0f, -5.2f, -7.7f, // Full-on
     -4.5f, 4.8f, -5.1f, // Forest
     -2.8f, 4.1f, -5.4f, // Hitech
-    0.3f, -4.1f, -5.2f, // Mentalcore
+    -5.7f, -4.1f, -5.2f, // Mentalcore
     -6.7f, -2.1f, -6.5f, // Acidcore
     -6.0f, -1.0f, -6.0f, // Tribe
     1.0f, -3.6f, -3.2f, // Disco

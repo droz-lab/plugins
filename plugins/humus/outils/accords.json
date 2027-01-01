@@ -144,18 +144,6 @@
    "grave": 63.8,
    "saturation": 6.1
   },
-  "mentalcore": {
-   "duree": 22.3,
-   "ecart": [
-    8.4,
-    2.2
-   ],
-   "f1_coupure": 91.0,
-   "f1_env": 41.4,
-   "f1_resonance": 0.9,
-   "grave": 0.0,
-   "saturation": 78.0
-  },
   "post-rock": {
    "duree": 56.8,
    "ecart": [
