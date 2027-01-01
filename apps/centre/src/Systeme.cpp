@@ -143,14 +143,14 @@ void relacher (void* prise)
         FreeLibrary ((HMODULE) prise);
 }
 
-#else // ------------------------------------------------------------------- hors Windows : captures et essais
+#else // ------------------------------------------------------------------- Mac (et Linux : captures et essais)
 
 int lancerEtAttendre (const juce::File& programme, const juce::StringArray& arguments, bool, juce::String& erreur)
 {
     juce::StringArray commande { programme.getFullPathName() };
     commande.addArray (arguments);
     juce::ChildProcess processus;
-    if (! processus.start (commande))
+    if (! processus.start (commande, 0)) // 0 : sortie ignoree, personne ne la lit
     {
         erreur = "lancement impossible";
         return -1;
@@ -164,8 +164,90 @@ int lancerEtAttendre (const juce::File& programme, const juce::StringArray& argu
     return (int) processus.getExitCode();
 }
 
+bool deballer (const juce::File& zip, const juce::File& vers, juce::String& erreur)
+{
+   #if JUCE_MAC
+    const int code = lancerEtAttendre (juce::File ("/usr/bin/ditto"), { "-x", "-k", zip.getFullPathName(), vers.getFullPathName() }, false, erreur);
+   #else
+    const int code = lancerEtAttendre (juce::File ("/usr/bin/env"), { "unzip", "-q", "-o", zip.getFullPathName(), "-d", vers.getFullPathName() }, false, erreur);
+   #endif
+    if (code != 0 && erreur.isEmpty())
+        erreur = juce::String::fromUTF8 ("zip illisible");
+    return code == 0;
+}
+
+#if JUCE_MAC
+static juce::String valeurXml (const juce::String& ligne)
+{
+    return ligne.fromFirstOccurrenceOf ("Value=\"", false, false).upToFirstOccurrenceOf ("\"", false, false)
+        .replace ("&apos;", "'").replace ("&quot;", "\"").replace ("&lt;", "<").replace ("&gt;", ">").replace ("&amp;", "&");
+}
+#endif
+
+juce::File userLibrary()
+{
+    juce::File trouvee;
+   #if JUCE_MAC
+    // Meme lecture que tools/installeur.iss : ProjectPath est le parent, ProjectName le nom. Le plus recent gagne.
+    juce::Time date;
+    for (const auto& live : juce::File ("~/Library/Preferences/Ableton").findChildFiles (juce::File::findDirectories, false, "Live *"))
+    {
+        const auto cfg = live.getChildFile ("Library.cfg");
+        juce::StringArray lignes;
+        lignes.addLines (cfg.loadFileAsString());
+        juce::String parent, nom;
+        for (const auto& ligne : lignes)
+        {
+            if (parent.isEmpty() && ligne.contains ("<ProjectPath ")) parent = valeurXml (ligne);
+            if (nom.isEmpty() && ligne.contains ("<ProjectName "))    nom = valeurXml (ligne);
+        }
+        if (! juce::File::isAbsolutePath (parent) || nom.isEmpty())
+            continue;
+        const auto dossier = juce::File (parent).getChildFile (nom);
+        if (dossier.isDirectory() && cfg.getLastModificationTime() > date)
+        {
+            trouvee = dossier;
+            date = cfg.getLastModificationTime();
+        }
+    }
+    if (trouvee == juce::File())
+        if (const juce::File defaut ("~/Music/Ableton/User Library"); defaut.isDirectory())
+            trouvee = defaut;
+   #endif
+    return trouvee;
+}
+
+#if JUCE_MAC
+juce::StringArray quiUtilise (const juce::File& fichier)
+{
+    juce::StringArray noms;
+    if (! fichier.existsAsFile())
+        return noms;
+    // Mac ne verrouille pas un plugin charge, mais le remplacer sous un DAW ouvert le laisse sur l'ancienne version
+    // (et un DAW qui relit le paquet peut tomber). lsof donne les programmes qui l'ont charge : une ligne "c<nom>" chacun.
+    juce::ChildProcess lsof;
+    if (! lsof.start (juce::StringArray { "/usr/sbin/lsof", "-w", "-n", "-P", "+c", "0", "-Fc", "--", fichier.getFullPathName() }, juce::ChildProcess::wantStdOut))
+        return noms;
+    juce::StringArray lignes;
+    lignes.addLines (lsof.readAllProcessOutput());
+    for (const auto& ligne : lignes)
+        if (ligne.startsWithChar ('c'))
+            noms.addIfNotAlreadyThere (ligne.substring (1).replace ("\\x20", " "));
+    return noms;
+}
+
+void* tenir (const juce::File& fichier)
+{
+    // Le binaire projete en memoire, comme le fait le systeme quand un DAW charge le plugin.
+    auto prise = std::make_unique<juce::MemoryMappedFile> (fichier, juce::MemoryMappedFile::readOnly);
+    return prise->getData() != nullptr ? prise.release() : nullptr;
+}
+
+void relacher (void* prise) { delete static_cast<juce::MemoryMappedFile*> (prise); }
+#else
 juce::StringArray quiUtilise (const juce::File&) { return {}; }
 void* tenir (const juce::File&) { return nullptr; }
 void relacher (void*) {}
+#endif
 #endif
 } // namespace centre::systeme

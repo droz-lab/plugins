@@ -1,6 +1,7 @@
-# Droz Software Center : l'appli Windows qui installe, met a jour et desinstalle les plugins Droz.
+# Droz Software Center : l'appli Windows et Mac qui installe, met a jour et desinstalle les plugins Droz.
 # Spec : apps/centre/NOTES.md. Compilee seulement a la demande : -DDROZ_CENTRE=ON.
-# Linux : elle compile aussi, pour les captures de l'interface et l'essai sans fenetre (pas de reseau https).
+# Linux : elle compile aussi, pour les captures de l'interface et l'essai sans fenetre (pas de reseau https). Elle y suit
+# le chemin du Mac (un zip par plugin), ce qui permet de l'essayer sans Mac.
 
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/app.json" centre_meta)
 string(JSON centre_version GET "${centre_meta}" version)

@@ -34,7 +34,7 @@ Etat Plugin::etat() const
 {
     if (! installe)
         return Etat::absent;
-    if (! dansCatalogue || estUnSet()) // un Set se met a jour par la carte du plugin qui le pose
+    if (! dansCatalogue || ! disponible || estUnSet()) // un Set se met a jour par la carte du plugin qui le pose
         return Etat::installe;
     const int ordre = comparerVersions (version, versionInstallee);
     // Un essai garde souvent le meme numero d'une compilation a l'autre : c'est le build qui les distingue.
@@ -51,6 +51,8 @@ juce::File Moteur::binaire (const juce::File& dossier, const juce::String& nom)
 {
    #if JUCE_WINDOWS
     return paquet (dossier, nom).getChildFile ("Contents").getChildFile ("x86_64-win").getChildFile (nom + ".vst3");
+   #elif JUCE_MAC
+    return paquet (dossier, nom).getChildFile ("Contents").getChildFile ("MacOS").getChildFile (nom);
    #else
     return paquet (dossier, nom).getChildFile ("Contents").getChildFile ("x86_64-linux").getChildFile (nom + ".so");
    #endif
@@ -162,6 +164,17 @@ bool Moteur::analyser (const juce::String& texte)
         p.essai = v["etat"].toString() == "essai";
         p.chantier = p.essai || (bool) v["chantier"];
         p.dansCatalogue = true;
+       #if ! JUCE_WINDOWS
+        // Le Mac est compile a part (mac.yml) : sa version peut suivre celle de Windows d'un peu, ou ne pas exister.
+        const auto mac = v["mac"];
+        p.installeur = mac["installeur"].toString();
+        p.disponible = p.installeur.isNotEmpty();
+        if (p.disponible)
+        {
+            p.version = mac["version"].toString();
+            p.build = mac["build"].toString();
+        }
+       #endif
         if (p.nom.isEmpty() || trouver (p.nom) != nullptr)
             continue;
         plugins.push_back (p);
@@ -185,11 +198,20 @@ bool Moteur::analyser (const juce::String& texte)
     }
     for (const auto& s : sets) // apres tous les plugins : un Set ne prend jamais le nom de l'un d'eux
         if (trouver (s.nom) == nullptr)
+        {
             plugins.push_back (s);
+            for (const auto& n : s.contenu) // un Set auquel il manque un plugin ne s'installe pas
+                if (const auto* p = trouver (n); p != nullptr && ! p->disponible)
+                    plugins.back().disponible = false;
+        }
 
     genere = racine["genere"].toString();
-    versionCentre = racine["centre"]["version"].toString();
-    installeurCentre = racine["centre"]["installeur"].toString();
+    auto centre = racine["centre"];
+   #if ! JUCE_WINDOWS
+    centre = centre["mac"];
+   #endif
+    versionCentre = centre["version"].toString();
+    installeurCentre = centre["installeur"].toString();
 
     atelier = {};
     const auto a = racine["atelier"];
@@ -299,11 +321,21 @@ static bool lireInstalle (const juce::File& dossier, const juce::String& nom, ju
     return true;
 }
 
+juce::File Moteur::listeDesSets (const juce::String& porteur) const
+{
+   #if JUCE_WINDOWS
+    return paquet (dossierVst3, porteur).getChildFile ("Contents").getChildFile ("Resources").getChildFile ("live.txt");
+   #else
+    // Hors du paquet : y ajouter un fichier casserait sa signature.
+    return dossierDonnees == juce::File() ? juce::File() : dossierDonnees.getChildFile ("live").getChildFile (porteur + ".txt");
+   #endif
+}
+
 // Ou l'installeur a pose ce Set (live.txt, un chemin par ligne). Vide s'il n'y est pas, ou plus.
-static juce::File setPose (const juce::File& dossier, const juce::String& porteur, const juce::String& nom)
+juce::File Moteur::setPose (const juce::String& porteur, const juce::String& nom) const
 {
     juce::StringArray lignes;
-    lignes.addLines (Moteur::paquet (dossier, porteur).getChildFile ("Contents").getChildFile ("Resources").getChildFile ("live.txt").loadFileAsString());
+    lignes.addLines (listeDesSets (porteur).loadFileAsString());
     for (const auto& ligne : lignes)
         if (juce::File::isAbsolutePath (ligne.trim()))
             if (const juce::File f (ligne.trim()); f.getFileNameWithoutExtension() == nom && f.existsAsFile())
@@ -340,7 +372,7 @@ void Moteur::relireInstalles()
     {
         if (! s.estUnSet())
             continue;
-        s.fichierSet = setPose (dossierVst3, s.contenu[0], s.nom);
+        s.fichierSet = setPose (s.contenu[0], s.nom);
         s.installe = s.fichierSet != juce::File();
         for (const auto& n : s.contenu)
         {
@@ -388,7 +420,11 @@ bool Moteur::obtenirInstalleur (const Plugin& p, juce::File& fichier, juce::Stri
         return false;
     const auto dossier = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("DrozSoftwareCenter");
     dossier.createDirectory();
+   #if JUCE_WINDOWS
     fichier = dossier.getChildFile (p.nom.replaceCharacter (' ', '-') + "-Setup.exe");
+   #else
+    fichier = dossier.getChildFile (p.nom.replaceCharacter (' ', '-') + "-Mac.zip");
+   #endif
     fichier.deleteFile();
     {
         juce::FileOutputStream sortie (fichier);
@@ -408,6 +444,77 @@ bool Moteur::obtenirInstalleur (const Plugin& p, juce::File& fichier, juce::Stri
     return true;
 }
 
+#if ! JUCE_WINDOWS
+// Pose un plugin a partir de son zip : <Nom>.vst3, et s'il y en a, Live/ avec ses Sets et devices. Le nouveau paquet
+// est ouvert et verifie a cote, puis echange d'un coup avec l'ancien : une panne laisse toujours un plugin entier.
+bool Moteur::poserPaquet (const Plugin& p, const juce::File& zip, juce::String& erreur)
+{
+    // Dans le dossier VST3 : un deplacement sur le meme disque est instantane.
+    const auto atelierPose = dossierVst3.getChildFile (".droz-installation");
+    atelierPose.deleteRecursively();
+    if (! dossierVst3.createDirectory() || ! atelierPose.createDirectory())
+    {
+        erreur = fr ("écriture refusée dans ") + dossierVst3.getFullPathName() + fr (". Choisis un autre dossier avec Changer, en bas.");
+        return false;
+    }
+    const auto menage = juce::ScopeGuard { [&] { atelierPose.deleteRecursively(); } };
+    const auto neuf = atelierPose.getChildFile ("neuf");
+    if (! systeme::deballer (zip, neuf, erreur))
+        return false;
+    juce::String version, build;
+    bool droz = false;
+    if (! lireInstalle (neuf, p.nom, version, build, droz) || ! binaire (neuf, p.nom).existsAsFile())
+    {
+        erreur = fr ("le zip ne contient pas ") + p.nom;
+        return false;
+    }
+    if (version != p.version)
+    {
+        erreur = fr ("version reçue : ") + version + fr (", attendue : ") + p.version;
+        return false;
+    }
+
+    const auto cible = paquet (dossierVst3, p.nom), ancien = atelierPose.getChildFile ("ancien.vst3");
+    if (cible.exists() && ! cible.moveFileTo (ancien))
+    {
+        erreur = fr ("l'ancienne version ne se laisse pas remplacer dans ") + dossierVst3.getFullPathName();
+        return false;
+    }
+    if (! paquet (neuf, p.nom).moveFileTo (cible))
+    {
+        ancien.moveFileTo (cible);
+        erreur = fr ("écriture refusée dans ") + dossierVst3.getFullPathName();
+        return false;
+    }
+    poserDansLive (p.nom, neuf.getChildFile ("Live"));
+    return true;
+}
+
+// Comme tools/installeur.iss : les Sets dans Templates, les devices a cote des effets MIDI de Max for Live.
+// Sans Live, ou en cas d'echec, le plugin reste installe : la carte du Set dit qu'il manque.
+void Moteur::poserDansLive (const juce::String& porteur, const juce::File& fichiers)
+{
+    const auto liste = listeDesSets (porteur);
+    if (liste == juce::File())
+        return;
+    liste.deleteFile();
+    const auto biblio = userLibrary != juce::File() ? userLibrary : systeme::userLibrary();
+    if (! fichiers.isDirectory() || ! biblio.isDirectory())
+        return;
+    juce::StringArray poses;
+    for (const auto& f : fichiers.findChildFiles (juce::File::findFiles, false, "*.als;*.amxd"))
+    {
+        const bool set = f.hasFileExtension ("als");
+        const auto dossier = biblio.getChildFile (set ? "Templates" : "Presets/MIDI Effects/Max MIDI Effect");
+        const auto vers = dossier.getChildFile (f.getFileName());
+        if (dossier.createDirectory() && f.copyFileTo (vers) && set)
+            poses.add (vers.getFullPathName());
+    }
+    if (! poses.isEmpty() && liste.getParentDirectory().createDirectory())
+        liste.replaceWithText (poses.joinIntoString ("\n") + "\n");
+}
+#endif
+
 static juce::String messageVerrou (const juce::String& nom, const juce::StringArray& par)
 {
     return nom + fr (" est ouvert dans ") + par.joinIntoString (", ")
@@ -419,11 +526,13 @@ Resultat Moteur::installer (const juce::String& nom)
     auto* p = trouver (nom);
     if (p != nullptr && p->estUnSet())
         return installerSet (Plugin (*p));
+    if (p != nullptr && ! p->disponible)
+        return { false, false, fr ("Pas encore de version Mac.") };
     if (p == nullptr || ! p->dansCatalogue || p->installeur.isEmpty())
         return { false, false, fr ("Pas d'installeur pour ce plugin dans le catalogue.") };
     const Plugin voulu = *p;
 
-    // Plugin charge dans un DAW : Windows verrouille le fichier. On ne lance rien.
+    // Plugin charge dans un DAW : Windows verrouille le fichier, et sur Mac le DAW garderait l'ancien. On ne lance rien.
     if (voulu.installe)
     {
         const auto par = systeme::quiUtilise (binaire (dossierVst3, nom));
@@ -436,6 +545,14 @@ Resultat Moteur::installer (const juce::String& nom)
     if (! obtenirInstalleur (voulu, setup, erreur))
         return { false, false, fr ("Téléchargement impossible : ") + erreur };
 
+   #if ! JUCE_WINDOWS
+    const bool pose = poserPaquet (voulu, setup, erreur);
+    if (estUneAdresse (voulu.installeur))
+        setup.deleteFile();
+    relireInstalles();
+    if (! pose)
+        return { false, false, fr ("Installation impossible : ") + erreur };
+   #else
     // Installeur Inno Setup commun (tools/installeur.iss) : silencieux, dans le dossier choisi ici.
     const int code = systeme::lancerEtAttendre (setup, { "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/DIR=" + dossierVst3.getFullPathName() },
                                                 false, erreur);
@@ -446,6 +563,7 @@ Resultat Moteur::installer (const juce::String& nom)
     if (code != 0)
         return { false, false, code < 0 ? fr ("Installation annulée : ") + erreur
                                         : fr ("L'installeur a échoué (code ") + juce::String (code) + fr ("). Rien d'autre n'a été touché.") };
+   #endif
     p = trouver (nom);
     if (p == nullptr || ! p->installe)
         return { false, false, fr ("L'installeur a tourné mais le plugin n'est pas dans ") + dossierVst3.getFullPathName() };
@@ -456,6 +574,8 @@ Resultat Moteur::installer (const juce::String& nom)
 
 Resultat Moteur::installerSet (const Plugin& set)
 {
+    if (! set.disponible)
+        return { false, false, fr ("Un des plugins de ce Set n'a pas encore de version Mac.") };
     // Seulement ce qui manque. Le porteur aussi quand le Set n'est pas pose : c'est son installeur qui le pose.
     for (const auto& n : set.contenu)
     {
@@ -499,6 +619,15 @@ Resultat Moteur::desinstaller (const juce::String& nom)
         if (! par.isEmpty())
             return { false, true, messageVerrou (nom, par) };
 
+       #if ! JUCE_WINDOWS
+        // Sorti d'un coup de la liste du DAW, puis efface : un refus laisse le plugin entier, jamais a moitie.
+        const auto retire = dossierVst3.getChildFile (".droz-retire.vst3");
+        retirerPaquet (retire); // reste d'une fois precedente
+        if (! cible.moveFileTo (retire))
+            return { false, false, fr ("Désinstallation impossible : écriture refusée dans ") + dossierVst3.getFullPathName() + "." };
+        retirerPaquet (retire);
+        listeDesSets (nom).deleteFile();
+       #else
         if (! retirerPaquet (cible))
         {
             // Dossier protege (Program Files) : l'appli se relance avec les droits, juste pour ce retrait.
@@ -511,6 +640,7 @@ Resultat Moteur::desinstaller (const juce::String& nom)
                 return { false, false, fr ("Désinstallation impossible") + (erreur.isNotEmpty() ? " : " + erreur : juce::String()) + "." };
             }
         }
+       #endif
     }
     relireInstalles();
     return { true, false, nom + fr (" désinstallé.") };

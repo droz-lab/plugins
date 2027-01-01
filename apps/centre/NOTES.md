@@ -4,12 +4,13 @@ Responsable : Fx
 
 ## But
 
-Une appli Windows qui liste tous les plugins Droz, les installe, les met a jour et les desinstalle depuis une seule fenetre. Plugins publies et plugins en chantier ("essai"). Pour chacun : sa fiche en clair, sa version, un bouton.
+Une appli Windows et Mac qui liste tous les plugins Droz, les installe, les met a jour et les desinstalle depuis une seule fenetre. Plugins publies et plugins en chantier ("essai"). Pour chacun : sa fiche en clair, sa version, un bouton.
 
-Telecharger : `Droz-Software-Center-Setup.exe` sur la [page de l'atelier](https://github.com/droz-lab/plugins/releases/tag/dernier).
+Telecharger : `Droz-Software-Center-Setup.exe` (Windows) ou `Droz-Software-Center-Mac.dmg` (Mac) sur la [page de l'atelier](https://github.com/droz-lab/plugins/releases/tag/dernier).
 
 ## Etat
 
+- v0.9.0 (demande de YoY, 01/01/2027) : version Mac (macOS 11 et plus, puce Apple et Intel). Meme fenetre, memes cartes. L'appli telecharge le zip du plugin, le verifie, puis l'echange d'un coup avec l'ancien dans `~/Library/Audio/Plug-Ins/VST3` : aucun droit demande. Un plugin sans version Mac reste visible, marque "pas encore sur Mac", sans bouton. Cmd+Q pendant une installation est refuse, comme la croix. Limites : pas de chantiers "a l'essai" sur Mac ; l'application autonome de Compost et le script Bitwig de Cosmogony ne sont pas poses ; l'appli n'est pas signee par Apple, macOS la bloque au premier lancement.
 - v0.8.0 (demande de Fx, 31/12/2026 : le Set de Compost visible par les gens qui ont Ableton Live) : section "Pour Ableton Live", avec une carte par Set. Installer pose tout ce que le Set contient et qui manque (Compost, Humus, Canopee), plugin par plugin ; une fois pret, "Ouvrir dans Live". Un Set se declare dans le `plugin.json` du plugin dont l'installeur le pose : `"set_live": {"nom", "description", "avec": [plugins]}`, avec `m4l/<nom>.als` et, si on veut, `carte-set.jpg` (1200 x 480). Il est la quand son fichier et tous ses plugins le sont. Live absent du PC : les plugins s'installent, la carte dit pourquoi le Set manque. Limites : la carte du Set s'absente entre la fusion d'une version du plugin et sa sortie (10 a 20 min), pour ne jamais annoncer un Set que l'installeur en ligne ne pose pas encore ; donc ajouter un `set_live` oblige a monter la version du plugin ; la mise a jour d'un plugin du Set passe par la carte du plugin ; desinstaller Compost laisse le fichier du Set.
 - v0.7.0 (demande de Fx, 31/12/2026) : cartes illustrees. Un plugin qui a un `carte.jpg` dans son dossier le montre en haut de sa carte, et la carte prend la couleur du bas de l'image. Faites pour Compost, Humus, Canopee et Roseau ; les autres gardent leur carte simple jusqu'a ce que leur auteur pose la sienne. Mode d'emploi et sources : `cartes/LISEZMOI.md`. Le catalogue gagne le champ `carte`, que les anciennes versions ignorent. Dans une section, les cartes illustrees passent devant, sur leurs propres rangees.
 - v0.6.1 (signale par Fx, 31/12/2026, Canopee introuvable) : la recherche ignore les accents. « canopée » ne trouvait pas Canopee, dont le nom dans le catalogue n'a pas d'accent.
@@ -29,10 +30,12 @@ Telecharger : `Droz-Software-Center-Setup.exe` sur la [page de l'atelier](https:
 | Installer | l'appli telecharge l'installeur du plugin (`tools/installeur.iss`) et le lance en silencieux avec `/DIR=<dossier VST3>` | Windows demande les droits a chaque installation (pas de signature de code) |
 | Ce qui est installe | `<Nom>.vst3\Contents\Resources\droz.ini`, pose par l'installeur : `version` et `build` | la verite est sur le disque, pas dans un registre de l'appli. Sans ce fichier : `moduleinfo.json` |
 | Set Live | `<Nom>.vst3\Contents\Resources\live.txt`, pose par l'installeur : un chemin de Set par ligne | dit ou est la User Library sans que l'appli ait a la chercher ; refait a chaque installation |
+| Mac | `mac.yml`, apres chaque Sortie ou a la main : compile ce qui n'a pas encore sa version Mac, pose `<Nom>-Mac.zip`, le `.dmg` et `mac.json` sur la page `dernier`. Emballage et signature ad hoc : `tools/mac.sh` | separe de Compilation et de Sortie : un Mac absent ou un plugin rate ne bloque rien. Le catalogue gagne un champ `mac` (version, adresse) par plugin et pour l'appli. Un plugin rate n'est retente qu'a sa version suivante, ou a la main |
+| Set Live sur Mac | les chemins sont notes dans `live/<plugin>.txt`, a cote du catalogue garde | un fichier ajoute dans le paquet casserait sa signature |
 | Desinstaller | l'appli retire le paquet `.vst3`. Dossier protege : elle se relance avec les droits (`--retirer`) juste pour ce retrait | |
-| Plugin charge dans un DAW | gestionnaire de redemarrage de Windows, puis essai d'ouverture en ecriture | l'appli nomme le plugin et le programme, ne touche a rien, propose Reessayer |
+| Plugin charge dans un DAW | Windows : gestionnaire de redemarrage, puis essai d'ouverture en ecriture. Mac : `lsof` | l'appli nomme le plugin et le programme, ne touche a rien, propose Reessayer |
 | Illustrations | `plugins/<dossier>/carte.jpg` sur main, adresse dans le catalogue avec l'empreinte du fichier. Lues sur leur propre fil, gardees dans `vignettes/` a cote du catalogue | une image changee est relue sans nouvelle version de l'appli ni du plugin ; sans reseau, la copie du disque sert |
-| Reglages | `%APPDATA%\Droz\DrozSoftwareCenter.settings` : dossier VST3, prenom. A cote : dernier catalogue lu | sans reseau, l'appli montre ce qui est installe et dit que le catalogue n'a pas ete lu |
+| Reglages | `%APPDATA%\Droz\DrozSoftwareCenter.settings` (Mac : `~/Library/Application Support/Droz/`) : dossier VST3, prenom. A cote : dernier catalogue lu | sans reseau, l'appli montre ce qui est installe et dit que le catalogue n'a pas ete lu |
 
 Sources : `src/Moteur` (toute la logique, sans fenetre), `src/Systeme` (ce qui depend de Windows), `src/Vignettes` (les illustrations, ecrit par YoY dans la PR 260), `src/Interface.h` (la fenetre, `droz::ui` seulement), `src/Essai.cpp` (essai automatique), `src/Main.cpp` (modes de lancement).
 
@@ -46,13 +49,15 @@ DrozSoftwareCenter.exe --essai --catalogue a.json --suite b.json --dossier <vst3
 
 Sans fenetre : lit le catalogue, installe le plugin modele, verifie le fichier pose, coupe le reseau, charge le plugin comme un DAW et verifie que la mise a jour est refusee sans rien casser, met a jour, desinstalle. Code de sortie non nul au moindre ecart. Le journal et les captures des onglets sont dans l'artifact `apercu-centre`.
 
-Chez soi, sans Windows (faux installeurs, pas de reseau https) :
+Mac : `mac.yml` fait le meme essai sur un vrai Mac a chaque push d'une branche qui touche a l'appli, sans rien publier. Le Linux suit le chemin du Mac (zips).
+
+Chez soi, sans Windows (faux zips, pas de reseau https) :
 
 ```
 cmake -S . -B build -DDROZ_CENTRE=ON -DDROZ_PLUGINS=_modele
 cmake --build build --target DrozSoftwareCenter
 python apps/centre/essai/fabriquer.py /tmp/essai --faux
-<appli> --essai --catalogue /tmp/essai/a.json --suite /tmp/essai/b.json --dossier /tmp/essai/vst3 --donnees /tmp/essai/donnees
+<appli> --essai --catalogue /tmp/essai/a.json --suite /tmp/essai/b.json --dossier /tmp/essai/vst3 --donnees /tmp/essai/donnees --live /tmp/essai/live
 <appli> --capture /tmp/essai/captures --catalogue /tmp/essai/exemple.json --dossier /tmp/essai/vst3-exemple
 ```
 
@@ -64,7 +69,7 @@ Monter `version` dans `apps/centre/app.json`, fusionner. `sortie.yml` cree la Re
 
 ## Decisions et lecons
 
-- 2026-11-27, Fx. Appli autonome, Windows seul, JUCE et `droz::ui`, dans le meme depot. Pas de version plugin, pas de Mac ni Linux.
+- 2026-11-27, Fx. Appli autonome, Windows seul, JUCE et `droz::ui`, dans le meme depot. Pas de version plugin, pas de Mac ni Linux. (Mac ajoute le 01/01/2027, demande de YoY : a part, sans toucher au chemin Windows.)
 - 2026-11-27, Fx. Tout est installable, chantiers compris. Une mise a jour ne part jamais sans clic.
 - 2026-11-27, Fx. L'appli ne se met pas a jour elle-meme : elle previent et ouvre le telechargement.
 - 2026-11-27, Fx. L'appli s'installe pour l'utilisateur, sans droits d'administrateur. Les droits ne sont demandes que pour ecrire dans le dossier VST3.

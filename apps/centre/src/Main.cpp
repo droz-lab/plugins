@@ -72,15 +72,18 @@ public:
             fenetre->revenir();
     }
 
-    void closeButtonPressed() override
+    void closeButtonPressed() override { juce::JUCEApplication::getInstance()->systemRequestedQuit(); }
+
+    /** Faux, avec un message, tant qu'une installation tourne. Passe aussi par ici : Cmd+Q sur Mac. */
+    bool peutFermer()
     {
         if (fenetre->occupee())
         {
             juce::NativeMessageBox::showMessageBoxAsync (juce::MessageBoxIconType::InfoIcon, "Droz Software Center",
                                                          centre::fr ("Une installation est en cours. Attends qu'elle finisse avant de fermer."));
-            return;
+            return false;
         }
-        juce::JUCEApplication::getInstance()->systemRequestedQuit();
+        return true;
     }
 
 private:
@@ -114,7 +117,11 @@ public:
     }
 
     void shutdown() override { cadre = nullptr; }
-    void systemRequestedQuit() override { quit(); }
+    void systemRequestedQuit() override
+    {
+        if (cadre == nullptr || cadre->peutFermer())
+            quit();
+    }
 
 private:
     void finir (int code)

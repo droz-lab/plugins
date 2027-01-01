@@ -38,6 +38,7 @@ struct Plugin
     juce::String carte;         // adresse de son illustration (plugins/<dossier>/carte.jpg), vide sans
     bool essai = false;          // plugin en chantier, publie automatiquement a chaque Verdict vert
     bool chantier = false;       // publie, mais marque "en chantier" par son auteur ("chantier": true dans plugin.json)
+    bool disponible = true;      // faux : au catalogue, mais pas encore de version pour ce systeme (Mac)
     bool dansCatalogue = false;  // faux : trouve dans le dossier VST3 mais absent du catalogue
     // Sur cette machine
     bool installe = false;
@@ -80,6 +81,7 @@ public:
     juce::String source = adresseCatalogue; // adresse https ou chemin d'un fichier
     juce::File dossierVst3;
     juce::File dossierDonnees;              // dernier catalogue lu, pour l'afficher sans reseau
+    juce::File userLibrary;                 // Mac : User Library de Live. Vide : cherchee dans ses preferences
 
     /** Lit le catalogue puis le dossier VST3. Sans reseau : horsLigne, et ce qui est installe reste liste. */
     void charger();
@@ -110,6 +112,13 @@ private:
     Resultat installerSet (const Plugin& set);
     bool obtenirInstalleur (const Plugin& p, juce::File& fichier, juce::String& erreur);
     juce::File fichierCache() const;
+    /** Ou sont notes les Sets Live poses avec ce plugin, un chemin par ligne. */
+    juce::File listeDesSets (const juce::String& porteur) const;
+    juce::File setPose (const juce::String& porteur, const juce::String& nom) const;
+   #if ! JUCE_WINDOWS
+    bool poserPaquet (const Plugin& p, const juce::File& zip, juce::String& erreur);
+    void poserDansLive (const juce::String& porteur, const juce::File& fichiers);
+   #endif
 };
 
 /** Lit une image du catalogue : adresse https, ou fichier range a cote du catalogue local `source`. */
