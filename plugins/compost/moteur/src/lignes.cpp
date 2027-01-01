@@ -353,6 +353,15 @@ const std::vector<AttaqueDessin>& dessinDe (JeuBasse j)
                 v.push_back ({ b * 0.25, 0.25, N::cible, b % 4 == 1 ? 65 : forceAttaque });
         return v;
     }();
+    static const std::vector<AttaqueDessin> deuxDoubles = [] {
+        std::vector<AttaqueDessin> v;
+        for (int b = 0; b < 4; ++b)
+        {
+            v.push_back ({ b + 0.5, 0.25, N::cible, forceAttaque });
+            v.push_back ({ b + 0.75, 0.25, N::cible, forceAttaque });
+        }
+        return v;
+    }();
     static const std::vector<AttaqueDessin> pointee { { 0, 0.75, N::cible, forceAccent }, { 0.75, 0.75, N::cible, forceAttaque },
                                                       { 1.5, 0.75, N::octave, forceAttaque }, { 2.25, 0.75, N::cible, forceAttaque },
                                                       { 3, 1, N::quinte, forceAttaque } };
@@ -393,6 +402,7 @@ const std::vector<AttaqueDessin>& dessinDe (JeuBasse j)
         case JeuBasse::hipHop: return hipHop;
         case JeuBasse::bossa: return bossa;
         case JeuBasse::afrobeat: return afrobeat;
+        case JeuBasse::deuxDoubles: return deuxDoubles;
         case JeuBasse::croches: return croches;
         case JeuBasse::contretemps: return contretemps;
         case JeuBasse::fondamentaleQuinteOctave: return q158;
@@ -446,6 +456,7 @@ const char* nomJeu (JeuBasse j)
         case JeuBasse::hipHop: return "hip-hop";
         case JeuBasse::bossa: return "bossa";
         case JeuBasse::afrobeat: return "afrobeat";
+        case JeuBasse::deuxDoubles: return "deux-doubles";
     }
     return "?";
 }
@@ -712,6 +723,7 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
             case JeuBasse::hipHop:
             case JeuBasse::bossa:
             case JeuBasse::afrobeat:
+            case JeuBasse::deuxDoubles:
             {
                 const auto& dessin = dessinDe (r.jeu);
                 const char* nom = nomJeu (r.jeu);

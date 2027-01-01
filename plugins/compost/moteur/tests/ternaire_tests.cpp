@@ -157,6 +157,7 @@ void essaisTernaire (const std::filesystem::path&, const std::filesystem::path& 
             return d;
         };
         verifier (jeu ("psytrance") == std::vector<double> { 0.25, 0.5, 0.75 }, "basse-jeu-dessins : psytrance, trois doubles croches apres le kick");
+        verifier (jeu ("deux-doubles") == std::vector<double> { 0.5, 0.75 }, "basse-jeu-dessins : deux doubles, la fin du temps seulement");
         verifier (jeu ("galop") == std::vector<double> { 0.0, 0.5, 0.75 }, "basse-jeu-dessins : galop, croche et deux doubles croches");
         verifier (jeu ("roulante").size() == 4, "basse-jeu-dessins : roulante, quatre doubles croches par temps");
         verifier (jeu ("bossa") == std::vector<double> { 0.0 }, "basse-jeu-dessins : bossa, noire pointee au 1");

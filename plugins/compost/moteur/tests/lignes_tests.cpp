@@ -126,8 +126,8 @@ const char* jeux[] = { "motif", "tenue", "pulsee", "fondamentale-quinte", "octav
                       "croches", "contretemps", "pedale", "fondamentale-quinte-octave", "arpege-1-3-5", "poussee", "reggae", "tumbao",
                       "funk", "shuffle",
                       // Etape AG : la psytrance laisse la premiere double croche au kick (exemptee).
-                      "roulante", "psytrance", "pointee", "galop", "slap", "dub", "drum-and-bass", "hip-hop", "bossa", "afrobeat" };
-bool sansCibleEnTete (const std::string& jeu) { return jeu == "pedale" || jeu == "tumbao" || jeu == "shuffle" || jeu == "psytrance"; }
+                      "roulante", "psytrance", "pointee", "galop", "slap", "dub", "drum-and-bass", "hip-hop", "bossa", "afrobeat", "deux-doubles" };
+bool sansCibleEnTete (const std::string& jeu) { return jeu == "pedale" || jeu == "tumbao" || jeu == "shuffle" || jeu == "psytrance" || jeu == "deux-doubles"; }
 }
 
 void essaisLignes (const std::filesystem::path&, const std::filesystem::path& savoir)
@@ -569,7 +569,7 @@ void essaisLignes (const std::filesystem::path&, const std::filesystem::path& sa
         // Chaque jeu dessine s'exporte : mesures pleines en MusicXML, meme recette memes notes.
         for (const char* jeu : { "croches", "contretemps", "pedale", "fondamentale-quinte-octave", "arpege-1-3-5", "poussee", "reggae",
                                  "tumbao", "funk", "shuffle", "roulante", "psytrance", "pointee", "galop", "slap", "dub", "drum-and-bass",
-                                 "hip-hop", "bossa", "afrobeat" })
+                                 "hip-hop", "bossa", "afrobeat", "deux-doubles" })
         {
             const auto c = jouer (jeu);
             const auto x = c ? exporterMusicXml (base, c) : std::string();

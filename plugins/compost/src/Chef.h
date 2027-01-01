@@ -262,7 +262,7 @@ std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base&);
 // Echelle du curseur de patron (etape WB) : tous les patrons du plus simple au plus dense (regle batterie-densite :
 // attaques par mesure), styles confondus ; a egalite, l'ordre du menu. Rangs dans patronsDuPlugin.
 std::vector<int> echelleDesPatrons (const compost::Base&);
-constexpr int nbJeuxBasse = 26;      // suivre le motif (0.1), puis compost::JeuBasse tenue a afrobeat (meme rang ; etape AG : 16 a 25)
+constexpr int nbJeuxBasse = 27;      // suivre le motif (0.1), puis compost::JeuBasse tenue a deuxDoubles (meme rang ; etape AG : 16 a 25)
 // Etape YB : le menu des jeux de basse par familles, et l'echelle du curseur (du plus simple au plus dense : attaques
 // par mesure de 4 temps, puis l'ordre du menu). Rangs = valeurs du reglage "basse_jeu". Hors temps reel.
 std::vector<EntreeMotifs> ordreDesJeuxBasse();

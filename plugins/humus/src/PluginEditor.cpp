@@ -254,7 +254,7 @@ ChoixKick::ChoixKick (juce::RangedAudioParameter& p)
     apres.onClick = [aller] { aller (1); };
     nom.onClick = [this] { lien.setValueAsCompleteGesture (0.0f); };
     avant.setTooltip (texte ("Le kick d'avant."));
-    apres.setTooltip (texte ("Le kick suivant : douze saveurs de tekno, tribe, mentalcore et acidcore, kick et basse d'un seul bloc."));
+    apres.setTooltip (texte ("Le kick suivant : douze saveurs de tekno, kick et basse d'un seul bloc, puis une par style psy, techno et house, courtes."));
     for (auto* b : { &avant, &nom, &apres })
         addAndMakeVisible (b);
     lien.sendInitialUpdate();

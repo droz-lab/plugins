@@ -333,7 +333,7 @@ int main (int argc, char** argv)
                  "| Jeu | Attaques par mesure | Sur les temps | Avec un kick | Hauteurs par accord |\n|---|---|---|---|---|\n");
     for (const char* jeu : { "tenue", "pedale", "pulsee", "croches", "contretemps", "octaves", "fondamentale-quinte", "fondamentale-quinte-octave",
                              "arpege-1-3-5", "poussee", "reggae", "tumbao", "funk", "shuffle", "marchante", "roulante", "psytrance", "pointee",
-                             "galop", "slap", "dub", "drum-and-bass", "hip-hop", "bossa", "afrobeat" })
+                             "galop", "slap", "dub", "drum-and-bass", "hip-hop", "bossa", "afrobeat", "deux-doubles" })
     {
         std::string t = gabarit;
         t.replace (t.find ("JEU"), 3, jeu);

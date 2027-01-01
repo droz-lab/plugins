@@ -228,20 +228,21 @@ void testsKick()
         const double niveau = efficace (r, 0.0, temps);
         haut = std::max (haut, niveau);
         bas = std::min (bas, niveau);
-        // La basse tient : la seconde moitie du temps reste a portee de la premiere.
-        if (efficace (r, 0.5 * temps, 0.9 * temps) < efficace (r, 0.0, 0.5 * temps) - 15.0)
+        // La basse tient : la seconde moitie du temps reste a portee de la premiere. Sauf les kicks courts (psy, techno), sans basse.
+        const bool teuf = k <= 12;
+        if (teuf && efficace (r, 0.5 * temps, 0.9 * temps) < efficace (r, 0.0, 0.5 * temps) - 15.0)
             mous += nom;
         if (r.g == duKit.g)
             identiques += nom;
         if (coup (k, 170.0, {}, 36, 37, 9600).g != coup (k, 170.0, {}, 36, 9600, 9600).g)
             blocs += nom;
         // Deux fois plus lent : la basse dure deux fois plus.
-        if (efficace (coup (k, 85.0, {}, 36, 512, 96000), 1.05 * temps, 1.5 * temps) < -45.0)
+        if (teuf && efficace (coup (k, 85.0, {}, 36, 512, 96000), 1.05 * temps, 1.5 * temps) < -45.0)
             ecarts += nom;
     }
     verifier (sales.empty(), "kick : chaque saveur sonne, sans depasser 0 dB", sales);
     verifier (longs.empty(), "kick : silence exact une fois le coup fini", longs);
-    verifier (mous.empty(), "kick : la basse remplit le temps", mous);
+    verifier (mous.empty(), "kick : la basse des saveurs de teuf remplit le temps", mous);
     verifier (identiques.empty(), "kick : aucune saveur n'est le kick du kit", identiques);
     verifier (blocs.empty(), "kick : meme rendu quelle que soit la taille du bloc", blocs);
     verifier (ecarts.empty(), "kick : la basse suit le tempo", ecarts);

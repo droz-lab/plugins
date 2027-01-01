@@ -10,6 +10,9 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.14.0 (01/01/2027) : les sons d'usine réglés d'après 278 morceaux choisis ou joués par Fx, style par style : basses, batteries, équilibre
+  des voix, queues et échos ; neuf kicks de plus (un par style psy, techno et house). Aucun paramètre ajouté, un projet enregistré garde ses
+  réglages, mais un preset reposé sonne autrement. Mesuré, pas encore écouté par Fx. Détail : « Le top 200 ».
 - v0.13.1 (31/12/2026) : corrigé : après la fermeture, Live pouvait rester en mémoire et occuper un cœur (logo de l'en-tête, PR `commun:` 468, docs/PIEGES.md).
   Même son, même fenêtre. Pas encore essayé dans Live.
 - v0.13.0 (31/12/2026) : douze kicks de teuf dans la voix Batterie, à la demande de Fx (« refaire toutes les saveurs des kicks de
@@ -395,12 +398,12 @@ Morceaux donnés par Fx, analysés chez lui (aucun audio ici). On en garde des m
 
 | Style | Références | Basse, écart avant | après |
 |---|---|---|---|
-| Chillgressive | Dreaming Cooper - Third Dimension, Distant System - Lost Seqence | 26,8 dB | 11,9 |
-| Psy progressive | Dekel - Or, FlowJob - Alice in Orbit | 7,5 | 4,7 |
-| Psy groovy | Total Balance et Wavers - Funky Micheal, Render - Bad Boy | 15,2 | 13,1 |
-| Forest | Egon's Embrace (70 %), Ingraval (30 %) | 11,4 | 6,3 |
-| Dark psy | Ingraval (70 %), Egon's Embrace (30 %) | 20,7 | 8,9 |
-| Hitech | Inner Coma - Decryption, Virtuanoise - Last Deadly Tango | 9,8 | 6,7 |
+| Chillgressive | deux morceaux | 26,8 dB | 11,9 |
+| Psy progressive | deux morceaux | 7,5 | 4,7 |
+| Psy groovy | deux morceaux | 15,2 | 13,1 |
+| Forest | deux morceaux (70 %, 30 %) | 11,4 | 6,3 |
+| Dark psy | les deux mêmes (70 %, 30 %) | 20,7 | 8,9 |
+| Hitech | deux morceaux | 9,8 | 6,7 |
 
 - Méthode : une seule basse cherchée pour les deux morceaux du style à la fois (même mesure que `tailler.py`), sur le filtre du son d'usine.
   Retouches ensuite, à la main : résonance de 0,05 là où le calcul trouvait zéro, un reste de mouvement et de FM en Forest et Dark psy,
@@ -414,7 +417,7 @@ Morceaux donnés par Fx, analysés chez lui (aucun audio ici). On en garde des m
   Les cinq voix mélodiques ont baissé de 3 à 6 dB (4,5 pour la mélodie de Psy groovy, déjà au plancher), soit environ 60 % de l'écart, puis tout le preset est
   remonté de 0,5 à 2 dB pour garder son niveau perçu (la basse de Psy groovy de 1 seulement, elle passait devant ses références).
   Mesuré sur 34 s : de -16,9 à -14,7 LUFS, crête la plus haute à -0,8 dB.
-- Pas repris : les mélodies (mêlées à trop d'autres sons pour être lues) et la basse tekno (Akou, ZadernaS : la grosse caisse et la basse
+- Pas repris : les mélodies (mêlées à trop d'autres sons pour être lues) et la basse tekno (la grosse caisse et la basse
   ne se séparent pas). Pas de référence pour Psytrance, Goa, Full-on ni Psychill : rien de changé, leurs mélodies restent donc plus devant que dans les neuf autres.
 - Vu, pas traité : la batterie de Psy progressive et de Psy groovy a environ 6 dB de médium (500 Hz à 2 kHz) de plus que les références.
 
@@ -457,7 +460,34 @@ Demande de Fx, avec sa piste : « en tekno souvent on est sur un kick+basse tous
 - Relecture par un second agent, corrigé avant la sortie : Longueur ne raccourcissait pas le contretemps, deux notes doublées à moins de 3 ms
   claquaient, une longue queue restait sous le kit en revenant à « Du kit », Niveau n'agissait qu'au coup suivant.
 - Limites : ces écarts sont ceux d'un son face à quatre morceaux, un rapprochement de famille. Un kick moyen perd ce qui change d'un coup à
-  l'autre. La note du kick ne suit pas la tonalité. Techno et Techno roulante gardent le kick de leur kit.
+  l'autre. La note du kick ne suit pas la tonalité. Techno et Techno roulante gardent le kick de leur kit (jusqu'à la 0.14.0).
+
+## Le top 200 (0.14.0, 01/01/2027)
+
+Demande de Fx : « décortiquer ces morceaux et en tirer la meilleure bibliothèque de presets possible pour compost, humus, et canopée ».
+Base : 278 morceaux, ses choix par style puis ses plus joués en DJ. Tout le calcul s'est fait sur son PC. Ici, seulement des médianes par
+style (`outils/references.json`), sans titre ni artiste ; aucun son repris.
+
+**La méthode.** `mesurer_morceaux.py` sépare basse, batterie, voix et reste, cale la grille, puis mesure l'équilibre, sept bandes et la place
+de chaque double croche. `mesurer_espace.py` : queues, échos, largeur, pompe. `lire_mesures.py` et `comparer.py` : les médianes.
+`mesurer_presets.py` passe les 61 presets, rendus au banc, dans les mêmes outils : on compare deux mesures faites pareil.
+
+**Ce qu'on a trouvé, puis changé.**
+- Les mélodies, nappes et accords étaient 5 à 8 dB trop forts presque partout : `Equilibre.h` refait (`peser.py`, puis `equilibrer.py`). Le
+  reste vise les trois quarts de l'écart : les morceaux ont des passages sans mélodie, ici les huit voix jouent toujours.
+- Le charley à contretemps était trop faible en psy, le clap trop fort. Les kicks de plusieurs kits lents étaient 3 à 6 demi-tons trop graves.
+- `accorder.js` cherche six réglages de basse et neuf de batterie contre les médianes, sans s'éloigner du son de départ plus que nécessaire ;
+  `poser_accords.py` écrit `src/Accordage.h` et laisse de côté ce qui ne rapproche pas assez. Écart moyen après : 2 dB ou moins le plus souvent.
+- Le médium des kicks psy était trop chargé : neuf kicks trouvés par `kicks_par_style.py`, chacun un réglage commun aux quatre
+  morceaux les plus réguliers de leur style. Ils sont courts, et laissent la basse jouer sur les doubles suivantes.
+- Queues trop longues en Psychill et Chillgressive (4 s contre 1 s environ) : `canopee/Dosages.h`.
+
+**Laissé tel quel.** Kick du Disco : celui de son kit, plus proche des morceaux que le kick house. Basses de Mentalcore, Acidcore et Tribe : le grave y est dans le kick, la basse joue une octave au-dessus. Basses de
+Synthwave, Trip-hop et Lo-fi : déjà justes. Classique : pas de basse ni de batterie à comparer. Hip-hop, Dub et Dub techno : un ou deux
+morceaux seulement, trop peu pour régler un son (Dub techno : les queues seules, elles étaient nettement trop longues). Les styles sans morceau (pop, jazz, blues, latin, metal, punk...) n'ont pas bougé.
+
+**Limite.** La séparation range une partie de la basse dans la batterie, surtout la double qui suit le kick, et mange son aigu : au-dessus de
+500 Hz, seul un gros écart compte. Techno : le kick reste le moins juste des neuf (5,8 dB d'écart moyen, contre 3 à 4 pour les autres).
 
 ## L'équilibre des huit voix (0.11.0, 31/12/2026)
 

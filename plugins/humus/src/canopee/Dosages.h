@@ -60,7 +60,7 @@ inline Reglages dosage (std::string_view style, Role role)
     if (est ({ "psychill", "psybient", "ambient", "chillgressive", "chillout" }))
     {
         const bool large = est ({ "psybient", "ambient" });
-        const float taille = large ? 0.85f : 0.7f;
+        const float taille = large ? 0.68f : est ({ "chillout" }) ? 0.6f : 0.46f; // mesure : une seconde de queue en psychill et en chillgressive, pas quatre
         if (nappe)
             d.tremble (T::choeur, 0.35f, 0.25f).sequoia (0.4f, taille, 0.5f, 40.0f);
         else if (accords)
@@ -82,7 +82,7 @@ inline Reglages dosage (std::string_view style, Role role)
             d.saule (S::pingPong, pCrochePointee, 0.2f, 0.4f, couleur).sequoia (0.15f, taille, couleur).pompe (0.6f, 0.5f, false);
         else if (solo)
             d.saule (S::pingPong, pCrochePointee, (est ({ "goa" }) ? 0.3f : 0.24f) * derriere, est ({ "goa" }) || lent ? 0.48f : 0.38f, couleur)
-                .sequoia (vite ? 0.08f : 0.14f, taille, couleur).pompe (0.6f, 0.5f, false);
+                .sequoia (vite ? 0.08f : sombre ? 0.2f : 0.14f, taille, couleur).pompe (0.6f, 0.5f, false);
         else
             d.saule (S::pingPong, pCrochePointee, 0.25f, 0.5f, couleur).sequoia (0.28f, 0.7f, couleur).pompe (0.5f, 0.5f, false);
     }
@@ -94,7 +94,7 @@ inline Reglages dosage (std::string_view style, Role role)
         else if (fx)
             d.chene (0.2f, 0.5f, C::dure).saule (S::pingPong, pCrochePointee, 0.25f, 0.5f, 0.45f).sequoia (0.25f, 0.65f, 0.4f);
         else
-            d.chene (role == Role::contrechant ? 0.12f : 0.22f, 0.5f, C::dure) /* ces sons saturent deja beaucoup */.saule (S::pingPong, pCrochePointee, 0.18f * derriere, 0.38f, 0.45f)
+            d.chene (role == Role::contrechant ? 0.12f : 0.22f, 0.5f, C::dure) /* ces sons saturent deja beaucoup */.saule (S::pingPong, est ({ "acidcore" }) ? pNoire : pCrochePointee, 0.18f * derriere, 0.38f, 0.45f)
                 .sequoia (0.1f, 0.45f, 0.4f).pompe (0.5f, 0.5f, true);
     }
     else if (est ({ "acid" }))
@@ -149,7 +149,7 @@ inline Reglages dosage (std::string_view style, Role role)
     {
         if (! nappe)
             d.saule (S::stereo, solo ? pCrochePointee : pNoire, solo ? 0.2f : 0.14f, 0.45f, 0.45f);
-        d.sequoia (nappe ? 0.32f : solo ? 0.26f : 0.2f, 0.8f, 0.45f, 50.0f);
+        d.sequoia (nappe ? 0.32f : solo ? 0.26f : 0.2f, 0.68f, 0.45f, 50.0f);
     }
     else if (est ({ "rock-psyche" }))
     {
@@ -164,9 +164,9 @@ inline Reglages dosage (std::string_view style, Role role)
     else if (est ({ "dub-techno" }))
     {
         if (nappe)
-            d.sequoia (0.3f, 0.75f, 0.35f).pompe (0.5f, 0.6f, true);
+            d.sequoia (0.3f, 0.62f, 0.35f).pompe (0.5f, 0.6f, true);
         else
-            d.saule (S::bande, pCrochePointee, (accords ? 0.4f : 0.28f), 0.6f, 0.35f).sequoia (0.25f, 0.7f, 0.35f).pompe (0.55f, 0.6f, false);
+            d.saule (S::bande, pCrochePointee, (accords ? 0.4f : 0.28f), 0.6f, 0.35f).sequoia (0.25f, 0.58f, 0.35f).pompe (0.55f, 0.6f, false);
     }
     else if (est ({ "deep-house", "house", "techno", "techno-roulante", "drum-and-bass" }))
     {
@@ -174,9 +174,9 @@ inline Reglages dosage (std::string_view style, Role role)
         if (nappe)
             d.sequoia (0.22f, 0.6f, 0.45f).pompe (0.55f, 0.6f, true);
         else if (accords)
-            d.tremble (T::choeur, profond ? 0.3f : 0.0f, 0.4f).saule (S::pingPong, pCrochePointee, profond ? 0.2f : 0.12f, 0.4f, 0.4f).sequoia (0.16f, 0.5f, 0.45f).pompe (0.5f, 0.5f, true);
+            d.tremble (T::choeur, profond ? 0.3f : 0.0f, 0.4f).saule (S::pingPong, profond ? pCroche : pCrochePointee, profond ? 0.2f : 0.12f, 0.4f, 0.4f).sequoia (0.16f, 0.5f, 0.45f).pompe (0.5f, 0.5f, true);
         else
-            d.saule (S::pingPong, pCrochePointee, 0.18f * derriere, 0.4f, 0.45f).sequoia (0.15f, 0.5f, 0.45f).pompe (0.5f, 0.5f, false);
+            d.saule (S::pingPong, profond ? pCroche : pCrochePointee, 0.18f * derriere, 0.4f, 0.45f).sequoia (0.15f, 0.5f, 0.45f).pompe (0.5f, 0.5f, false);
     }
     // Les styles d'instruments : la piece, plus ou moins grande
     else if (est ({ "country", "country-boom-chicka" }))

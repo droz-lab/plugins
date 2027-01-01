@@ -237,7 +237,7 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
                                                                          "fondamentale-quinte-octave", "arpege-1-3-5", "poussee", "reggae", "tumbao", "funk", "shuffle",
                                                                          // Etape AG : les jeux ajoutes (meme ordre que compost::JeuBasse).
                                                                          "roulante", "psytrance", "pointee", "galop", "slap", "dub", "drum-and-bass",
-                                                                         "hip-hop", "bossa", "afrobeat" }); j >= 0)
+                                                                         "hip-hop", "bossa", "afrobeat", "deux-doubles" }); j >= 0)
         {
             rb.jeu = static_cast<JeuBasse> (j);
             rb.jeuDonne = true;

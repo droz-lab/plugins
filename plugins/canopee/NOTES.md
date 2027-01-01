@@ -9,6 +9,9 @@ le kick du live. Fiche : `FICHE.md`.
 
 ## Etat
 
+- v0.3.0 (01/01/2027) : doses par preset recalées sur 278 morceaux de Fx : queues plus courtes en Psychill, Chillgressive, Psybient, Ambient,
+  Post-rock et Dub techno (Chillout suit ses voisins, sans morceau mesuré), un peu plus de séquoia sur les solos en Forest et Dark psy, échos à la noire en Acidcore et à la croche en Deep house. Mêmes réglages, même fenêtre.
+  Doses partagées avec Humus 0.14.0 (`plugins/humus/src/canopee/Dosages.h`). Pas encore écouté par Fx.
 - v0.2.1 (31/12/2026) : corrigé : après la fermeture, Live pouvait rester en mémoire et occuper un cœur (logo de l'en-tête, PR `commun:` 468, docs/PIEGES.md).
   Même son, même fenêtre. Pas encore essayé dans Live.
 - v0.2.0 (31/12/2026) : huit effets et deux modes, Piste et Mix. Maquette acceptée par Fx avant le code. Pas encore essayé
