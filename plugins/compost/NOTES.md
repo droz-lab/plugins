@@ -4,12 +4,13 @@ Responsable : fx
 
 
 > 0.15.0 (01/01/2027) : d'apres 278 morceaux de Fx, mesures sur son PC (medianes par style seulement, rien d'autre n'en sort).
-> - Tempos : 19 presets prennent la mediane de leur style (au moins quatre morceaux, tempo sans ambiguite). Ecrit par
+> - Tempos : 18 presets prennent la mediane de leur style (au moins quatre morceaux, tempo sans ambiguite) ; Techno (140) est un compromis entre l'usage et dix morceaux plus rapides. Ecrit par
 >   `outils/donnees/repertoire_top200.py`, sources dans `repertoire.json` (`top200-fx`). Les crans du curseur Morceau suivent ; les numeros MIDI ne bougent pas.
 > - Jeu de basse "Deux doubles" (`deux-doubles`, en fin de liste) : les deux dernieres doubles du temps, rien juste apres le kick.
 >   Psy groovy, Acidcore, Tribe et Mentalcore le prennent ; avant, ils etaient en contretemps. Fx : "psy groovy ne signifie pas toujours basse offbeat".
 >   Techno passe de Roulante a Psytrance (trois doubles apres le kick).
 > - Psytrance : charley ouvert accentue a contretemps. Harmonie, densite et formes inchangees : les mesures ne les contredisent pas.
+> - La liste des jeux de basse s'allonge d'un cran : un projet garde son jeu, mais une automation de "Jeu de basse" deja ecrite peut tomber a cote.
 > - Pas encore ecoute par Fx.
 >
 > 0.14.1 (31/12, moteur inchange) : corrige : apres la fermeture, Live pouvait rester en memoire et occuper un coeur (logo de l'en-tete, PR `commun:` 468, docs/PIEGES.md). Meme son, meme fenetre. Pas encore essaye dans Live.

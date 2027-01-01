@@ -50,6 +50,8 @@ def main():
         x = par_id[nom]
         x["tempo"], x["plage_tempo"] = tempo, plage
         lien(x, "tempo", f"tempo {tempo}, d'apres {n} morceaux", "I" if nom == "techno" else "P")
+    for l in par_id["synthwave"]["liens"]:  # le tempo du tutoriel ; les morceaux de Fx vont plus vite
+        l["quoi"] = l["quoi"].replace("100 BPM, charley", "charley")
     for nom, (jeu, quoi) in BASSES.items():
         par_id[nom]["reglages"]["basse_jeu"] = jeu
         for l in par_id[nom]["liens"]:  # ce que les mesures contredisent

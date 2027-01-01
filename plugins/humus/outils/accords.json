@@ -281,17 +281,16 @@
   "acidcore": {
    "ecart": [
     3.9,
-    2
+    3.2
    ],
-   "p1_couleur": 85.0,
-   "p1_hauteur": 4.5,
-   "p1_niveau": -1.9,
-   "p2_couleur": 50.3,
-   "p2_niveau": 0.5,
-   "p3_niveau": 0.6,
-   "p5_couleur": 66.3,
-   "p5_niveau": 1.1,
-   "saturation": 47.1
+   "p1_couleur": 69.5,
+   "p1_niveau": -1.1,
+   "p2_couleur": 47.8,
+   "p2_niveau": 1.6,
+   "p3_niveau": 1.4,
+   "p5_couleur": 72.4,
+   "p5_niveau": 0.7,
+   "saturation": 45.5
   },
   "ambient": {
    "ecart": [
@@ -476,17 +475,16 @@
   "mentalcore": {
    "ecart": [
     2.7,
-    1.2
+    1.6
    ],
-   "p1_couleur": 82.7,
-   "p1_hauteur": -4.0,
-   "p1_niveau": 2.8,
-   "p2_couleur": 49.6,
-   "p2_niveau": -0.7,
-   "p3_niveau": -3.2,
-   "p5_couleur": 53.1,
+   "p1_couleur": 80.7,
+   "p1_niveau": 0.8,
+   "p2_couleur": 50.4,
+   "p2_niveau": 0.6,
+   "p3_niveau": -2.4,
+   "p5_couleur": 48.6,
    "p5_niveau": -2.4,
-   "saturation": 51.4
+   "saturation": 41.6
   },
   "post-rock": {
    "ecart": [
@@ -686,17 +684,16 @@
   "tribe": {
    "ecart": [
     1.5,
-    0
+    1
    ],
-   "p1_couleur": 57.6,
-   "p1_hauteur": 4.3,
-   "p1_niveau": -0.1,
-   "p2_couleur": 45.7,
-   "p2_niveau": -0.7,
-   "p3_niveau": 0.5,
-   "p5_couleur": 31.8,
-   "p5_niveau": 1.5,
-   "saturation": 31.5
+   "p1_couleur": 51.3,
+   "p1_niveau": -0.6,
+   "p2_couleur": 48.3,
+   "p2_niveau": -0.5,
+   "p3_niveau": 0.1,
+   "p5_couleur": 38.1,
+   "p5_niveau": 1.9,
+   "saturation": 33.1
   },
   "trip-hop": {
    "ecart": [

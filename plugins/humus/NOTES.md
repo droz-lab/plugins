@@ -460,7 +460,7 @@ Demande de Fx, avec sa piste : « en tekno souvent on est sur un kick+basse tous
 - Relecture par un second agent, corrigé avant la sortie : Longueur ne raccourcissait pas le contretemps, deux notes doublées à moins de 3 ms
   claquaient, une longue queue restait sous le kit en revenant à « Du kit », Niveau n'agissait qu'au coup suivant.
 - Limites : ces écarts sont ceux d'un son face à quatre morceaux, un rapprochement de famille. Un kick moyen perd ce qui change d'un coup à
-  l'autre. La note du kick ne suit pas la tonalité. Techno et Techno roulante gardent le kick de leur kit.
+  l'autre. La note du kick ne suit pas la tonalité. Techno et Techno roulante gardent le kick de leur kit (jusqu'à la 0.14.0).
 
 ## Le top 200 (0.14.0, 01/01/2027)
 
@@ -478,13 +478,13 @@ de chaque double croche. `mesurer_espace.py` : queues, échos, largeur, pompe. `
 - Le charley à contretemps était trop faible en psy, le clap trop fort. Les kicks de plusieurs kits lents étaient 3 à 6 demi-tons trop graves.
 - `accorder.js` cherche six réglages de basse et neuf de batterie contre les médianes, sans s'éloigner du son de départ plus que nécessaire ;
   `poser_accords.py` écrit `src/Accordage.h` et laisse de côté ce qui ne rapproche pas assez. Écart moyen après : 2 dB ou moins le plus souvent.
-- Le médium des kicks psy était trop chargé : neuf kicks trouvés par `kicks_par_style.py`, chacun un réglage commun à quatre groupes de
-  morceaux. Ils sont courts, et laissent la basse jouer sur les doubles suivantes.
+- Le médium des kicks psy était trop chargé : neuf kicks trouvés par `kicks_par_style.py`, chacun un réglage commun aux quatre
+  morceaux les plus réguliers de leur style. Ils sont courts, et laissent la basse jouer sur les doubles suivantes.
 - Queues trop longues en Psychill et Chillgressive (4 s contre 1 s environ) : `canopee/Dosages.h`.
 
 **Laissé tel quel.** Basses de Mentalcore, Acidcore et Tribe : le grave y est dans le kick, la basse joue une octave au-dessus. Basses de
 Synthwave, Trip-hop et Lo-fi : déjà justes. Classique : pas de basse ni de batterie à comparer. Hip-hop, Dub et Dub techno : un ou deux
-morceaux seulement, trop peu pour régler un son. Les styles sans morceau (pop, jazz, blues, latin, metal, punk...) n'ont pas bougé.
+morceaux seulement, trop peu pour régler un son (Dub techno : les queues seules, elles étaient nettement trop longues). Les styles sans morceau (pop, jazz, blues, latin, metal, punk...) n'ont pas bougé.
 
 **Limite.** La séparation range une partie de la basse dans la batterie, surtout la double qui suit le kick, et mange son aigu : au-dessus de
 500 Hz, seul un gros écart compte. Techno : le kick reste le moins juste des neuf (5,8 dB d'écart moyen, contre 3 à 4 pour les autres).

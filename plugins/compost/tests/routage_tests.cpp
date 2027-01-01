@@ -8683,7 +8683,7 @@ void etapeAG()
         return -1;
     };
     // Les reglages : en fin de liste (rangs 76 a 79), defauts (droit, 0 %, 35 %, 0 %), ranges, lus ; les trois de la
-    // batterie suivis par les pupitres ; "basse_jeu" a 26 valeurs, les 16 d'avant inchangees.
+    // batterie suivis par les pupitres ; "basse_jeu" a 27 valeurs, les 16 d'avant inchangees.
     {
         PluginProcessor p;
         const char* ids[] = { "ternaire", "batterie_swing", "batterie_fantomes", "batterie_ouverture" };
@@ -8715,7 +8715,7 @@ void etapeAG()
         const auto r1 = p.reglagesParametres();
         const bool lus = r1.ternaire && r1.batterieSwing == 60 && r1.batterieFantomes == 10 && r1.batterieOuverture == 75;
         verifier (rangs && ranges && suivis == 3 && defauts && jeux && dansMenu == nbJeuxBasse && lus,
-                  "etape AG : ternaire, swing, fantomes, ouverture en fin de liste, defauts, ranges, suivis, lus ; 26 jeux de basse",
+                  "etape AG : ternaire, swing, fantomes, ouverture en fin de liste, defauts, ranges, suivis, lus ; 27 jeux de basse",
                   juce::String (p.getParameters().size()) + " parametres, " + juce::String (suivis) + " suivis, " + juce::String (dansMenu) + " au menu");
         // Etat sauve et relu.
         juce::MemoryBlock bloc;

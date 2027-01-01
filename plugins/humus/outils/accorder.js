@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Rapproche la basse et la batterie d'un preset des morceaux mesures dans son style, en ne bougeant que quelques reglages.
-//   node outils/accorder.js <dossier avec banc.js> <references.json> <presets.json> basse|batterie [preset,preset] > essais.json
+//   node outils/accorder.js <dossier avec banc.js> <references.json> <presets.json> basse|batterie [preset,preset] [reglage fixe,...] > essais.json
 // references.json : les medianes par style (comparer.py) ; presets.json : {"style": "id du preset"}.
 // Descente par la simplexe de Nelder et Mead depuis le son actuel : on s'en eloigne seulement si l'oreille mesuree y gagne.
 const fs = require('fs'), { Banc, bandes, pasHauts, db } = require('./sonder.js');
@@ -42,12 +42,12 @@ function simplexe(f, x0, pas, bornes, tours) {
 }
 
 (async () => {
-  const [dossier, refs, presets, quoi, voulus] = process.argv.slice(2);
+  const [dossier, refs, presets, quoi, voulus, fixes = ''] = process.argv.slice(2);
   const R = JSON.parse(fs.readFileSync(refs, 'utf8')), P = JSON.parse(fs.readFileSync(presets, 'utf8')), sortie = {}, b = await Banc.ouvrir(dossier);
   for (const [style, id] of Object.entries(P)) {
     if (!R[style] || (voulus && !voulus.split(',').includes(id))) continue;
     b.poser(id);
-    const ref = R[style][quoi + '_bandes'], v = b.voix.indexOf(quoi), noms = Object.keys(LIBRES[quoi]), x0 = noms.map(n => b.depart[v][n]);
+    const ref = R[style][quoi + '_bandes'], v = b.voix.indexOf(quoi), noms = Object.keys(LIBRES[quoi]).filter(n => !fixes.split(',').includes(n)), x0 = noms.map(n => b.depart[v][n]);
     const secondes = Math.min(9, 2 * 240 / b.tempo), relatif = l => { const t = 10 * Math.log10(l.reduce((a, c) => a + c, 1e-14)); return l.map(c => db(c) - t); };
     // La batterie doit aussi frapper au meme endroit : le charley du contretemps devant, la caisse derriere, par exemple.
     const places = [R[style].caisse16, R[style].charley16], plier = l => [0, 1, 2, 3].map(i => (l[i] + l[i + 4] + l[i + 8] + l[i + 12]) / 4);
