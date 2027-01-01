@@ -218,7 +218,7 @@ EMSCRIPTEN_KEEPALIVE void banc_lecture (int oui, int auDebut)
         b->transport.ppq = 0.0;
 }
 EMSCRIPTEN_KEEPALIVE void banc_tempo (double bpm) { b->transport.bpm = juce::jlimit (20.0, 400.0, bpm); }
-/** Ne calcule que les voix de ce masque (bit 0 = voix 0) ; -1 : toutes. Une mesure sur un son va huit fois plus vite. */
+/** Ne calcule que les voix de ce masque (bit 0 = voix 0) ; -1 : toutes. Une mesure sur un son va huit fois plus vite. A poser lecture arretee. */
 EMSCRIPTEN_KEEPALIVE void banc_solo (int masque) { b->solo = (unsigned) masque; }
 EMSCRIPTEN_KEEPALIVE void banc_gain (int voix, float g) { b->gain[voix] = g; }
 
