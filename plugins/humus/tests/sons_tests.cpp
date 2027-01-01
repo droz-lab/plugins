@@ -90,6 +90,13 @@ void testerLaTable()
         for (int role = 0; role < humus::nombreDeRoles; ++role)
             complet = complet && (humus::rangDuSon (n, (humus::Role) role) >= 0) == (role != (int) humus::Role::libre);
     verifier (complet, "chaque preset a son son dans les huit roles");
+    bool accordsConnus = true;
+    const auto connu = [&sons] (const std::string& preset, humus::Role role) {
+        return std::any_of (sons.begin(), sons.end(), [&] (const auto& x) { return x.role == role && preset == humus::preset (x.preset).id; });
+    };
+    for (const auto& a : humus::detail::accordsBasse) accordsConnus = accordsConnus && connu (a.preset, humus::Role::basse);
+    for (const auto& a : humus::detail::accordsBatterie) accordsConnus = accordsConnus && connu (a.preset, humus::Role::batterie);
+    verifier (accordsConnus, "chaque preset d'Accordage.h existe");
     std::set<std::string> ids;
     bool places = true, bornes = true, liens = true, sonnent = true, bas = true, seTaisent = true;
     std::string lesquels;
