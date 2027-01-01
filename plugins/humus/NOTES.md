@@ -10,6 +10,9 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.14.0 (01/01/2027) : les sons d'usine réglés d'après 278 morceaux choisis ou joués par Fx, style par style : basses, batteries, équilibre
+  des voix, queues et échos ; neuf kicks de plus (un par style psy, techno et house). Aucun paramètre ajouté, un projet enregistré garde ses
+  réglages, mais un preset reposé sonne autrement. Mesuré, pas encore écouté par Fx. Détail : « Le top 200 ».
 - v0.13.1 (31/12/2026) : corrigé : après la fermeture, Live pouvait rester en mémoire et occuper un cœur (logo de l'en-tête, PR `commun:` 468, docs/PIEGES.md).
   Même son, même fenêtre. Pas encore essayé dans Live.
 - v0.13.0 (31/12/2026) : douze kicks de teuf dans la voix Batterie, à la demande de Fx (« refaire toutes les saveurs des kicks de
@@ -458,6 +461,33 @@ Demande de Fx, avec sa piste : « en tekno souvent on est sur un kick+basse tous
   claquaient, une longue queue restait sous le kit en revenant à « Du kit », Niveau n'agissait qu'au coup suivant.
 - Limites : ces écarts sont ceux d'un son face à quatre morceaux, un rapprochement de famille. Un kick moyen perd ce qui change d'un coup à
   l'autre. La note du kick ne suit pas la tonalité. Techno et Techno roulante gardent le kick de leur kit.
+
+## Le top 200 (0.14.0, 01/01/2027)
+
+Demande de Fx : « décortiquer ces morceaux et en tirer la meilleure bibliothèque de presets possible pour compost, humus, et canopée ».
+Base : 278 morceaux, ses choix par style puis ses plus joués en DJ. Tout le calcul s'est fait sur son PC. Ici, seulement des médianes par
+style (`outils/references.json`), sans titre ni artiste ; aucun son repris.
+
+**La méthode.** `mesurer_morceaux.py` sépare basse, batterie, voix et reste, cale la grille, puis mesure l'équilibre, sept bandes et la place
+de chaque double croche. `mesurer_espace.py` : queues, échos, largeur, pompe. `lire_mesures.py` et `comparer.py` : les médianes.
+`mesurer_presets.py` passe les 61 presets, rendus au banc, dans les mêmes outils : on compare deux mesures faites pareil.
+
+**Ce qu'on a trouvé, puis changé.**
+- Les mélodies, nappes et accords étaient 5 à 8 dB trop forts presque partout : `Equilibre.h` refait (`peser.py`, puis `equilibrer.py`). Le
+  reste vise les trois quarts de l'écart : les morceaux ont des passages sans mélodie, ici les huit voix jouent toujours.
+- Le charley à contretemps était trop faible en psy, le clap trop fort. Les kicks de plusieurs kits lents étaient 3 à 6 demi-tons trop graves.
+- `accorder.js` cherche six réglages de basse et neuf de batterie contre les médianes, sans s'éloigner du son de départ plus que nécessaire ;
+  `poser_accords.py` écrit `src/Accordage.h` et laisse de côté ce qui ne rapproche pas assez. Écart moyen après : 2 dB ou moins le plus souvent.
+- Le médium des kicks psy était trop chargé : neuf kicks trouvés par `kicks_par_style.py`, chacun un réglage commun à quatre groupes de
+  morceaux. Ils sont courts, et laissent la basse jouer sur les doubles suivantes.
+- Queues trop longues en Psychill et Chillgressive (4 s contre 1 s environ) : `canopee/Dosages.h`.
+
+**Laissé tel quel.** Basses de Mentalcore, Acidcore et Tribe : le grave y est dans le kick, la basse joue une octave au-dessus. Basses de
+Synthwave, Trip-hop et Lo-fi : déjà justes. Classique : pas de basse ni de batterie à comparer. Hip-hop, Dub et Dub techno : un ou deux
+morceaux seulement, trop peu pour régler un son. Les styles sans morceau (pop, jazz, blues, latin, metal, punk...) n'ont pas bougé.
+
+**Limite.** La séparation range une partie de la basse dans la batterie, surtout la double qui suit le kick, et mange son aigu : au-dessus de
+500 Hz, seul un gros écart compte. Techno : le kick reste le moins juste des neuf (5,8 dB d'écart moyen, contre 3 à 4 pour les autres).
 
 ## L'équilibre des huit voix (0.11.0, 31/12/2026)
 

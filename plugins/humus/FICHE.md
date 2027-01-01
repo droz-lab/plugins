@@ -125,6 +125,7 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
     Couleur ouvrent ou ferment les filtres, Longueur et Durée allongent la queue.
   - Au centre, sec. Avec une saveur, un genou retient la batterie sous 0 dB. Le même coup à chaque frappe, comme une boucle.
   - Les notes fantômes de la grosse caisse restent celles du kit. La pompe et Boson voient le kick comme avant.
+  - Depuis la 0.14.0, neuf saveurs de plus, courtes et sans basse : une par style psy, techno et house. Leur preset arrive avec elles.
   - Chaque saveur vient d'une mesure faite chez Fx, sur ses morceaux : un réglage commun à quatre morceaux d'une même famille. Aucun
     audio dans le dépôt, aucun échantillon.
 - Rôle FX : les frappes de transition de Compost, fabriquées par synthèse. Notes 36 Impact, 37 Coup inversé,
@@ -539,7 +540,7 @@ garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à cha
 
 - SUPPOSE (31/12/2026) : la note du kick de teuf est celle de la mesure, réglable par Hauteur ; elle ne suit pas la tonalité du morceau.
 - SUPPOSE : en Mentalcore, Acidcore et Tribe, la basse de Humus joue une octave plus haut, parce que le kick porte déjà le grave.
-- SUPPOSE : douze saveurs suffisent. Une treizième s'ajoute à la fin de la liste, sans toucher aux projets.
+- SUPPOSE : une saveur de kick par famille de styles suffit. Une nouvelle s'ajoute à la fin de la liste, sans toucher aux projets.
 - Décidé par Fx le 30/12/2026 : le moins possible de changements de page et de listes déroulantes.
 - Décidé par Fx le 30/12/2026, sur les captures de la 0.3.1 : « ok pour l'écran principal ». Un seul écran avec les
   46 réglages, en cadres par étape du signal. La charte demandait huit réglages au plus par page : la formule est
