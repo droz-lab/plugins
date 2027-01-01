@@ -304,7 +304,12 @@ void testerLePlugin()
         verifier (creux (humus::rangDuSon (blues, humus::Role::nappe)) < 0.001f, "la sortie s'efface pendant le changement");
         verifier (bloc (p) > 0.005f, "la note tenue continue avec le nouveau son");
         p.demanderRetour();
-        verifier (creux (humus::rangDuSon (psy, humus::Role::nappe)) < 0.001f && bloc (p) > 0.005f, "« Avant » s'efface pareil");
+        // La nappe de Psytrance respire (ondes, pompe) et joue bas dans le melange : sa crete sur une demi-seconde, pas un bloc au hasard.
+        const float bas = creux (humus::rangDuSon (psy, humus::Role::nappe));
+        float haut = 0.0f;
+        for (int i = 0; i < 48; ++i)
+            haut = std::max (haut, bloc (p));
+        verifier (bas < 0.001f && haut > 0.003f, "« Avant » s'efface pareil", std::to_string (bas) + " " + std::to_string (haut));
 
         // Interface figee : le voile se leve tout seul. A l'export : pas de voile du tout.
         p.demanderSon (humus::rangDuSon (blues, humus::Role::nappe));
