@@ -59,6 +59,7 @@ struct Banc
     float gain[nbVoix], gainCourant[nbVoix], crete[nbVoix] {};
     int notes[nbVoix] {};
     std::vector<float> sortie;
+    unsigned solo = ~0u; // une voix absente n'est pas calculee du tout (mesures d'un seul son)
     std::vector<float> pistes; // une voix par piste (mesurer.js) ; vide : la page n'en a pas besoin
     juce::String texte; // la derniere reponse, lue par le JavaScript
     juce::StringArray journal; // notes et controleurs jouees, pour les essais
@@ -181,6 +182,8 @@ EMSCRIPTEN_KEEPALIVE void banc_rendre (int echantillons)
         }
         for (int i = 0; i < nbVoix; ++i)
         {
+            if ((b->solo & (1u << i)) == 0)
+                continue;
             b->son.clear();
             b->humus[i]->processBlock (b->son, b->parVoix[i]);
             // Couper ou isoler une voix : le synthe continue, seul son niveau de sortie glisse (10 ms).
@@ -215,6 +218,8 @@ EMSCRIPTEN_KEEPALIVE void banc_lecture (int oui, int auDebut)
         b->transport.ppq = 0.0;
 }
 EMSCRIPTEN_KEEPALIVE void banc_tempo (double bpm) { b->transport.bpm = juce::jlimit (20.0, 400.0, bpm); }
+/** Ne calcule que les voix de ce masque (bit 0 = voix 0) ; -1 : toutes. Une mesure sur un son va huit fois plus vite. A poser lecture arretee. */
+EMSCRIPTEN_KEEPALIVE void banc_solo (int masque) { b->solo = (unsigned) masque; }
 EMSCRIPTEN_KEEPALIVE void banc_gain (int voix, float g) { b->gain[voix] = g; }
 
 /** Pose un preset de la banque sur tout le morceau (voix = -1) ou sur une seule voix, comme les menus de Compost. */
