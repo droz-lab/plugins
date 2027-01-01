@@ -29,6 +29,7 @@ Une remarque donne la version et le commit, le preset, la voix, l'identifiant du
 `node tools/banc/mesurer.js build/banc/page/versions/main --presets psytrance,dub > mesures.json` : niveau percu, cretes et
 grave de chaque voix et du melange, sans navigateur. `--part 0/4` decoupe les 61 presets en quatre taches a lancer en
 parallele (3 a 4 minutes en tout). `--gains fichier.json` essaie une correction de niveau par voix sans recompiler.
+Avec `--wav <dossier>` : le son de chaque voix en WAV. Pour regler un seul son en boucle : `plugins/humus/outils/sonder.js` (`banc_solo`).
 
 ## Ce que le banc ne dit pas
 
