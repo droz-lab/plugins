@@ -30,9 +30,9 @@ constexpr float niveauxDesFrappes[124] = {
     -0.7f, // Pop synthé
     2.1f, // Country (train)
     1.7f, // Blues rock
-    0.3f, // Deep house
+    -2.9f, // Deep house
     -1.0f, // Dub techno
-    1.3f, // Electro (house)
+    1.1f, // Electro (house)
     -0.1f, // Bossa nova
     0.4f, // Techno
     0.1f, // Techno roulante

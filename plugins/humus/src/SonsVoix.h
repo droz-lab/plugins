@@ -626,8 +626,8 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
     // Le kick de teuf (frappes/SaveursKick.h) de chaque style de tekno : 12 Mental, 11 Acide, 7 Roule.
     struct UneSaveur { int preset; int saveur; };
     static constexpr UneSaveur saveurs[] = { { 54, 12 }, { 55, 11 }, { 56, 7 },
-        // le kick de chaque style psy et techno : 13 Claque, 14 Souple, 15 Sous-sol, 16 Os, 17 Éclair, 18 Coton, 19 Soleil, 20 Presse
-        { 51, 13 }, { 37, 13 }, { 50, 14 }, { 49, 14 }, { 52, 15 }, { 39, 16 }, { 53, 17 }, { 46, 18 }, { 48, 18 }, { 32, 19 }, { 30, 20 }, { 31, 20 } };
+        // le kick de chaque style psy et techno : 13 Claque, 14 Souple, 15 Sous-sol, 16 Os, 17 Éclair, 18 Coton, 19 Soleil, 20 Presse, 21 Semelle
+        { 51, 13 }, { 37, 13 }, { 50, 14 }, { 49, 14 }, { 52, 15 }, { 39, 16 }, { 53, 17 }, { 46, 18 }, { 48, 18 }, { 32, 19 }, { 30, 20 }, { 31, 20 }, { 28, 21 }, { 26, 21 } };
     // Les pieces d'un kit qu'un style veut autrement : hauteur (demi-tons), longueur, couleur, niveau (dB).
     struct UneRetouche { int preset; int piece; ReglagesPiece reglages; };
     enum : int { kick, caisse, clap, rim, charleys, toms, ride, crash };

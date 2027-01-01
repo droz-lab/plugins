@@ -16,7 +16,7 @@ struct SaveurKick
     ReglagesKick reglages;
 };
 
-inline constexpr int nombreDeSaveurs = 21;
+inline constexpr int nombreDeSaveurs = 22;
 inline constexpr std::array<SaveurKick, nombreDeSaveurs> saveursKick = { {
     { "Du kit", "Le kick du kit, tel quel.", {} },
     { "Rond", "Sub rond et propre, tenu jusqu'au kick suivant.", { 52.7f, 69.7f, 0.0135f, 14.8f, 0.0288f, 0.25f, 0.516f, 0.139f, 0.98f, 0.217f, 0.328f, 0.598f, 638.0f, 0.159f, 0.41f, 8.78f, 0.941f, 158.0f, -4.79f, 464.0f, 431.0f, 0.0129f, 16.8f, 0.289f, 2940.0f, 0.244f, 0.35f, -8.8f } },
@@ -40,5 +40,6 @@ inline constexpr std::array<SaveurKick, nombreDeSaveurs> saveursKick = { {
     { "Coton", "Kick court et feutré, pour le lent.", { 49.8f, 33.3f, 0.00611f, 29.5f, 0.0329f, 0.015f, 0.742f, 0.0446f, 0.387f, 0.406f, 0.34f, -7.0f, 5970.0f, 0.186f, 0.034f, 0.0f, 0.0256f, 474.0f, -5.71f, 2760.0f, 1320.0f, 0.122f, 7.57f, 0.709f, 2950.0f, 0.148f, 0.118f, -2.2f } },
     { "Soleil", "Kick court, attaque claquante, façon Goa.", { 53.5f, 56.4f, 0.00347f, 30.0f, 0.0412f, 0.0129f, 0.497f, 0.0674f, 0.397f, 0.305f, 0.359f, -1.68f, 1210.0f, 0.0269f, 0.0624f, 12.7f, 0.00958f, 557.0f, -10.5f, 2150.0f, 95.2f, 0.00881f, 10.5f, 0.313f, 2380.0f, 0.35f, 0.00257f, -1.8f } },
     { "Presse", "Kick de techno, queue longue et écrasée.", { 45.1f, 32.4f, 0.00447f, 30.0f, 0.0742f, 0.0276f, 0.458f, 0.263f, 0.774f, 0.163f, 0.000209f, -5.94f, 170.0f, 0.036f, 0.0911f, 16.4f, 0.0769f, 493.0f, -14.0f, 10700.0f, 3710.0f, 0.176f, 11.6f, 0.54f, 8500.0f, 0.35f, 0.482f, -5.5f } },
+    { "Semelle", "Kick de house, rond et souple, sans longue queue.", { 46.1f, 29.0f, 0.00455f, 18.7f, 0.0277f, 0.0127f, 0.81f, 0.0658f, 0.381f, 0.198f, 0.418f, -0.442f, 204.0f, 0.0664f, 0.0712f, 6.78f, 0.0389f, 371.0f, -12.7f, 8610.0f, 418.0f, 0.0107f, 7.95f, 0.916f, 3300.0f, 0.35f, 0.412f, -1.6f } },
 } };
 } // namespace humus

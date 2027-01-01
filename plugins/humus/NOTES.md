@@ -482,7 +482,7 @@ de chaque double croche. `mesurer_espace.py` : queues, échos, largeur, pompe. `
   morceaux les plus réguliers de leur style. Ils sont courts, et laissent la basse jouer sur les doubles suivantes.
 - Queues trop longues en Psychill et Chillgressive (4 s contre 1 s environ) : `canopee/Dosages.h`.
 
-**Laissé tel quel.** Basses de Mentalcore, Acidcore et Tribe : le grave y est dans le kick, la basse joue une octave au-dessus. Basses de
+**Laissé tel quel.** Kick du Disco : celui de son kit, plus proche des morceaux que le kick house. Basses de Mentalcore, Acidcore et Tribe : le grave y est dans le kick, la basse joue une octave au-dessus. Basses de
 Synthwave, Trip-hop et Lo-fi : déjà justes. Classique : pas de basse ni de batterie à comparer. Hip-hop, Dub et Dub techno : un ou deux
 morceaux seulement, trop peu pour régler un son (Dub techno : les queues seules, elles étaient nettement trop longues). Les styles sans morceau (pop, jazz, blues, latin, metal, punk...) n'ont pas bougé.
 
