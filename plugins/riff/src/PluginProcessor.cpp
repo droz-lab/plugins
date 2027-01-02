@@ -5,7 +5,7 @@
 
 namespace
 {
-constexpr int stateVersion = 1;
+constexpr int stateVersion = 2;
 using namespace riff;
 
 uint32_t melanger (uint32_t a, uint32_t b) noexcept
@@ -16,68 +16,6 @@ uint32_t melanger (uint32_t a, uint32_t b) noexcept
     return x ^ (x >> 13);
 }
 
-//======================================================================================================================
-// Un motif en texte : « famille;longueur:pas,hauteurs,duree,accent,glisse,noyau,genre ...|longueur:... »
-juce::String ecrire (const Riff& r)
-{
-    juce::String t ((int) r.fam);
-    for (int i = 0; i < r.nb; ++i)
-    {
-        const auto& w = r.v[(size_t) i];
-        t << (i == 0 ? ";" : "|") << w.len << ":";
-        for (int k = 0; k < w.notes.n; ++k)
-        {
-            const auto& n = w.notes[k];
-            t << (k > 0 ? " " : "") << (int) n.p << ",";
-            for (int q = 0; q < n.nbm; ++q)
-                t << (q > 0 ? "+" : "") << (int) n.m[(size_t) q];
-            for (int x : { (int) n.l, (int) n.a, (int) n.g, (int) n.n, (int) n.k })
-                t << "," << x;
-        }
-    }
-    return t;
-}
-
-bool lire (const juce::String& t, Riff& sortie)
-{
-    if (! t.containsChar (';'))
-        return false;
-    Riff r;
-    r.fam = (Famille) juce::jlimit (0, (int) Famille::nb - 1, t.getIntValue());
-    const auto voies = juce::StringArray::fromTokens (t.fromFirstOccurrenceOf (";", false, false), "|", "");
-    r.nb = juce::jlimit (1, 2, voies.size());
-    for (int i = 0; i < juce::jmin (2, voies.size()); ++i)
-    {
-        auto& w = r.v[(size_t) i];
-        w.len = juce::jlimit (2, maxPas, voies[i].getIntValue());
-        for (const auto& mot : juce::StringArray::fromTokens (voies[i].fromFirstOccurrenceOf (":", false, false), " ", ""))
-        {
-            const auto c = juce::StringArray::fromTokens (mot, ",", "");
-            if (c.size() < 7)
-                continue;
-            Note n;
-            const int p = c[0].getIntValue();
-            if (p < 0 || p >= w.len || w.indice (p) >= 0)
-                continue;
-            n.p = (uint8_t) p;
-            n.nbm = 0;
-            for (const auto& m : juce::StringArray::fromTokens (c[1], "+", ""))
-                if (n.nbm < maxVoix)
-                    n.m[n.nbm++] = (int8_t) juce::jlimit (0, 127, m.getIntValue());
-            if (n.nbm == 0)
-                continue;
-            n.l = (uint8_t) juce::jlimit (1, maxPas, c[2].getIntValue());
-            n.a = c[3].getIntValue() != 0;
-            n.g = c[4].getIntValue() != 0;
-            n.n = c[5].getIntValue() != 0;
-            n.k = (Genre) juce::jlimit (0, 3, c[6].getIntValue());
-            w.notes.push (n);
-        }
-        w.ranger();
-    }
-    sortie = r;
-    return true;
-}
 } // namespace
 
 //======================================================================================================================
@@ -93,9 +31,11 @@ PluginProcessor::PluginProcessor()
     }
     for (auto& g : gestes)
         g = -1;
+    for (auto& c : recues)
+        c = -1;
     auto& p = *partage;
     p.riff = p.depart = algos::creer (Famille::imbrique, p.graine, consigne());
-    p.trajet.push ({ { Fait::depart, 0, 0 }, p.riff });
+    p.trajet.push ({ { Fait::depart, 0, 0 }, p.riff, p.mouv });
     joue = p.riff;
     versionJouee = p.version;
 
@@ -117,12 +57,19 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
 {
     sr = sampleRate > 0 ? sampleRate : 48000;
     lireValeurs();
+    calculer (0);
     for (size_t i = 0; i < 2; ++i)
     {
-        voix[i].regler (versSon (v, (int) i));
+        voix[i].regler (versSon (e, (int) i));
         voix[i].preparer (sr, (uint32_t) i + 1);
         prec[i] = {};
+        derniere[i] = {};
+        chaines[i].preparer (sr, tranche);
+        calme[i] = 1 << 30;
     }
+    setLatencySamples (chaines[0].latence());
+    libre = 0;
+    kick = -1;
     effets.preparer (sr, tranche);
     volume.reset (sr, 20);
     volume.snap (droz::dbToGain (v[(size_t) gVolume], -47.9f));
@@ -158,7 +105,31 @@ void PluginProcessor::lireValeurs() noexcept
 {
     const bool f = force.load (std::memory_order_acquire);
     for (size_t i = 0; i < v.size(); ++i)
-        v[i] = f && table()[i].memoire ? forcees[i] : bruts[i]->load();
+        v[i] = f && table()[i].memoire() ? forcees[i] : bruts[i]->load();
+}
+
+/** Les courbes par-dessus les potards, puis les macros, puis les gestes. */
+void PluginProcessor::calculer (double position) noexcept
+{
+    e = v;
+    if (courbes.liens.n > 0)
+    {
+        appliquerMacros (e); // la macro Mouvement dose les courbes : lue avant elles
+        const float dose = e[(size_t) gMouvement];
+        e = v;
+        std::array<float, nbCourbes> y {};
+        for (int i = 0; i < nbCourbes; ++i)
+            if (courbes.c[(size_t) i].on)
+                y[(size_t) i] = courbes.valeur (i, position);
+        for (const auto& l : courbes.liens)
+        {
+            const auto& c = courbes.c[(size_t) l.courbe];
+            if (c.on && ! c.muette && l.param >= 0)
+                e[(size_t) l.param] = table()[(size_t) l.param].dePart (0.5f * (l.bas + l.haut) + (y[(size_t) l.courbe] - 0.5f) * (l.haut - l.bas) * dose);
+        }
+    }
+    appliquerMacros (e);
+    horlogeCourbes = position;
 }
 
 int PluginProcessor::transposer (int m, int tonique, int mode) noexcept
@@ -189,18 +160,22 @@ void PluginProcessor::suivreCosmogony (double ppq) noexcept
     if (vivant)
         boson.lire (etat);
     relie = vivant;
-    droz::boson::Evenement e;
-    while (boson.recevoir (curseur, e))
-        if (vivant && e.type == droz::boson::TypeEvenement::commande)
+    droz::boson::Evenement ev;
+    while (boson.recevoir (curseur, ev))
+    {
+        if (ev.type == droz::boson::TypeEvenement::frappe && ev.note == 36)
+            kick = ev.positionNoires;
+        if (vivant && ev.type == droz::boson::TypeEvenement::commande)
         {
-            const int c = (int) e.extra;
+            const int c = (int) ev.extra;
             if (c < 0 || c >= nbMemoires)
                 continue;
-            if (e.note == (uint8_t) droz::boson::Commande::snapshotTombe)
+            if (ev.note == (uint8_t) droz::boson::Commande::snapshotTombe)
                 demandeMemoire = c | 0x100; // tombe maintenant, sans attendre la mesure
-            else if (e.note == (uint8_t) droz::boson::Commande::snapshotGarde)
+            else if (ev.note == (uint8_t) droz::boson::Commande::snapshotGarde)
                 demandeGarde = c;
         }
+    }
 
     toniqueVue = vivant ? juce::jlimit (0, 11, (int) etat.tonique) : juce::roundToInt (v[(size_t) gTonalite]);
     modeVu = vivant ? (int) etat.mode : juce::roundToInt (v[(size_t) gMode]);
@@ -272,7 +247,15 @@ void PluginProcessor::lireMidi (const juce::MidiMessageMetadata& meta) noexcept
     {
         const bool lie = std::find (tenues.begin(), tenues.end(), true) != tenues.end();
         tenues[(size_t) n] = true;
-        w.jouer (&n, 1, m.getVelocity() > 100, true, 60.0f, lie);
+        if (ecritClavier.load())
+        {
+            auto& c = recues[ecritRecue.fetch_add (1) % recues.size()];
+            c = jouait ? (pasVu[(size_t) dernierClavier].load() & 0xff) << 8 | n : 0xff00 | n;
+        }
+        const float f = m.getFloatVelocity();
+        derniere[(size_t) dernierClavier].m[0] = n;
+        derniere[(size_t) dernierClavier].nb = 1;
+        w.jouer (&n, 1, f, true, 60.0f, lie);
     }
     else
     {
@@ -282,7 +265,22 @@ void PluginProcessor::lireMidi (const juce::MidiMessageMetadata& meta) noexcept
     }
 }
 
-/** Pose une memoire : le motif, puis ses reglages, forces jusqu'a ce que l'interface les ait ecrits. Verrou deja pris. */
+/** Une memoire ne rend que les groupes choisis dans Live. */
+bool PluginProcessor::rappele (Groupe g, const Valeurs& x) noexcept
+{
+    switch (g)
+    {
+        case Groupe::motif: return x[(size_t) lMotif] > 0.5f;
+        case Groupe::son1:
+        case Groupe::son2: return x[(size_t) lSons] > 0.5f;
+        case Groupe::effets: return x[(size_t) lEffets] > 0.5f;
+        case Groupe::courbes: return x[(size_t) lCourbes] > 0.5f;
+        case Groupe::aucun: break;
+    }
+    return false;
+}
+
+/** Pose une memoire : le motif et les courbes, puis ses reglages, forces jusqu'a ce que l'interface les ait ecrits. Verrou deja pris. */
 void PluginProcessor::rappeler (int i) noexcept
 {
     auto& p = *partage;
@@ -292,13 +290,18 @@ void PluginProcessor::rappeler (int i) noexcept
     avant = false;
     evolutionDue = false;
     arriveeDue = 0;
-    p.riff = p.depart = m.riff;
+    if (rappele (Groupe::motif, v))
+        p.riff = p.depart = m.riff;
+    if (rappele (Groupe::courbes, v))
+        p.mouv = p.mouvDepart = m.mouv;
     p.trajet.n = 0;
-    p.trajet.push ({ { Fait::memoire, (uint8_t) (i + 1), 0 }, p.riff });
+    p.trajet.push ({ { Fait::memoire, (uint8_t) (i + 1), 0 }, p.riff, p.mouv });
     p.ici = 0;
     versionJouee = ++p.version;
     joue = p.riff;
-    forcees = m.valeurs;
+    courbes = p.mouv;
+    for (size_t k = 0; k < forcees.size(); ++k)
+        forcees[k] = rappele (table()[k].groupe, v) ? m.valeurs[k] : v[k];
     force.store (true, std::memory_order_release);
     active = i;
     tombee = i;
@@ -319,7 +322,7 @@ void PluginProcessor::ajouterEtape (Partage& p, const Compte& c) noexcept
         p.trajet.n = juce::jlimit (1, p.trajet.n, p.ici + 1); // depuis une etape passee, on repart de la
     if (p.trajet.n == maxTrajet)
         p.trajet.retirer (1); // le depart reste
-    p.trajet.push ({ c, p.riff });
+    p.trajet.push ({ c, p.riff, p.mouv });
     p.ici = p.trajet.n - 1;
     ++p.version;
 }
@@ -336,7 +339,7 @@ void PluginProcessor::arrivee() noexcept
     oublierDrop();
     premiere = true;
     evolutionDue = false;
-    arriveeDue = juce::roundToInt (v[(size_t) gAuDrop]);
+    arriveeDue = juce::roundToInt (v[(size_t) lAuDrop]);
 }
 
 /** Ce qui change le motif attend le verrou : pris, on reessaie au pas suivant. */
@@ -357,6 +360,7 @@ void PluginProcessor::changerMotif (long long k) noexcept
         else
         {
             p.riff = p.depart;
+            p.mouv = p.mouvDepart;
             algos::propre (p.riff);
             ajouterEtape (p, { Fait::retour, 0, 0 });
         }
@@ -367,11 +371,73 @@ void PluginProcessor::changerMotif (long long k) noexcept
         evolutionDue = false;
         if (avant.load()) // on compare : le riff attend
             return;
-        const auto c = algos::etape (p.riff, g, v[(size_t) parSon (1, sOn)] < 0.5f);
-        ajouterEtape (p, c);
+        if (! faireEvoluerCourbes (p, g))
+        {
+            const auto c = algos::evoluer (p.riff, g, permis(), e[(size_t) parSon (1, sOn)] < 0.5f);
+            if (c.fait == Fait::rien) // rien de permis : on n'ecrit pas une etape vide
+                return;
+            ajouterEtape (p, c);
+        }
     }
     joue = p.riff;
+    courbes = p.mouv;
     versionJouee = p.version;
+}
+
+algos::Permis PluginProcessor::permis() const noexcept
+{
+    const auto lire = [this] (int i) { return bruts[(size_t) i]->load(); };
+    algos::Permis p;
+    p.noyau = lire (eNoyau) > 0.5f;
+    p.ornements = lire (eOrnements) > 0.5f;
+    p.accents = lire (eAccents) > 0.5f;
+    p.hauteurs = lire (eHauteurs) > 0.5f;
+    p.longueurs = lire (eLongueurs) > 0.5f;
+    p.caractere = juce::roundToInt (lire (gCaractere));
+    p.combien = 1 + juce::roundToInt (3 * entendu[(size_t) gBeaucoup].load());
+    return p;
+}
+
+/** Une courbe marquee « evolue » change de forme ou d'amplitude. Faux si ce n'est pas son tour. Verrou deja pris. */
+bool PluginProcessor::faireEvoluerCourbes (Partage& p, uint32_t g) noexcept
+{
+    const auto q = permis();
+    const bool formes = valeur (eCourbes) > 0.5f, amplitudes = valeur (eAmplitudes) > 0.5f;
+    Hasard r (g ^ 0xa5a5u);
+    Liste<int, nbCourbes> l;
+    for (int i = 0; i < nbCourbes; ++i)
+        if (const auto& c = p.mouv.c[(size_t) i]; c.on && c.evolue && p.mouv.combien (i) > 0 && ((formes && ! c.dessinee) || amplitudes))
+            l.push (i);
+    const bool notes = q.noyau || q.ornements || q.accents || q.hauteurs || q.longueurs;
+    if (l.n == 0 || (notes && r() > 0.4))
+        return false;
+    const int i = l[r.rang (l.n)];
+    auto& c = p.mouv.c[(size_t) i];
+    if (formes && ! c.dessinee && (! amplitudes || r() < 0.6))
+        varier (c, 0.15f + 0.3f * entendu[(size_t) gBeaucoup].load(), g);
+    else
+        for (auto& x : p.mouv.liens)
+            if (x.courbe == i)
+            {
+                const float centre = 0.5f * (x.bas + x.haut), demi = 0.5f * (x.haut - x.bas);
+                const float d = std::copysign (juce::jlimit (0.03f, 0.35f, std::abs (demi) * (float) (0.7 + 0.75 * r())), demi);
+                x.bas = juce::jlimit (0.0f, 1.0f, centre - d);
+                x.haut = juce::jlimit (0.0f, 1.0f, centre + d);
+            }
+    ajouterEtape (p, { Fait::courbes, (uint8_t) (i + 1), 0 });
+    return true;
+}
+
+/** Une note part : sa voix, et la compression de l'autre son si elle l'ecoute. */
+void PluginProcessor::jouerNotes (int i, const int* m, int nb, float f, bool glisse, float duree, bool lie) noexcept
+{
+    voix[(size_t) i].jouer (m, nb, f, glisse, duree, lie);
+    auto& d = derniere[(size_t) i];
+    d.nb = nb;
+    for (int k = 0; k < nb; ++k)
+        d.m[(size_t) k] = m[k];
+    if (juce::roundToInt (e[(size_t) parSon (1 - i, sPompeDe)]) == (int) Pompe::autre)
+        chaines[(size_t) (1 - i)].plonger();
 }
 
 void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
@@ -385,8 +451,9 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
             int prevu = d;
             demandeMemoire.compare_exchange_strong (prevu, -1);
             rappeler (d & 0xff);
+            calculer ((double) (k - origine));
             for (int i = 0; i < 2; ++i)
-                voix[(size_t) i].regler (versSon (v, i));
+                voix[(size_t) i].regler (versSon (e, i));
         }
         else if (mesure)
             demandeMemoire = d | 0x100;
@@ -406,7 +473,7 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
         dropLocal = true;
         respiration = false;
         dropDebut = k;
-        dropFin = k + 16 * mesures[juce::jlimit (0, 3, juce::roundToInt (v[(size_t) gMontee]))];
+        dropFin = k + 16 * mesures[juce::jlimit (0, 3, juce::roundToInt (v[(size_t) lMontee]))];
     }
     if (dropDebut != aucunDrop && k >= dropFin)
     {
@@ -428,16 +495,19 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
     static constexpr int periodes[] = { 0, 1, 2, 4, 8, 16 };
     if (mesure && ! monte) // on compte les mesures jouees : une boucle de l'hote n'arrete pas l'evolution
     {
-        const int e = periodes[juce::jlimit (0, 5, juce::roundToInt (v[(size_t) gEvolution]))];
-        if (e == 0)
+        const int tous = periodes[juce::jlimit (0, 5, juce::roundToInt (e[(size_t) gEvolution]))];
+        if (tous == 0)
             depuis = 0;
+        else if (v[(size_t) lFiger] > 0.5f)
+            ;
         else if (premiere)
-            depuis = (int) (juce::jmax (0LL, (k - origine) / 16) % e);
-        else if (++depuis >= e)
+            depuis = (int) (juce::jmax (0LL, (k - origine) / 16) % tous);
+        else if (++depuis >= tous)
         {
             depuis = 0;
             evolutionDue = true;
         }
+        mesuresAvantEtape = tous == 0 ? -1 : tous - depuis;
         premiere = false;
     }
     changerMotif (k);
@@ -472,16 +542,39 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
         }
         const int pas = (int) (((pos % seq.len) + seq.len) % seq.len);
         pasVu[(size_t) i] = pas;
-        if (muet)
+        if (muet || v[(size_t) lMute] > 0.5f)
         {
             w.relacher();
             pr = {};
             continue;
         }
+        const int decalage = decalageVu.load() + 12 * juce::roundToInt (v[(size_t) parSon (i, sOctave)]);
+        const auto entendre = [this, decalage] (int x) { return juce::jlimit (0, 127, transposer (x, toniqueVue.load(), modeVu.load()) + decalage); };
+        if (v[(size_t) lStutter] > 0.5f && derniere[(size_t) i].nb > 0)
+        {
+            const auto d = derniere[(size_t) i];
+            jouerNotes (i, d.m.data(), d.nb, 0.62f, false, (float) (0.7 * secondesParPas), false);
+            pr = {};
+            continue;
+        }
+        const auto tirage = [i] (int x) { return (float) (melanger ((uint32_t) (x + 1), (uint32_t) (i + 77)) % 1000) / 1000.0f; };
+        const float densite = e[(size_t) gDensite];
+        const bool nu = v[(size_t) lNoyau] > 0.5f;
         const int q = seq.indice (pas);
         if (q < 0)
+        {
+            // Au-dela de 100 %, une note du noyau laisse un echo trois pas plus loin, si la place est libre
+            const int la = seq.indice (pas - 3);
+            if (densite > 1 && ! nu && la >= 0 && seq.notes[la].n && seq.notes[la].k == Genre::note && pr.fin <= k && tirage (pas) < (densite - 1) * 0.9f)
+            {
+                const int m = entendre (seq.notes[la].haut());
+                jouerNotes (i, &m, 1, 0.3f, false, (float) (0.8 * secondesParPas), false);
+            }
             continue;
+        }
         const auto& n = seq.notes[q];
+        if (! n.n && n.k != Genre::pedale && (nu || tirage (pas) >= densite))
+            continue;
         bool accent = n.a != 0;
         if (cycle > 1)
         {
@@ -490,9 +583,9 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
         }
         std::array<int, maxVoix> m {};
         for (int x = 0; x < n.nbm; ++x)
-            m[(size_t) x] = juce::jlimit (0, 127, transposer (n.m[(size_t) x], toniqueVue.load(), modeVu.load()) + decalageVu.load()
-                                                      + 12 * juce::roundToInt (v[(size_t) parSon (i, sOctave)]));
-        w.jouer (m.data(), n.nbm, accent, n.g != 0, (float) (n.l * secondesParPas), pr.lie && pr.fin == k);
+            m[(size_t) x] = entendre (n.m[(size_t) x]);
+        const float f0 = (accent ? 0.88f : n.n ? 0.6f : 0.5f) + 0.08f * (tirage (pas + 200) - 0.5f);
+        jouerNotes (i, m.data(), n.nbm, f0, n.g != 0, (float) (n.l * secondesParPas), pr.lie && pr.fin == k);
         pr = { n.g != 0, k + n.l };
     }
 }
@@ -510,6 +603,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (l.isLocked() && partage->version != versionJouee)
         {
             joue = partage->riff;
+            courbes = partage->mouv;
             versionJouee = partage->version;
         }
     }
@@ -527,6 +621,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     if (! std::isfinite (bpm) || bpm < 10 || bpm > 1000)
         bpm = 120;
+    bpmVu.store (bpm, std::memory_order_relaxed);
     if (! std::isfinite (ppq) || std::abs (ppq) > 1.0e9)
         lecture = false;
     if (! lecture && ecoute.load())
@@ -585,20 +680,22 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     const bool monte = lecture && dropDebut != aucunDrop && debut >= (double) dropDebut;
     const float ouvre = (vivant ? (juce::jlimit (0.0f, 1.0f, etat.energie) - 0.5f) * 1.2f : 0.0f)
                       + (monte ? 1.1f * juce::jlimit (0.0f, 1.0f, (float) ((debut - (double) dropDebut) / (double) juce::jmax (1LL, dropFin - dropDebut))) : 0.0f);
-    for (int i = 0; i < 2; ++i)
-    {
-        voix[(size_t) i].regler (versSon (v, i));
-        voix[(size_t) i].ouvrir (ouvre);
-    }
+    for (auto& w : voix)
+        w.ouvrir (ouvre);
+    effets.lancer (v[(size_t) lDelayThrow] > 0.5f, v[(size_t) lReverbThrow] > 0.5f);
 
     auto* L = buffer.getWritePointer (0);
     auto* R = nc > 1 ? buffer.getWritePointer (1) : nullptr;
-    const float ensemble = joue.nb > 1 && v[(size_t) parSon (1, sOn)] > 0.5f ? 1.05f : 1.25f;
     for (int fait = 0; fait < n;)
     {
         const int m = juce::jmin (tranche, n - fait);
-        juce::FloatVectorOperations::clear (tL.data(), m);
-        juce::FloatVectorOperations::clear (tR.data(), m);
+        calculer (lecture ? debut + fait * parEch - (double) origine : libre + fait * parEch);
+        for (int i = 0; i < 2; ++i)
+        {
+            voix[(size_t) i].regler (versSon (e, i));
+            for (auto& c : brut[(size_t) i])
+                juce::FloatVectorOperations::clear (c.data(), m);
+        }
         for (int i = 0; i < m;)
         {
             int fin = m;
@@ -622,15 +719,41 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 }
                 jouerPas (prochain++, 15.0 / bpm);
             }
-            for (auto& w : voix)
-                w.rendre (tL.data() + i, tR.data() + i, fin - i);
+            for (size_t q = 0; q < 2; ++q)
+                voix[q].rendre (brut[q][0].data() + i, brut[q][1].data() + i, fin - i);
             i = fin;
         }
-        effets.traiter (tL.data(), tR.data(), m, versEffets (v));
+        if (kick >= 0)
+        {
+            const double dans = kick - (ppq + (fait + m) * parEch / 4);
+            if (! lecture || dans <= 0 || dans > 2)
+            {
+                for (int i = 0; i < 2; ++i)
+                    if (juce::roundToInt (e[(size_t) parSon (i, sPompeDe)]) == (int) Pompe::kick)
+                        chaines[(size_t) i].plonger();
+                kick = -1;
+            }
+        }
+        for (size_t q = 0; q < 2; ++q)
+        {
+            auto& x = brut[q];
+            if (voix[q].auRepos() && calme[q] > (int) (0.5 * sr)) // rien n'entre, rien ne sort : la chaine dort
+            {
+                chaines[q].dormir();
+                continue;
+            }
+            chaines[q].traiter (x[0].data(), x[1].data(), m, versChaine (e, (int) q));
+            const auto pic = juce::jmax (juce::FloatVectorOperations::findMaximum (x[0].data(), m), -juce::FloatVectorOperations::findMinimum (x[0].data(), m),
+                                         juce::FloatVectorOperations::findMaximum (x[1].data(), m), -juce::FloatVectorOperations::findMinimum (x[1].data(), m));
+            calme[q] = pic < 1.0e-5f && voix[q].auRepos() ? calme[q] + m : 0;
+        }
+        float* un[2] = { brut[0][0].data(), brut[0][1].data() };
+        float* deux[2] = { brut[1][0].data(), brut[1][1].data() };
+        effets.traiter (un, deux, tL.data(), tR.data(), m, versEffets (e), bpm);
         volume.setTarget (droz::dbToGain (v[(size_t) gVolume], -47.9f));
         for (int i = 0; i < m; ++i)
         {
-            const float g = volume.next() * ensemble;
+            const float g = volume.next();
             const auto borner = [] (float x) { // securite : transparent sous -2 dB, jamais au-dessus de 0
                 if (! std::isfinite (x))
                     return 0.0f;
@@ -650,9 +773,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
     for (size_t i = 0; i < 2; ++i)
     {
-        reductionVue[i] = voix[i].reduction();
+        reductionVue[i] = chaines[i].reduction();
         calcule[i] = ! voix[i].auRepos();
     }
+    for (size_t i = 0; i < e.size(); ++i)
+        entendu[i].store (e[i], std::memory_order_relaxed);
+    if (! lecture)
+        libre = std::fmod (libre + n * parEch, 1024.0 * 16);
     ecraseVu = effets.reduction();
 
     compteurPresence += n;
@@ -686,6 +813,7 @@ bool PluginProcessor::lireVue (Vue& w) const
     if (w.version == partage->version)
         return false;
     w.riff = partage->riff;
+    w.mouv = partage->mouv;
     w.trajet = partage->trajet;
     w.ici = partage->ici;
     w.version = partage->version;
@@ -698,6 +826,14 @@ riff::Riff PluginProcessor::motif() const
     return partage->riff;
 }
 
+bool PluginProcessor::pareils (const Instant& a, const Instant& b)
+{
+    for (size_t k = 0; k < a.valeurs.size(); ++k)
+        if (table()[k].memoire() && std::abs (table()[k].versPart (a.valeurs[k]) - table()[k].versPart (b.valeurs[k])) > 1.0e-5f)
+            return false;
+    return ecrire (a.riff) == ecrire (b.riff) && ecrire (a.depart) == ecrire (b.depart) && ecrire (a.mouv) == ecrire (b.mouv);
+}
+
 PluginProcessor::Instant PluginProcessor::instant() const
 {
     Instant i;
@@ -705,15 +841,21 @@ PluginProcessor::Instant PluginProcessor::instant() const
         const juce::SpinLock::ScopedLockType l (verrou);
         i.riff = partage->riff;
         i.depart = partage->depart;
+        i.mouv = partage->mouv;
+        i.mouvDepart = partage->mouvDepart;
     }
-    for (int k = 0; k < nbPar; ++k)
-        i.valeurs[(size_t) k] = valeur (k);
+    i.valeurs = valeurs();
+    i.noms = affiches;
     return i;
 }
 
 void PluginProcessor::retenir()
 {
-    passe.push_back (instant());
+    poserTombee();
+    auto i = instant();
+    if (! passe.empty() && pareils (passe.back(), i)) // un clic sans effet n'est pas un pas
+        return;
+    passe.push_back (std::move (i));
     if (passe.size() > 60)
         passe.erase (passe.begin());
     futur.clear();
@@ -730,6 +872,29 @@ void PluginProcessor::poser (int i, float x)
     p.endChangeGesture();
 }
 
+PluginProcessor::Valeurs PluginProcessor::valeurs() const noexcept
+{
+    Valeurs x {};
+    for (int k = 0; k < nbPar; ++k)
+        x[(size_t) k] = valeur (k);
+    return x;
+}
+
+void PluginProcessor::poserTout (const Valeurs& x)
+{
+    {
+        const juce::SpinLock::ScopedLockType l (verrou); // le fil audio n'ecrit `forcees` que sous ce verrou
+        forcees = x;
+        tombee = -1;
+        force.store (true, std::memory_order_release);
+    }
+    for (int k = 0; k < nbPar; ++k)
+        if (table()[(size_t) k].memoire())
+            poser (k, x[(size_t) k]);
+    if (tombee.load() < 0)
+        force.store (false, std::memory_order_release);
+}
+
 void PluginProcessor::restaurer (const Instant& i)
 {
     demandeMemoire = -1; // annuler, c'est aussi decommander
@@ -738,23 +903,34 @@ void PluginProcessor::restaurer (const Instant& i)
         auto& p = *partage;
         p.riff = i.riff;
         p.depart = i.depart;
+        p.mouv = i.mouv;
+        p.mouvDepart = i.mouvDepart;
         algos::propre (p.riff);
         p.trajet.n = 0;
-        p.trajet.push ({ { Fait::depart, 0, 0 }, p.riff });
+        p.trajet.push ({ { Fait::depart, 0, 0 }, p.riff, p.mouv });
         p.ici = 0;
         ++p.version;
     }
     avant = false;
-    for (int k = 0; k < nbPar; ++k)
-        if (table()[(size_t) k].memoire)
-            poser (k, i.valeurs[(size_t) k]);
+    affiches = i.noms;
+    poserTout (i.valeurs);
 }
 
 void PluginProcessor::annuler()
 {
+    if (demandeMemoire.exchange (-1) >= 0) // une memoire commandee n'est pas encore tombee : c'est elle qu'on annule
+    {
+        if (! passe.empty() && pareils (passe.back(), instant()))
+            passe.pop_back();
+        return;
+    }
+    poserTombee();
+    const auto ici = instant();
+    while (! passe.empty() && pareils (passe.back(), ici))
+        passe.pop_back();
     if (passe.empty())
         return;
-    futur.push_back (instant());
+    futur.push_back (ici);
     const auto i = passe.back();
     passe.pop_back();
     restaurer (i);
@@ -782,6 +958,7 @@ void PluginProcessor::appliquer (const std::function<Compte (Riff&)>& f, bool no
     if (nouveauDepart)
     {
         p.depart = r;
+        p.mouvDepart = p.mouv;
         p.trajet.n = 0;
         p.ici = 0;
         p.graine = graineNeuve();
@@ -799,7 +976,7 @@ void PluginProcessor::varierMotif (Famille f)
 void PluginProcessor::unPas()
 {
     const bool une = valeur (parSon (1, sOn)) < 0.5f;
-    appliquer ([une] (Riff& r) { return algos::etape (r, graineNeuve(), une); });
+    appliquer ([une, q = permis()] (Riff& r) { return algos::evoluer (r, graineNeuve(), q, une); });
 }
 void PluginProcessor::developper() { appliquer ([] (Riff& r) { return algos::developper (r, graineNeuve()); }); }
 void PluginProcessor::contraster() { appliquer ([] (Riff& r) { return algos::contraster (r, graineNeuve()); }); }
@@ -829,27 +1006,33 @@ void PluginProcessor::seconde()
 void PluginProcessor::revenir()
 {
     Riff d;
+    retenir();
+    const auto avantLui = passe.size();
     {
         const juce::SpinLock::ScopedLockType l (verrou);
         d = partage->depart;
+        partage->mouv = partage->mouvDepart;
     }
     appliquer ([&d] (Riff& r) {
-        const auto e = algos::ecart (r, d);
+        const auto ec = algos::ecart (r, d);
         r = d;
         algos::propre (r);
-        return Compte { Fait::retour, (uint8_t) juce::jmin (255, e.plus + e.moins), 0 };
+        return Compte { Fait::retour, (uint8_t) juce::jmin (255, ec.plus + ec.moins), 0 };
     });
+    while (passe.size() > avantLui) // un seul « annuler », avec les courbes
+        passe.pop_back();
 }
 
-void PluginProcessor::allerA (int e)
+void PluginProcessor::allerA (int etape)
 {
     avant = false;
     const juce::SpinLock::ScopedLockType l (verrou);
     auto& p = *partage;
-    if (e < 0 || e >= p.trajet.n)
+    if (etape < 0 || etape >= p.trajet.n)
         return;
-    p.riff = p.trajet[e].riff;
-    p.ici = e;
+    p.riff = p.trajet[etape].riff;
+    p.mouv = p.trajet[etape].mouv;
+    p.ici = etape;
     ++p.version;
 }
 
@@ -862,6 +1045,7 @@ void PluginProcessor::avantApres()
     const bool a = ! avant.load();
     avant = a;
     p.riff = p.trajet[a ? p.ici - 1 : p.ici].riff;
+    p.mouv = p.trajet[a ? p.ici - 1 : p.ici].mouv;
     ++p.version;
 }
 
@@ -899,74 +1083,324 @@ void PluginProcessor::editer (const std::function<void (Riff&)>& f, bool debut)
 }
 
 //----------------------------------------------------------------------------------------------------------------------
-// Sons
+// Courbes
+
+Mouvements PluginProcessor::mouvements() const
+{
+    const juce::SpinLock::ScopedLockType l (verrou);
+    return partage->mouv;
+}
+
+void PluginProcessor::editerCourbes (const std::function<void (Mouvements&)>& f, bool debut)
+{
+    if (debut)
+        retenir();
+    auto m = mouvements();
+    f (m);
+    const juce::SpinLock::ScopedLockType l (verrou);
+    auto& p = *partage;
+    p.mouv = m;
+    if (const int i = avant.load() ? p.ici - 1 : p.ici; i >= 0 && i < p.trajet.n)
+        p.trajet[i].mouv = m; // ce n'est pas une etape de l'evolution
+    if (p.trajet.n < 2)
+        p.mouvDepart = m;
+    ++p.version;
+}
+
+int PluginProcessor::relier (int param, int courbe)
+{
+    if (param < 0 || param >= nbPar || ! table()[(size_t) param].courbable())
+        return -1;
+    const auto avantLui = mouvements();
+    if (courbe < 0)
+        courbe = avantLui.libre();
+    if (courbe < 0 || (avantLui.lienDe (param) < 0 && avantLui.liens.n >= maxLiens))
+        return -1;
+    const float ici = table()[(size_t) param].versPart (valeur (param));
+    editerCourbes ([param, courbe, ici] (Mouvements& m) {
+        auto& c = m.c[(size_t) courbe];
+        if (! c.on)
+        {
+            static constexpr int familles[] = { 1, 1, 12, 15 }; // des formes douces pour commencer
+            const auto g = graineNeuve();
+            naitre (c, familles[g % 4], (int) (g / 4) % 4, 32);
+        }
+        if (const int k = m.lienDe (param); k >= 0)
+        {
+            const int vieille = m.liens[k].courbe;
+            m.liens.retirer (k);
+            if (vieille != courbe && m.combien (vieille) == 0) // elle ne pilote plus rien : la place se libere
+                m.c[(size_t) vieille] = {};
+        }
+        const float a = juce::jlimit (0.0f, 1.0f, ici - 0.15f), b = juce::jlimit (0.0f, 1.0f, ici + 0.15f);
+        m.liens.push ({ (int16_t) param, (uint8_t) courbe, a, b });
+    }, true);
+    return courbe;
+}
+
+void PluginProcessor::delier (int param)
+{
+    editerCourbes ([param] (Mouvements& m) {
+        const int k = m.lienDe (param);
+        if (k < 0)
+            return;
+        const int c = m.liens[k].courbe;
+        m.liens.retirer (k);
+        if (m.combien (c) == 0) // plus rien a piloter : la place se libere
+            m.c[(size_t) c] = {};
+    }, true);
+}
+
+//----------------------------------------------------------------------------------------------------------------------
+// Sons, effets, presets
+
+namespace
+{
+struct Plage { int de, a; };
+constexpr Plage plages[] = { { sSource, sTenue }, { sFiltre, sGlide }, { sEq1, sEq1Haut }, { sSat, sAttaque }, { sEq2, sEq2Haut }, { sComp, sNiveau },
+                             { fConv, fConvSur }, { fLarge, fLargeSur }, { fLofi, fLofiSur }, { fDelay, fDelay2 }, { fReverb, fReverb2 }, { fLimiter, fLimMix } };
+Plage plage (int seq, int bloc) noexcept
+{
+    auto p = plages[bloc];
+    if (bloc < PluginProcessor::bConv)
+        p = { parSon (seq, p.de), parSon (seq, p.a) };
+    return p;
+}
+} // namespace
+
+void PluginProcessor::cadenasser (int seq, int bloc, bool oui) noexcept
+{
+    const auto bit = 1u << (bloc >= bConv ? bloc + 6 : bloc + 6 * seq);
+    if (oui)
+        verrous |= bit;
+    else
+        verrous &= ~bit;
+}
+
+/** Part d'un son (ou d'une chaine) d'usine et le deplace : jamais un tirage tout au hasard. unPeu : part de ce qui est la. */
+void PluginProcessor::tirer (Valeurs& x, int seq, int bloc, bool unPeu)
+{
+    auto& r = juce::Random::getSystemRandom();
+    const auto p = plage (seq, bloc);
+    if (bloc == bEq1 || bloc == bEq2)
+    {
+        if (unPeu && x[(size_t) p.de] < 0.5f)
+            return;
+        x[(size_t) p.de] = 1;
+        x[(size_t) p.de + 1] = r.nextFloat() < 0.5f ? 20.0f : 40 + 140 * r.nextFloat();
+        x[(size_t) p.de + 2] = 120 * std::exp2 (2.5f * r.nextFloat());
+        x[(size_t) p.de + 3] = -7 + 10 * r.nextFloat();
+        x[(size_t) p.de + 4] = 900 * std::exp2 (2.6f * r.nextFloat());
+        x[(size_t) p.de + 5] = -4 + 9 * r.nextFloat();
+        x[(size_t) p.de + 6] = r.nextFloat() < 0.5f ? 20000.0f : 6000 + 9000 * r.nextFloat();
+        return;
+    }
+    for (int i = p.de; i <= p.a; ++i)
+    {
+        const auto& d = table()[(size_t) i];
+        const bool tenu = i == parSon (seq, sNiveau) || i == parSon (seq, sMake) || i == fConvSur || i == fLargeSur || i == fLofiSur || i == fRendu;
+        if (! d.continu() || tenu)
+            continue;
+        const float pas = unPeu ? 0.07f : 0.12f;
+        x[(size_t) i] = d.dePart (d.versPart (x[(size_t) i]) + (2 * r.nextFloat() - 1) * pas);
+    }
+}
+
+void PluginProcessor::varierBloc (int seq, int bloc)
+{
+    retenir();
+    auto& r = juce::Random::getSystemRandom();
+    auto x = valeurs(), u = x;
+    const auto p = plage (seq, bloc);
+    if (bloc < bConv)
+    {
+        usine::poserSon (u, seq, r.nextInt ((int) usine::sons().size()));
+    }
+    else // une chaine ou cet effet est allume
+        for (int essai = 0; essai < 60; ++essai)
+        {
+            usine::poserEffets (u, r.nextInt ((int) usine::effets().size()));
+            if (u[(size_t) p.de] > 0.5f)
+                break;
+        }
+    for (int i = p.de; i <= p.a; ++i)
+        x[(size_t) i] = u[(size_t) i];
+    if (bloc >= bConv)
+        x[(size_t) p.de] = 1;
+    tirer (x, seq, bloc, false);
+    poserTout (x);
+}
+
+void PluginProcessor::varierSon (int seq, bool unPeu)
+{
+    retenir();
+    auto& r = juce::Random::getSystemRandom();
+    auto x = valeurs();
+    if (! unPeu)
+    {
+        auto u = x;
+        const auto src = x[(size_t) parSon (seq, sSource)];
+        for (int essai = 0; essai < 20; ++essai) // le plus souvent, la meme famille de source
+        {
+            usine::poserSon (u, seq, r.nextInt ((int) usine::sons().size()));
+            if (cadenas (seq, bSource) || essai > 12 ? std::abs (u[(size_t) parSon (seq, sSource)] - src) < 0.5f : r.nextFloat() < 0.35f)
+                break;
+        }
+        for (int b = bSource; b <= bComp; ++b)
+            if (! cadenas (seq, b))
+                for (int i = plage (seq, b).de; i <= plage (seq, b).a; ++i)
+                    x[(size_t) i] = u[(size_t) i];
+    }
+    for (int b = bSource; b <= bComp; ++b)
+        if (! cadenas (seq, b) && (unPeu || (b != bEq1 && b != bEq2)))
+            tirer (x, seq, b, unPeu);
+    poserTout (x);
+}
+
+void PluginProcessor::varierEffets()
+{
+    retenir();
+    auto& r = juce::Random::getSystemRandom();
+    auto x = valeurs(), u = x;
+    usine::poserEffets (u, r.nextInt ((int) usine::effets().size()));
+    for (int b = bConv; b < nbBlocs; ++b)
+        if (! cadenas (0, b))
+        {
+            for (int i = plage (0, b).de; i <= plage (0, b).a; ++i)
+                x[(size_t) i] = u[(size_t) i];
+            tirer (x, 0, b, false);
+        }
+    poserTout (x);
+}
 
 void PluginProcessor::choisirSon (int seq, int rang)
 {
     retenir();
-    poserSon (seq, rang);
-}
-void PluginProcessor::poserSon (int seq, int rang)
-{
-    Valeurs x {};
-    depuisSon (sons()[(size_t) juce::jlimit (0, nbSons - 1, rang)].son, x, seq);
-    for (int p = sSource; p <= sNiveau; ++p)
-        poser (parSon (seq, p), x[(size_t) parSon (seq, p)]);
+    auto x = valeurs();
+    rang = juce::jlimit (0, (int) usine::sons().size() - 1, rang);
+    usine::poserSon (x, seq, rang);
+    affiches.son[(size_t) seq] = textes::u (usine::sons()[(size_t) rang].nom);
+    poserTout (x);
 }
 
-/** Part d'un son proche du metier du motif et le deplace : le filtre, la matiere, la compression. Jamais un tirage tout au hasard. */
-void PluginProcessor::varierSon (int seq)
+void PluginProcessor::choisirEffets (int rang)
 {
     retenir();
-    auto& r = juce::Random::getSystemRandom();
-    Valeurs x {};
-    const int src = juce::roundToInt (valeur (parSon (seq, sSource)));
-    int rang = r.nextInt (nbSons);
-    if (r.nextFloat() < 0.6f) // le plus souvent, la meme famille de source
-        for (int essai = 0; essai < 20 && (int) sons()[(size_t) rang].son.source != src; ++essai)
-            rang = r.nextInt (nbSons);
-    auto s = sons()[(size_t) rang].son;
-    const auto bouger = [&r] (float a, float de, float min, float max) { return juce::jlimit (min, max, a + (r.nextFloat() * 2 - 1) * de); };
-    s.cut = bouger (s.cut, 0.6f, 3.2f, 8.5f);
-    s.res = bouger (s.res, 0.14f, 0.02f, 0.88f);
-    s.env = bouger (s.env, 0.7f, 0.2f, 4);
-    s.dec = juce::jlimit (0.04f, 0.8f, s.dec * std::exp2 (r.nextFloat() * 2 - 1));
-    s.drive = bouger (s.drive, 0.2f, 0.05f, 0.9f);
-    s.comp = bouger (s.comp, 0.2f, 0.1f, 0.85f);
-    s.make = s.comp * 0.55f;
-    s.pomp = bouger (s.pomp, 0.25f, 0, 0.8f);
-    s.chaud = bouger (s.chaud, 0.15f, 0.25f, 0.8f);
-    s.larg = bouger (s.larg, 0.2f, 0.15f, 0.9f);
-    s.onde = bouger (s.onde, 0.25f, 0, 1);
-    s.indice = bouger (s.indice, 0.7f, 0.4f, 3.5f);
-    s.tenue = juce::jlimit (0.08f, 1.2f, s.tenue * std::exp2 (r.nextFloat() - 0.5f));
-    if (r.nextFloat() < 0.35f)
-        s.sat = (Saturation) r.nextInt ((int) Saturation::nb);
-    if (s.source == Source::fm && r.nextFloat() < 0.4f)
-    {
-        static constexpr float rapports[] = { 0.5f, 1, 2, 3, 3.51f, 4, 5.4f, 7 };
-        s.ratio = rapports[r.nextInt (8)];
-    }
-    depuisSon (s, x, seq);
-    for (int p = sSource; p <= sNiveau; ++p)
-        poser (parSon (seq, p), x[(size_t) parSon (seq, p)]);
+    auto x = valeurs();
+    rang = juce::jlimit (0, (int) usine::effets().size() - 1, rang);
+    usine::poserEffets (x, rang);
+    affiches.effets = textes::u (usine::effets()[(size_t) rang].nom);
+    poserTout (x);
 }
 
-void PluginProcessor::choisirIdee (int rang)
+/** Un motif tout neuf, et ses courbes s'il en vient avec. */
+void PluginProcessor::poserRiff (const Riff& r, const Mouvements* m)
 {
-    const auto& i = textes::idees()[(size_t) juce::jlimit (0, (int) textes::idees().size() - 1, rang)];
-    appliquer ([&i, this] (Riff& r) {
-        r = algos::creer (i.fam, i.graine, consigne());
-        return Compte { Fait::depart, 0, 0 };
-    }, true);
-    poserSon (0, i.son1); // un seul « annuler » pour toute l'idee
-    poserSon (1, i.son2);
-    poser (parSon (0, sOn), 1);
-    poser (parSon (1, sOn), 1);
-    poser (fCorps, (float) i.corps);
-    poser (fCorpsDose, i.corpsDose);
-    poser (fEcrase, i.ecrase);
-    poser (fReverb, i.reverb);
+    demandeMemoire = -1;
+    avant = false;
+    const juce::SpinLock::ScopedLockType l (verrou);
+    auto& p = *partage;
+    p.riff = p.depart = r;
+    if (m != nullptr)
+        p.mouv = *m;
+    p.mouvDepart = p.mouv;
+    p.trajet.n = 0;
+    p.trajet.push ({ { Fait::depart, 0, 0 }, p.riff, p.mouv });
+    p.ici = 0;
+    ++p.version;
+}
+
+void PluginProcessor::choisirPreset (int rang)
+{
+    retenir();
+    const auto& q = usine::presets()[(size_t) juce::jlimit (0, (int) usine::presets().size() - 1, rang)];
+    auto x = valeurs();
+    Riff r;
+    auto m = std::make_unique<Mouvements>();
+    usine::composer (q, x, r, *m);
+    poserRiff (r, m.get());
+    affiches = { textes::u (q.nom), textes::u (q.effets), { textes::u (q.son1), q.son2 != nullptr ? textes::u (q.son2) : juce::String() } };
+    poserTout (x);
+}
+
+void PluginProcessor::copierSon (int de, int vers)
+{
+    retenir();
+    auto x = valeurs();
+    for (int k = sSource; k <= sNiveau; ++k)
+        x[(size_t) parSon (vers, k)] = x[(size_t) parSon (de, k)];
+    affiches.son[(size_t) vers] = affiches.son[(size_t) de];
+    poserTout (x);
+}
+
+void PluginProcessor::echangerSons()
+{
+    retenir();
+    auto x = valeurs();
+    for (int k = sSource; k <= sNiveau; ++k)
+        std::swap (x[(size_t) parSon (0, k)], x[(size_t) parSon (1, k)]);
+    std::swap (affiches.son[0], affiches.son[1]);
+    editerCourbes ([] (Mouvements& m) { // les courbes suivent leur son
+        for (auto& l : m.liens)
+        {
+            if (l.param >= sSource && l.param <= sNiveau)
+                l.param = (int16_t) (l.param + nbParSon);
+            else if (l.param >= parSon (1, sSource) && l.param <= parSon (1, sNiveau))
+                l.param = (int16_t) (l.param - nbParSon);
+        }
+    }, false);
+    poserTout (x);
+}
+
+juce::String PluginProcessor::texteSon (int seq) const
+{
+    return ecrire (valeurs(), { seq == 0 ? Groupe::son1 : Groupe::son2 }, "s" + juce::String (seq + 1) + "_");
+}
+juce::String PluginProcessor::texteEffets() const { return ecrire (valeurs(), { Groupe::effets }); }
+juce::String PluginProcessor::texteComplet() const
+{
+    return ecrire (valeurs(), { Groupe::motif, Groupe::son1, Groupe::son2, Groupe::effets, Groupe::courbes }) + "\n" + ecrire (motif()) + "\n" + ecrire (mouvements());
+}
+
+void PluginProcessor::poserTexteSon (int seq, const juce::String& t, const juce::String& nom)
+{
+    retenir();
+    auto x = valeurs();
+    lire (t, x, "s" + juce::String (seq + 1) + "_");
+    affiches.son[(size_t) seq] = nom;
+    poserTout (x);
+}
+void PluginProcessor::poserTexteEffets (const juce::String& t, const juce::String& nom)
+{
+    retenir();
+    auto x = valeurs();
+    lire (t, x);
+    affiches.effets = nom;
+    poserTout (x);
+}
+void PluginProcessor::poserTexteMotif (const juce::String& t)
+{
+    Riff r;
+    if (! lire (t, r))
+        return;
+    retenir();
+    poserRiff (r, nullptr);
+}
+bool PluginProcessor::poserTexteComplet (const juce::String& t, const juce::String& nom)
+{
+    const auto l = juce::StringArray::fromLines (t);
+    Riff r;
+    if (l.size() < 3 || ! lire (l[1], r))
+        return false;
+    retenir();
+    auto x = valeurs();
+    lire (l[0], x);
+    auto m = std::make_unique<Mouvements>();
+    lire (l[2], *m);
+    poserRiff (r, m.get());
+    affiches = { nom, {}, {} };
+    poserTout (x);
+    return true;
 }
 
 //----------------------------------------------------------------------------------------------------------------------
@@ -985,12 +1419,14 @@ void PluginProcessor::rangerMemoire (int i)
         m.pleine = true;
         m.riff = x.riff;
         algos::propre (m.riff);
+        m.mouv = x.mouv;
         m.valeurs = x.valeurs;
         if (neuve)
             m.couleur = (int) x.riff.fam % droz::ui::colours::nbCouleursMemoire;
     }
     if (neuve || noms[(size_t) i].isEmpty())
         noms[(size_t) i] = textes::u (textes::famille (x.riff.fam).nom);
+    nomsDe[(size_t) i] = affiches;
     active = i;
 }
 
@@ -1006,24 +1442,25 @@ void PluginProcessor::rappelerMemoire (int i)
     }
     demandeMemoire = -1;
     avant = false;
+    auto x = valeurs();
     {
         const juce::SpinLock::ScopedLockType l (verrou);
         auto& p = *partage;
         const auto& m = p.memoires[(size_t) i];
-        p.riff = p.depart = m.riff;
+        if (rappele (Groupe::motif, x))
+            p.riff = p.depart = m.riff;
+        if (rappele (Groupe::courbes, x))
+            p.mouv = p.mouvDepart = m.mouv;
+        for (size_t k = 0; k < x.size(); ++k)
+            if (table()[k].memoire() && rappele (table()[k].groupe, x))
+                x[k] = m.valeurs[k];
         p.trajet.n = 0;
-        p.trajet.push ({ { Fait::memoire, (uint8_t) (i + 1), 0 }, p.riff });
+        p.trajet.push ({ { Fait::memoire, (uint8_t) (i + 1), 0 }, p.riff, p.mouv });
         p.ici = 0;
         ++p.version;
     }
-    Valeurs x;
-    {
-        const juce::SpinLock::ScopedLockType l (verrou);
-        x = partage->memoires[(size_t) i].valeurs;
-    }
-    for (int k = 0; k < nbPar; ++k)
-        if (table()[(size_t) k].memoire)
-            poser (k, x[(size_t) k]);
+    poserTout (x);
+    nommerRappel (i);
     active = i;
 }
 
@@ -1045,6 +1482,11 @@ bool PluginProcessor::memoirePleine (int i) const
 {
     const juce::SpinLock::ScopedLockType l (verrou);
     return i >= 0 && i < nbMemoires && partage->memoires[(size_t) i].pleine;
+}
+Riff PluginProcessor::riffMemoire (int i) const
+{
+    const juce::SpinLock::ScopedLockType l (verrou);
+    return partage->memoires[(size_t) i].riff;
 }
 int PluginProcessor::couleurMemoire (int i) const
 {
@@ -1087,12 +1529,13 @@ void PluginProcessor::commande (int note)
         case C::muter: unPas(); break;
         case C::octaveBas: poser (gTransposition, juce::jmax (-12.0f, valeur (gTransposition) - 12)); break;
         case C::octaveHaut: poser (gTransposition, juce::jmin (12.0f, valeur (gTransposition) + 12)); break;
-        case C::freeze:
+        case C::freeze: poser (lFiger, valeur (lFiger) > 0.5f ? 0.0f : 1.0f); break;
         case C::aucune: break;
     }
 }
 
-void PluginProcessor::timerCallback()
+/** Une memoire tombee dans l'audio : ses reglages entrent dans les parametres. */
+void PluginProcessor::poserTombee()
 {
     if (const int i = tombee.exchange (-1); i >= 0)
     {
@@ -1101,17 +1544,93 @@ void PluginProcessor::timerCallback()
             const juce::SpinLock::ScopedLockType l (verrou);
             x = partage->memoires[(size_t) i].valeurs;
         }
+        const auto ici = valeurs();
         for (int k = 0; k < nbPar; ++k)
-            if (table()[(size_t) k].memoire)
+            if (rappele (table()[(size_t) k].groupe, ici))
                 poser (k, x[(size_t) k]);
+        nommerRappel (i);
         if (tombee.load() < 0)
             force.store (false, std::memory_order_release);
     }
+}
+
+/** Le nom du preset, des sons et des effets suit la memoire, selon ce qu'elle rappelle. */
+void PluginProcessor::nommerRappel (int i)
+{
+    const auto& n = nomsDe[(size_t) i];
+    const bool sons = valeur (lSons) > 0.5f, fx = valeur (lEffets) > 0.5f;
+    if (sons)
+        affiches.son = n.son;
+    if (fx)
+        affiches.effets = n.effets;
+    affiches.preset = sons && fx && valeur (lMotif) > 0.5f ? n.preset : juce::String();
+}
+
+void PluginProcessor::timerCallback()
+{
+    poserTombee();
     if (const int g = demandeGarde.exchange (-1); g >= 0)
         rangerMemoire (g);
+    for (const uint32_t fin = ecritRecue.load(); luRecue != fin; ++luRecue)
+        if (const int c = recues[luRecue % recues.size()].exchange (-1); c >= 0)
+            ecrireNote (c >> 8, c & 0xff);
+    if (gestesAOter.exchange (false))
+        for (int g : { lDelayThrow, lReverbThrow, lStutter, lNoyau, lMute })
+            poser (g, 0);
     for (const uint32_t fin = ecritGeste.load(); luGeste != fin; ++luGeste)
         if (const int note = gestes[luGeste % gestes.size()].exchange (-1); note >= 0)
             commande (note);
+}
+
+/** Une note du clavier entre dans le noyau : au pas entendu, ou l'une apres l'autre quand rien ne joue. */
+void PluginProcessor::ecrireNote (int pas, int note)
+{
+    const int seq = juce::jlimit (0, 1, juce::roundToInt (valeur (gClavier)));
+    const auto r0 = motif();
+    if (seq >= r0.nb)
+        return;
+    const auto maintenant = juce::Time::getMillisecondCounter();
+    const int len = r0.v[(size_t) seq].len;
+    const bool arret = pas == 0xff;
+    if (arret)
+    {
+        if (maintenant - derniereNote > 70) // sinon : le meme accord
+            curseurClavier = (curseurClavier + 2) % len;
+        pas = curseurClavier;
+    }
+    pas = juce::jlimit (0, len - 1, pas);
+    int m = note; // la hauteur du motif qui s'entend comme cette note
+    const int la = hauteurEntendue (note, seq);
+    m += note - la;
+    for (int d = 0; d < 4; ++d)
+        if (hauteurEntendue (m + d, seq) == note || hauteurEntendue (m - d, seq) == note)
+        {
+            m = hauteurEntendue (m + d, seq) == note ? m + d : m - d;
+            break;
+        }
+    m = juce::jlimit (12, 108, m);
+    editer ([&] (Riff& r) {
+        auto& w = r.v[(size_t) seq];
+        int i = w.indice (pas);
+        if (i >= 0 && maintenant - derniereNote <= 70)
+        {
+            auto& n = w.notes[i];
+            if (n.nbm < maxVoix && std::find (n.m.begin(), n.m.begin() + n.nbm, (int8_t) m) == n.m.begin() + n.nbm)
+            {
+                n.m[n.nbm++] = (int8_t) m;
+                std::sort (n.m.begin(), n.m.begin() + n.nbm);
+            }
+            return;
+        }
+        if (i >= 0)
+            w.notes.retirer (i);
+        Note n;
+        n.p = (uint8_t) pas;
+        n.m[0] = (int8_t) m;
+        n.n = 1;
+        w.notes.push (n);
+    }, maintenant - derniereNote > 3000);
+    derniereNote = maintenant;
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor() { return new PluginEditor (*this); }
@@ -1134,6 +1653,13 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         *copie = *partage;
         p = std::move (copie);
     }
+    state.setProperty ("cadenas", (int) verrous.load(), nullptr);
+    state.setProperty ("nom_preset", affiches.preset, nullptr);
+    state.setProperty ("nom_effets", affiches.effets, nullptr);
+    state.setProperty ("nom_son1", affiches.son[0], nullptr);
+    state.setProperty ("nom_son2", affiches.son[1], nullptr);
+    state.setProperty ("courbes", ecrire (p->mouv), nullptr);
+    state.setProperty ("courbes_depart", ecrire (p->mouvDepart), nullptr);
     state.setProperty ("riff", ecrire (p->riff), nullptr);
     state.setProperty ("depart", ecrire (p->depart), nullptr);
     state.setProperty ("graine", (int) p->graine, nullptr);
@@ -1148,11 +1674,15 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
         juce::ValueTree c ("MEMOIRE");
         c.setProperty ("case", i, nullptr);
         c.setProperty ("nom", noms[(size_t) i], nullptr);
+        const auto& nd = nomsDe[(size_t) i];
+        c.setProperty ("nom_preset", nd.preset, nullptr);
+        c.setProperty ("nom_effets", nd.effets, nullptr);
+        c.setProperty ("nom_son1", nd.son[0], nullptr);
+        c.setProperty ("nom_son2", nd.son[1], nullptr);
         c.setProperty ("couleur", m.couleur, nullptr);
         c.setProperty ("riff", ecrire (m.riff), nullptr);
-        for (int k = 0; k < nbPar; ++k)
-            if (const auto& d = table()[(size_t) k]; d.memoire)
-                c.setProperty (d.id, m.valeurs[(size_t) k], nullptr);
+        c.setProperty ("courbes", ecrire (m.mouv), nullptr);
+        c.setProperty ("reglages", ecrire (m.valeurs, { Groupe::motif, Groupe::son1, Groupe::son2, Groupe::effets, Groupe::courbes }), nullptr);
         state.appendChild (c, nullptr);
     }
     if (auto xml = state.createXml())
@@ -1165,8 +1695,15 @@ void PluginProcessor::setStateInformation (const void* data, int size)
     if (xml == nullptr || ! xml->hasTagName (apvts.state.getType()))
         return;
     auto state = juce::ValueTree::fromXml (*xml);
-    editorWidth = juce::jlimit (840, 2400, (int) state.getProperty ("largeur", 1120));
-    editorHeight = juce::jlimit (570, 1700, (int) state.getProperty ("hauteur", 760));
+    if ((int) state.getProperty ("version_etat", 1) < 2) // un projet de la 0.1 : le motif et la tonalite restent, la synthese repart de zero
+    {
+        static const juce::StringArray gardes { "tonalite", "mode", "transposition", "suivre", "volume" };
+        for (int q = state.getNumChildren() - 1; q >= 0; --q)
+            if (state.getChild (q).hasType ("MEMOIRE") || ! gardes.contains (state.getChild (q).getProperty ("id").toString()))
+                state.removeChild (q, nullptr);
+    }
+    editorWidth = juce::jlimit (896, 2560, (int) state.getProperty ("largeur", 1280));
+    editorHeight = juce::jlimit (574, 1640, (int) state.getProperty ("hauteur", 820));
     if (const auto im = state.getProperty ("instance_mappage").toString(); im.isNotEmpty())
         mappeur.poserInstance ((uint64_t) im.getHexValue64());
 
@@ -1179,8 +1716,10 @@ void PluginProcessor::setStateInformation (const void* data, int size)
     if (! lire (state.getProperty ("depart").toString(), p->depart))
         p->depart = p->riff;
     p->graine = (uint32_t) (int) state.getProperty ("graine", 7);
+    lire (state.getProperty ("courbes").toString(), p->mouv);
+    lire (state.getProperty ("courbes_depart").toString(), p->mouvDepart);
     p->trajet.n = 0;
-    p->trajet.push ({ { Fait::depart, 0, 0 }, p->riff });
+    p->trajet.push ({ { Fait::depart, 0, 0 }, p->riff, p->mouv });
     p->ici = 0;
     std::array<juce::String, nbMemoires> n;
     for (auto& m : p->memoires)
@@ -1197,12 +1736,11 @@ void PluginProcessor::setStateInformation (const void* data, int size)
             m.pleine = lire (c.getProperty ("riff").toString(), m.riff);
             m.couleur = c.getProperty ("couleur", 0);
             n[(size_t) i] = c.getProperty ("nom").toString();
-            for (int k = 0; k < nbPar; ++k)
-            {
-                const auto& d = table()[(size_t) k];
-                const float x = (float) (double) c.getProperty (d.id, d.defaut);
-                m.valeurs[(size_t) k] = std::isfinite (x) ? juce::jlimit (d.min, d.max, x) : d.defaut;
-            }
+            nomsDe[(size_t) i] = { c.getProperty ("nom_preset").toString(), c.getProperty ("nom_effets").toString(), { c.getProperty ("nom_son1").toString(), c.getProperty ("nom_son2").toString() } };
+            for (size_t k = 0; k < m.valeurs.size(); ++k)
+                m.valeurs[k] = table()[k].defaut;
+            lire (c.getProperty ("reglages").toString(), m.valeurs);
+            lire (c.getProperty ("courbes").toString(), m.mouv);
         }
         state.removeChild (q, nullptr);
     }
@@ -1216,6 +1754,9 @@ void PluginProcessor::setStateInformation (const void* data, int size)
         *partage = *p;
     }
     noms = n;
+    verrous = (uint32_t) (int) state.getProperty ("cadenas", 0);
+    affiches = { state.getProperty ("nom_preset").toString(), state.getProperty ("nom_effets").toString(),
+                 { state.getProperty ("nom_son1").toString(), state.getProperty ("nom_son2").toString() } };
     passe.clear();
     futur.clear();
     avant = false;
@@ -1229,6 +1770,7 @@ void PluginProcessor::setStateInformation (const void* data, int size)
             state.appendChild (c, nullptr);
         }
     apvts.replaceState (state);
+    gestesAOter = true; // des gestes a tenir : relaches juste apres l'ouverture, jamais colles
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new PluginProcessor(); }

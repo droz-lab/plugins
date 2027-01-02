@@ -1,6 +1,7 @@
 #include "Reglages.h"
 
 #include <cmath>
+#include <map>
 
 namespace riff
 {
@@ -8,108 +9,282 @@ namespace
 {
 juce::String u (const char* s) { return juce::String::fromUTF8 (s); }
 
-Def nombre (const juce::String& id, const juce::String& nom, float min, float max, float defaut, const juce::String& unite = {}, float milieu = 0)
+struct Fabrique
 {
-    Def d;
-    d.id = id;
-    d.nom = nom;
-    d.min = min;
-    d.max = max;
-    d.defaut = defaut;
-    d.unite = unite;
-    d.milieu = milieu;
-    return d;
-}
-Def parmi (const juce::String& id, const juce::String& nom, std::initializer_list<const char*> choix, int defaut)
-{
-    Def d;
-    d.id = id;
-    d.nom = nom;
-    for (auto* c : choix)
-        d.choix.add (u (c));
-    d.max = (float) d.choix.size() - 1;
-    d.defaut = (float) defaut;
-    return d;
-}
-Def entier (const juce::String& id, const juce::String& nom, int min, int max, int defaut, const juce::String& unite = {})
-{
-    auto d = nombre (id, nom, (float) min, (float) max, (float) defaut, unite);
-    d.entier = true;
-    return d;
-}
-Def bascule (const juce::String& id, const juce::String& nom, bool defaut)
-{
-    auto d = nombre (id, nom, 0, 1, defaut ? 1.0f : 0.0f);
-    d.bascule = true;
-    return d;
-}
-Def fixe (Def d) { d.memoire = false; return d; }
+    std::vector<Def> t;
+    juce::String avantId, avantNom;
+    Groupe groupe = Groupe::aucun;
+
+    Def& ajouter (const char* id, const char* nom, const char* bulle)
+    {
+        Def d;
+        d.id = avantId + id;
+        d.nom = avantNom + u (nom);
+        d.bulle = u (bulle);
+        d.groupe = groupe;
+        t.push_back (d);
+        return t.back();
+    }
+    void nombre (const char* id, const char* nom, float min, float max, float defaut, const char* bulle, const char* unite = "", float milieu = 0)
+    {
+        auto& d = ajouter (id, nom, bulle);
+        d.min = min;
+        d.max = max;
+        d.defaut = defaut;
+        d.unite = u (unite);
+        if (milieu > min && milieu < max && std::abs (milieu) > 0)
+        {
+            d.milieu = milieu;
+            d.pente = std::log (0.5f) / std::log ((milieu - min) / (max - min));
+        }
+    }
+    void entier (const char* id, const char* nom, int min, int max, int defaut, const char* bulle, const char* unite = "")
+    {
+        nombre (id, nom, (float) min, (float) max, (float) defaut, bulle, unite);
+        t.back().entier = true;
+    }
+    void bascule (const char* id, const char* nom, bool defaut, const char* bulle)
+    {
+        nombre (id, nom, 0, 1, defaut ? 1.0f : 0.0f, bulle);
+        t.back().bascule = true;
+    }
+    void parmi (const char* id, const char* nom, std::initializer_list<const char*> choix, int defaut, const char* bulle)
+    {
+        auto& d = ajouter (id, nom, bulle);
+        for (auto* c : choix)
+            d.choix.add (u (c));
+        d.max = (float) d.choix.size() - 1;
+        d.defaut = (float) defaut;
+    }
+};
 
 std::vector<Def> construire()
 {
-    std::vector<Def> t;
-    t.reserve ((size_t) nbPar);
+    Fabrique f;
+    f.t.reserve ((size_t) nbPar);
     for (int s = 0; s < 2; ++s)
     {
-        const juce::String i = "s" + juce::String (s + 1) + "_", n = juce::String (s + 1) + " ";
-        std::array<float, nbPar> v {};
-        depuisSon (sons()[s == 0 ? 6 : 7].son, v, s);
-        const auto d = [&v, s] (int p) { return v[(size_t) parSon (s, p)]; };
-        t.push_back (bascule (i + "on", n + u ("Séquence"), true));
-        t.push_back (parmi (i + "source", n + "Source", { "Analogique", "FM", "Scies", "Corde", "Lame" }, (int) d (sSource)));
-        t.push_back (parmi (i + "filtre", n + "Filtre", { "Échelle", "Diode", "Cri", "Double" }, (int) d (sFiltre)));
-        t.push_back (parmi (i + "sat", n + "Saturation", { "Lampe", "Bande", "Transistor", "Repli" }, (int) d (sSat)));
-        t.push_back (nombre (i + "onde", n + "Onde", 0, 1, d (sOnde)));
-        t.push_back (nombre (i + "sub", n + "Sub", 0, 1, d (sSub)));
-        t.push_back (nombre (i + "ratio", n + "Rapport FM", 0.5f, 12, d (sRatio), "x", 3));
-        t.push_back (nombre (i + "indice", n + "Mordant FM", 0, 6, d (sIndice)));
-        t.push_back (nombre (i + "etouffe", n + u ("Étouffé"), 0, 0.95f, d (sEtouffe)));
-        t.push_back (nombre (i + "tenue", n + "Tenue", 0.03f, 2, d (sTenue), "s", 0.4f));
-        t.push_back (nombre (i + "cut", n + "Coupure", 1, 9.4f, d (sCut), "oct"));
-        t.push_back (nombre (i + "res", n + u ("Résonance"), 0, 1, d (sRes)));
-        t.push_back (nombre (i + "env", n + "Enveloppe", 0, 5, d (sEnv), "oct"));
-        t.push_back (nombre (i + "declin", n + u ("Déclin"), 0.02f, 2, d (sDec), "s", 0.2f));
-        t.push_back (nombre (i + "drive", n + "Drive", 0, 1, d (sDrive)));
-        t.push_back (nombre (i + "chaleur", n + "Chaleur", 0, 1, d (sChaud)));
-        t.push_back (nombre (i + "comp", n + "Compression", 0, 1, d (sComp)));
-        t.push_back (nombre (i + "pompage", n + "Pompage", 0, 1, d (sPomp)));
-        t.push_back (nombre (i + "makeup", n + "Make-up", 0, 1, d (sMake)));
-        t.push_back (nombre (i + "largeur", n + "Largeur", 0, 1, d (sLarg)));
-        t.push_back (nombre (i + "niveau", n + "Niveau", -48, 6, d (sNiveau), "dB"));
-        t.push_back (entier (i + "octave", n + "Octave", -2, 2, 0));
+        f.avantId = "s" + juce::String (s + 1) + "_";
+        f.avantNom = juce::String (s + 1) + " ";
+        f.groupe = Groupe::motif;
+        f.bascule ("on", "Séquence", true, "Allume ou éteint cette séquence. Éteinte, elle ne coûte rien au processeur.");
+        f.groupe = s == 0 ? Groupe::son1 : Groupe::son2;
+        f.parmi ("type", "Source", { "Analog", "FM", "Wavetable", "String", "Mallet" }, s == 0 ? 1 : 4, "Ce qui fabrique le son.");
+        f.parmi ("voix", "Voix", { "Mono", "Poly" }, 0, "Mono : une ligne, les notes liées glissent. Poly : chaque note s'éteint à son rythme.");
+        f.nombre ("wave", "Wave", 0, 1, 0.08f, "De la dent de scie au carré, puis à l'impulsion fine.");
+        f.nombre ("sub", "Sub", 0, 1, 0.35f, "Un sinus sous la note.");
+        f.entier ("unison", "Unison", 1, 7, 1, "Le nombre de voix, réparties en stéréo.");
+        f.nombre ("detune", "Detune", 0, 1, 0.3f, "Écarte les voix de l'unison.");
+        f.parmi ("fm_type", "Type FM", { "Round", "Bell", "Metal" }, 0, "Round : orgue et basse. Bell : cloche. Metal : plus sale.");
+        f.nombre ("ratio", "Ratio", 0.5f, 12, 2, "Entier : harmonique. Entre deux : métallique.", "x", 3);
+        f.nombre ("amount", "Amount", 0, 6, 1.4f, "La force de la modulation.", "", 2);
+        f.nombre ("feedback", "Feedback", 0, 1, 0, "Du son pur au son sale.");
+        f.nombre ("fm_decay", "Decay FM", 0.02f, 2, 0.14f, "En combien de temps la modulation retombe.", "s", 0.2f);
+        f.parmi ("table", "Table", { "Basic", "Vocal", "Digital" }, 1, "Le jeu d'ondes que Position parcourt.");
+        f.nombre ("position", "Position", 0, 1, 0.35f, "La place dans la table. Une courbe dessus fait parler le son.");
+        f.nombre ("warp", "Warp", 0, 1, 0, "Tord l'onde : plus nasale, plus dure.");
+        f.parmi ("corde", "Corde", { "Guitar", "Violin", "Viola", "Cello" }, 3, "L'instrument : la corde et sa caisse.");
+        f.nombre ("finger", "Finger", 0, 1, 0.4f, "De la pulpe molle à l'ongle.");
+        f.nombre ("pick", "Position", 0, 1, 0.4f, "Où l'on pince : rond vers la touche, sec vers le chevalet.");
+        f.nombre ("mute", "Mute", 0, 1, 0.1f, "La main qui étouffe la corde.");
+        f.nombre ("body", "Body", 0, 1, 0.55f, "La résonance du bois.");
+        f.nombre ("snap", "Snap", 0, 1, 0, "La corde claque sur la touche.");
+        f.nombre ("section", "Section", 0, 1, 0, "D'un seul joueur à un petit pupitre.");
+        f.parmi ("matiere", "Matière", { "Wood", "Metal", "Glass" }, 0, "La lame : bois, métal ou verre.");
+        f.nombre ("hardness", "Hardness", 0, 1, 0.4f, "La dureté de la mailloche.");
+        f.nombre ("ring", "Ring", 0, 1, 0.35f, "Combien de temps la lame chante.");
+        f.nombre ("tone", "Tone", 0, 1, 0.5f, "La force des partiels aigus.");
+        f.nombre ("tube", "Tube", 0, 1, 0.3f, "Le tube sous la lame, comme un balafon ou un vibraphone.");
+        f.nombre ("length", "Length", 0.03f, 2, s == 0 ? 0.3f : 0.5f, "La longueur des notes.", "s", 0.4f);
+        f.parmi ("filter", "Filtre", { "Ladder", "Diode", "Scream", "Vowel" }, 0, "Ladder : rond et gras. Diode : serré. Scream : il crie. Vowel : des voyelles.");
+        f.nombre ("cut", "Cutoff", 1, 9.4f, 6.4f, "L'ouverture du filtre.", "oct");
+        f.nombre ("res", "Résonance", 0, 1, 0.15f, "Le filtre chante à sa coupure.");
+        f.nombre ("env", "Env", 0, 5, 0.8f, "De combien chaque note ouvre le filtre.", "oct");
+        f.nombre ("decay", "Decay", 0.02f, 2, 0.16f, "En combien de temps le filtre se referme.", "s", 0.2f);
+        f.nombre ("accent", "Accent", 0, 1, 0.4f, "Ce que les notes fortes ajoutent. Plusieurs accents de suite montent, comme sur une 303.");
+        f.nombre ("glide", "Glide", 0.002f, 0.4f, 0.03f, "La durée du glissé entre deux notes liées.", "s", 0.05f);
+        for (int e = 1; e <= 2; ++e)
+        {
+            const juce::String i = "eq" + juce::String (e), n = "EQ " + juce::String (e);
+            const auto un = [&] (const char* id, const char* nom) { return std::pair { i + id, n + " " + nom }; };
+            f.bascule (i.toRawUTF8(), n.toRawUTF8(), false, e == 1 ? "L'EQ avant la saturation : il choisit ce qui sature." : "L'EQ après la saturation : il sculpte le résultat.");
+            const auto hz = [&] (const char* id, const char* nom, float de, float a, float defaut, const char* b) {
+                const auto [x, y] = un (id, nom);
+                f.nombre (x.toRawUTF8(), y.toRawUTF8(), de, a, defaut, b, "Hz", std::sqrt (de * a));
+            };
+            const auto db = [&] (const char* id, const char* nom, const char* b) {
+                const auto [x, y] = un (id, nom);
+                f.nombre (x.toRawUTF8(), y.toRawUTF8(), -15, 15, 0, b, "dB");
+            };
+            hz ("_low", "Low cut", 20, 1000, 20, "Coupe ce qui est plus grave.");
+            hz ("_f1", "Bell 1", 40, 2000, 250, "Première cloche : sa fréquence.");
+            db ("_g1", "Gain 1", "Première cloche : son gain.");
+            hz ("_f2", "Bell 2", 400, 16000, 2500, "Seconde cloche : sa fréquence.");
+            db ("_g2", "Gain 2", "Seconde cloche : son gain.");
+            hz ("_high", "High cut", 1000, 20000, 20000, "Coupe ce qui est plus aigu.");
+            if (e == 1)
+            {
+                f.parmi ("sat_type", "Saturation", { "Tube", "Diode", "Fuzz", "Fold" }, 0, "Tube : chaude. Diode : granuleuse. Fuzz : écrase tout. Fold : replie l'onde.");
+                f.nombre ("drive", "Drive", 0, 1, 0.15f, "Pousse la saturation. Le volume ne bouge presque pas.");
+                f.nombre ("warmth", "Chaleur", 0, 1, 0.35f, "Du grave en plus, des aigus en moins.");
+                f.nombre ("keep_low", "Graves gardés", 0, 1, 0.5f, "Le grave passe à côté de la saturation : il reste net.");
+                f.nombre ("keep_attack", "Attaque gardée", 0, 1, 0.35f, "L'attaque passe à côté : la saturation épaissit la note sans écraser le coup.");
+            }
+        }
+        f.parmi ("comp_type", "Compression", { "Opto", "VCA", "FET" }, 1, "Opto : douce. VCA : nette. FET : nerveuse.");
+        f.nombre ("comp_force", "Compression", 0, 1, 0.3f, "Serre le son : seuil et taux ensemble. Le volume perdu est rendu.");
+        f.nombre ("sidechain", "Sidechain", 0, 1, 0.2f, "Combien le son s'efface sous la source choisie.");
+        f.parmi ("sidechain_de", "Source du sidechain", { "Ce son", "Le kick", "L'autre son" }, 0, "Le kick : celui de la Drum Machine, sans câblage.");
+        f.nombre ("makeup", "Make-up", 0, 18, 0, "Du volume en plus après la compression.", "dB");
+        f.nombre ("level", "Niveau", -48, 6, -10, "Le niveau de ce son.", "dB", -12);
+        f.groupe = Groupe::motif;
+        f.entier ("octave", "Octave", -2, 2, 0, "Toute la séquence, d'octave en octave.");
     }
-    t.push_back (fixe (parmi ("evolution", u ("Évolution"), { "Arrêtée", "Chaque mesure", "2 mesures", "4 mesures", "8 mesures", "16 mesures" }, 3)));
-    t.push_back (fixe (parmi ("au_drop", "Au drop", { "Continuer", "Développer", "Revenir" }, 0)));
-    t.push_back (fixe (parmi ("montee", u ("Montée"), { "1 mesure", "2 mesures", "4 mesures", "8 mesures" }, 1)));
-    t.push_back (fixe (bascule ("suivre", "Suivre Cosmogony", true)));
-    t.push_back (fixe (parmi ("tonalite", u ("Tonalité"), { "Do", "Do♯", "Ré", "Mi♭", "Mi", "Fa", "Fa♯", "Sol", "La♭", "La", "Si♭", "Si" }, 9)));
-    t.push_back (fixe (parmi ("mode", "Mode", { "Majeur", "Mineur", "Dorien", "Phrygien", "Lydien", "Mixolydien", "Locrien", "Mineur harmonique" }, 1)));
-    t.push_back (fixe (entier ("transposition", "Transposition", -12, 12, 0, "demi-tons")));
-    t.push_back (nombre ("swing", "Swing", 0, 1, 0));
-    t.push_back (entier ("accents", "Boucle d'accents", 0, 16, 0, "pas"));
-    t.push_back (fixe (parmi ("clavier", "Clavier", { "Joue le son 1", "Joue le son 2", "Transpose le riff" }, 0)));
-    t.push_back (fixe (nombre ("volume", "Volume", -48, 6, 0, "dB", -12)));
-    t.push_back (nombre ("imbrication", "Imbrication", 0, 1, 0.8f));
-    t.push_back (parmi ("richesse", "Richesse", { "Simple", "Avec septième", "Riche", "Très riche" }, 2));
-    t.push_back (parmi ("liaisons", "Liaisons", { "Aucune", "Une seule", "Quand il y a une raison", "Partout" }, 2));
-    t.push_back (parmi ("air", "Air", { "3 accords, 4 mesures", "2 accords, 4 mesures", "3 accords, 8 mesures" }, 1));
-    t.push_back (parmi ("ornements", "Ornements", { "Aucun", "Peu", "Moyen", "Beaucoup" }, 2));
-    t.push_back (parmi ("corps", "Corps", { "Aucun", "Ampli", "Petit haut-parleur", "Tôle", "Tube", "Cymbale" }, 0));
-    t.push_back (nombre ("corps_dose", "Dose du corps", 0, 1, 0.6f));
-    t.push_back (parmi ("corps_place", "Place du corps", { "Avant l'écrasement", "Après l'écrasement" }, 0));
-    t.push_back (nombre ("ecrase", u ("Écrasement"), 0, 1, 0));
-    t.push_back (nombre ("ecrase_sortie", u ("Make-up écrasement"), 0, 1, 0.4f));
-    t.push_back (nombre ("reverb", u ("Réverb"), 0, 1, 0.12f));
-    t.push_back (parmi ("lieu", "Lieu", { "Pièce", "Plaque", "Hall", "Tunnel" }, 1));
-    t.push_back (nombre ("duree", u ("Durée"), 0.2f, 12, 1.6f, "s", 2));
-    t.push_back (nombre ("avance", u ("Pré-délai"), 0, 120, 10, "ms", 30));
-    t.push_back (nombre ("graves", "Coupe-grave", 40, 1200, 260, "Hz", 260));
-    t.push_back (nombre ("aigus", "Aigus", 0, 1, 0.5f));
-    t.push_back (nombre ("rev_largeur", u ("Largeur réverb"), 0, 1.5f, 1));
-    jassert ((int) t.size() == nbPar);
-    return t;
+    f.avantId = f.avantNom = {};
+    f.groupe = Groupe::aucun;
+    f.parmi ("tonalite", "Tonalité", { "Do", "Do♯", "Ré", "Mi♭", "Mi", "Fa", "Fa♯", "Sol", "La♭", "La", "Si♭", "Si" }, 9, "Quand Cosmogony est là et suivi, c'est la sienne.");
+    f.parmi ("mode", "Mode", { "Majeur", "Mineur", "Dorien", "Phrygien", "Lydien", "Mixolydien", "Locrien", "Mineur harmonique" }, 1, "Le motif garde ses degrés, ses notes changent de place.");
+    f.entier ("transposition", "Transposer", -12, 12, 0, "En demi-tons, en plus de la tonalité.", "demi-tons");
+    f.bascule ("suivre", "Suivre Cosmogony", true, "Tonalité, énergie, drops et mémoires viennent de Cosmogony.");
+    f.parmi ("clavier", "Clavier", { "Joue le son 1", "Joue le son 2", "Transpose le riff" }, 0, "Ce que font les notes MIDI reçues. Le canal 16 reste celui des commandes.");
+    f.nombre ("volume", "Volume", -48, 6, 0, "Le niveau général.", "dB", -12);
+    f.groupe = Groupe::motif;
+    f.nombre ("swing", "Swing", 0, 1, 0, "Retarde une double croche sur deux.");
+    f.entier ("accents", "Boucle d'accents", 0, 16, 0, "Une boucle d'accents d'une autre longueur que les notes. 0 : les accents du motif.", "pas");
+    f.nombre ("imbrication", "Imbrication", 0, 1, 0.8f, "La séquence 2 remplit les trous de la 1 (100 %) ou frappe avec elle (0 %). Au prochain motif.");
+    f.parmi ("richesse", "Richesse", { "Simple", "Avec septième", "Riche", "Très riche" }, 2, "De trois sons à très riche. Au prochain motif.");
+    f.parmi ("liaisons", "Liaisons", { "Aucune", "Une seule", "Quand il y a une raison", "Partout" }, 2, "Une note relie deux accords si elle a une raison. Au prochain motif.");
+    f.parmi ("air", "Air", { "3 accords, 4 mesures", "2 accords, 4 mesures", "3 accords, 8 mesures" }, 1, "Combien d'accords, sur combien de mesures. Au prochain motif.");
+    f.parmi ("ornements", "Ornements", { "Aucun", "Peu", "Moyen", "Beaucoup" }, 2, "Combien de notes le dé Ornements ajoute autour du noyau.");
+    f.parmi ("evo_periode", "Évolution", { "Arrêtée", "Chaque mesure", "2 mesures", "4 mesures", "8 mesures", "16 mesures" }, 0, "Tous les combien quelque chose change.");
+    f.parmi ("evo_caractere", "Caractère", { "Vivante", "En construction", "En déconstruction" }, 0, "Vivante : elle change. En construction : elle ajoute. En déconstruction : elle retire.");
+    f.nombre ("evo_beaucoup", "Ampleur", 0, 1, 0, "Une seule chose à la fois, ou plusieurs.");
+    f.bascule ("evo_noyau", "Noyau", false, "L'évolution peut toucher aux notes qui font reconnaître le riff.");
+    f.bascule ("evo_ornements", "Ornements", true, "Des notes s'ajoutent, partent ou se décalent.");
+    f.bascule ("evo_accents", "Accents et glissés", true, "Les appuis et les glissés changent.");
+    f.bascule ("evo_hauteurs", "Hauteurs", true, "Des ornements changent de note.");
+    f.bascule ("evo_longueurs", "Longueur des boucles", false, "La séquence 2 gagne ou perd un pas.");
+    f.groupe = Groupe::courbes;
+    f.bascule ("evo_courbes", "Forme des courbes", true, "Les courbes marquées « évolue » changent de forme.");
+    f.bascule ("evo_amplitudes", "Amplitude des courbes", false, "Les courbes marquées « évolue » bougent plus ou moins.");
+    f.groupe = Groupe::motif;
+    f.nombre ("densite", "Densité", 0, 2, 1, "0 % : le noyau seul. 100 % : le motif écrit. Au-delà : des échos de notes en plus.");
+    f.groupe = Groupe::courbes;
+    f.nombre ("mouvement", "Mouvement", 0, 2, 1, "La force de toutes les courbes. 0 % : elles ne bougent plus.");
+    f.groupe = Groupe::effets;
+    f.parmi ("fx_ordre", "Ordre", { "Convolution, Stereo, Lo-fi", "Convolution, Lo-fi, Stereo", "Stereo, Convolution, Lo-fi", "Stereo, Lo-fi, Convolution", "Lo-fi, Convolution, Stereo", "Lo-fi, Stereo, Convolution" }, 0,
+             "L'ordre des trois premiers effets.");
+    static constexpr auto sur = { "Son 1", "Son 2", "Les deux" };
+    f.bascule ("conv", "Convolution", false, "Le son passe dans un objet.");
+    f.parmi ("conv_type", "Type de convolution", { "Amp", "Cab", "Plate", "Tube" }, 0, "Ampli, petit haut-parleur, tôle ou tube.");
+    f.nombre ("conv_size", "Conv. Size", 0, 1, 0.5f, "Petit et aigu, ou grand et grave.");
+    f.nombre ("conv_tone", "Conv. Tone", 0, 1, 0.5f, "Sombre ou clair.");
+    f.nombre ("conv_mix", "Conv. Mix", 0, 1, 0.5f, "Du son seul à l'objet seul.");
+    f.parmi ("conv_sur", "Convolution sur", sur, 2, "Le son qui passe dans cet effet.");
+    f.bascule ("stereo", "Stereo", false, "Élargit le son. Le grave reste au centre.");
+    f.parmi ("stereo_type", "Type de Stereo", { "Double", "Chorus", "Haas" }, 0, "Double : deux doublures. Chorus : ça ondule. Haas : la droite arrive après.");
+    f.nombre ("stereo_width", "Width", 0, 1, 0.5f, "L'écart entre les deux côtés.");
+    f.nombre ("stereo_rate", "Rate", 0, 1, 0.3f, "La vitesse de l'ondulation.");
+    f.nombre ("stereo_mix", "Stereo Mix", 0, 1, 0.6f, "La quantité d'effet.");
+    f.parmi ("stereo_sur", "Stereo sur", sur, 2, "Le son qui passe dans cet effet.");
+    f.bascule ("lofi", "Lo-fi", false, "Use le son : bande ou crush.");
+    f.parmi ("lofi_type", "Type de Lo-fi", { "Tape", "Crush" }, 0, "Tape : la bande. Crush : moins de bits et de fréquence.");
+    f.nombre ("lofi_drive", "Lo-fi Drive", 0, 1, 0.35f, "L'usure.");
+    f.nombre ("lofi_wow", "Wow", 0, 1, 0.3f, "La hauteur flotte.");
+    f.nombre ("lofi_mix", "Lo-fi Mix", 0, 1, 1, "La quantité d'effet.");
+    f.parmi ("lofi_sur", "Lo-fi sur", sur, 2, "Le son qui passe dans cet effet.");
+    f.bascule ("delay", "Delay", false, "L'écho, calé sur le tempo.");
+    f.parmi ("delay_mode", "Type de Delay", { "Stereo", "Ping-pong", "Mid-side" }, 1, "Comment les répétitions se placent.");
+    f.parmi ("delay_time", "Delay Time", { "1/64 T", "1/64", "1/32 T", "1/64 D", "1/32", "1/16 T", "1/32 D", "1/16", "1/8 T", "1/16 D", "1/8", "1/4 T", "1/8 D", "1/4", "1/2 T", "1/4 D",
+                                           "1/2", "1 bar T", "1/2 D", "1 bar", "2 bars T", "1 bar D", "2 bars", "2 bars D" }, 12, "Le temps entre deux répétitions.");
+    f.nombre ("delay_feedback", "Delay Feedback", 0, 0.95f, 0.35f, "Combien de répétitions.");
+    f.nombre ("delay_tone", "Delay Tone", -1, 1, -0.25f, "Répétitions sombres ou claires.");
+    f.nombre ("delay_age", "Delay Age", 0, 1, 0.3f, "Les répétitions s'usent comme sur une bande.");
+    f.nombre ("delay_duck", "Delay Ducking", 0, 1, 0.4f, "L'écho s'efface pendant les notes et remonte dans les silences.");
+    f.nombre ("delay_send1", "Delay Send 1", 0, 1, 0.1f, "Ce que le son 1 envoie dans le Delay.");
+    f.nombre ("delay_send2", "Delay Send 2", 0, 1, 0.2f, "Ce que le son 2 envoie dans le Delay.");
+    f.bascule ("reverb_on", "Reverb", true, "La réverb commune aux deux sons.");
+    f.parmi ("reverb_type", "Type de Reverb", { "Modern", "Vintage" }, 0, "Modern : nette. Vintage : plus sombre et granuleuse.");
+    f.nombre ("reverb_decay", "Reverb Decay", 0.2f, 12, 1.8f, "Le temps que met la réverb à s'éteindre.", "s", 2);
+    f.nombre ("reverb_damping", "Damping", 1000, 16000, 5500, "Ce qui est plus aigu s'éteint plus vite.", "Hz", 4500);
+    f.nombre ("reverb_size", "Reverb Size", 0, 1, 0.45f, "De la petite pièce au grand hall.");
+    f.nombre ("reverb_predelay", "Pre-delay", 0, 150, 14, "Un temps avant la réverb : le son reste devant.", "ms", 30);
+    f.nombre ("reverb_lowcut", "Reverb Low cut", 20, 800, 220, "Ce qui est plus grave n'entre pas dans la réverb.", "Hz", 200);
+    f.nombre ("reverb_width", "Reverb Width", 0, 1, 1, "Réverb au centre ou très large.");
+    f.nombre ("reverb_mod", "Reverb Mod", 0, 1, 0.3f, "La queue ondule un peu : plus vivante.");
+    f.nombre ("reverb_duck", "Reverb Ducking", 0, 1, 0.3f, "La réverb s'efface pendant les notes et remonte dans les silences.");
+    f.nombre ("reverb_send1", "Reverb Send 1", 0, 1, 0.1f, "Ce que le son 1 envoie dans la Reverb.");
+    f.nombre ("reverb_send2", "Reverb Send 2", 0, 1, 0.16f, "Ce que le son 2 envoie dans la Reverb.");
+    f.bascule ("limiter", "Limiter", false, "Serre l'ensemble à la fin.");
+    f.parmi ("limiter_type", "Type de Limiter", { "Clean", "OTT" }, 0, "Clean : il tient. OTT : trois bandes remontées, très dense.");
+    f.nombre ("limiter_drive", "Limiter Drive", 0, 1, 0.25f, "Combien on pousse dedans.");
+    f.nombre ("limiter_makeup", "Limiter Make-up", -12, 12, 0, "Le volume après.", "dB");
+    f.nombre ("limiter_mix", "Limiter Mix", 0, 1, 1, "Mélange avec le son d'avant.");
+    f.nombre ("fx_dosage", "Dosage", 0, 1, 1, "Tous les effets ensemble, du son sec au son traité.");
+    // Macros et pads : la place du bouton et ce qu'il fait partent avec les courbes
+    f.groupe = Groupe::courbes;
+    const auto roles = [] { juce::StringArray l; for (const auto& r : rolesMacro()) l.add (u (r.nom)); return l; }();
+    const auto poste = [&f, &roles] (const juce::String& id, const juce::String& nom, int role) {
+        f.parmi (id.toRawUTF8(), nom.toRawUTF8(), {}, role, "Ce que ce bouton fait bouger.");
+        f.t.back().choix = roles;
+        f.t.back().max = (float) roles.size() - 1;
+    };
+    static constexpr int departs[] = { 1, 5, 10, 17, 18, 21 };
+    for (int i = 1; i <= nbMacros; ++i)
+        f.nombre (("macro" + juce::String (i)).toRawUTF8(), ("Macro " + juce::String (i)).toRawUTF8(), 0, 1, 0.5f, "Au centre, elle ne change rien. Double-clic : retour au centre.");
+    for (int i = 1; i <= nbMacros; ++i)
+        poste ("macro" + juce::String (i) + "_role", u ("Rôle macro ") + juce::String (i), departs[i - 1]);
+    static constexpr int axes[] = { 1, 6, 10, 9 };
+    static const char* nomsAxes[] = { "Pad 1 X", "Pad 1 Y", "Pad 2 X", "Pad 2 Y" };
+    for (int i = 0; i < nbAxes; ++i)
+        f.nombre (("axe" + juce::String (i + 1)).toRawUTF8(), nomsAxes[i], 0, 1, 0.5f, "Au centre, il ne change rien.");
+    for (int i = 0; i < nbAxes; ++i)
+        poste ("axe" + juce::String (i + 1) + "_role", juce::String (nomsAxes[i]) + u (", rôle"), axes[i]);
+    f.groupe = Groupe::aucun;
+    f.parmi ("montee", "Montée", { "1 mesure", "2 mesures", "4 mesures", "8 mesures" }, 1, "Durée de la montée avant le drop. Celle de Cosmogony passe devant.");
+    f.parmi ("au_drop", "Au drop", { "Continuer", "Développer", "Revenir" }, 0, "Après la montée. Continuer : les mêmes notes. Développer : le riff se remplit. Revenir : le riff du départ.");
+    f.bascule ("figer", "Figer l'évolution", false, "Tout reste comme c'est, jusqu'à ce que tu relâches.");
+    f.bascule ("rappel_motif", "Motif", true, "Une mémoire rappelle le motif.");
+    f.bascule ("rappel_sons", "Sons", true, "Une mémoire rappelle les deux sons.");
+    f.bascule ("rappel_effets", "Effets", true, "Une mémoire rappelle les effets.");
+    f.bascule ("rappel_courbes", "Courbes et macros", true, "Une mémoire rappelle les courbes et les macros.");
+    f.bascule ("delay_throw", "Delay throw", false, "À tenir : tout part dans le Delay, la queue reste.");
+    f.bascule ("reverb_throw", "Reverb throw", false, "À tenir : tout se noie dans la Reverb.");
+    f.bascule ("stutter", "Stutter", false, "À tenir : la dernière note bégaie en doubles croches.");
+    f.bascule ("noyau_seul", "Noyau seul", false, "À tenir : seules les notes du noyau jouent.");
+    f.bascule ("mute_riff", "Mute", false, "À tenir : plus de notes, les queues finissent.");
+    jassert ((int) f.t.size() == nbPar);
+    return f.t;
+}
+
+// Dans l'ordre de rolesMacro().
+enum { rRien = 0, rOuvre, rOuvre1, rOuvre2, rRes, rMordant, rTimbre, rLongueur, rFm, rEcho, rEspace, rLarge, rUsure, rConv, rPompe, rPousse, rBalance, rOrnements, rMouvement, rSwing, rAigus, rEvolution, nbRoles };
+
+void pousser (Valeurs& v, int i, float de, int inter) noexcept
+{
+    const auto& d = table()[(size_t) i];
+    float p = d.versPart (v[(size_t) i]);
+    if (inter >= 0 && v[(size_t) inter] < 0.5f) // l'effet est eteint : tourner vers la droite l'allume, en partant de rien
+    {
+        if (de <= 0)
+            return;
+        v[(size_t) inter] = 1;
+        p = 0;
+    }
+    v[(size_t) i] = d.dePart (juce::jlimit (0.0f, 1.0f, p + de));
 }
 } // namespace
+
+float Def::versPart (float v) const noexcept
+{
+    const float p = juce::jlimit (0.0f, 1.0f, (v - min) / (max - min));
+    return std::abs (milieu) > 0 && p > 0 ? std::pow (p, pente) : p;
+}
+float Def::dePart (float p) const noexcept
+{
+    p = juce::jlimit (0.0f, 1.0f, p);
+    return min + (max - min) * (std::abs (milieu) > 0 && p > 0 ? std::pow (p, 1 / pente) : p);
+}
 
 const std::vector<Def>& table()
 {
@@ -117,12 +292,24 @@ const std::vector<Def>& table()
     return t;
 }
 
+int indice (const juce::String& id)
+{
+    static const auto carte = [] {
+        std::map<juce::String, int> m;
+        for (int i = 0; i < (int) table().size(); ++i)
+            m[table()[(size_t) i].id] = i;
+        return m;
+    }();
+    const auto i = carte.find (id);
+    return i == carte.end() ? -1 : i->second;
+}
+
 juce::AudioProcessorValueTreeState::ParameterLayout disposition()
 {
     juce::AudioProcessorValueTreeState::ParameterLayout l;
     for (const auto& d : table())
     {
-        const juce::ParameterID id { d.id, 1 };
+        const juce::ParameterID id { d.id, 2 };
         if (d.bascule)
             l.add (std::make_unique<juce::AudioParameterBool> (id, d.nom, d.defaut > 0.5f));
         else if (! d.choix.isEmpty())
@@ -132,96 +319,250 @@ juce::AudioProcessorValueTreeState::ParameterLayout disposition()
                                                              juce::AudioParameterIntAttributes().withLabel (d.unite)));
         else
         {
-            juce::NormalisableRange<float> r (d.min, d.max);
-            if (d.milieu > d.min && d.milieu < d.max)
-                r.setSkewForCentre (d.milieu);
+            const auto* p = &d; // la table vit aussi longtemps que le programme
+            juce::NormalisableRange<float> r (
+                d.min, d.max, [p] (float, float, float x) { return p->dePart (x); }, [p] (float, float, float x) { return p->versPart (x); });
+            const bool coupure = d.unite == "oct" && d.max > 9;
             const bool pourcent = d.part();
-            const bool grand = d.max >= 100;
+            const int chiffres = d.max - d.min >= 100 ? 0 : d.unite == "dB" ? 1 : 2;
             l.add (std::make_unique<juce::AudioParameterFloat> (
                 id, d.nom, r, d.defaut,
                 juce::AudioParameterFloatAttributes()
-                    .withLabel (pourcent ? juce::String ("%") : d.unite)
-                    .withStringFromValueFunction ([pourcent, grand] (float v, int) {
-                        return pourcent ? juce::String (juce::roundToInt (v * 100)) : grand ? juce::String (juce::roundToInt (v)) : juce::String (v, 2);
+                    .withLabel (pourcent ? juce::String ("%") : coupure ? juce::String ("Hz") : d.unite)
+                    .withStringFromValueFunction ([pourcent, coupure, chiffres] (float v, int) {
+                        if (coupure)
+                            return juce::String (juce::roundToInt (20 * std::exp2 (v)));
+                        return pourcent ? juce::String (juce::roundToInt (v * 100)) : chiffres == 0 ? juce::String (juce::roundToInt (v)) : juce::String (v, chiffres);
                     })
-                    .withValueFromStringFunction ([pourcent] (const juce::String& s) {
+                    .withValueFromStringFunction ([pourcent, coupure] (const juce::String& s) {
                         const float v = s.replaceCharacter (',', '.').getFloatValue();
-                        return pourcent ? v / 100 : v;
+                        return pourcent ? v / 100 : coupure ? std::log2 (juce::jmax (20.0f, v) / 20) : v;
                     })));
         }
     }
     return l;
 }
 
-void depuisSon (const Son& s, std::array<float, nbPar>& v, int seq) noexcept
+//======================================================================================================================
+namespace
 {
-    const auto poser = [&v, seq] (int p, float x) { v[(size_t) parSon (seq, p)] = x; };
-    poser (sSource, (float) s.source);
-    poser (sFiltre, (float) s.filtre);
-    poser (sSat, (float) s.sat);
-    poser (sOnde, s.onde);
-    poser (sSub, s.sub);
-    poser (sRatio, s.ratio);
-    poser (sIndice, s.indice);
-    poser (sEtouffe, s.etouffe);
-    poser (sTenue, s.tenue);
-    poser (sCut, s.cut);
-    poser (sRes, s.res);
-    poser (sEnv, s.env);
-    poser (sDec, s.dec);
-    poser (sDrive, s.drive);
-    poser (sChaud, s.chaud);
-    poser (sComp, s.comp);
-    poser (sPomp, s.pomp);
-    poser (sMake, s.make);
-    poser (sLarg, s.larg);
-    poser (sNiveau, 20 * std::log10 (s.gain));
+int parmiN (float v, int n) noexcept { return juce::jlimit (0, n - 1, juce::roundToInt (v)); }
 }
 
-Son versSon (const std::array<float, nbPar>& v, int seq) noexcept
+Son versSon (const Valeurs& v, int seq) noexcept
 {
     const auto lire = [&v, seq] (int p) { return v[(size_t) parSon (seq, p)]; };
     Son s;
-    s.source = (Source) juce::jlimit (0, (int) Source::nb - 1, juce::roundToInt (lire (sSource)));
-    s.filtre = (Filtre) juce::jlimit (0, (int) Filtre::nb - 1, juce::roundToInt (lire (sFiltre)));
-    s.sat = (Saturation) juce::jlimit (0, (int) Saturation::nb - 1, juce::roundToInt (lire (sSat)));
+    s.source = (Source) parmiN (lire (sSource), (int) Source::nb);
+    s.poly = lire (sPoly) > 0.5f;
     s.onde = lire (sOnde);
     s.sub = lire (sSub);
+    s.unisson = juce::roundToInt (lire (sUnisson));
+    s.desaccord = lire (sDesaccord);
+    s.fmType = parmiN (lire (sFmType), 3);
     s.ratio = lire (sRatio);
     s.indice = lire (sIndice);
-    s.etouffe = lire (sEtouffe);
+    s.retour = lire (sRetour);
+    s.fmDec = lire (sFmDec);
+    s.table = parmiN (lire (sTable), 3);
+    s.position = lire (sPosition);
+    s.warp = lire (sWarp);
+    s.corde = parmiN (lire (sCorde), 4);
+    s.doigt = lire (sDoigt);
+    s.place = lire (sPlace);
+    s.mute = lire (sMute);
+    s.caisse = lire (sCaisse);
+    s.claque = lire (sClaque);
+    s.pupitre = lire (sPupitre);
+    s.matiere = parmiN (lire (sMatiere), 3);
+    s.durete = lire (sDurete);
+    s.anneau = lire (sAnneau);
+    s.clair = lire (sClair);
+    s.tube = lire (sTube);
     s.tenue = lire (sTenue);
+    s.filtre = (Filtre) parmiN (lire (sFiltre), (int) Filtre::nb);
     s.cut = lire (sCut);
     s.res = lire (sRes);
     s.env = lire (sEnv);
     s.dec = lire (sDec);
-    s.drive = lire (sDrive);
-    s.chaud = lire (sChaud);
-    s.comp = lire (sComp);
-    s.pomp = lire (sPomp);
-    s.make = lire (sMake);
-    s.larg = lire (sLarg);
-    const float db = lire (sNiveau);
-    s.gain = db <= -47.9f ? 0.0f : std::pow (10.0f, db / 20);
+    s.accent = lire (sAccent);
+    s.glide = lire (sGlide);
     return s;
 }
 
-ReglagesEffets versEffets (const std::array<float, nbPar>& v) noexcept
+ReglagesChaine versChaine (const Valeurs& v, int seq) noexcept
+{
+    const auto lire = [&v, seq] (int p) { return v[(size_t) parSon (seq, p)]; };
+    const auto eq = [&lire] (int p) {
+        ReglagesEq e;
+        e.on = lire (p) > 0.5f;
+        e.bas = lire (p + 1);
+        e.f1 = lire (p + 2);
+        e.g1 = lire (p + 3);
+        e.f2 = lire (p + 4);
+        e.g2 = lire (p + 5);
+        e.haut = lire (p + 6);
+        return e;
+    };
+    ReglagesChaine r;
+    r.eq1 = eq (sEq1);
+    r.eq2 = eq (sEq2);
+    r.sat = parmiN (lire (sSat), 4);
+    r.drive = lire (sDrive);
+    r.chaud = lire (sChaud);
+    r.graves = lire (sGraves);
+    r.attaque = lire (sAttaque);
+    r.comp = parmiN (lire (sComp), 3);
+    r.force = lire (sForce);
+    r.pompe = lire (sPompe);
+    r.source = (Pompe) parmiN (lire (sPompeDe), (int) Pompe::nb);
+    r.make = lire (sMake);
+    r.niveau = lire (sNiveau);
+    return r;
+}
+
+ReglagesEffets versEffets (const Valeurs& v) noexcept
 {
     const auto lire = [&v] (int p) { return v[(size_t) p]; };
+    const auto on = [&v] (int p) { return v[(size_t) p] > 0.5f; };
     ReglagesEffets r;
-    r.corps = (TypeCorps) juce::jlimit (0, (int) TypeCorps::nb - 1, juce::roundToInt (lire (fCorps)));
-    r.corpsDose = lire (fCorpsDose);
-    r.corpsApres = lire (fCorpsPlace) > 0.5f;
-    r.ecrase = lire (fEcrase);
-    r.ecraseSortie = lire (fEcraseSortie);
-    r.reverb = lire (fReverb);
-    r.salle = (Salle) juce::jlimit (0, (int) Salle::nb - 1, juce::roundToInt (lire (fLieu)));
-    r.duree = lire (fDuree);
-    r.avance = lire (fAvance);
-    r.graves = lire (fGraves);
-    r.aigus = lire (fAigus);
+    r.ordre = parmiN (lire (fOrdre), 6);
+    r.conv = on (fConv);
+    r.convType = parmiN (lire (fConvType), nbCorps);
+    r.convTaille = lire (fConvTaille);
+    r.convTon = lire (fConvTon);
+    r.convMix = lire (fConvMix);
+    r.convSur = (Sur) parmiN (lire (fConvSur), 3);
+    r.large = on (fLarge);
+    r.largeType = parmiN (lire (fLargeType), 3);
     r.largeur = lire (fLargeur);
+    r.vitesse = lire (fVitesse);
+    r.largeMix = lire (fLargeMix);
+    r.largeSur = (Sur) parmiN (lire (fLargeSur), 3);
+    r.lofi = on (fLofi);
+    r.lofiType = parmiN (lire (fLofiType), 2);
+    r.usure = lire (fUsure);
+    r.pleure = lire (fWow);
+    r.lofiMix = lire (fLofiMix);
+    r.lofiSur = (Sur) parmiN (lire (fLofiSur), 3);
+    r.delay = on (fDelay);
+    r.delayMode = parmiN (lire (fDelayMode), 3);
+    r.delayTemps = juce::roundToInt (lire (fDelayTemps));
+    r.feedback = lire (fFeedback);
+    r.delayTon = lire (fDelayTon);
+    r.delayAge = lire (fDelayAge);
+    r.delayDuck = lire (fDelayDuck);
+    r.delaySend = { lire (fDelay1), lire (fDelay2) };
+    r.reverb = on (fReverb);
+    r.vintage = on (fRevType);
+    r.duree = lire (fDuree);
+    r.amorti = lire (fAmorti);
+    r.taille = lire (fTaille);
+    r.avance = lire (fAvance);
+    r.basse = lire (fBasse);
+    r.revLargeur = lire (fRevLargeur);
+    r.nage = lire (fNage);
+    r.revDuck = lire (fRevDuck);
+    r.reverbSend = { lire (fReverb1), lire (fReverb2) };
+    r.limiter = on (fLimiter);
+    r.ott = on (fLimType);
+    r.pousse = lire (fPousse);
+    r.rendu = lire (fRendu);
+    r.limiterMix = lire (fLimMix);
+    r.dosage = lire (fDosage);
     return r;
+}
+
+//======================================================================================================================
+const std::vector<RoleMacro>& rolesMacro()
+{
+    static const std::vector<RoleMacro> l { // dans l'ordre de l'enum r..., ajouter en fin seulement
+        { "Rien", "Ce bouton ne fait rien." },
+        { "Ouverture", "Ouvre ou ferme le filtre des deux sons." },
+        { "Ouverture 1", "Ouvre ou ferme le filtre du son 1." },
+        { "Ouverture 2", "Ouvre ou ferme le filtre du son 2." },
+        { "Résonance", "Le filtre chante plus ou moins." },
+        { "Mordant", "Plus de saturation et d'accent, ou un son plus doux." },
+        { "Timbre", "Le caractère de chaque source : onde, modulation, position, doigt ou mailloche." },
+        { "Longueur", "Des notes courtes et sèches, ou longues." },
+        { "Mélange FM", "Le feedback et la modulation des sons FM." },
+        { "Écho", "Ce qui part dans le Delay, et combien de fois il revient." },
+        { "Espace", "Près ou loin : ce qui part dans la Reverb, et sa durée." },
+        { "Largeur", "Serré au centre, ou très large." },
+        { "Usure", "Le Lo-fi : propre, ou très usé." },
+        { "Convolution", "La Convolution : le son entre dans l'objet." },
+        { "Sidechain", "Le son respire plus ou moins fort." },
+        { "Poussée", "Le Limiter : plus dense, plus fort." },
+        { "Balance", "Le son 1 devant, ou le son 2." },
+        { "Ornements", "Le noyau seul à gauche, des notes en plus à droite." },
+        { "Mouvement", "La force de toutes les courbes." },
+        { "Swing", "Droit, ou balancé." },
+        { "Aigus", "Un son sombre ou brillant, après la saturation." },
+        { "Évolution", "Une seule chose change à la fois, ou plusieurs." },
+    };
+    jassert ((int) l.size() == nbRoles);
+    return l;
+}
+
+int timbre (const Valeurs& v, int seq) noexcept
+{
+    static constexpr int l[] = { sOnde, sIndice, sPosition, sDoigt, sDurete };
+    return parSon (seq, l[parmiN (v[(size_t) parSon (seq, sSource)], 5)]);
+}
+
+void appliquerMacros (Valeurs& v) noexcept
+{
+    const auto faire = [&v] (int role, float x) {
+        const auto un = [&v, x] (int par, float force, int inter = -1) { pousser (v, par, force * x, inter); };
+        const auto paire = [&un] (int p, float force) { un (parSon (0, p), force); un (parSon (1, p), force); };
+        switch (role)
+        {
+            case rOuvre: paire (sCut, 0.28f); break;
+            case rOuvre1: un (parSon (0, sCut), 0.3f); break;
+            case rOuvre2: un (parSon (1, sCut), 0.3f); break;
+            case rRes: paire (sRes, 0.45f); break;
+            case rMordant: paire (sDrive, 0.5f); paire (sAccent, 0.3f); paire (sEnv, 0.15f); break;
+            case rTimbre: un (timbre (v, 0), 0.5f); un (timbre (v, 1), 0.5f); break;
+            case rLongueur: paire (sTenue, 0.4f); paire (sDec, 0.3f); break;
+            case rFm: paire (sRetour, 0.6f); paire (sIndice, 0.3f); break;
+            case rEcho: un (fFeedback, 0.35f); un (fDelay2, 0.5f, v[fDelay] < 0.5f ? (int) fDelay : -1); if (v[fDelay] > 0.5f) un (fDelay1, 0.35f); break;
+            case rEspace:
+            {
+                const bool eteinte = v[fReverb] < 0.5f;
+                un (fReverb2, 0.5f, fReverb);
+                if (eteinte)
+                    v[fReverb1] = 0;
+                un (fReverb1, 0.4f);
+                un (fDuree, 0.25f);
+                break;
+            }
+            case rLarge: un (fLargeMix, 0.7f, fLarge); un (fLargeur, 0.4f); un (fRevLargeur, 0.5f); break;
+            case rUsure: un (fLofiMix, 0.8f, fLofi); un (fUsure, 0.5f); break;
+            case rConv: un (fConvMix, 0.7f, fConv); break;
+            case rPompe: paire (sPompe, 0.6f); break;
+            case rPousse: un (fLimMix, 0.9f, fLimiter); un (fPousse, 0.5f); break;
+            case rBalance:
+                v[(size_t) parSon (0, sNiveau)] = juce::jmax (-48.0f, v[(size_t) parSon (0, sNiveau)] - juce::jmax (0.0f, x) * 24);
+                v[(size_t) parSon (1, sNiveau)] = juce::jmax (-48.0f, v[(size_t) parSon (1, sNiveau)] + juce::jmin (0.0f, x) * 24);
+                break;
+            case rOrnements: un (gDensite, 0.5f); break;
+            case rMouvement: un (gMouvement, 0.5f); break;
+            case rSwing: un (gSwing, 0.6f); break;
+            case rAigus: paire (sChaud, -0.6f); break;
+            case rEvolution:
+                if (x > 0 && v[gEvolution] < 0.5f)
+                    v[gEvolution] = 3; // arretee : tourner la reveille, toutes les 4 mesures
+                un (gBeaucoup, 0.7f);
+                break;
+            default: break;
+        }
+    };
+    for (int i = 0; i < nbMacros + nbAxes; ++i)
+    {
+        const bool macro = i < nbMacros;
+        const float x = 2 * v[(size_t) (macro ? mValeur1 + i : aValeur1 + i - nbMacros)] - 1;
+        if (std::abs (x) > 0.004f)
+            faire (parmiN (v[(size_t) (macro ? mRole1 + i : aRole1 + i - nbMacros)], nbRoles), x);
+    }
 }
 } // namespace riff

@@ -1,6 +1,5 @@
-// Droz Riff : la voix de synthese d'une sequence. Une source, puis toujours la meme chaine :
-// filtre > saturation > compression avec make-up > largeur. Source, filtre et saturation tournent a quatre fois la frequence.
-// C++ pur. preparer() alloue ; tout le reste est temps reel.
+// Droz Riff : les voix d'une sequence. Cinq sources, et un filtre par note : une note qui arrive ne rouvre pas les precedentes.
+// Ce qui suit le filtre (EQ, saturation, compression) est dans Chaine.h. C++ pur. preparer() alloue ; le reste est temps reel.
 #pragma once
 
 #include <array>
@@ -9,34 +8,34 @@
 
 namespace riff
 {
-enum class Source : uint8_t { analogique = 0, fm, scies, corde, lame, nb };
-enum class Filtre : uint8_t { echelle = 0, diode, cri, doubleBande, nb };
-enum class Saturation : uint8_t { lampe = 0, bande, transistor, repli, nb };
+enum class Source : uint8_t { analog = 0, fm, wavetable, string, mallet, nb };
+enum class Filtre : uint8_t { ladder = 0, diode, scream, vowel, nb };
 
-/** Le son d'une sequence. Coupure en octaves au-dessus de 20 Hz, enveloppe en octaves, declin et tenue en secondes, le reste de 0 a 1. */
+/** La source et le filtre. Coupure en octaves au-dessus de 20 Hz, enveloppe en octaves, temps en secondes, le reste de 0 a 1. */
 struct Son
 {
-    Source source = Source::analogique;
-    Filtre filtre = Filtre::echelle;
-    Saturation sat = Saturation::lampe;
-    float onde = 0.15f, sub = 0.35f;    // analogique : scie vers carre, sinus d'une octave sous... la fondamentale
-    float ratio = 2.0f, indice = 1.6f;  // FM
-    float etouffe = 0.0f;               // corde et lame : les notes sans accent durent moins
+    Source source = Source::analog;
+    bool poly = false; // Analog et Wavetable : une ligne qui glisse, ou des notes qui se recouvrent
+    float onde = 0.08f, sub = 0.35f;                 // Analog : saw, square puis pulse
+    int unisson = 1;                                 // Analog et Wavetable : 1 a 7
+    float desaccord = 0.3f;
+    int fmType = 0;                                  // Round, Bell, Metal
+    float ratio = 2, indice = 1.6f, retour = 0, fmDec = 0.12f;
+    int table = 0;                                   // Basic, Vocal, Digital
+    float position = 0.3f, warp = 0;
+    int corde = 0;                                   // Guitar, Violin, Viola, Cello
+    float doigt = 0.4f, place = 0.4f, mute = 0, caisse = 0.5f, claque = 0, pupitre = 0;
+    int matiere = 0;                                 // Wood, Metal, Glass
+    float durete = 0.4f, anneau = 0.35f, clair = 0.5f, tube = 0.3f;
     float tenue = 0.8f;
-    float cut = 4.4f, res = 0.74f, env = 2.3f, dec = 0.22f;
-    float drive = 0.42f, chaud = 0.55f;
-    float comp = 0.45f, pomp = 0.3f, make = 0.25f;
-    float larg = 0.35f;
-    float gain = 0.35f;
+    Filtre filtre = Filtre::ladder;
+    float cut = 4.4f, res = 0.74f, env = 2.3f, dec = 0.22f, accent = 0.5f, glide = 0.03f;
 };
 
-struct SonNomme
-{
-    const char* nom;
-    Son son;
-};
-constexpr int nbSons = 14;
-const std::array<SonNomme, nbSons>& sons() noexcept;
+/** Une table d'ondes : 8 dessins, chacun en versions de moins en moins riches pour les notes aigues. `q` de 0 a 1. */
+float lireTable (int table, float position, double phase, double hz) noexcept;
+/** Forme de l'onde analogique, sans correction : pour le dessin. */
+float formeAnalog (float onde, double phase) noexcept;
 
 class Voix
 {
@@ -46,75 +45,75 @@ public:
     void regler (const Son& x) noexcept { cible = x; }
     /** Ouverture en plus, en octaves (montee, energie). */
     void ouvrir (float octaves) noexcept { ouverture = octaves; }
-    /** duree en secondes ; lie : la note precedente glisse vers celle-ci. */
-    void jouer (const int* m, int nb, bool accent, bool glisse, float duree, bool lie) noexcept;
+    /** force de 0 a 1 (0,5 ordinaire, 0,8 et plus accentuee) ; duree en secondes ; lie : la note d'avant glisse vers celle-ci. */
+    void jouer (const int* m, int nb, float force, bool glisse, float duree, bool lie) noexcept;
     /** Fin de la note tenue : declin court, sans clic, quelle que soit la source. */
-    void relacher() noexcept
-    {
-        porte = 0;
-        for (auto& c : corps)
-            c.lache = true;
-    }
+    void relacher() noexcept;
     /** Ajoute n echantillons a L et R. */
     void rendre (float* L, float* R, int n) noexcept;
     /** Vrai si plus rien ne sonne : le moteur ne calcule alors plus rien. */
     bool auRepos() const noexcept { return repos; }
-    /** Reduction de gain de la compression, 1 = rien (pour l'interface). */
-    float reduction() const noexcept { return red; }
 
 private:
+    static constexpr int maxCorps = 18, maxUni = 7, pas = 16, nbModes = 5;
+    struct EtatFiltre
+    {
+        std::array<double, 6> s {};
+        double fbh = 0;
+    };
     struct Corps
     {
-        bool actif = false, lache = false;
-        float fin = 1; // apres relacher
-        float f = 110, a = 1, g = 1, d = 0.2f;
-        double p1 = 0, p2 = 0, p3 = 0;
-        int t = 0;
-        int n = 0, i = 0, taille = 0; // corde : retard, tete, taille du tampon
-        float q = 0, l = 0;
+        bool actif = false, lache = false, ligne = false; // ligne : mono, suit la porte
+        float fin = 1;
+        double hz = 110, but = 110;
+        float note = 48, force = 0.5f, acc = 0, gain = 1, d = 0.2f, gL = 1, gR = 1;
+        std::array<double, maxUni> phase {};
+        double p1 = 0, p2 = 0, p3 = 0, fb = 0;
+        long long t = 0, porte = 0;
+        int attente = 0;
+        double amp = 0, eF = 0, g = -1;
+        std::array<EtatFiltre, 2> f;
+        double avant = 0;
+        // corde
+        int n = 0, i = 0, taille = 0;
+        float ap = 0, apx = 0, apy = 0, lp = 0, a = 1, boucle = 0.99f;
+        // lame : des modes qui tournent
+        std::array<double, nbModes> re {}, im {}, co {}, si {}, de {};
     };
-    static constexpr int maxCorps = 16;
 
+    bool mono() const noexcept { return ! p.poly && (p.source == Source::analog || p.source == Source::wavetable); }
     float alea() noexcept;
-    float poly() noexcept;
-    double filtrer (double x, double g, double r) noexcept;
-    double saturer (double x, double d, double v) noexcept;
-    void lancer (float f, bool accent, int nb, float duree) noexcept;
-    void adopterDiscrets() noexcept;
+    void adopter() noexcept;
+    void prendreNote() noexcept;
+    Corps& place() noexcept;
+    void lancer (double hz, float note, float force, int nb, float duree, int retard, float cents, float pan, float gain) noexcept;
+    void pincer (Corps&, size_t k) noexcept;
+    void frapper (Corps&) noexcept;
+    void rendreCorps (Corps&, size_t k, int n) noexcept;
+    double simple (Corps&, size_t k) noexcept; // sources a la frequence de sortie
 
     Son p, cible;
     double sr = 48000, fs = 192000;
     int os = 4;
     uint32_t etatAlea = 1;
-    float ouverture = 0;
+    float ouverture = 0, charge = 0;
     std::array<Corps, maxCorps> corps {};
     std::vector<float> cordes;
     int tailleCorde = 0;
-
-    int nbAna = 1;
-    std::array<double, 6> phase {}, freq {}, but {};
-    double amp = 0, eF = 0;
-    long long porte = 0;
-    bool acc = false;
-    std::array<double, 4> s {};
-    double fbh = 0, em = 0, de = 0;
-    double cutL = 4, resL = 0.5, drL = 0.3;
-    std::array<double, 48> fir {}, z {};
+    double cutL = 4, resL = 0.5;
+    std::array<double, 48> fir {};
+    std::array<std::array<double, 48>, 2> z {};
     int nFir = 48, zi = 0;
-    double dc = 0, dcx = 0, lo = 0, hi = 0, lo2 = 0, co = 0;
-    std::vector<float> dl;
-    int di = 0;
-    double temps = 0;
-    struct Peigne
-    {
-        std::vector<float> b;
-        int i = 0;
-        float l = 0;
-    };
-    std::array<Peigne, 4> peignes;
-    float declic = 1; // ferme puis rouvre quand la source, le filtre ou la saturation change
+    std::array<std::array<double, pas * 4>, 2> somme {};
+    bool stereo = false;
+    struct Resonance { double b = 0, a1 = 0, a2 = 0, y1 = 0, y2 = 0, pan = 0; };
+    std::array<Resonance, 8> caisse {};
+    double cx1 = 0, cx2 = 0, caisseL = 0;
+    int caisseDe = -1;
+    void reglerCaisse (int type) noexcept;
+    void reglerFir() noexcept;
+    float declic = 1;
     bool repos = true;
     int silence = 0;
-    float red = 1;
 };
 } // namespace riff

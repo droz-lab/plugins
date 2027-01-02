@@ -1,6 +1,7 @@
-// Droz Riff : la table des parametres. Identifiants stables a vie apres la premiere sortie ; ajouter en fin seulement.
+// Droz Riff : la table des parametres, et ce que les macros en font. Identifiants stables a vie ; ajouter en fin seulement.
 #pragma once
 
+#include "moteur/Chaine.h"
 #include "moteur/Effets.h"
 #include "moteur/Synthe.h"
 
@@ -11,12 +12,41 @@
 namespace riff
 {
 /** Reglages du son d'une sequence, dans l'ordre de la table. */
-enum ParSon { sOn = 0, sSource, sFiltre, sSat, sOnde, sSub, sRatio, sIndice, sEtouffe, sTenue, sCut, sRes, sEnv, sDec, sDrive, sChaud, sComp, sPomp, sMake, sLarg, sNiveau, sOctave, nbParSon };
+enum ParSon
+{
+    sOn = 0,
+    sSource, sPoly, sOnde, sSub, sUnisson, sDesaccord, sFmType, sRatio, sIndice, sRetour, sFmDec, sTable, sPosition, sWarp,
+    sCorde, sDoigt, sPlace, sMute, sCaisse, sClaque, sPupitre, sMatiere, sDurete, sAnneau, sClair, sTube, sTenue,
+    sFiltre, sCut, sRes, sEnv, sDec, sAccent, sGlide,
+    sEq1, sEq1Bas, sEq1F1, sEq1G1, sEq1F2, sEq1G2, sEq1Haut,
+    sSat, sDrive, sChaud, sGraves, sAttaque,
+    sEq2, sEq2Bas, sEq2F1, sEq2G1, sEq2F2, sEq2G2, sEq2Haut,
+    sComp, sForce, sPompe, sPompeDe, sMake, sNiveau,
+    sOctave, nbParSon
+};
+constexpr int nbMacros = 6, nbAxes = 4;
 /** Reglages communs, apres les deux sequences. */
-enum ParCommun { gEvolution = 2 * nbParSon, gAuDrop, gMontee, gSuivre, gTonalite, gMode, gTransposition, gSwing, gAccents, gClavier, gVolume,
-                 gImbrication, gRichesse, gLiaisons, gAir, gOrnements,
-                 fCorps, fCorpsDose, fCorpsPlace, fEcrase, fEcraseSortie, fReverb, fLieu, fDuree, fAvance, fGraves, fAigus, fLargeur, nbPar };
+enum ParCommun
+{
+    gTonalite = 2 * nbParSon, gMode, gTransposition, gSuivre, gClavier, gVolume,           // le morceau
+    gSwing, gAccents, gImbrication, gRichesse, gLiaisons, gAir, gOrnements,                // l'ecriture du motif
+    gEvolution, gCaractere, gBeaucoup, eNoyau, eOrnements, eAccents, eHauteurs, eLongueurs, eCourbes, eAmplitudes, // l'evolution
+    gDensite, gMouvement,
+    fOrdre,
+    fConv, fConvType, fConvTaille, fConvTon, fConvMix, fConvSur,
+    fLarge, fLargeType, fLargeur, fVitesse, fLargeMix, fLargeSur,
+    fLofi, fLofiType, fUsure, fWow, fLofiMix, fLofiSur,
+    fDelay, fDelayMode, fDelayTemps, fFeedback, fDelayTon, fDelayAge, fDelayDuck, fDelay1, fDelay2,
+    fReverb, fRevType, fDuree, fAmorti, fTaille, fAvance, fBasse, fRevLargeur, fNage, fRevDuck, fReverb1, fReverb2,
+    fLimiter, fLimType, fPousse, fRendu, fLimMix, fDosage,
+    mValeur1, mRole1 = mValeur1 + nbMacros, aValeur1 = mRole1 + nbMacros, aRole1 = aValeur1 + nbAxes, // macros, puis axes des deux pads
+    lMontee = aRole1 + nbAxes, lAuDrop, lFiger, lMotif, lSons, lEffets, lCourbes,           // le live
+    lDelayThrow, lReverbThrow, lStutter, lNoyau, lMute, nbPar
+};
 constexpr int parSon (int seq, int p) noexcept { return seq * nbParSon + p; }
+
+/** A quoi un reglage appartient : c'est par groupe qu'une memoire se rappelle et qu'un preset s'applique. */
+enum class Groupe : uint8_t { aucun = 0, motif, son1, son2, effets, courbes };
 
 struct Def
 {
@@ -24,14 +54,36 @@ struct Def
     float min = 0, max = 1, defaut = 0, milieu = 0; // milieu : valeur au centre de la course, 0 = lineaire
     juce::StringArray choix;
     bool entier = false, bascule = false;
-    bool memoire = true; // rangee et rappelee avec une memoire
-    bool part() const noexcept { return ! entier && unite.isEmpty() && max <= 1.5f; } // se lit en %
+    Groupe groupe = Groupe::aucun;
+    float pente = 1; // de la course lineaire a la valeur
+    juce::String bulle;
+    bool part() const noexcept { return ! entier && unite.isEmpty() && max <= 2.01f; } // se lit en %
+    bool continu() const noexcept { return ! entier && ! bascule && choix.isEmpty(); }
+    bool memoire() const noexcept { return groupe != Groupe::aucun; }
+    /** Une courbe peut le piloter. */
+    bool courbable() const noexcept { return continu() && memoire(); }
+    float versPart (float v) const noexcept;  // valeur -> 0..1
+    float dePart (float p) const noexcept;
 };
 const std::vector<Def>& table();
+/** L'indice d'un identifiant, -1 si aucun. Fil de l'interface. */
+int indice (const juce::String& id);
 juce::AudioProcessorValueTreeState::ParameterLayout disposition();
 
-/** Valeurs d'un son d'usine pour une sequence (index de 0 a nbParSon - 1, sauf sOn et sOctave, laisses tels quels). */
-void depuisSon (const Son& s, std::array<float, nbPar>& v, int seq) noexcept;
-Son versSon (const std::array<float, nbPar>& v, int seq) noexcept;
-ReglagesEffets versEffets (const std::array<float, nbPar>& v) noexcept;
+using Valeurs = std::array<float, nbPar>;
+Son versSon (const Valeurs& v, int seq) noexcept;
+ReglagesChaine versChaine (const Valeurs& v, int seq) noexcept;
+ReglagesEffets versEffets (const Valeurs& v) noexcept;
+
+/** Ce qu'une macro ou un axe de pad peut faire. Au centre, elle ne change rien. */
+struct RoleMacro
+{
+    const char* nom;
+    const char* dit;
+};
+const std::vector<RoleMacro>& rolesMacro();
+/** Applique les six macros et les quatre axes aux valeurs. Fil audio. */
+void appliquerMacros (Valeurs& v) noexcept;
+/** Le reglage qui porte le caractere d'une source : Wave, Amount, Position, Finger ou Hardness. */
+int timbre (const Valeurs& v, int seq) noexcept;
 } // namespace riff

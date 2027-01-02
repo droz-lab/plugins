@@ -4,10 +4,11 @@ Responsable : zomban
 
 ## But
 
-Double synthé de riffs : deux séquences pensées ensemble, chacune avec son motif et son son, un noyau qui reste, des ornements qui bougent, une évolution écrite pas à pas. Suit Cosmogony.
+Double synthé de riffs : deux séquences pensées ensemble, chacune avec son motif et son son, un noyau qui reste, des ornements qui bougent, des courbes, une évolution écrite pas à pas et une page Live. Suit Cosmogony.
 
 ## Etat
 
+- v0.2.0 (02/01/2027) : synthèse refaite (5 sources, un filtre par note, deux EQ), effets, courbes, évolution, page Live en sept onglets, bibliothèque, 27 presets, 27 sons, 11 chaînes d'effets. Pas encore essayée dans Bitwig ni jugée à l'oreille : seuls les niveaux, les spectres et les règles sont mesurés.
 - v0.1.0 (31/12/2026) : première version jouable. Neuf façons d'écrire un motif, 14 sons, corps, écrasement, réverb, 16 mémoires, drop, Cosmogony. Pas encore essayée dans Bitwig ni jugée à l'oreille : seuls les niveaux et les règles sont mesurés.
 
 ## Decisions et lecons
@@ -17,12 +18,20 @@ Double synthé de riffs : deux séquences pensées ensemble, chacune avec son mo
 - `tests/reference.txt` vient du banc d'essai JavaScript que Zomban a validé (31/12/2026). Changer un algorithme voulu = refaire ce fichier et le dire ici.
 - L'interface prend le verrou de `Partage`, l'audio l'essaie seulement : s'il est pris, l'étape, l'arrivée du drop ou la mémoire tombe au pas suivant, ou à la mesure pour la mémoire.
 - Une mémoire rappelée force ses réglages dans l'audio tout de suite ; l'interface les écrit ensuite dans les paramètres.
-- Réverb : un réseau de lignes plutôt qu'une convolution, pour régler durée, aigus et largeur en continu. La convolution sert au corps.
+- La saturation, les EQ, la compression, le Delay, la Reverb et la bande sont ceux du CCB Rack, compilés depuis son dossier et jamais modifiés ici (règle de yoy). `Chaine` et `Effets` les entourent : graves et attaque à côté de la saturation, volume rendu, envois par son, ducking.
+- Mots usuels des synthés et des effets (Convolution, Stereo, Send, Decay) : Zomban ne veut pas de traductions qu'on comprend mal.
+- Less is more (Zomban) : un preset n'a de courbe ou d'évolution que si elle le sert, un effet éteint ne montre et ne coûte rien.
+- Volumes : `niveaux` mesure, `level` (sons) et `gain` (presets) dans `Usine.cpp` corrigent. Cible -22 LUFS par son et -20 par preset, sans crête au-dessus de -2 dB : les sons très percussifs restent un peu dessous. À refaire après tout changement de synthèse.
+- Charge : plus du tiers vient du suréchantillonnage x4 de la saturation. Piste si c'est trop sur le PC de Zomban : ne traiter qu'un côté quand le son est mono.
 - Présence dans Boson : `Source::inconnue`, il n'y a pas encore de valeur « riff » dans la pièce commune.
 
+- Relecture de la 0.2 par un second agent le 02/01/2027 : 11 points, tous corrigés, avec un test pour les projets de la 0.1, les échos longs et Annuler.
 - Relecture par un second agent le 31/12/2026 : 15 points, tous corrigés sauf l'évolution qui ne revient pas au départ à la relance (choix écrit dans FICHE.md). Chaque cas de lecture a son test (`relecture`).
 
 ### Pièges
 
 - Vider un effet remet aussi ses index à zéro : un second `prepareToPlay` à une fréquence plus basse raccourcit les tampons, et la réverb lisait alors hors du sien. Les tests du plugin passaient, `DrozRiff_outil test` tombait. L'outil remplace malloc : pour chercher avec `-fsanitize=address`, compiler aussi `tools/outil/outil.cpp` avec.
-- Lancer les parties `drop` et `cosmogony` des tests l'une après l'autre : la seconde joue un faux Cosmogony.
+- `retenir()` ne garde pas deux fois le même état : ne jamais dépiler `passe` à l'aveugle après un geste composé.
+- Comparer deux états par leurs valeurs, pas par leur texte : l'aller-retour par 0 à 1 de l'hôte arrondit les grandes valeurs (20000 Hz), et un test échouait une fois sur quatre.
+- Un `Bloc` de la fenêtre se place après l'ajout de ses pièces : `setBounds` avant, et rien ne s'affiche.
+- Lancer les parties `drop` et `cosmogony` des tests l'une après l'autre : la seconde joue un faux Cosmogony, que toute autre partie lancée en même temps suivrait.

@@ -1,5 +1,6 @@
 #include "Effets.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace riff
@@ -16,19 +17,19 @@ struct Bruit
 };
 struct Mode { double f, a, g; };
 
-std::array<std::vector<float>, 2> calculer (TypeCorps type, double sr)
+/** grand : 0 la petite version, 1 la grande. Plus grand = plus grave et plus long. */
+std::array<std::vector<float>, 2> calculer (int type, double grand, double sr)
 {
     static const std::vector<Mode> modes[] = {
-        {},
         { { 95, 14, 1 }, { 180, 20, 0.5 }, { 420, 30, -0.45 }, { 1150, 60, 0.7 }, { 2300, 95, 0.95 }, { 3300, 140, 0.55 } },
         { { 520, 45, 0.7 }, { 1300, 90, 1 }, { 2700, 170, 0.9 } },
         { { 212, 7, 0.6 }, { 347, 8, 0.6 }, { 583, 9, 0.7 }, { 911, 10, 0.7 }, { 1490, 14, 0.6 }, { 2377, 18, 0.5 }, { 3727, 26, 0.4 } },
         { { 130, 9, 0.9 }, { 390, 12, 0.7 }, { 650, 16, 0.6 }, { 910, 22, 0.45 }, { 1170, 30, 0.35 } },
-        {},
     };
-    static constexpr double durees[] = { 0, 0.028, 0.012, 0.11, 0.07, 0.16 };
-    const int n = (int) std::lround (durees[(int) type] * sr);
-    const bool court = type == TypeCorps::ampli || type == TypeCorps::radio;
+    static constexpr double durees[] = { 0.028, 0.012, 0.11, 0.07 };
+    const double hauteur = std::exp2 (0.45 - 0.95 * grand), longueur = std::exp2 (1.5 * grand - 0.8);
+    const int n = (int) std::lround (durees[type] * longueur * sr);
+    const bool court = type < 2;
     std::array<std::vector<float>, 2> o;
     double energie = 0;
     for (int c = 0; c < 2; ++c)
@@ -36,25 +37,18 @@ std::array<std::vector<float>, 2> calculer (TypeCorps type, double sr)
         auto& h = o[(size_t) c];
         h.resize ((size_t) n);
         Bruit b { c != 0 ? 991 : 313 };
-        double lp = 0;
         for (int i = 0; i < n; ++i)
         {
             const double t = i / sr;
             double y = 0;
             // Le grave est commun aux deux cotes, le reste s'ecarte un peu.
-            for (const auto& [f, a, g] : modes[(int) type])
+            for (const auto& [f0, a, g] : modes[type])
             {
-                const double e = f < 300 ? 0 : (c != 0 ? 1 : -1) * (court ? 0.012 : 0.02);
-                y += g * std::exp (-a * pi * t) * std::sin (2 * pi * f * (1 + e) * t + (f < 300 ? 0 : c * 0.7)) * f / 900;
+                const double f = f0 * hauteur, e = f < 300 ? 0 : (c != 0 ? 1 : -1) * (court ? 0.012 : 0.02);
+                y += g * std::exp (-a * pi * t / longueur) * std::sin (2 * pi * f * (1 + e) * t + (f < 300 ? 0 : c * 0.7)) * f0 / 900;
             }
-            if (type == TypeCorps::cymbale)
-            {
-                const double x = b();
-                lp += 0.55 * (x - lp);
-                y = (x - lp) * std::exp (-t * 26);
-            }
-            else if (type != TypeCorps::tube)
-                y += b() * 0.35 * std::exp (-t * (type == TypeCorps::tole ? 45 : 420)) + (i == 0 ? 1 : 0);
+            if (type != 3)
+                y += b() * 0.35 * std::exp (-t * (type == 2 ? 45 : 420) / longueur) + (i == 0 ? 1 : 0);
             h[(size_t) i] = (float) (y * std::min (1.0, (n - i) / (n * 0.2)));
             energie += h[(size_t) i] * h[(size_t) i];
         }
@@ -66,53 +60,85 @@ std::array<std::vector<float>, 2> calculer (TypeCorps type, double sr)
     return o;
 }
 
-void mettre (float& a, float b, float k) noexcept { a += k * (b - a); if (std::abs (b - a) < 1.0e-6f) a = b; }
+void mettre (float& a, float b, float k) noexcept { a += k * (b - a); if (std::abs (b - a) < 1.0e-5f) a = b; }
+float pic (const float* x, int n) noexcept
+{
+    const auto r = juce::FloatVectorOperations::findMinAndMax (x, n);
+    return juce::jmax (-r.getStart(), r.getEnd());
+}
+bool concerne (Sur s, int son) noexcept { return s == Sur::deux || (int) s == son; }
 } // namespace
 
+std::vector<float> dessinerReponse (int type, float taille, int points)
+{
+    type = juce::jlimit (0, nbCorps - 1, type);
+    constexpr double sr = 16000;
+    const auto a = calculer (type, 0, sr)[0], b = calculer (type, 1, sr)[0];
+    std::vector<float> y ((size_t) points);
+    const double vue = 0.05 * sr / points;
+    for (int i = 0; i < points; ++i)
+    {
+        const auto lire = [i, vue] (const std::vector<float>& h) { const auto q = (size_t) (i * vue); return q < h.size() ? h[q] : 0.0f; };
+        y[(size_t) i] = lire (a) * (1 - taille) + lire (b) * taille;
+    }
+    return y;
+}
+
 //======================================================================================================================
-void Convolution::preparer (double sr)
+void Reponses::preparer (double sr)
 {
     bloc = sr < 60000 ? 64 : sr < 120000 ? 128 : 256;
     bins = bloc + 1;
-    fft = std::make_unique<juce::dsp::FFT> (juce::roundToInt (std::log2 (bloc * 2)));
-    travail.assign ((size_t) (bloc * 4), 0.0f);
-    maxParts = 0;
-    for (int t = 1; t < (int) TypeCorps::nb; ++t)
+    juce::dsp::FFT fft (juce::roundToInt (std::log2 (bloc * 2)));
+    std::vector<float> travail ((size_t) (bloc * 4));
+    std::array<std::array<std::vector<float>, 2>, (size_t) nbCorps * 2> h;
+    parts = 1;
+    for (size_t t = 0; t < h.size(); ++t)
     {
-        const auto h = calculer ((TypeCorps) t, sr);
-        auto& r = reponses[(size_t) t];
-        const int n = (int) h[0].size();
-        r.parts = juce::jmax (0, (n - 1) / bloc);
-        maxParts = juce::jmax (maxParts, r.parts);
+        h[t] = calculer ((int) t / 2, (double) (t % 2), sr);
+        parts = juce::jmax (parts, ((int) h[t][0].size() - 1) / bloc);
+    }
+    for (size_t t = 0; t < h.size(); ++t)
         for (size_t c = 0; c < 2; ++c)
         {
-            r.tete[c].assign ((size_t) bloc, 0.0f);
-            std::copy_n (h[c].begin(), juce::jmin (n, bloc), r.tete[c].begin());
-            r.re[c].assign ((size_t) (r.parts * bins), 0.0f);
-            r.im[c].assign ((size_t) (r.parts * bins), 0.0f);
-            for (int k = 0; k < r.parts; ++k)
+            const auto& x = h[t][c];
+            const int n = (int) x.size();
+            auto& o = r[t];
+            o.tete[c].assign ((size_t) bloc, 0.0f);
+            std::copy_n (x.begin(), juce::jmin (n, bloc), o.tete[c].begin());
+            o.re[c].assign ((size_t) (parts * bins), 0.0f);
+            o.im[c].assign ((size_t) (parts * bins), 0.0f);
+            for (int k = 0; k < parts && (k + 1) * bloc < n; ++k)
             {
                 std::fill (travail.begin(), travail.end(), 0.0f);
                 const int d = (k + 1) * bloc;
-                std::copy_n (h[c].begin() + d, juce::jmin (bloc, n - d), travail.begin());
-                fft->performRealOnlyForwardTransform (travail.data(), true);
+                std::copy_n (x.begin() + d, juce::jmin (bloc, n - d), travail.begin());
+                fft.performRealOnlyForwardTransform (travail.data(), true);
                 for (int b = 0; b < bins; ++b)
                 {
-                    r.re[c][(size_t) (k * bins + b)] = travail[(size_t) (2 * b)];
-                    r.im[c][(size_t) (k * bins + b)] = travail[(size_t) (2 * b + 1)];
+                    o.re[c][(size_t) (k * bins + b)] = travail[(size_t) (2 * b)];
+                    o.im[c][(size_t) (k * bins + b)] = travail[(size_t) (2 * b + 1)];
                 }
             }
         }
-    }
+}
+
+void Convolution::preparer (const Reponses& reponses, double sr)
+{
+    r = &reponses;
+    const auto bloc = (size_t) r->bloc, bins = (size_t) r->bins, parts = (size_t) r->parts;
+    fft = std::make_unique<juce::dsp::FFT> (juce::roundToInt (std::log2 (r->bloc * 2)));
+    travail.assign (bloc * 4, 0.0f);
     for (size_t c = 0; c < 2; ++c)
     {
-        entree[c].assign ((size_t) (bloc * 2), 0.0f);
-        sortie[c].assign ((size_t) bloc, 0.0f);
-        histRe[c].assign ((size_t) (maxParts * bins), 0.0f);
-        histIm[c].assign ((size_t) (maxParts * bins), 0.0f);
+        entree[c].assign (bloc * 2, 0.0f);
+        sortie[c].assign (bloc, 0.0f);
+        direct[c].assign (bloc, 0.0f);
+        histRe[c].assign (parts * bins, 0.0f);
+        histIm[c].assign (parts * bins, 0.0f);
     }
-    sommeRe.assign ((size_t) bins, 0.0f);
-    sommeIm.assign ((size_t) bins, 0.0f);
+    sommeRe.assign (bins, 0.0f);
+    sommeIm.assign (bins, 0.0f);
     pasPorte = (float) (1 / (0.008 * sr));
     actif = voulu;
     vider();
@@ -125,13 +151,36 @@ void Convolution::vider() noexcept
             std::fill (v->begin(), v->end(), 0.0f);
     pos = tete = 0;
     porte = 0;
+    taille = -1;
+}
+
+/** Entre la petite et la grande reponse : un melange, a puissance egale. Une fois par bloc. */
+void Convolution::melanger() noexcept
+{
+    if (taille < 0)
+        taille = viseTaille;
+    else
+    {
+        if (std::abs (viseTaille - taille) < 1.0e-4f)
+            return;
+        taille += 0.15f * (viseTaille - taille);
+    }
+    const float n = 1 / std::sqrt (taille * taille + (1 - taille) * (1 - taille));
+    for (size_t c = 0; c < 2; ++c)
+    {
+        juce::FloatVectorOperations::copyWithMultiply (direct[c].data(), r->r[(size_t) actif * 2].tete[c].data(), (1 - taille) * n, r->bloc);
+        juce::FloatVectorOperations::addWithMultiply (direct[c].data(), r->r[(size_t) actif * 2 + 1].tete[c].data(), taille * n, r->bloc);
+    }
 }
 
 /** Un bloc d'entree est plein : son spectre entre dans l'historique, et on prepare la suite de la sortie. */
 void Convolution::bloquer() noexcept
 {
-    const auto& r = reponses[(size_t) actif];
-    tete = (tete + maxParts - 1) % maxParts;
+    const int bloc = r->bloc, bins = r->bins, parts = r->parts;
+    melanger();
+    tete = (tete + parts - 1) % parts;
+    const auto &p = r->r[(size_t) actif * 2], &g = r->r[(size_t) actif * 2 + 1];
+    const float n = 1 / std::sqrt (taille * taille + (1 - taille) * (1 - taille)), kp = (1 - taille) * n, kg = taille * n;
     for (size_t c = 0; c < 2; ++c)
     {
         auto& e = entree[c];
@@ -146,22 +195,19 @@ void Convolution::bloquer() noexcept
             hi[b] = travail[(size_t) (2 * b + 1)];
         }
         std::copy (e.begin() + bloc, e.end(), e.begin());
-        if (r.parts == 0)
-        {
-            std::fill (sortie[c].begin(), sortie[c].end(), 0.0f);
-            continue;
-        }
         std::fill (sommeRe.begin(), sommeRe.end(), 0.0f);
         std::fill (sommeIm.begin(), sommeIm.end(), 0.0f);
-        for (int k = 0; k < r.parts; ++k)
+        for (int k = 0; k < parts; ++k)
         {
-            const int q = ((tete + k) % maxParts) * bins;
+            const int q = ((tete + k) % parts) * bins, z = k * bins;
             const float *xr = histRe[c].data() + q, *xi = histIm[c].data() + q;
-            const float *yr = r.re[c].data() + k * bins, *yi = r.im[c].data() + k * bins;
+            const float *pr = p.re[c].data() + z, *pi2 = p.im[c].data() + z, *gr = g.re[c].data() + z, *gi = g.im[c].data() + z;
+            float *sr = sommeRe.data(), *si = sommeIm.data();
             for (int b = 0; b < bins; ++b)
             {
-                sommeRe[(size_t) b] += xr[b] * yr[b] - xi[b] * yi[b];
-                sommeIm[(size_t) b] += xr[b] * yi[b] + xi[b] * yr[b];
+                const float yr = pr[b] * kp + gr[b] * kg, yi = pi2[b] * kp + gi[b] * kg;
+                sr[b] += xr[b] * yr - xi[b] * yi;
+                si[b] += xr[b] * yi + xi[b] * yr;
             }
         }
         for (int b = 0; b < bins; ++b)
@@ -181,6 +227,9 @@ void Convolution::bloquer() noexcept
 
 void Convolution::traiter (float* L, float* R, int n) noexcept
 {
+    const int bloc = r->bloc;
+    if (taille < 0)
+        melanger();
     float* io[2] = { L, R };
     for (int i = 0; i < n; ++i)
     {
@@ -191,20 +240,15 @@ void Convolution::traiter (float* L, float* R, int n) noexcept
             {
                 actif = voulu;
                 vider();
+                melanger();
             }
         }
         else
             porte = juce::jmin (1.0f, porte + pasPorte);
         for (size_t c = 0; c < 2; ++c)
         {
-            const float x = io[c][i];
-            entree[c][(size_t) (bloc + pos)] = x;
-            if (actif == TypeCorps::aucun)
-            {
-                io[c][i] = 0;
-                continue;
-            }
-            const float* h = reponses[(size_t) actif].tete[c].data();
+            entree[c][(size_t) (bloc + pos)] = io[c][i];
+            const float* h = direct[c].data();
             const float* e = entree[c].data() + bloc + pos;
             float y = 0;
             for (int k = 0; k < bloc; ++k)
@@ -220,299 +264,419 @@ void Convolution::traiter (float* L, float* R, int n) noexcept
 }
 
 //======================================================================================================================
-namespace
-{
-struct Lieu
-{
-    std::array<double, 8> ms;
-    double diffusion, clair, avance, nage; // nage : balancement des lignes, ms
-};
-constexpr Lieu lieux[] = {
-    { { 11.3, 13.7, 16.1, 18.9, 21.7, 24.1, 27.3, 29.9 }, 0.55, 0.75, 4, 0.12 },
-    { { 17.1, 20.3, 23.9, 26.7, 31.1, 34.7, 39.1, 43.3 }, 0.72, 1.0, 1, 0.35 },
-    { { 41.3, 47.9, 53.1, 59.3, 67.7, 73.9, 81.1, 89.7 }, 0.65, 0.6, 28, 0.5 },
-    { { 71.3, 83.9, 97.7, 109.1, 121.3, 133.7, 144.1, 157.9 }, 0.45, 0.3, 45, 0.25 },
-};
-constexpr double diffuseursMs[] = { 2.3, 3.9, 6.1, 8.7, 2.6, 3.5, 6.7, 8.1 };
-constexpr double avanceMax = 0.2;
-} // namespace
-
-void Reverb::preparer (double frequence)
+void Largeur::preparer (double frequence)
 {
     sr = frequence;
-    for (size_t k = 0; k < 8; ++k)
-    {
-        lignes[k].b.assign ((size_t) (0.162 * sr) + 8, 0.0f);
-        diffuseurs[k].b.assign ((size_t) juce::jmax (1L, std::lround (diffuseursMs[k] * sr / 1000)), 0.0f);
-    }
-    for (auto& a : avance)
-        a.b.assign ((size_t) (avanceMax * sr) + 8, 0.0f);
-    lieu = cible.salle;
+    for (auto& x : b)
+        x.assign ((size_t) (0.06 * sr) + 8, 0.0f);
     vider();
 }
-
-void Reverb::vider() noexcept
+void Largeur::vider() noexcept
 {
-    for (auto* t : { &lignes, &diffuseurs })
-        for (auto& l : *t)
-        {
-            std::fill (l.b.begin(), l.b.end(), 0.0f);
-            l.lp = 0;
-            l.i = 0; // le tampon a pu raccourcir (autre frequence)
-        }
-    for (auto& a : avance)
-    {
-        std::fill (a.b.begin(), a.b.end(), 0.0f);
-        a.i = 0;
-    }
-    hp = {};
-    repos = true;
-    silence = 0;
+    for (auto& x : b)
+        std::fill (x.begin(), x.end(), 0.0f);
+    lp = {};
+    i = 0;
+    phase = 0;
+    porte = 0;
 }
-
-void Reverb::traiter (float* L, float* R, int n) noexcept
+void Largeur::traiter (float* L, float* R, int n, int type, float largeur, float vitesse) noexcept
 {
-    if (cible.reverb <= 0 && (repos || dose < 1.0e-5))
-    {
-        if (! repos)
-            vider();
-        dose = 0;
-        return;
-    }
-    const auto pic = [n] (const float* x) {
-        const auto r = juce::FloatVectorOperations::findMinAndMax (x, n);
-        return juce::jmax (-r.getStart(), r.getEnd());
+    const int N = (int) b[0].size();
+    const double k = 1 - std::exp (-1 / (0.03 * sr)), kl = 1 - std::exp (-2 * pi * 220 / sr);
+    const float pas = (float) (1 / (0.008 * sr));
+    const auto lire = [this, N] (size_t c, double ms) {
+        const double d = juce::jlimit (1.0, (double) N - 3, ms * sr / 1000);
+        const int q = (int) d;
+        const double f = d - q;
+        return b[c][(size_t) ((i - q + N) % N)] * (1 - f) + b[c][(size_t) ((i - q - 1 + N) % N)] * f;
     };
-    const bool entre = pic (L) > 1.0e-6f || pic (R) > 1.0e-6f;
-    if (repos && ! entre)
-        return;
-    if (repos) // elle s'allume : les reglages d'aujourd'hui, sans glisser depuis les anciens
+    for (int e = 0; e < n; ++e)
     {
-        lieu = cible.salle;
-        largeur = cible.largeur;
-        retard = (lieux[(int) lieu].avance + cible.avance) * sr / 1000;
-        porte = 1;
-        gains = {};
-        repos = false;
-    }
-    const double k = 1 - std::exp (-1 / (0.03 * sr)), kH = 1 - std::exp (-2 * pi * juce::jlimit (20.0f, 2000.0f, cible.graves) / sr);
-    const double T = juce::jlimit (0.1f, 20.0f, cible.duree);
-    for (int i = 0; i < n; ++i)
-    {
-        if (lieu != cible.salle)
+        if (actif != type)
         {
-            porte -= (float) (1 / (0.02 * sr));
+            porte -= pas;
             if (porte <= 0)
-            {
-                vider();
-                repos = false;
-                lieu = cible.salle;
-                retard = (lieux[(int) lieu].avance + cible.avance) * sr / 1000;
-            }
+                actif = type;
         }
         else
-            porte = juce::jmin (1.0f, porte + (float) (1 / (0.02 * sr)));
-        const auto& l = lieux[(int) lieu];
-        dose += k * (cible.reverb - dose);
-        largeur += k * (cible.largeur - largeur);
-        retard += 0.1 * k * ((l.avance + cible.avance) * sr / 1000 - retard);
-        phase += 2 * pi * 0.31 / sr;
-        if (phase > 2 * pi)
-            phase -= 2 * pi;
-
-        double e[2];
-        const float in[2] = { L[i], R[i] };
-        for (size_t c = 0; c < 2; ++c)
+            porte = juce::jmin (1.0f, porte + pas);
+        l += k * (largeur - l);
+        v += k * (vitesse - v);
+        phase += (0.08 * std::pow (60.0, v)) / sr; // 0,08 a 5 Hz
+        if (phase >= 64)
+            phase -= 64;
+        lp[0] += kl * (L[e] - lp[0]);
+        lp[1] += kl * (R[e] - lp[1]);
+        const double hl = L[e] - lp[0], hr = R[e] - lp[1];
+        b[0][(size_t) i] = (float) hl;
+        b[1][(size_t) i] = (float) hr;
+        const auto onde = [this] (double d) { return std::sin (2 * pi * (phase + d)); };
+        double a = 0, c = 0;
+        switch (actif)
         {
-            hp[c] += kH * (in[c] - hp[c]);
-            auto& a = avance[c];
-            const int N = (int) a.b.size();
-            a.b[(size_t) a.i] = (float) (in[c] - hp[c]);
-            const double q = juce::jlimit (0.0, (double) N - 3, retard);
-            const int qi = (int) q;
-            const double f = q - qi;
-            double x = a.b[(size_t) ((a.i - qi + N) % N)] * (1 - f) + a.b[(size_t) ((a.i - qi - 1 + N) % N)] * f;
-            a.i = (a.i + 1) % N;
-            for (size_t d = 0; d < 4; ++d)
-            {
-                auto& z = diffuseurs[c * 4 + d];
-                const double v = z.b[(size_t) z.i], w = x + l.diffusion * v;
-                z.b[(size_t) z.i] = (float) w;
-                if (++z.i == (int) z.b.size())
-                    z.i = 0;
-                x = v - l.diffusion * w;
-            }
-            e[c] = x;
+            case 0: // Double : deux doublures, une par cote, qui flottent a peine
+                a = lire (0, 11.3 + 1.7 * onde (0)) + 0.5 * lire (1, 23.1 + 2.3 * onde (0.37));
+                c = lire (1, 14.9 + 2.1 * onde (0.61)) + 0.5 * lire (0, 27.7 + 1.9 * onde (0.18));
+                a *= 0.95 * l;
+                c *= 0.95 * l;
+                break;
+            case 1: // Chorus
+                a = lire (0, 6.5 + (0.6 + 3.2 * l) * onde (0)) + lire (1, 9.1 + (0.6 + 3.2 * l) * onde (0.33));
+                c = lire (1, 7.1 + (0.6 + 3.2 * l) * onde (0.5)) + lire (0, 9.9 + (0.6 + 3.2 * l) * onde (0.83));
+                a *= 0.35 + 0.5 * l;
+                c *= 0.35 + 0.5 * l;
+                break;
+            default: // Haas : la droite arrive apres
+                a = 0.0;
+                c = lire (1, 1 + 22 * l + 0.4 * onde (0)) - hr;
+                break;
         }
-
-        std::array<double, 8> y;
-        double somme = 0, gMoyen = 0;
-        const double clair = juce::jlimit (0.03, 0.98, (0.12 + 0.86 * cible.aigus) * l.clair);
-        const double kL = 1 - std::pow (1 - clair, 48000 / sr);
-        for (size_t q = 0; q < 8; ++q)
-        {
-            auto& z = lignes[q];
-            const int N = (int) z.b.size();
-            const double d = (l.ms[q] + l.nage * std::sin (phase + (double) q * 0.8)) * sr / 1000;
-            const int di = (int) d;
-            const double f = d - di;
-            const double x = z.b[(size_t) ((z.i - di + N) % N)] * (1 - f) + z.b[(size_t) ((z.i - di - 1 + N) % N)] * f;
-            z.lp += kL * (x - z.lp);
-            gains[q] += (gains[q] <= 0 ? 1 : k) * (std::pow (10.0, -3 * l.ms[q] / 1000 / T) - gains[q]);
-            gMoyen += gains[q] * 0.125;
-            y[q] = z.lp * gains[q];
-            somme += y[q];
-        }
-        // Matrice de Householder : tout se melange, rien ne grossit
-        for (size_t q = 0; q < 8; ++q)
-        {
-            auto& z = lignes[q];
-            z.b[(size_t) z.i] = (float) (y[q] - somme * 0.25 + e[q % 2]);
-            z.i = (z.i + 1) % (int) z.b.size();
-        }
-        norme = std::sqrt (juce::jmax (0.0, 1 - gMoyen * gMoyen)) * 0.75;
-        const double g = dose * 0.9 * porte * norme;
-        const double oL = (y[0] - y[2] + y[4] - y[6]) * g, oR = (y[1] - y[3] + y[5] - y[7]) * g;
-        const double m = (oL + oR) * 0.5, s = (oL - oR) * 0.5 * largeur;
-        L[i] += (float) (m + s);
-        R[i] += (float) (m - s);
+        i = (i + 1) % N;
+        const double norme = actif == 2 ? 1 : 1 / std::sqrt (1 + 0.8 * l * l);
+        L[e] = (float) (lp[0] + (hl + a * porte) * (1 + (norme - 1) * porte));
+        R[e] = (float) (lp[1] + (hr + c * porte) * (1 + (norme - 1) * porte));
     }
-    // Eteinte depuis plus longtemps que son plus long trajet : plus rien a calculer
-    silence = entre || pic (L) > 1.0e-6f || pic (R) > 1.0e-6f ? 0 : silence + n;
-    if (silence > (int) (sr * 0.8))
-        vider();
 }
 
 //======================================================================================================================
 void Effets::preparer (double frequence, int bloc)
 {
     sr = frequence;
-    conv.preparer (sr);
-    rev.preparer (sr);
-    os = std::make_unique<juce::dsp::Oversampling<float>> (2u, 2u, juce::dsp::Oversampling<float>::filterHalfBandPolyphaseIIR, false);
-    os->initProcessing ((size_t) juce::jmax (16, bloc));
-    tL.assign ((size_t) juce::jmax (16, bloc), 0.0f);
-    tR = tL;
+    bloc = juce::jmax (16, bloc);
+    reponses.preparer (sr);
+    for (auto& x : m)
+    {
+        x.conv.preparer (reponses, sr);
+        x.large.preparer (sr);
+        x.tape.setZeroLatency (true);
+        x.tape.prepare (sr, bloc);
+        x.crush.prepare (sr, bloc);
+    }
+    delay.prepare (sr, bloc);
+    reverb.prepare (sr, bloc);
+    ott.prepare (sr, bloc);
+    for (auto& x : t)
+        x.assign ((size_t) bloc, 0.0f);
     vider();
 }
 
 void Effets::vider() noexcept
 {
-    conv.vider();
-    rev.vider();
-    if (os != nullptr)
-        os->reset();
-    doseCorps = gainCorps = melange = env = 0;
-    bascule = 1;
+    for (auto& x : m)
+    {
+        x.conv.vider();
+        x.convEntre = x.convSort = 0;
+        x.convGain = 1;
+        x.large.vider();
+        x.tape.reset();
+        x.crush.reset();
+        x.dConv = x.dLarge = x.dTape = x.dCrush = 0;
+        x.tl = x.tr = 0;
+        x.porte = 1;
+        x.calme = 1 << 30;
+    }
+    delay.reset();
+    reverb.reset();
+    ott.reset();
+    sD = sR = {};
+    neuf = true;
+    calmeD = calmeR = 1 << 30;
+    dLim = env = dOtt = 0;
+    gLim = gRendu = red = dose = 1;
 }
 
-void Effets::corps (float* L, float* R, int n, const ReglagesEffets& r) noexcept
+/** Un effet a la fois sur des copies, dose sans clic ; a zero, il ne tourne pas. */
+void Effets::matiere (Matiere& x, int son, float* L, float* R, int n, const ReglagesEffets& r) noexcept
 {
-    const float dose = r.corps == TypeCorps::aucun ? 0.0f : r.corpsDose;
-    if (dose <= 0 && doseCorps <= 0)
-        return;
-    static constexpr float niveaux[] = { 1, 0.68f, 0.68f, 0.9f, 0.48f, 1.7f };
-    if (r.corps != TypeCorps::aucun)
-        conv.choisir (r.corps);
-    std::copy_n (L, n, tL.begin());
-    std::copy_n (R, n, tR.begin());
-    conv.traiter (tL.data(), tR.data(), n);
-    const float k = (float) (1 - std::exp (-1 / (0.02 * sr)));
-    const float niveau = r.corps == TypeCorps::aucun ? gainCorps : niveaux[(int) r.corps];
-    for (int i = 0; i < n; ++i)
-    {
-        mettre (doseCorps, dose, k);
-        mettre (gainCorps, niveau, k);
-        const float sec = std::cos (doseCorps * juce::MathConstants<float>::halfPi), humide = std::sin (doseCorps * juce::MathConstants<float>::halfPi) * gainCorps;
-        L[i] = L[i] * sec + tL[(size_t) i] * humide;
-        R[i] = R[i] * sec + tR[(size_t) i] * humide;
-    }
-    if (dose <= 0 && doseCorps <= 0)
-        conv.vider();
-}
-
-void Effets::ecraser (float* L, float* R, int n, const ReglagesEffets& r) noexcept
-{
-    const bool actif = r.ecrase > 0.001f;
-    red = 1;
-    if (! actif && melange <= 0)
-        return;
-    const float k = (float) (1 - std::exp (-1 / (0.02 * sr)));
-    std::copy_n (L, n, tL.begin());
-    std::copy_n (R, n, tR.begin());
-    float* io[2] = { tL.data(), tR.data() };
-    for (int i = 0; i < n; ++i)
-    {
-        mettre (entree, 0.9f * (0.25f + 5 * r.ecrase * r.ecrase), k);
-        tL[(size_t) i] *= entree;
-        tR[(size_t) i] *= entree;
-    }
-    juce::dsp::AudioBlock<float> b (io, 2, (size_t) n);
-    auto haut = os->processSamplesUp (b);
-    static const float repos = std::tanh (0.12f);
-    for (size_t c = 0; c < 2; ++c)
-    {
-        auto* x = haut.getChannelPointer (c);
-        for (size_t i = 0; i < haut.getNumSamples(); ++i)
-            x[i] = std::tanh (x[i] * 1.1f + 0.12f) - repos;
-    }
-    os->processSamplesDown (b);
-    const float kA = (float) (1 - std::exp (-1 / (0.004 * sr))), kR = (float) (1 - std::exp (-1 / (0.09 * sr)));
-    const float cibleSortie = std::pow (10.0f, (-15 + 18 * r.ecraseSortie) / 20);
-    for (int i = 0; i < n; ++i)
-    {
-        mettre (prof, r.ecrase, k);
-        mettre (sortie, cibleSortie, k);
-        mettre (melange, actif ? 1.0f : 0.0f, k);
-        const float a = juce::jmax (std::abs (tL[(size_t) i]), std::abs (tR[(size_t) i]));
-        env += (a > env ? kA : kR) * (a - env);
-        // Genou large, puis le niveau perdu est rendu en partie : le grain monte, le fond aussi
-        const float seuil = -8 - 26 * prof, pente = 1 - 1 / (3 + 15 * prof);
-        constexpr float genou = 18;
-        const auto coupe = [seuil, pente] (float db) {
-            const float d = db - seuil + genou * 0.5f;
-            return d <= 0 ? 0.0f : d >= genou ? pente * (db - seuil) : pente * d * d / (2 * genou);
-        };
-        const float g = std::pow (10.0f, -coupe (20 * std::log10 (juce::jmax (1.0e-5f, env))) / 20);
-        const float rendu = std::pow (10.0f, coupe (0.0f) * 0.6f / 20);
-        red = juce::jmin (red, g);
-        L[i] += melange * (tL[(size_t) i] * g * rendu * sortie - L[i]);
-        R[i] += melange * (tR[(size_t) i] * g * rendu * sortie - R[i]);
-    }
-    if (! actif && melange <= 0)
-    {
-        os->reset();
-        env = 0;
-    }
-}
-
-void Effets::traiter (float* L, float* R, int n, const ReglagesEffets& r) noexcept
-{
-    jassert (n <= (int) tL.size());
-    if (apres != r.corpsApres && bascule <= 0)
-    {
-        apres = r.corpsApres;
-        conv.vider();
-    }
-    if (apres)
-    {
-        ecraser (L, R, n, r);
-        corps (L, R, n, r);
-    }
-    else
-    {
-        corps (L, R, n, r);
-        ecraser (L, R, n, r);
-    }
-    const float pas = (float) (1 / (0.006 * sr));
-    if (apres != r.corpsApres || bascule < 1)
+    const float k = (float) (1 - std::exp (-1 / (0.012 * sr)));
+    auto *a = t[0].data(), *b = t[1].data();
+    const auto copier = [&] { std::copy_n (L, n, a); std::copy_n (R, n, b); };
+    const auto meler = [&] (float& d, float vise, bool egal) { // egal : a puissance egale (sons qui ne se ressemblent pas)
         for (int i = 0; i < n; ++i)
         {
-            bascule = juce::jlimit (0.0f, 1.0f, bascule + (apres != r.corpsApres ? -pas : pas));
-            L[i] *= bascule;
-            R[i] *= bascule;
+            mettre (d, vise, k);
+            const float sec = egal ? std::sqrt (1 - d) : 1 - d, h = egal ? std::sqrt (d) : d;
+            L[i] = L[i] * sec + a[i] * h;
+            R[i] = R[i] * sec + b[i] * h;
         }
-    rev.regler (r);
-    rev.traiter (L, R, n);
+    };
+    if (x.ordre != r.ordre && x.porte <= 0)
+        x.ordre = r.ordre;
+    for (int e : ordres[juce::jlimit (0, 5, x.ordre)])
+    {
+        if (e == 0)
+        {
+            const float vise = r.conv && concerne (r.convSur, son) ? r.convMix : 0.0f;
+            if (vise <= 0 && x.dConv <= 0)
+                continue;
+            if (x.dConv <= 0)
+            {
+                x.conv.vider();
+                x.convEntre = x.convSort = 0;
+                x.convGain = 1;
+            }
+            copier();
+            x.conv.regler (juce::jlimit (0, nbCorps - 1, r.convType), r.convTaille);
+            x.conv.traiter (a, b, n);
+            static constexpr float niveaux[] = { 0.72f, 0.72f, 0.95f, 0.5f };
+            const double kt = 1 - std::exp (-2 * pi * 900 / sr);
+            const float haut = 2 * r.convTon, bas = 2 - haut, g = niveaux[juce::jlimit (0, 3, r.convType)];
+            for (int i = 0; i < n; ++i) // Tone : une balance autour de 900 Hz
+            {
+                x.tl += kt * (a[i] - x.tl);
+                x.tr += kt * (b[i] - x.tr);
+                a[i] = g * (float) (x.tl * bas + (a[i] - x.tl) * haut);
+                b[i] = g * (float) (x.tr * bas + (b[i] - x.tr) * haut);
+            }
+            // l'objet resonne plus ou moins selon la note : le son traite revient lentement au volume du son d'entree
+            double en = 0, so = 0;
+            for (int i = 0; i < n; ++i)
+            {
+                en += L[i] * L[i] + R[i] * R[i];
+                so += a[i] * a[i] + b[i] * b[i];
+            }
+            const double ke = 1 - std::exp (-n / (0.3 * sr));
+            x.convEntre += ke * (en / n - x.convEntre);
+            x.convSort += ke * (so / n - x.convSort);
+            const float but = (float) std::clamp (std::sqrt ((x.convEntre + 1.0e-7) / (x.convSort + 1.0e-7)), 0.4, 1.25);
+            const float pas = (but - x.convGain) * (float) ke * 4 / (float) n;
+            for (int i = 0; i < n; ++i)
+            {
+                x.convGain += pas;
+                a[i] *= x.convGain;
+                b[i] *= x.convGain;
+            }
+            meler (x.dConv, vise, true);
+        }
+        else if (e == 1)
+        {
+            const float vise = r.large && concerne (r.largeSur, son) ? r.largeMix : 0.0f;
+            if (vise <= 0 && x.dLarge <= 0)
+                continue;
+            if (x.dLarge <= 0)
+                x.large.vider();
+            copier();
+            x.large.traiter (a, b, n, r.largeType, r.largeur, r.vitesse);
+            meler (x.dLarge, vise, false);
+        }
+        else
+        {
+            const float vise = r.lofi && concerne (r.lofiSur, son) ? r.lofiMix : 0.0f;
+            const float vt = r.lofiType == 0 ? vise : 0, vc = r.lofiType == 0 ? 0 : vise;
+            float* io[2] = { a, b };
+            if (vt > 0 || x.dTape > 0)
+            {
+                if (x.dTape <= 0)
+                    x.tape.reset();
+                copier();
+                ccb::TapeProcessor::Settings s;
+                s.drive = r.usure;
+                s.wow = r.pleure;
+                s.flutter = r.pleure * 0.7f;
+                s.stereoDrift = 0.25f + 0.5f * r.pleure;
+                s.tone = -0.15f - 0.35f * r.usure;
+                x.tape.setSettings (s);
+                juce::AudioBuffer<float> z (io, 2, n);
+                x.tape.process (z);
+                meler (x.dTape, vt, false);
+            }
+            if (vc > 0 || x.dCrush > 0)
+            {
+                if (x.dCrush <= 0)
+                    x.crush.reset();
+                copier();
+                ccb::CrushProcessor::Settings s;
+                s.bits = 14 - 10.5f * r.usure;
+                s.rateHz = 26000 * std::exp2 (-3.6f * r.usure);
+                s.wander = s.jitter = r.pleure * 0.6f;
+                s.alias = 0.35f;
+                s.mode = ccb::CrushProcessor::Mode::sampler;
+                x.crush.setSettings (s);
+                juce::AudioBuffer<float> z (io, 2, n);
+                x.crush.process (z);
+                meler (x.dCrush, vc, false);
+            }
+        }
+    }
+    const float pas = (float) (1 / (0.006 * sr));
+    if (x.ordre != r.ordre || x.porte < 1)
+        for (int i = 0; i < n; ++i)
+        {
+            x.porte = juce::jlimit (0.0f, 1.0f, x.porte + (x.ordre != r.ordre ? -pas : pas));
+            L[i] *= x.porte;
+            R[i] *= x.porte;
+        }
+}
+
+/** Clean : on pousse, ca tient sous -1 dB. OTT : les trois bandes du CCB remontent tout, puis la meme tenue. */
+void Effets::limiter (float* L, float* R, int n, const ReglagesEffets& r) noexcept
+{
+    red = 1;
+    const float vise = r.limiter ? 1.0f : 0.0f;
+    if (vise <= 0 && dLim <= 0)
+        return;
+    const float k = (float) (1 - std::exp (-1 / (0.015 * sr)));
+    auto *a = t[0].data(), *b = t[1].data();
+    std::copy_n (L, n, a);
+    std::copy_n (R, n, b);
+    const float vo = r.ott && r.limiter ? 1.0f : 0.0f;
+    if (vo > 0 || dOtt > 0)
+    {
+        if (dOtt <= 0)
+            ott.reset();
+        ccb::MultibandProcessor::Settings s;
+        s.on = true;
+        s.amount = 0.15f + 0.75f * r.pousse;
+        s.style = 1;
+        s.time = 0.35f;
+        ott.setSettings (s);
+        auto *c = t[2].data(), *d = t[3].data();
+        std::copy_n (a, n, c);
+        std::copy_n (b, n, d);
+        float* io2[2] = { c, d };
+        juce::AudioBuffer<float> z (io2, 2, n);
+        ott.process (z);
+        for (int i = 0; i < n; ++i)
+        {
+            mettre (dOtt, vo, k);
+            a[i] += dOtt * (c[i] - a[i]);
+            b[i] += dOtt * (d[i] - b[i]);
+        }
+    }
+    const float kA = (float) (1 - std::exp (-1 / (0.0008 * sr))), kR = (float) (1 - std::exp (-1 / (0.09 * sr)));
+    const float entree = juce::Decibels::decibelsToGain (r.ott ? 3 * r.pousse : 18 * r.pousse), sortie = juce::Decibels::decibelsToGain (r.rendu);
+    for (int i = 0; i < n; ++i)
+    {
+        mettre (gLim, entree, k);
+        mettre (gRendu, sortie, k);
+        mettre (dLim, vise * r.limiterMix, k);
+        const float x = a[i] * gLim, y = b[i] * gLim, h = juce::jmax (std::abs (x), std::abs (y));
+        env += (h > env ? kA : kR) * (h - env);
+        constexpr float seuil = 0.45f;
+        const float g = env > seuil ? std::pow (seuil / env, 0.88f) : 1.0f;
+        red = juce::jmin (red, g);
+        const auto tenir = [] (float s) { const float q = std::abs (s); return q < 0.6f ? s : std::copysign (0.6f + 0.3f * std::tanh ((q - 0.6f) / 0.3f), s); };
+        // pousser ne monte pas le volume d'autant : la moitie du gain est reprise
+        const float rep = gRendu / std::sqrt (gLim);
+        L[i] += dLim * (tenir (x * g) * rep - L[i]);
+        R[i] += dLim * (tenir (y * g) * rep - R[i]);
+    }
+}
+
+void Effets::traiter (float* const a[2], float* const b[2], float* L, float* R, int n, const ReglagesEffets& r, double bpm) noexcept
+{
+    jassert (n <= (int) t[0].size());
+    auto *secL = t[6].data(), *secR = t[7].data();
+    for (int i = 0; i < n; ++i)
+    {
+        secL[i] = a[0][i] + b[0][i];
+        secR[i] = a[1][i] + b[1][i];
+    }
+    float* const* sons[2] = { a, b };
+    std::array<bool, 2> vivant {};
+    for (int q = 0; q < 2; ++q)
+    {
+        auto& x = m[(size_t) q];
+        const bool entre = juce::jmax (pic (sons[q][0], n), pic (sons[q][1], n)) > 1.0e-5f;
+        x.calme = entre ? 0 : juce::jmin (1 << 30, x.calme + n);
+        vivant[(size_t) q] = x.calme < (int) (0.5 * sr);
+        if (vivant[(size_t) q])
+            matiere (x, q, sons[q][0], sons[q][1], n, r);
+    }
+    // Les envois
+    auto *dl = t[2].data(), *dr = t[3].data(), *rl = t[4].data(), *rr = t[5].data();
+    const float k = (float) (1 - std::exp (-1 / (0.02 * sr)));
+    std::array<float, 2> vd {}, vr {};
+    for (size_t q = 0; q < 2; ++q)
+    {
+        vd[q] = lanceD ? 0.9f : r.delay ? r.delaySend[q] : 0;
+        vr[q] = lanceR ? 1.0f : r.reverb ? r.reverbSend[q] : 0;
+    }
+    if (std::exchange (neuf, false)) // premier bloc apres une remise a zero : pas de glisse
+    {
+        sD = vd;
+        sR = vr;
+    }
+    for (int i = 0; i < n; ++i)
+    {
+        for (size_t q = 0; q < 2; ++q)
+        {
+            mettre (sD[q], vd[q], k);
+            mettre (sR[q], vr[q], k);
+        }
+        dl[i] = a[0][i] * sD[0] + b[0][i] * sD[1];
+        dr[i] = a[1][i] * sD[0] + b[1][i] * sD[1];
+        rl[i] = a[0][i] * sR[0] + b[0][i] * sR[1];
+        rr[i] = a[1][i] * sR[0] + b[1][i] * sR[1];
+        L[i] = a[0][i] + b[0][i];
+        R[i] = a[1][i] + b[1][i];
+    }
+    const auto espace = [&] (auto& effet, int& calme, float* x, float* y, double queue) {
+        calme = juce::jmax (pic (x, n), pic (y, n)) > 1.0e-5f ? 0 : juce::jmin (1 << 30, calme + n);
+        if (calme > (int) (queue * sr))
+        {
+            if (calme < (1 << 29))
+            {
+                effet.reset();
+                calme = 1 << 30;
+            }
+            return;
+        }
+        float* io[2] = { x, y };
+        juce::AudioBuffer<float> z (io, 2, n);
+        effet.process (z);
+        const float p = juce::jmax (pic (x, n), pic (y, n));
+        if (! std::isfinite (p))
+        {
+            effet.reset();
+            return;
+        }
+        if (p > 2.0e-5f) // tant que la queue s'entend, elle vit
+            calme = 0;
+        juce::FloatVectorOperations::add (L, x, n);
+        juce::FloatVectorOperations::add (R, y, n);
+    };
+    {
+        ccb::DelayProcessor::Settings s;
+        s.sync = true;
+        s.division = juce::jlimit (0, ccb::DelayProcessor::numDivisions - 1, r.delayTemps);
+        s.feedback = r.feedback;
+        s.tone = r.delayTon;
+        s.age = r.delayAge;
+        s.mode = (ccb::DelayProcessor::Mode) juce::jlimit (0, 2, r.delayMode);
+        s.duck = lanceD ? 0 : r.delayDuck;
+        s.mix = 1;
+        s.width = 1;
+        delay.setSettings (s);
+        delay.setTempo (bpm);
+        espace (delay, calmeD, dl, dr, 4.2);
+    }
+    {
+        ccb::ReverbProcessor::Settings s;
+        s.decay = r.duree;
+        s.size = r.taille;
+        s.predelayMs = r.avance;
+        s.dampingHz = r.amorti;
+        s.focusLowHz = r.basse;
+        s.focusHighHz = 12000;
+        s.width = r.revLargeur;
+        s.modDepth = r.nage;
+        s.duckAmount = lanceR ? 0 : r.revDuck;
+        s.duckReleaseMs = 320;
+        s.character = r.vintage ? ccb::ReverbProcessor::Character::vintage : ccb::ReverbProcessor::Character::modern;
+        s.mix = 1;
+        reverb.setSettings (s);
+        reverb.setTempo (bpm);
+        espace (reverb, calmeR, rl, rr, 1.2);
+    }
+    limiter (L, R, n, r);
+    if (r.dosage < 1 || dose < 1)
+        for (int i = 0; i < n; ++i)
+        {
+            mettre (dose, r.dosage, k);
+            L[i] = secL[i] + dose * (L[i] - secL[i]);
+            R[i] = secR[i] + dose * (R[i] - secR[i]);
+        }
 }
 } // namespace riff
