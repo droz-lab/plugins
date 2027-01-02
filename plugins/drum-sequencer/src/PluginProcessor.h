@@ -559,6 +559,17 @@ public:
     std::atomic<double> hostBpm { 0.0 };
     std::atomic<bool> hostPlaying { false };
     std::atomic<int> mesureJouee { -1 }, pasJoue { -1 };
+    /** Drum Machine : le pattern du cycle qui joue (evolution comprise), pour la grille. Faux : rien n'a evolue. */
+    bool evoluerVue (dds::Evolution& e, const dds::Reglages& r, dds::Motif& a, dds::Motif& b) const;
+    int cycleEvolution() const noexcept { return hostPlaying.load() ? cycleEvoVu.load() : 0; }
+    std::atomic<int> cycleEvoVu { 0 };
+    std::atomic<uint32_t> versionEvo { 0 };
+    /** Drum Machine : ce qui sonne vraiment pendant le cycle de 4 mesures de cette mesure (tirages, liens, regles, fills compris ;
+        ni muets, ni Build, ni pads tenus). Velocite, 0 = rien. */
+    struct CarteJouee { uint8_t vel[4][dds::maxPistes][dds::maxPas] {}; };
+    void carteJouee (CarteJouee& c, int barre) const;
+    /** L'evolution repart du pattern de depart, maintenant. */
+    void oublierEvolution() noexcept { retourDemande = true; }
     // 0.12 : Drop (progression de la montee 0..1, -1 = aucun ; 2 = armee, pas encore partie) et Freeze
     std::atomic<float> dropProgression { -1.0f };
     std::atomic<bool> gelEnCours { false };
@@ -697,6 +708,12 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         double evolutionNouvelle = 0.0;
         bool parTranches = false, enRattrapage = false, encore = false;
         int cycleVise = 0, viseRattrapage = 0;
+        // Drum Machine (02/01/2027) : la dose de chaque cycle telle qu'elle etait a son debut, et les mesures ajoutees par les
+        // boucles du DAW (sans elles, une boucle de 4 mesures rejouerait toujours le meme cycle)
+        const dds::Evolution::Doses* doses = nullptr;
+        int sautEvo = 0;
+        /** Cycle d'evolution de cette mesure, 0 = le pattern de depart. */
+        int cycleDe (int bar) const noexcept;
         void repartir() noexcept;
         void rattraper (int nbMax) noexcept; // une fois par bloc
         void calculer() noexcept;
@@ -704,6 +721,13 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         void motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept;
     };
     std::array<Jeu, 3> jeux;
+    dds::Evolution::Doses dosesNulles {}; // un pattern rappele, pas encore tombe : rien n'a evolue
+    dds::Evolution::Doses dosesEvo {}; // ecrites par le fil audio, lues par la grille
+    std::atomic<int> sautEvoVu { 0 };
+    int cycleNote = -1;
+    void noterCycle (int bar) noexcept;
+    void reposerEvolution (int cycle) noexcept; // tout repart du pattern, a partir de ce cycle
+    std::atomic<bool> retourDemande { false };
     std::atomic<uint32_t> reglesActives { 0 };
     uint32_t reglesVues = 0;
     Jeu* jeu = &jeux[0];

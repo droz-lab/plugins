@@ -182,7 +182,20 @@ void Grille::calculer()
     // evolution : pendant la lecture, la grille montre le pattern du cycle qui joue
     const double evo = processor.apvts.getRawParameterValue ("evolution")->load() / 100.0;
     const int mj = processor.mesureJouee.load();
-    cycleVu = (evo > 0.0 && processor.hostPlaying.load() && mj >= 4) ? std::min (mj / 4, dds::Evolution::maxCycles) : 0;
+    if (processor.sons() != nullptr)
+    {
+        cycleVu = 0;
+        versionEvoVue = processor.versionEvo.load();
+        if (processor.cycleEvolution() > 0)
+        {
+            if (evolution == nullptr)
+                evolution = std::make_unique<dds::Evolution>();
+            processor.evoluerVue (*evolution, vu, a, b);
+        }
+        cycleJoue = -1;
+    }
+    else
+        cycleVu = (evo > 0.0 && processor.hostPlaying.load() && mj >= 4) ? std::min (mj / 4, dds::Evolution::maxCycles) : 0;
     if (cycleVu > 0)
     {
         if (evolution == nullptr)
@@ -198,6 +211,29 @@ void Grille::calculer()
     cacheArc.vider();
     kit = dds::kitDe (vu);
     aCalculer = false;
+}
+
+/** La carte de ce qui sonne, refaite quand le pattern, le cycle (ou, avec un arc, la mesure) change. */
+void Grille::suivreJouee (int bar)
+{
+    if (processor.sons() == nullptr)
+        return;
+    const auto cq = processor.calques();
+    int h = bar / 4 * 8;
+    for (int i = 0; i < 4; ++i)
+        h = h * 2 + (cq.variation[i] ? 1 : 0) + (cq.fill[i] ? 2 : 0);
+    if (h == cycleJoue)
+        return;
+    cycleJoue = h;
+    processor.carteJouee (jouee, bar);
+}
+
+bool Grille::jamais (int v, int s, int partie) const
+{
+    for (int k = 0; k < 4; ++k)
+        if ((dds::partieDe (vu.forme, k) == 'B' ? 1 : 0) == partie && jouee.vel[k][v][s] != 0)
+            return false;
+    return true;
 }
 
 int Grille::barVue() const
@@ -223,7 +259,21 @@ Grille::Vue Grille::vueDe (int v, int s, int bar, const dds::Motif& A, const dds
         return q;
     auto& cs = q.x;
     cs = dds::caseJouee (r, kit, cq, A, B, bar, s, v, ! verrou, fillsOn && ! verrou);
-    q.tu = processor.sons() != nullptr && cs.x.on && ! dds::pasTire (r, cq, true, A, B, bar, s, v, cs.x);
+    if (processor.sons() != nullptr && cycleJoue >= 0)
+    {
+        // 02/01/2027 (Zomban : « des cases qui restent eteintes ») : la grille montre ce qui sonne. Une note du pattern que le
+        // tirage, un lien ou une regle tait dans tout le cycle ne se montre pas ; muette dans cette mesure seulement, elle palit.
+        const bool dessinee = ed.def[partie][v][s] == 2;
+        q.tu = cs.x.on && jouee.vel[((bar % 4) + 4) % 4][v][s] == 0;
+        if (q.dessous.on && ! dessinee && jamais (v, s, partie))
+        {
+            q.dessous.on = false;
+            if (cs.origine == dds::Origine::base)
+                cs.x.on = false;
+        }
+        if (q.tu && cs.origine != dds::Origine::base && ! dessinee)
+            cs = { q.dessous, dds::Origine::base };
+    }
     q.calque = cs.origine != dds::Origine::base
                && ((cs.origine == dds::Origine::variation && voirVariations) || (cs.origine == dds::Origine::fill && voirFills));
     q.couleur = cs.origine == dds::Origine::fill ? pal::fill : pal::variation;
@@ -283,6 +333,7 @@ Grille::Vue Grille::vueIci (int v, int s)
 {
     const auto cq = processor.calques();
     const dds::Motif *A = &a, *B = &b;
+    suivreJouee (barVue());
     if (cq.arc > 0)
         cacheArc.motifs (vu, &processor.editions(), dds::arcQ (cq, barVue()), a, b, A, B);
     return vueDe (v, s, barVue(), *A, *B, cq, processor.apvts.getRawParameterValue ("fills")->load() > 0.5f);
@@ -1461,14 +1512,20 @@ juce::Colour Grille::couleurDe (int v) const
     return droz::reperes::son (processor.kitPerso.groupes[juce::jlimit (0, droz::kit::maxGroupes - 1, groupeV[v])].couleur);
 }
 
-void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
+void Grille::suivreCalcul()
 {
     const auto r = processor.reglages();
     const double evo = processor.apvts.getRawParameterValue ("evolution")->load() / 100.0;
     const int mjE = processor.mesureJouee.load();
-    const int cycleE = (evo > 0.0 && processor.hostPlaying.load() && mjE >= 4) ? std::min (mjE / 4, dds::Evolution::maxCycles) : 0;
-    if (aCalculer || versionVue != processor.versionEditionsUI() || versionKitVue != processor.versionKit.load() || std::memcmp (&r, &vu, sizeof (dds::Reglages)) != 0 || cycleE != cycleVu || evo != evoVue)
+    const int cycleE = (processor.sons() == nullptr && evo > 0.0 && processor.hostPlaying.load() && mjE >= 4) ? std::min (mjE / 4, dds::Evolution::maxCycles) : 0;
+    if (aCalculer || versionVue != processor.versionEditionsUI() || versionKitVue != processor.versionKit.load() || std::memcmp (&r, &vu, sizeof (dds::Reglages)) != 0 || cycleE != cycleVu || evo != evoVue || (processor.sons() != nullptr && versionEvoVue != processor.versionEvo.load()))
         calculer();
+}
+
+void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
+{
+    suivreCalcul();
+    const auto& r = vu;
     const auto cq = processor.calques();
     const bool joue = processor.hostPlaying.load();
     const int mj = processor.mesureJouee.load(), pj = processor.pasJoue.load();
@@ -1480,6 +1537,7 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
     if (cq.arc > 0)
         cacheArc.motifs (vu, &ed, dds::arcQ (cq, bar), a, b, A, B);
     const auto souris = getMouseXYRelative();
+    suivreJouee (bar);
 
     const auto zone = area.toNearestInt();
     {

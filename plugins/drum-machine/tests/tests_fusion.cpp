@@ -1277,6 +1277,109 @@ void testRetouches()
     verifier (std::adjacent_find (m.begin(), m.end()) == m.end() && std::none_of (m.begin(), m.end(), [] (int8_t x) { return live::retiree (x); }), "layouts : une macro retiree est remplacee, sans doublon");
 }
 
+/** L'evolution : chaque cycle change ce qu'on entend, meme quand le DAW boucle sur 4 mesures ; tourner le reglage ne touche pas
+    au cycle qui joue ; un retour rend le pattern de depart. Et la grille montre ce qui sonne. */
+void testEvolution()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    auto& a = p.seq->apvts;
+    Banc h (p, 2048);
+    h.t.bpm = 240.0;
+    regler (a, "evolution", 25.0f);
+    std::unique_ptr<PluginEditor> e (dynamic_cast<PluginEditor*> (p.createEditor()));
+    auto& g = e->laVueSequences().laGrille();
+    using Carte = SeqProcessor::CarteJouee;
+    const auto ecart = [] (const Carte& x, const Carte& y) {
+        int n = 0;
+        for (int k = 0; k < 4; ++k)
+            for (int v = 0; v < dds::maxPistes; ++v)
+                for (int s = 0; s < dds::maxPas; ++s)
+                    n += x.vel[k][v][s] != y.vel[k][v][s] ? 1 : 0;
+        return n;
+    };
+    const auto coups = [] (const Carte& x) {
+        int n = 0;
+        for (const auto& k : x.vel)
+            for (const auto& v : k)
+                for (auto q : v)
+                    n += q != 0;
+        return n;
+    };
+    int figes = 0, cycles = 0, bouges = 0, faux = 0, cases = 0, pires = 0;
+    double derive = 0.0;
+    juce::String ou;
+    const int styles = dds::donnees::nbStyles;
+    for (int st = 0; st < styles; st += 3)
+    {
+        h.t.joue = false;
+        h.avancer (0.1);
+        p.seq->choisirGroove (st, 100u + (uint32_t) st * 7u, 3);
+        h.avancer (0.1);
+        regler (a, "evolution", 25.0f);
+        h.t.joue = true;
+        h.joues = 0;
+        h.t.ppq = 0.0;
+        auto avant = std::make_unique<Carte>(), ici = std::make_unique<Carte>(), depart = std::make_unique<Carte>();
+        for (int cy = 0; cy < 6; ++cy)
+        {
+            h.avancer (2.0);
+            p.seq->carteJouee (*ici, p.seq->mesureJouee.load());
+            if (cy == 0)
+                *depart = *ici;
+            else
+            {
+                ++cycles;
+                const int n = ecart (*avant, *ici);
+                if (n == 0)
+                {
+                    ++figes;
+                    ou << " " << st << ":" << cy;
+                }
+                pires = std::max (pires, n);
+            }
+            if (cy == 3)
+            {
+                regler (a, "evolution", 90.0f);
+                h.avancer (1.0);
+                p.seq->carteJouee (*avant, p.seq->mesureJouee.load());
+                bouges += ecart (*avant, *ici) != 0;
+                regler (a, "evolution", 25.0f);
+                h.avancer (1.0);
+            }
+            else
+                h.avancer (2.0);
+            // la grille, case par case
+            for (int v = 0; v < 12; ++v)
+                for (int s = 0; s < dds::longueurPiste (p.seq->reglages(), v) && dds::longueurPiste (p.seq->reglages(), v) == p.seq->reglages().pas && cy == 5; ++s)
+                {
+                    const auto q = g.etatCase (v, s);
+                    const bool sonne = ici->vel[g.mesureVue()][v][s] != 0;
+                    ++cases;
+                    faux += (q.first && ! q.second) != sonne ? 1 : 0;
+                }
+            *avant = *ici;
+            h.avancer (12.0);
+            h.joues = 0; // le DAW boucle sur 4 mesures
+            h.t.ppq = 0.0;
+        }
+        derive += std::abs (coups (*ici) - coups (*depart)) / (double) std::max (1, coups (*depart));
+        if (st == 0)
+        {
+            h.avancer (1.0);
+            p.seq->oublierEvolution();
+            h.avancer (1.0);
+            p.seq->carteJouee (*ici, p.seq->mesureJouee.load());
+            verifier (ecart (*ici, *depart) == 0, "evolution : le retour rend le pattern de depart");
+        }
+    }
+    const int nb = (styles + 2) / 3;
+    verifier (figes == 0, "evolution : chaque cycle change quelque chose, meme en boucle (" + juce::String (figes) + " figes sur " + juce::String (cycles) + ou + "), au plus " + juce::String (pires) + " cases");
+    verifier (bouges == 0, "evolution : tourner le reglage ne change pas le cycle qui joue (" + juce::String (bouges) + ")");
+    verifier (derive / nb < 0.15, "evolution : autant de coups apres 6 cycles, a " + juce::String (100.0 * derive / nb, 1) + " % pres");
+    verifier (faux * 100 < cases, "grille : elle montre ce qui sonne, " + juce::String (faux) + " cases fausses sur " + juce::String (cases));
+}
+
 /** Ce qu'on dessine dans la grille gagne sur les macros, les variations, l'evolution et la densite des pads. */
 void testGrille()
 {
@@ -2266,7 +2369,7 @@ int testsFusion (const juce::String& seul)
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
-                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "miroir", testMiroir }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
+                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "evolution", testEvolution }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "miroir", testMiroir }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

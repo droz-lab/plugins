@@ -94,6 +94,9 @@ public:
     int barVue() const;
     /** Ce que montre une case, et ou elle est (tests). */
     dds::Pas pasMontre (int v, int s) { calculer(); const auto q = vueIci (v, s); return q.calque ? q.x.x : q.dessous; }
+    /** Une note se voit-elle, et est-elle pale (muette dans cette mesure) ? */
+    std::pair<bool, bool> etatCase (int v, int s) { suivreCalcul(); const auto q = vueIci (v, s); return { q.calque ? q.x.x.on : q.dessous.on, q.tu }; }
+    void suivreCalcul(); // refait les motifs s'il le faut
     juce::Point<int> centreCase (int v, int s) const { return rectCase (getLocalBounds().reduced (1), v, s).getCentre().toInt(); }
     int partieVue() const;
     void menuStyleGroupe (int g);  // 0.22 : appeles par les tuiles des roles
@@ -158,6 +161,11 @@ private:
     std::unique_ptr<dds::Evolution> evolution; // pattern du cycle qui joue (evolution)
     int cycleVu = 0;
     double evoVue = 0.0;
+    uint32_t versionEvoVue = 0;
+    PluginProcessor::CarteJouee jouee; // Drum Machine : ce qui sonne vraiment dans le cycle regarde
+    int cycleJoue = -1;
+    void suivreJouee (int bar);
+    bool jamais (int v, int s, int partie) const; // dans aucune mesure du cycle
 
     enum class Geste { aucun, ajuster, peindre };
     Geste geste = Geste::aucun;

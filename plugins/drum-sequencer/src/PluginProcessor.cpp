@@ -709,6 +709,21 @@ void PluginProcessor::reglerVie (Jeu& J) const noexcept
     J.regles = reglesActives.load();
     J.carte = carteNotes.load();
     J.leger = integration != nullptr;
+    if (J.leger && J.doses == nullptr)
+    {
+        // hors lecture (export, apercu) : la meme evolution, a la dose du moment pour tous les cycles
+        struct Vides
+        {
+            dds::Evolution::Doses d;
+            Vides() noexcept
+            {
+                for (auto& x : d)
+                    x.store (-1.0f);
+            }
+        };
+        static const Vides vides;
+        J.doses = &vides.d;
+    }
     J.base = baseMasque.load (std::memory_order_relaxed);
     for (int v = 0; v < dds::maxPistes; ++v)
         J.sons[v] = sonMoteur[(size_t) v].load (std::memory_order_relaxed);
@@ -760,7 +775,7 @@ void PluginProcessor::Jeu::calculer() noexcept
     arc.vider();
     arcCycle = -1;
     // autre mesure ou autres sons : l'ancienne evolution ne va plus avec, on refait tout de suite
-    if (parTranches && evolution > 0.0 && avantEvolution > 0.0 && evo.cycle > parBloc && N == avantN
+    if (parTranches && (doses != nullptr || (evolution > 0.0 && avantEvolution > 0.0)) && evo.cycle > parBloc && N == avantN
         && std::memcmp (avantKit.note, kit.note, sizeof (kit.note)) == 0)
     {
         if (enRattrapage)
@@ -793,7 +808,7 @@ void PluginProcessor::Jeu::rattraper (int nbMax) noexcept
     if (cycleVise < viseRattrapage - 1)
         repartir();
     viseRattrapage = std::max (viseRattrapage, cycleVise);
-    if (! nouvelle.avancer (rNouvelle, evolutionNouvelle, viseRattrapage, nbMax))
+    if (! nouvelle.avancer (rNouvelle, evolutionNouvelle, viseRattrapage, nbMax, doses))
         return;
     evo = nouvelle;
     arc.vider();
@@ -803,18 +818,82 @@ void PluginProcessor::Jeu::rattraper (int nbMax) noexcept
         repartir();
 }
 
+int PluginProcessor::Jeu::cycleDe (int bar) const noexcept
+{
+    // 0.12 : retour a l'idee, l'evolution repart du pattern tous les `retour` cycles
+    using E = dds::Evolution;
+    const int cy0 = std::max (0, (bar + sautEvo) / 4);
+    if (doses == nullptr)
+        return evolution > 0.0 ? std::min (retour > 0 ? cy0 % retour : cy0, E::maxCycles) : 0;
+    const int cy = cy0 % (retour > 0 ? std::min (retour, E::maxCycles) : E::maxCycles); // elle ne s'arrete jamais : au bout, un nouveau depart
+    for (int c = 1; c <= cy; ++c)
+        if (E::doseDe (*doses, c, evolution) > 0.0)
+            return cy;
+    return 0;
+}
+
+/** Fil audio : cette mesure joue. Son cycle garde la dose du moment. */
+void PluginProcessor::noterCycle (int bar) noexcept
+{
+    if (jeu->doses == nullptr)
+        return;
+    using E = dds::Evolution;
+    const int tour = jeu->retour > 0 ? std::min (jeu->retour, E::maxCycles) : E::maxCycles;
+    const int cy = std::max (0, (bar + jeu->sautEvo) / 4) % tour;
+    if (cy != cycleNote)
+    {
+        if (cy < cycleNote)
+            for (int c = cy + 1; c <= E::maxCycles; ++c)
+                dosesEvo[(size_t) c].store (-1.0f, std::memory_order_relaxed);
+        for (int c = 1; c <= cy; ++c)
+            if (auto& d = dosesEvo[(size_t) c]; d.load (std::memory_order_relaxed) < 0.0f)
+                d.store ((float) jeu->evolution, std::memory_order_relaxed);
+        cycleNote = cy;
+        sautEvoVu.store (jeu->sautEvo);
+    }
+    if (const int vu = jeu->cycleDe (bar); vu != cycleEvoVu.exchange (vu))
+        versionEvo.fetch_add (1);
+}
+
+void PluginProcessor::reposerEvolution (int cycle) noexcept
+{
+    for (int c = 0; c <= dds::Evolution::maxCycles; ++c)
+        dosesEvo[(size_t) c].store (c <= cycle ? 0.0f : -1.0f, std::memory_order_relaxed);
+    for (auto& j : jeux)
+    {
+        j.evo.cycle = j.evo.cyclePrec = -1;
+        j.enRattrapage = j.encore = false;
+        j.arc.vider();
+        j.arcCycle = -1;
+    }
+    cycleNote = cycle;
+    cycleEvoVu.store (0);
+    versionEvo.fetch_add (1);
+}
+
+bool PluginProcessor::evoluerVue (dds::Evolution& e, const dds::Reglages& r, dds::Motif& a, dds::Motif& b) const
+{
+    const int cy = cycleEvolution();
+    if (cy <= 0)
+        return false;
+    const dds::Motif *A, *B;
+    e.cycle = e.cyclePrec = -1;
+    e.aller (r, 0.0, editionsUI, a, b, cy, A, B, &dosesEvo); // une dose pas encore notee ne compte pas
+    a = *A;
+    b = *B;
+    return true;
+}
+
 void PluginProcessor::Jeu::motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept
 {
     A = &a;
     B = &b;
     const dds::Editions* ed = &x.ed;
-    // 0.12 : retour a l'idee, l'evolution repart du pattern tous les `retour` cycles
-    const int cy0 = std::max (0, bar / 4);
-    const int cy = evolution > 0.0 ? std::min (retour > 0 ? cy0 % retour : cy0, dds::Evolution::maxCycles) : 0;
+    const int cy = cycleDe (bar);
     cycleVise = cy;
     if (cy > 0)
     {
-        evo.aller (r, evolution, x.ed, a, b, cy, A, B);
+        evo.aller (r, evolution, x.ed, a, b, cy, A, B, doses);
         ed = cy == evo.cyclePrec ? &evo.edPrec : &evo.ed;
     }
     if (cq.arc > 0 && arcPermis)
@@ -1713,18 +1792,29 @@ void PluginProcessor::garderEvolution()
     reglerVie (*J);
     J->calculer();
     const int cy = hostPlaying.load() ? std::max (0, mesureJouee.load() / 4) : 0;
-    if (J->evolution <= 0.0 || cy <= 0)
+    const bool ici = integration != nullptr;
+    const int cyIci = ici ? cycleEvolution() : cy;
+    if ((! ici && J->evolution <= 0.0) || cyIci <= 0)
         return;
     const dds::Motif *A, *B;
-    J->evo.aller (J->r, J->evolution, J->x.ed, J->a, J->b, std::min (cy, dds::Evolution::maxCycles), A, B);
+    if (ici)
+        J->r.variation = reglages().variation;
+    J->evo.aller (J->r, ici ? 0.0 : J->evolution, J->x.ed, J->a, J->b, std::min (cyIci, dds::Evolution::maxCycles), A, B, ici ? &dosesEvo : nullptr);
     pousserAnnulation();
-    for (int v = 0; v < dds::nbPistes; ++v)
+    for (int v = 0; v < (ici ? dds::maxPistes : dds::nbPistes); ++v)
         for (int s = 0; s < dds::maxPas; ++s)
         {
             editionsUI.def[0][v][s] = J->evo.ed.def[0][v][s];
             editionsUI.pas[0][v][s] = J->evo.ed.pas[0][v][s];
+            if (ici)
+            {
+                editionsUI.def[1][v][s] = J->evo.ed.def[1][v][s];
+                editionsUI.pas[1][v][s] = J->evo.ed.pas[1][v][s];
+            }
         }
     publierEditions();
+    if (ici)
+        oublierEvolution(); // elle est dans la grille : ne pas la rejouer par-dessus
     if (auto* prm = apvts.getParameter ("evolution"))
     {
         prm->beginChangeGesture();
@@ -3551,6 +3641,36 @@ std::vector<PluginProcessor::NoteExport> PluginProcessor::notesExport (const Opt
     return out;
 }
 
+void PluginProcessor::carteJouee (CarteJouee& c, int barre) const
+{
+    c = {};
+    auto J = std::make_unique<Jeu>();
+    J->x = instantane();
+    for (int i = 0; i < dds::nbValeurs; ++i)
+        J->x.val[i] = valeurJouee (i);
+    for (int v = 0; v < dds::nbPistes; ++v)
+        J->x.val[dds::vMuet1 + v] = 0.0f;
+    std::fill (std::begin (J->x.ed.solo), std::end (J->x.ed.solo), (uint8_t) 0);
+    std::fill (std::begin (J->x.ed.muetLibre), std::end (J->x.ed.muetLibre), (uint8_t) 0);
+    J->st = structureUI;
+    reglerVie (*J);
+    J->base = 0;
+    if (cycleEvolution() > 0)
+    {
+        J->doses = &dosesEvo;
+        J->sautEvo = sautEvoVu.load();
+    }
+    J->calculer();
+    if (J->doses != &dosesEvo)
+        J->evolution = 0.0; // la grille montre alors le pattern de depart
+    const int b0 = std::max (0, barre) / 4 * 4;
+    for (int k = 0; k < 4; ++k)
+        for (int s = 0; s < J->N; ++s)
+            coupsDuPas (*J, (int64_t) (b0 + k) * J->N + s, 0.5, -1, true, true, [&] (int v, double, double, int, int vel, int, int, int, const ModFill&, bool) {
+                c.vel[k][v][s] = std::max (c.vel[k][v][s], (uint8_t) juce::jlimit (1, 127, vel));
+            });
+}
+
 std::vector<PluginProcessor::CCExport> PluginProcessor::ccExport (const OptionsExport& o) const
 {
     std::vector<CCExport> out;
@@ -3878,6 +3998,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             prochain->x = attentePartagee;
             ajouterMacros (prochain->x.val);
             reglerVie (*prochain);
+            prochain->doses = integration != nullptr ? &dosesNulles : nullptr;
             prochain->parTranches = false; // une autre memoire : rien a garder de l'ancienne
             prochain->calculer();
             memoireProchaine = memoireEnAttente.load();
@@ -3956,6 +4077,25 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         pasVerifie = -1;
         avantActif = false;
         std::fill (std::begin (dernierCC), std::end (dernierCC), -1); // les courbes renvoient tout apres un saut
+    }
+    if (integration != nullptr)
+    {
+        const int ici = static_cast<int> (std::floor (ppq0 / (jeu->p * jeu->N) + 1.0e-9)), la = mesureJouee.load (std::memory_order_relaxed);
+        if (! wasPlaying)
+        {
+            for (auto& j : jeux)
+            {
+                j.doses = &dosesEvo;
+                j.sautEvo = 0;
+            }
+            reposerEvolution (0);
+            cycleNote = -1;
+        }
+        else if (jumped && la >= 0 && ici <= la) // le DAW boucle : l'evolution, elle, continue
+            for (auto& j : jeux)
+                j.sautEvo += la + 1 - ici;
+        if (retourDemande.exchange (false))
+            reposerEvolution (std::max (0, cycleNote));
     }
     if (! wasPlaying)
     {
@@ -4224,6 +4364,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             if (base >= ppq0 && base < ppq1)
             {
                 mesureJouee.store (bar, std::memory_order_relaxed);
+                if (C == jeu)
+                    noterCycle (bar);
                 pasJoue.store (s, std::memory_order_relaxed);
                 // debut d'un fill : l'interface le garde dans l'historique des breaks (◀)
                 const int FL = J.cq.longueurFill == 16 ? J.N : (J.cq.longueurFill == 8 ? J.N / 2 : dds::pasParTemps (J.N));
@@ -4381,6 +4523,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         forcage = true;
         synchroFaite.store (false);
         kitBlocPrecedent = jeu->kit;
+        if (jeu->leger) // le pattern rappele sonne comme on l'a garde : son evolution commence ici
+        {
+            jeu->doses = &dosesEvo;
+            reposerEvolution (std::max (0, cycleNote));
+        }
         if (integration != nullptr) // avant memoireBasculee : l'interface qui la voit sait que l'autre moteur est prevenu
             integration->bascule (juce::jlimit (0, juce::jmax (0, numSamples - 1), (int) juce::jlimit<int64_t> (0, numSamples, offsetOf (ppqBascule))), memoireProchaine);
         memoireBasculee.store (memoireProchaine);
