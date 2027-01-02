@@ -37,8 +37,10 @@ void Ecran::suivre()
     if (! isShowing())
         return;
     double s = 0;
-    const bool son = bloc < B::bConv;
-    for (int i = son ? 0 : (int) fConv, fin = son ? (int) nbParSon : (int) fDosage; i < fin; ++i)
+    const bool son = PluginProcessor::estSon (bloc);
+    for (int i = son ? 0 : (int) fConv, fin = son ? (int) finParSon : (int) fDosage; i < fin; ++i)
+        s += (i + 1) * (double) par (i);
+    for (int i = fConvDecay; ! son && i <= fOttAigu; ++i)
         s += (i + 1) * (double) par (i);
     const bool vivant = bloc == B::bComp || ((bloc == B::bEq1 || bloc == B::bEq2) && ctx.proc.calcule[(size_t) seq].load()) || (bloc == B::bLimiter && par (fLimiter) > 0.5f);
     if (vivant && fft != nullptr)
@@ -109,6 +111,7 @@ void Ecran::paint (juce::Graphics& g)
         {
             case B::bSource: source (g); break;
             case B::bFiltre: filtre (g); break;
+            case B::bEnv: enveloppe (g); break;
             case B::bEq1:
             case B::bEq2: eq (g); break;
             case B::bSat:
@@ -128,13 +131,13 @@ void Ecran::paint (juce::Graphics& g)
                         default: y = std::sin (v * 1.5f); break;
                     }
                     return 0.5f + 0.45f * y;
-                }, ui::colours::accent, false);
+                }, par (sSatOn) > 0.5f ? ui::colours::accent : ui::colours::dim, false);
                 break;
             }
             case B::bComp:
             {
                 const float f = par (sForce), seuil = 0.85f - 0.55f * f, pente = 1 / (1 + 7 * f);
-                tracer (g, [seuil, pente] (float x) { return x < seuil ? x : seuil + (x - seuil) * pente; }, ui::colours::accent, false);
+                tracer (g, [seuil, pente] (float x) { return x < seuil ? x : seuil + (x - seuil) * pente; }, par (sCompOn) > 0.5f ? ui::colours::accent : ui::colours::dim, false);
                 const auto b = z.withTrimmedLeft (z.getWidth() - 15).reduced (3, 6);
                 const float db = juce::jlimit (0.0f, 1.0f, -ctx.proc.reductionVue[(size_t) seq].load() / 24);
                 g.setColour (ui::colours::line.withAlpha (0.5f));
@@ -192,8 +195,29 @@ void Ecran::source (juce::Graphics& g)
     }
 }
 
+/** Attack, Decay, Sustain, Release : les durees sont resserrees, pour qu'une courte et une longue se lisent toutes les deux. */
+void Ecran::enveloppe (juce::Graphics& g)
+{
+    const auto large = [] (float t, float max) { return std::pow (juce::jlimit (0.0f, 1.0f, t / max), 0.4f); };
+    const auto src = (Source) juce::roundToInt (par (sSource));
+    const float s = src == Source::string || src == Source::mallet ? 0.0f : par (sSustain);
+    const float a = 0.02f + 0.24f * large (par (sAttaqueA), 2), d = 0.05f + 0.33f * large (par (sTenue), 2), r = 0.03f + 0.25f * large (par (sRelache), 3);
+    const bool libre = s < 0.001f && par (sRelache) > 2.99f; // elle finit toute seule
+    const float fin = libre ? 1.0f : juce::jmin (0.72f, a + d + 0.12f);
+    const auto niveau = [=] (float x) { return x < a ? x / a : s + (1 - s) * std::exp (-4.5f * (x - a) / d); };
+    tracer (g, [=] (float x) { return 0.04f + 0.88f * (x < fin ? niveau (x) : niveau (fin) * std::exp (-4.5f * (x - fin) / r)); }, ui::colours::accent, true);
+    if (! libre)
+    {
+        const auto z = zone();
+        g.setColour (ui::colours::dim.withAlpha (0.6f));
+        for (float y = z.getY() + 4; y < z.getBottom() - 4; y += 6)
+            g.fillRect (z.getX() + fin * z.getWidth(), y, 1.0f, 3.0f);
+    }
+}
+
 void Ecran::filtre (juce::Graphics& g)
 {
+    const auto c = par (sFiltreOn) > 0.5f ? ui::colours::accent : ui::colours::dim;
     const float cut = par (sCut) / 9.97f, r = par (sRes), ouvre = par (sEnv) / 9.97f; // en octaves au-dessus de 20 Hz, comme versX
     const int t = juce::roundToInt (par (sFiltre));
     const auto forme = [r, t] (float ce) {
@@ -206,11 +230,11 @@ void Ecran::filtre (juce::Graphics& g)
         };
     };
     if (ouvre > 0.01f)
-        tracer (g, forme (juce::jmin (1.0f, cut + ouvre)), ui::colours::accent.withAlpha (0.3f), false, 1);
+        tracer (g, forme (juce::jmin (1.0f, cut + ouvre)), c.withAlpha (0.3f), false, 1);
     const auto f = forme (cut);
-    tracer (g, f, ui::colours::accent, true);
+    tracer (g, f, c, true);
     const auto z = zone();
-    ui::dessinerPoint (g, { z.getX() + cut * z.getWidth(), z.getBottom() - juce::jlimit (0.05f, 0.95f, f (cut)) * z.getHeight() }, ui::colours::accent, 1, isMouseOverOrDragging());
+    ui::dessinerPoint (g, { z.getX() + cut * z.getWidth(), z.getBottom() - juce::jlimit (0.05f, 0.95f, f (cut)) * z.getHeight() }, c, 1, isMouseOverOrDragging());
 }
 
 float Ecran::gainEq (float hz) const
@@ -257,12 +281,19 @@ void Ecran::effet (juce::Graphics& g)
     {
         case B::bConv:
         {
-            const float t = par (fConvTaille), k = par (fConvTon), f = 30 - 18 * t, a = 9 - 6 * t, type = par (fConvType);
+            const float t = par (fConvTaille), k = par (fConvTon), f = 30 - 18 * t, a = 9 - 6 * t + 22 * (1 - par (fConvDecay)), type = par (fConvType);
             tracer (g, [=] (float x) { return 0.5f + 0.44f * std::exp (-a * x) * (std::sin (pi2 * f * x * (1 + 0.2f * type)) * (1 - 0.5f * k) + k * std::sin (pi2 * f * 2.7f * x) * std::exp (-5 * x)); }, c, false, 1.3f);
             break;
         }
         case B::bStereo:
         {
+            if (juce::roundToInt (par (fLargeType)) == 3) // Cross : les deux sons, l'un vers l'autre
+            {
+                const float w = par (fLargeur), v = par (fVitesse), tours = v < 0.01f ? 0.0f : 0.5f + 3.5f * v;
+                for (float s : { -1.0f, 1.0f })
+                    tracer (g, [=] (float x) { return 0.5f + s * w * 0.42f * (tours > 0 ? std::cos (pi2 * tours * x) : 1.0f); }, c.withMultipliedAlpha (s < 0 ? 1.0f : 0.5f), false);
+                break;
+            }
             const float w = par (fLargeur), cx = z.getCentreX(), y0 = z.getBottom() - 10, h = z.getHeight() - 24;
             for (float s : { -1.0f, 1.0f })
             {

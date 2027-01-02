@@ -19,6 +19,16 @@ La boite a rythme du live : 16 pistes de synthese (kick, snare, hats, cymbales, 
 - Pas encore la, et l'interface ne le montre pas : effets par groupe, memoires de la serie (`GrilleMemoires`) liees a Cosmogony. Pas de "grand reglage" declare a Cosmogony : aucun role commun (style, energie...) ne correspond aux macros du kit.
 - v0.7.0 (26/12, demande de Zomban : la tablette suit la page Live) : commandes 200 a 245 et etiquettes 129, 146 a 158 (`commanderTablette`, `etiqueterTablette`). Les gestes de la page Live (sans kick, avant, macro montree) sont passes dans `PluginProcessor` : la page et la tablette font la meme chose. Etiquette 129 = presence du sequenceur integre, pour que la tablette relie son rythme a ce kit. Le pad Rolls n'est pas propose sur la tablette, il a son bouton. Une macro de piste s'affiche comme dans la page Kit (« m7|Nom »).
 
+- v0.11.0 (02/01/2027, gros retour de Zomban sur la 0.10 : Sequences et Live ; la page Son est pour la 0.12).
+  - Kick perdu au tour de boucle du DAW (18 coups sur 560 dans la mesure) : la couture jouait un coup deux fois ou pas du tout. Corrige pour le plugin integre, test `boucle`. Un kick qui manque ailleurs a une autre cause.
+  - Cases glitch eteintes : des notes dessinees qui ne pouvaient jamais jouer. Elles ne sont plus dessinees.
+  - Evolution : elle tourne a chaque cycle (test `evolution`), la valeur du reglage ne sert plus qu'a dire de combien.
+  - Effets suspendus (`carteSans`) : un masque, rien n'est efface. Test `influences` : chaque influence retiree n'a plus prise, et « Tel quel » joue la grille exacte.
+  - Build baisse le kit (`Pont::baisseBuild`) par des decalages, jamais sur les reglages : tout est revenu a l'etape 5.
+  - Puissance processeur : temps de `processBlock` rapporte a la duree du bloc, lisse. Les autres plugins n'y sont pas.
+  - `layoutsDroz` (`Live.h`) : trois layouts livres, a cote de ceux de la personne.
+  - Le Drum Sequencer seul garde son comportement (`integration`, `sons()`, `leger`).
+  - Reste pour la 0.12 : la snare de YoY fondue dans la page Son comme le kick (4 layers et un synthe, memes noms de courbes, pas de panoramique), matieres de base du kick et de la snare.
 - v0.10.0 (02/01/2027, accord de Zomban sur la revue de la 0.9.1, plus la snare de YoY et les potards du CCB Rack).
   - Snare de YoY : `src/yoy/SnareYoy.h` est la seule porte vers `plugins/snare` (fichiers du meme nom des deux cotes : voir `plugin.cmake`, chaque fichier de la snare se compile avec ses dossiers en tete ; `SnareYoy.cpp` a son propre dossier, sinon MSVC prendrait notre `moteur/Types.h`). Son ecran entier s'ouvre par-dessus (`ui/EcranSnare`). Le coup est rendu a 48 kHz quand la main s'arrete (150 ms, 80 ms de calcul au pire) et joue comme un sample seul : ni latence ni calcul dans `processBlock`. Perdu par rapport a Droz Snare seul : ses micro-variations a chaque coup et son onglet Jeu.
   - Les reglages sont dans le kit (`snare_yoy`, 2 ko ; les samples de la personne y sont avec leur audio).

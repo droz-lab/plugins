@@ -39,10 +39,12 @@ const std::vector<Preset>& presets();
 int rangSon (const juce::String& nom);
 int rangEffets (const juce::String& nom);
 /** Les reglages d'un son d'usine, poses dans v pour cette sequence (le reste du son reprend son defaut). */
+/** Un son ecrit en texte, sur une page blanche : ce qu'il ne dit pas reprend son depart. */
+void lireSon (const juce::String& t, Valeurs& v, int seq);
 void poserSon (Valeurs& v, int seq, int rang);
 void poserEffets (Valeurs& v, int rang);
 /** Tout le preset. v : au depart les reglages en cours, pour ce qu'un preset ne touche pas. */
 void composer (const Preset& p, Valeurs& v, Riff& r, Mouvements& m);
 /** Les courbes d'un texte d'usine, autour des valeurs de v. Renvoie faux si une est illisible. */
-bool lireCourbes (const char* t, const Valeurs& v, Mouvements& m);
+bool lireCourbes (const char* t, Mouvements& m);
 } // namespace riff::usine

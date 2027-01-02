@@ -68,7 +68,7 @@ void Chaine::vider() noexcept
     retard = retardG = {};
     ir = 0;
     rapide = lent = creux = 0;
-    gainCreux = 1;
+    gainCreux = satG = compG = 1;
     red = 0;
     neuf = true;
 }
@@ -92,8 +92,9 @@ void Chaine::traiter (float* L, float* R, int n, const ReglagesChaine& r) noexce
     eq1.process (b);
 
     // Serrer ne fait pas perdre le volume : ce que le seuil et le taux enlevent a un son ordinaire est rendu.
-    const double rend = r.force < 0.005f ? 0.0 : (4 + 24 * r.force) * (1 - 1 / (1 + 7.0 * r.force));
-    const double vise = r.niveau <= -47.9f ? 0.0 : std::pow (10.0, (r.niveau + rend) / 20), prof = r.source == Pompe::soi ? 0 : r.pompe;
+    const double rend = r.force < 0.005f || ! r.compOn ? 0.0 : (4 + 24 * r.force) * (1 - 1 / (1 + 7.0 * r.force));
+    const double vise = r.niveau <= -47.9f ? 0.0 : std::pow (10.0, (r.niveau + rend) / 20), prof = r.source == Pompe::soi || ! r.compOn ? 0 : r.pompe;
+    const double vSat = r.satOn ? 1 : 0, vComp = r.compOn ? 1 : 0;
     if (std::exchange (neuf, false)) // au reveil, les reglages sont deja en place
     {
         graves = r.graves;
@@ -101,6 +102,8 @@ void Chaine::traiter (float* L, float* R, int n, const ReglagesChaine& r) noexce
         chaud = r.chaud;
         niveau = vise;
         pompe = prof;
+        satG = vSat;
+        compG = vComp;
     }
 
     // Les graves gardes passent a cote de la saturation ; l'attaque aussi, le temps qu'elle dure.
@@ -131,11 +134,17 @@ void Chaine::traiter (float* L, float* R, int n, const ReglagesChaine& r) noexce
         }
         ir = (ir + 1) & 63;
     }
-    sat.process (b);
+    const auto glisser = [k] (double& g, double but) { g += k * (but - g); if (std::abs (but - g) < 1.0e-4) g = but; };
+    const bool sature = r.satOn || satG > 0; // eteinte, elle ne calcule rien ; la latence annoncee ne change pas
+    if (sature && satG <= 0)
+        sat.reset();
+    if (sature)
+        sat.process (b);
     const double kh0 = juce::MathConstants<double>::twoPi / sr, kb = kh0 * 170;
     for (int i = 0; i < n; ++i)
     {
         chaud += k * (r.chaud - chaud);
+        glisser (satG, vSat);
         const double kh = 1 - std::exp (-kh0 * (17000 - 12500 * chaud));
         for (size_t c = 0; c < 2; ++c)
         {
@@ -144,7 +153,7 @@ void Chaine::traiter (float* L, float* R, int n, const ReglagesChaine& r) noexce
             lo[c] += kb * (y - lo[c]);
             y += lo[c] * 0.55 * chaud;
             hi[c] += kh * (y - hi[c]);
-            io[c][i] = (float) (hi[c] * (1 - 0.12 * chaud));
+            io[c][i] = (float) (satG * hi[c] * (1 - 0.12 * chaud) + (1 - satG) * sec[c][(size_t) i]);
         }
     }
     eq2.process (b);
@@ -157,8 +166,23 @@ void Chaine::traiter (float* L, float* R, int n, const ReglagesChaine& r) noexce
         }
         ie.store (w, std::memory_order_relaxed);
     }
-    comp.process (b);
-    red = comp.getGainReductionDb();
+    red = 0;
+    if (r.compOn || compG > 0)
+    {
+        if (compG <= 0)
+            comp.reset();
+        for (size_t c = 0; c < 2; ++c)
+            std::copy_n (io[c], n, cote[c]);
+        comp.process (b);
+        red = comp.getGainReductionDb();
+        if (compG < 1 || ! r.compOn)
+            for (int i = 0; i < n; ++i)
+            {
+                glisser (compG, vComp);
+                for (size_t c = 0; c < 2; ++c)
+                    io[c][i] = (float) (cote[c][i] + compG * (io[c][i] - cote[c][i]));
+            }
+    }
 
     const double kc = std::exp (-1 / (0.11 * sr)), ka = 1 - std::exp (-1 / (0.003 * sr));
     for (int i = 0; i < n; ++i)

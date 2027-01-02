@@ -8,6 +8,7 @@ Double synthé de riffs : deux séquences pensées ensemble, chacune avec son mo
 
 ## Etat
 
+- v0.3.0 (02/01/2027) : retours de Zomban sur la 0.2. Clics perdus dans Courbes et Évolution et bouton Séq. 2 corrigés ; courbes relatives, courbe sur courbe ; éditeur de grille d'Orbiter ; « Joue avec » ; enveloppe, Env Amount, interrupteurs, « Réglages seuls » ; alto et cello boisés ; effets à glisser, plus de réglages. Pas essayée dans Bitwig, pas écoutée.
 - v0.2.0 (02/01/2027) : synthèse refaite (5 sources, un filtre par note, deux EQ), effets, courbes, évolution, page Live en sept onglets, bibliothèque, 27 presets, 27 sons, 11 chaînes d'effets. Pas encore essayée dans Bitwig ni jugée à l'oreille : seuls les niveaux, les spectres et les règles sont mesurés.
 - v0.1.0 (31/12/2026) : première version jouable. Neuf façons d'écrire un motif, 14 sons, corps, écrasement, réverb, 16 mémoires, drop, Cosmogony. Pas encore essayée dans Bitwig ni jugée à l'oreille : seuls les niveaux et les règles sont mesurés.
 
@@ -23,13 +24,17 @@ Double synthé de riffs : deux séquences pensées ensemble, chacune avec son mo
 - Less is more (Zomban) : un preset n'a de courbe ou d'évolution que si elle le sert, un effet éteint ne montre et ne coûte rien.
 - Volumes : `niveaux` mesure, `level` (sons) et `gain` (presets) dans `Usine.cpp` corrigent. Cible -22 LUFS par son et -20 par preset, sans crête au-dessus de -2 dB : les sons très percussifs restent un peu dessous. À refaire après tout changement de synthèse.
 - Charge : plus du tiers vient du suréchantillonnage x4 de la saturation. Piste si c'est trop sur le PC de Zomban : ne traiter qu'un côté quand le son est mono.
-- Présence dans Boson : `Source::inconnue`, il n'y a pas encore de valeur « riff » dans la pièce commune.
+- Présence dans Boson : `Source::riff`. Le lien « Joue avec » passe par l'événement `lien` de la pièce commune ; `Voisins` garde la mesure précédente de chaque partie. Un lien venu d'un partenaire inconnu est toujours accepté : les numéros d'instance changent quand on rouvre un projet, on ne compare l'ordre des messages que pour le même partenaire.
+- Sur Analog et Wavetable en mono, un Decay court raccourcit aussi les notes tenues, pour garder le rebond des presets de la 0.2.
 
+- Relecture de la 0.3 par un second agent le 02/01/2027 : 17 points. Corrigés, sauf deux limites écrites dans FICHE.md (Mouvement des projets 0.2, automation du mode Stereo).
+- Chaque lien miroir a sa propre suite de numéros : ne comparer deux numéros que pour le même partenaire et la même partie.
 - Relecture de la 0.2 par un second agent le 02/01/2027 : 11 points, tous corrigés, avec un test pour les projets de la 0.1, les échos longs et Annuler.
 - Relecture par un second agent le 31/12/2026 : 15 points, tous corrigés sauf l'évolution qui ne revient pas au départ à la relance (choix écrit dans FICHE.md). Chaque cas de lecture a son test (`relecture`).
 
 ### Pièges
 
+- Une page posée par-dessus une autre prend tous les clics, même vide : `hitTest` doit les laisser passer. C'était la panne des onglets Courbes et Évolution de la 0.2, et les tests qui appelaient les boutons directement ne la voyaient pas : cliquer par `getComponentAt`.
 - Vider un effet remet aussi ses index à zéro : un second `prepareToPlay` à une fréquence plus basse raccourcit les tampons, et la réverb lisait alors hors du sien. Les tests du plugin passaient, `DrozRiff_outil test` tombait. L'outil remplace malloc : pour chercher avec `-fsanitize=address`, compiler aussi `tools/outil/outil.cpp` avec.
 - Tests : jamais un `PluginProcessor` ou un grand etat sur la pile. Elle fait 8 Mo sous Linux et 1 Mo sous Windows, où MSVC additionne les blocs d'une fonction : tout passait ici et plantait là-bas.
 - `retenir()` ne garde pas deux fois le même état : ne jamais dépiler `passe` à l'aveugle après un geste composé.

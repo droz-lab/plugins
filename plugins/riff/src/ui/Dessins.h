@@ -20,11 +20,12 @@ public:
 private:
     using B = PluginProcessor::Bloc;
     float par (int p) const; // entendu, pour ce bloc
-    int ind (int p) const { return bloc < B::bConv ? riff::parSon (seq, p) : p; }
+    int ind (int p) const { return PluginProcessor::estSon (bloc) ? riff::parSon (seq, p) : p; }
     juce::Rectangle<float> zone() const { return getLocalBounds().toFloat().reduced (1); }
     void tracer (juce::Graphics&, const std::function<float (float)>& f, juce::Colour c, bool plein, float trait = 1.8f) const;
     void source (juce::Graphics&);
     void filtre (juce::Graphics&);
+    void enveloppe (juce::Graphics&);
     void eq (juce::Graphics&);
     void effet (juce::Graphics&);
     float gainEq (float hz) const;

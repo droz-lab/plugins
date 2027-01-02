@@ -53,7 +53,7 @@ private:
     const bool courbable;
     bool vise = false, armee = false;
     int courbe = -1;
-    float bas = 0, haut = 0, vu = -1;
+    float bas = 0, haut = 0, vu = -1; // la course : autour du potard, et elle le suit
 };
 
 /** Un choix a plusieurs valeurs, en boutons ranges par lignes. */
@@ -113,6 +113,36 @@ public:
 private:
     std::function<void()> avant;
     juce::AudioProcessorValueTreeState::ButtonAttachment lien;
+};
+
+/** A quels sons un effet s'applique : un bouton par son, sur un meme choix « Son 1, Son 2, Les deux ». Il en reste toujours un. */
+class DeuxSons final : public juce::Component
+{
+public:
+    DeuxSons (PluginProcessor&, int parametre);
+    void resized() override;
+
+private:
+    int voulu = 2;
+    std::array<juce::TextButton, 2> b;
+    juce::ParameterAttachment lien;
+};
+
+/** Allume ou eteint une sequence ; une sequence vide se compose en s'allumant. */
+class BoutonSequence final : public juce::TextButton
+{
+public:
+    BoutonSequence (PluginProcessor& p, int seq) : juce::TextButton (juce::String::fromUTF8 ("Séq. ") + juce::String (seq + 1)), lien (p.parametre (riff::parSon (seq, riff::sOn)), [this] (float v) { setToggleState (v > 0.5f, juce::dontSendNotification); })
+    {
+        setTooltip (juce::String::fromUTF8 (seq == 0 ? "Allume ou éteint cette séquence. Éteinte, elle ne coûte rien au processeur."
+                                                     : "Allume ou éteint cette séquence. Éteinte, elle ne coûte rien. Si elle est vide, l'allumer en compose une contre la première."));
+        setWantsKeyboardFocus (false);
+        onClick = [&p, seq] { p.allumer (seq, p.valeur (riff::parSon (seq, riff::sOn)) < 0.5f); };
+        lien.sendInitialUpdate();
+    }
+
+private:
+    juce::ParameterAttachment lien;
 };
 
 /** L'interrupteur d'un effet ou d'un EQ. */

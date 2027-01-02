@@ -40,9 +40,9 @@ const std::vector<Son>& sons()
         // Cordes
         { "Guitare étouffée", "type=3 corde=0 finger=0.65 pick=0.6 mute=0.62 body=0.4 snap=0 length=0.25 filter=0 cut=6.8 res=0.1 env=0.6 decay=0.12 sat_type=0 drive=0.35 warmth=0.45 keep_attack=0.4 comp_type=1 comp_force=0.45 level=-8" },
         { "Guitare saturée", "type=3 corde=0 finger=0.75 pick=0.65 mute=0.15 body=0.3 snap=0.1 length=1.1 filter=0 cut=7 res=0.1 env=0.4 decay=0.3 sat_type=2 drive=0.62 warmth=0.6 keep_low=0.4 keep_attack=0.3 eq1=1 eq1_low=110 comp_type=1 comp_force=0.6 level=-12.5" },
-        { "Cello pizz", "type=3 corde=3 finger=0.3 pick=0.35 mute=0.15 body=0.65 snap=0.05 section=0.1 length=0.8 filter=0 cut=7.6 res=0.05 env=0.4 decay=0.3 sat_type=0 drive=0.1 warmth=0.35 keep_attack=0.6 comp_type=0 comp_force=0.25 level=-9" },
+        { "Cello pizz", "type=3 corde=3 finger=0.3 pick=0.35 mute=0.15 body=0.65 snap=0.05 section=0.1 length=0.8 filter=0 cut=7.6 res=0.05 env=0.4 decay=0.3 sat_type=0 drive=0.1 warmth=0.35 keep_attack=0.6 comp_type=0 comp_force=0.25 level=-9.7" },
         { "Violon pizz", "type=3 corde=1 finger=0.35 pick=0.4 mute=0.1 body=0.6 section=0.15 length=0.5 filter=0 cut=7.8 res=0.05 env=0.4 decay=0.2 sat_type=0 drive=0.08 warmth=0.4 keep_attack=0.6 comp_type=0 comp_force=0.2 level=-5.5" },
-        { "Pupitre pizz", "type=3 corde=2 finger=0.3 pick=0.35 mute=0.1 body=0.6 section=0.7 length=0.6 filter=0 cut=7.4 res=0.05 env=0.4 decay=0.3 sat_type=0 drive=0.08 warmth=0.4 keep_attack=0.6 comp_type=0 comp_force=0.25 level=-7.5" },
+        { "Pupitre pizz", "type=3 corde=2 finger=0.3 pick=0.35 mute=0.1 body=0.6 section=0.7 length=0.6 filter=0 cut=7.4 res=0.05 env=0.4 decay=0.3 sat_type=0 drive=0.08 warmth=0.4 keep_attack=0.6 comp_type=0 comp_force=0.25 level=-9.2" },
         // Lames
         { "Balafon", "type=4 matiere=0 hardness=0.42 ring=0.3 tone=0.5 tube=0.55 length=0.5 filter=0 cut=7.2 res=0.05 env=0.5 decay=0.12 sat_type=0 drive=0.22 warmth=0.45 keep_attack=0.5 comp_type=0 comp_force=0.3 level=-11" },
         { "Bois sec", "type=4 matiere=0 hardness=0.6 ring=0.12 tone=0.6 tube=0.1 length=0.2 filter=0 cut=7 res=0.1 env=0.5 decay=0.1 sat_type=1 drive=0.2 warmth=0.45 keep_attack=0.5 comp_type=1 comp_force=0.3 level=-8" },
@@ -78,7 +78,7 @@ const std::vector<Preset>& presets()
     static const std::vector<Preset> l {
         { "Deux horloges", "Imbriqué", "Deux boucles qui se décalent, deux sons ronds.", F::imbrique, 7, "FM ronde", "FM métal", "Petite salle", "evo_periode=3", "", 0.9f },
         { "Horloge de bois", "Imbriqué", "Bois et verre, l'un dans les trous de l'autre.", F::imbrique, 31, "Balafon", "Gouttes de verre", "Écho discret", "", "", 0.8f },
-        { "Pizz imbriqué", "Imbriqué", "Cello et violon pincés, pensés comme un seul riff.", F::imbrique, 12, "Cello pizz", "Violon pizz", "Petite salle", "s2_octave=1", "", 0.9f },
+        { "Pizz imbriqué", "Imbriqué", "Cello et violon pincés, pensés comme un seul riff.", F::imbrique, 12, "Cello pizz", "Violon pizz", "Petite salle", "s2_octave=1", "", 0.4f },
         { "Mécanique douce", "Imbriqué", "Une voix de machine change de voyelle sous une cloche mate.", F::imbrique, 44, "Voix de machine", "Cloche mate", "Profondeur", "", "1,2,48:s1_position,-0.25,0.35", -1.8f },
         { "Acid velours", "Acid", "Rond et chaud, le filtre respire sur quatre mesures.", F::acid, 4, "Acid velours", nullptr, "Sec et large", "evo_periode=3", "1,0,64:s1_cut,-0.06,0.1", 2.1f },
         { "Acid braise", "Acid", "Plus de grain, des accents d'une autre longueur que la ligne.", F::acid, 21, "Acid braise", nullptr, "Serré", "accents=5", "", -4.0f },
@@ -100,7 +100,7 @@ const std::vector<Preset>& presets()
         { "Rock de machine", "Guitares", "Le même geste, joué par un synthé.", F::rock, 14, "Acid braise", nullptr, "Mur", "s1_length=0.35", "", 5.4f },
         { "Guitares afrobeat", "Guitares", "Une question, une réponse, et l'autre guitare dans les trous.", F::afro, 4, "Guitare étouffée", "Guitare étouffée", "Petite salle", "swing=0.15", "", 1.6f },
         { "Afro de bois", "Guitares", "Le dialogue afrobeat, guitare et balafon.", F::afro, 17, "Guitare étouffée", "Balafon", "Petit haut-parleur", "evo_periode=4", "", 3.3f },
-        { "Mélodie pincée", "Mélodie", "Une phrase qui monte et redescend.", F::melodie, 9, "Cello pizz", "Gouttes de verre", "Profondeur", "", "", 3.7f },
+        { "Mélodie pincée", "Mélodie", "Une phrase qui monte et redescend.", F::melodie, 9, "Cello pizz", "Gouttes de verre", "Profondeur", "", "", 1.6f },
         { "Petite cloche", "Mélodie", "Une cloche mate sur une bande fatiguée.", F::melodie, 23, "Cloche mate", nullptr, "Bande fatiguée", "", "", 0.0f },
         { "Orgue sale", "Mélodie", "Une ligne d'orgue avec du grain.", F::melodie, 30, "Orgue sale", nullptr, "Petit haut-parleur", "evo_periode=3", "", -0.4f },
     };
@@ -122,13 +122,20 @@ int rangEffets (const juce::String& nom)
     return -1;
 }
 
+void lireSon (const juce::String& t, Valeurs& v, int seq)
+{
+    for (int p = sSource; p < finParSon; ++p)
+        if (duSon (p))
+            v[(size_t) parSon (seq, p)] = table()[(size_t) parSon (seq, p)].defaut;
+    lire (t, v, "s" + juce::String (seq + 1) + "_");
+    if (! t.contains ("sustain="))
+        enveloppeDe (v, seq);
+}
 void poserSon (Valeurs& v, int seq, int rang)
 {
     if (rang < 0)
         return;
-    for (int p = sSource; p <= sNiveau; ++p)
-        v[(size_t) parSon (seq, p)] = table()[(size_t) parSon (seq, p)].defaut;
-    lire (u (sons()[(size_t) rang].texte), v, "s" + juce::String (seq + 1) + "_");
+    lireSon (u (sons()[(size_t) rang].texte), v, seq);
 }
 void poserEffets (Valeurs& v, int rang)
 {
@@ -140,7 +147,7 @@ void poserEffets (Valeurs& v, int rang)
     lire (u (effets()[(size_t) rang].texte), v);
 }
 
-bool lireCourbes (const char* texte, const Valeurs& v, Mouvements& m)
+bool lireCourbes (const char* texte, Mouvements& m)
 {
     m = {};
     int k = 0;
@@ -158,8 +165,7 @@ bool lireCourbes (const char* texte, const Valeurs& v, Mouvements& m)
             const int p = indice (l[0]);
             if (l.size() < 3 || p < 0 || ! table()[(size_t) p].courbable())
                 return false;
-            const float ici = table()[(size_t) p].versPart (v[(size_t) p]);
-            m.liens.push ({ (int16_t) p, (uint8_t) k, juce::jlimit (0.0f, 1.0f, ici + l[1].getFloatValue()), juce::jlimit (0.0f, 1.0f, ici + l[2].getFloatValue()) });
+            m.liens.push ({ (int16_t) p, (uint8_t) k, l[1].getFloatValue(), l[2].getFloatValue() });
         }
         ++k;
     }
@@ -186,6 +192,6 @@ void composer (const Preset& p, Valeurs& v, Riff& r, Mouvements& m)
     c.lien = juce::roundToInt (v[gLiaisons]);
     c.air = 1 + juce::roundToInt (v[gAir]);
     r = algos::creer (p.fam, p.graine, c);
-    lireCourbes (p.courbes, v, m);
+    lireCourbes (p.courbes, m);
 }
 } // namespace riff::usine
