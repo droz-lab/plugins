@@ -1110,7 +1110,13 @@ void PluginProcessor::varierMotif (Famille f)
 void PluginProcessor::reecrirePremiere()
 {
     appliquer ([this] (Riff& r) {
+        const auto pareil = [&r] (const Riff& x) {
+            return x.v[0].len == r.v[0].len && x.v[0].notes.n == r.v[0].notes.n
+                   && std::equal (x.v[0].notes.begin(), x.v[0].notes.end(), r.v[0].notes.begin(), [] (const Note& p, const Note& q) { return p.p == q.p && p.l == q.l && p.memes (q); });
+        };
         auto x = algos::creer (r.fam, graineNeuve(), consigne());
+        for (int k = 0; k < 20 && pareil (x); ++k) // les familles a peu de notes retombent parfois sur les memes : le clic doit s'entendre
+            x = algos::creer (r.fam, graineNeuve(), consigne());
         algos::propre (x);
         r.v[0] = x.v[0];
         r.dit = x.dit;

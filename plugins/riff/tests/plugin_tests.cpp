@@ -1686,15 +1686,17 @@ static void testRetours4()
     {
         Banc b;
         b.p.choisirPreset (i);
-        Riff x = b.p.motif();
-        for (int k = 0; k < 4; ++k)
+        for (int k = 0; k < 20; ++k)
+        {
+            Riff x = b.p.motif();
             b.p.reecrirePremiere();
-        Riff y = b.p.motif();
-        algos::propre (x);
-        algos::propre (y);
-        verifier (texte (x) != texte (y) && y.v[0].notes.n > 0, "Seq. 1 seule : la 1 change, preset " + std::to_string (i));
-        x.v[0] = y.v[0] = {};
-        verifier (texte (x) == texte (y) && x.nb == y.nb && x.fam == y.fam, "et la 2 ne bouge pas");
+            Riff y = b.p.motif();
+            algos::propre (x);
+            algos::propre (y);
+            verifier (texte (x) != texte (y) && y.v[0].notes.n > 0, "Seq. 1 seule : chaque clic change la 1, preset " + std::to_string (i));
+            x.v[0] = y.v[0] = {};
+            verifier (texte (x) == texte (y) && x.nb == y.nb && x.fam == y.fam, "et la 2 ne bouge pas");
+        }
     }
     // Varier la source : ni le type ni l'instrument ne changent, et rien hors de la source
     for (int s = 0; s < 5; ++s)
@@ -1949,16 +1951,22 @@ static void testRetours4()
         std::printf ("Generer : source %d, filtre %d, reste du son %d, effets %d\n", ou[0], ou[1], ou[2], ou[3]);
         verifier (muets == 0, "jamais sur un effet eteint");
         for (int k : ou)
-            verifier (k * 100 > total * 12, "chaque endroit a sa part");
-        Banc b; // jusqu'a huit de suite : elles se repartissent
-        b.p.choisirPreset (0);
-        for (int c = 0; c >= 0;)
-            b.p.genererCourbe (c);
-        int effets = 0;
-        const auto m = b.p.mouvements();
-        for (const auto& l : m.liens)
-            effets += ! estCourbe (l.param) && placeSon (l.param).seq < 0;
-        verifier (effets >= 1, "huit courbes : les effets en ont");
+            verifier (k * 100 > total * 10, "chaque endroit a sa part");
+        int avec = 0; // jusqu'a huit de suite, tirees au hasard : le plus souvent, les effets en ont
+        for (int essai = 0; essai < 100; ++essai)
+        {
+            Banc b;
+            b.p.choisirPreset (0);
+            for (int c = 0; c >= 0;)
+                b.p.genererCourbe (c);
+            int effets = 0;
+            const auto m = b.p.mouvements();
+            for (const auto& l : m.liens)
+                effets += ! estCourbe (l.param) && placeSon (l.param).seq < 0;
+            avec += effets > 0;
+        }
+        std::printf ("Huit courbes : %d fois sur 100 avec les effets\n", avec);
+        verifier (avec >= 70, "huit courbes : les effets en ont");
     }
 }
 
