@@ -170,7 +170,7 @@ inline void ajouterLesVariantes (std::vector<SonUsine>& s)
         r.accent = 0.6f; r.espace = 0.62f; promener (r, p2mes, 0.15f);
     });
     ajouter (50, C, 2, "Zap court", [] (Reglages& r) { goutte (r, -0.12f, 460.0f, 0.28f); r.saturation = 0.45f; });
-    ajouter (50, C, 3, "Goutte d'eau", [] (Reglages& r) { goutte (r, 0.06f, 480.0f, 0.34f); r.espace = 0.84f; });
+    ajouter (50, C, 3, "Goutte d'eau", [] (Reglages& r) { goutte (r, 0.06f, 480.0f, 0.34f); r.espace = 0.84f; r.saturation = 0.5f; });
     ajouter (50, N, 2, "Nappe en porte", [] (Reglages& r) { nappeHachee (r, analogique, 680.0f, FormeOnde::rampe, p8); });
     ajouter (50, N, 3, "Bourdon qui parle", [] (Reglages& r) {
         r.a = { voyelles, 0.2f, 0.3f, 1.0f, -1, 0.0f, 0.0f }; r.b = { resonance, 0.2f, 0.2f, 0.4f, 0, 0.0f, 6.0f };

@@ -176,8 +176,11 @@ void testerLesVariantesDeCompost()
         }
     verifier (nombre > 0 && nombre == std::count_if (sons.begin(), sons.end(), [] (const auto& x) { return x.variante > 1; }) && ecarts.empty(),
               "chaque variante de Compost a son son, et l'inverse", std::to_string (nombre) + " " + ecarts);
+}
 
-    // Le CC 118 (la variante) et le CC 119 (le preset), dans les deux ordres.
+/** Le CC 118 (la variante) et le CC 119 (le preset), dans les deux ordres. */
+void testerLeCodeDesVariantes()
+{
     PluginProcessor p;
     p.enableAllBuses();
     p.setRateAndBufferSizeDetails (48000.0, 512);
@@ -980,6 +983,27 @@ void testerLaGrille (const juce::String& image)
         juce::PNGImageFormat().writeImageToStream (fenetre->createComponentSnapshot (fenetre->getLocalBounds(), true, 2.0f), sortie);
     };
     photo ({});
+    // Les variantes : recliquer sur le preset choisi passe au son suivant, et revient au premier.
+    if (auto* groovy = trouver (*fenetre, nomDe (humus::numeroDuPreset ("psy-groovy"))))
+    {
+        const int numero = humus::numeroDuPreset ("psy-groovy"), combien = humus::nombreDeVariantes (numero, humus::Role::basse);
+        bool tour = combien > 1;
+        for (int i = 0; i <= combien; ++i)
+        {
+            const int rang = humus::rangDuSon (numero, humus::Role::basse, i % combien + 1);
+            groovy->onClick();
+            attendreLeSon (p, rang);
+            attendre (p, 200);
+            tour = tour && p.sonCourant() == rang;
+            if (i == 1)
+                photo ("-variantes");
+        }
+        verifier (tour, "recliquer sur un preset passe d'une variante a l'autre");
+        boite->onClick();
+        attendreLeSon (p, humus::rangDuSon (techno, humus::Role::basse));
+    }
+    else
+        verifier (false, "Psy groovy est dans la grille");
     if (auto* fermer = trouver (*fenetre, "Fermer"))
         fermer->onClick();
 
@@ -1041,6 +1065,7 @@ int main (int argc, char** argv)
     std::thread essai ([image] {
         prise = std::make_unique<juce::MessageManagerLock>();
         testerLePlugin();
+        testerLeCodeDesVariantes();
         testerLesFrappes();
         testerLEquilibre();
         testerLesEffets();

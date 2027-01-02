@@ -161,6 +161,17 @@ apres la 0.1.56. Ensuite : une nouveaute fait monter le deuxieme chiffre (0.10.0
   il part au canal 1 comme les autres CC (numeros differents selon les voix : le dernier recu gagne). Un role a cadenas
   garde le numero qu'il avait. CC et pas Program Change : un VST3 ne recoit pas les Program Change. Pas de reglage pour le
   couper (SUPPOSE : un synthe qui n'est pas Humus ignore le CC 119).
+- Variantes par genre (demande de Fx du 02/01/2027 : "chaque voix aura plusieurs choix de sound design et de patterns
+  associes aux caracteristiques de chaque genre"). Une variante = un motif et le son de Humus taille pour lui, choisis
+  ensemble pour une voix d'un preset. La 1 est le preset tel quel. Liste : `recettes/banque/variantes.json`, 57 variantes
+  pour Psy groovy, Mentalcore, Acidcore et Tribe, sur les huit voix. Basse, arpege, melodie et contrechant jouent une
+  phrase ecrite (`savoir/motifs/phrases.json`, regle `phrase-lecture`) ; accords et nappe changent de motif, la batterie
+  de patron, les FX de jeu. Elles sont en tete du menu de la voix, section "Variantes", sur le chef. Une variante ne
+  touche que sa voix, dans toutes les parties. Un autre preset du morceau l'oublie, sauf sous cadenas ; un autre jeu
+  choisi dans le menu quitte la phrase et garde le son. Hors d'une mesure a 4 temps, la voix joue son jeu calcule. Une
+  phrase de basse garde son rythme : "Basse et kick" ne la recale pas.
+  Vers Humus : CC 118 = le numero de la variante (1 : d'origine), juste avant le CC 119, toujours les deux ensemble. Un
+  Humus d'avant la 0.15.0 ignore le CC 118 et garde le son du preset.
 - Preset pour une seule voix (0.1.54, demande de Fx du 30/12) : dans le menu de chaque voix, "Preset pour cette voix"
   ouvre la banque principale. La voix prend les reglages qu'un preset du morceau lui donnerait (motif et reglages de jeu), dans toutes
   les parties, n'est plus muette, et envoie le numero de ce preset a Humus. La grille, la tonalite, la forme, le style, le
@@ -379,6 +390,10 @@ apres la 0.1.56. Ensuite : une nouveaute fait monter le deuxieme chiffre (0.10.0
 | macro_6 | Macro 6 | 0 a 100 % | 0 % | Comme macro_1 (63e) |
 | macro_7 | Macro 7 | 0 a 100 % | 0 % | Comme macro_1 (64e) |
 | macro_8 | Macro 8 | 0 a 100 % | 0 % | Comme macro_1 (65e) |
+| phrase_basse | Basse : phrase | 0 a 255 | 0 (le jeu) | Numero stable de la phrase ecrite qui remplace le jeu ; un numero inconnu joue le jeu |
+| phrase_arpege | Arpège : phrase | 0 a 255 | 0 (le jeu) | Pareil pour l'arpege |
+| phrase_melodie | Mélodie : phrase | 0 a 255 | 0 (le jeu) | Pareil pour la melodie |
+| phrase_contrechant | Contrechant : phrase | 0 a 255 | 0 (le jeu) | Pareil pour le contrechant |
 
 Les defauts de l'arpege, de la melodie et de `communes_basse` sont ceux d'une instance neuve depuis la 0.1.12 (retours
 12, 13 et 15 de Fx du 04/12) ; le moteur, la recette et la ligne de commande gardent les leurs (1/16, gate 80 %,
@@ -1079,6 +1094,11 @@ Interface definitive (vues geometriques et bande de tension : palier 4), ecoute 
 Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
+
+Variantes par genre (02/01/2027), a juger par Fx dans Live :
+- SUPPOSE : un motif et son son se choisissent ensemble, pas dans deux menus.
+- SUPPOSE : trois a cinq choix par voix et par genre suffisent avant de passer au genre suivant.
+- SUPPOSE : les phrases ecrites sont des figures typiques tirees de sources sur le genre, pas des morceaux releves.
 
 Tri du 08/12/2026 (`paliers/CHAINE-7.md`, reponse a de Fx) : les SUPPOSE notes etape apres etape depuis la 0.0.3 (une
 soixantaine, jamais relus) sont ranges en trois. Restent ici les vrais choix (son, usage), chacun pose a Fx dans sa

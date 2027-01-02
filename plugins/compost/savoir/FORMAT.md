@@ -475,6 +475,7 @@ serveur MCP lisent pareil. Exemples : `../recettes/`, une par famille de style.
 | `roles.basse.jeu` | non | `motif` (defaut : le rythme de la ligne de basse de `harmonie.motif`, tenue sans motif), `tenue`, `pulsee`, `fondamentale-quinte`, `octaves`, `marchante` (regle `basse-jeu`) |
 | `roles.basse.approche` | non | note avant chaque changement d'accord : `aucune`, `diatonique`, `quinte`, `chromatique`, `corpus` (poids de FiloBass). Defaut : `diatonique` en `marchante`, `aucune` sinon (regles `basse-approche`, `basse-approche-corpus`) |
 | `roles.basse.registre` | non | `["mi1", "sol3"]` par defaut, au moins une octave (regle `basse-registre`) |
+| `roles.basse.ecrite` | non | identifiant d'une phrase ecrite (voir « Phrases ecrites ») ; elle remplace le jeu. Pareil pour `roles.arpege.ecrite`, `roles.melodie.ecrite`, `roles.contrechant.ecrite` |
 | `roles.nappe` | non | etape AN : la nappe, accords tenus en voix larges au-dessus de la basse (regles `nappe-*`) ; piste Nappe au canal 5 (une par voix en `voix-separees`), pas de partie MusicXML. `{}` : les defauts |
 | `roles.nappe.voix` | non | 3 a 6, defaut 4 (regle `nappe-disposition`) |
 | `roles.nappe.ouverture` | non | `serree`, `ouverte` (defaut, drop 2), `large` (drop 2 + 4) |
@@ -582,6 +583,17 @@ groupe du plus simple au plus dense, `compost::attaquesParMesure`, attaques rame
 `B` (basse), `H` (voix du haut), `1` a `8` (index depuis la voix grave), chacune une grille d'autant de symboles que
 de pas (espaces permis) : `X` accent, `x` attaque, `g` note fantome, `-` tenue, `.` silence. Une grille ne commence pas
 par une tenue ; 64 attaques au plus. Lecture : regle `motif-lecture`.
+
+## Phrases ecrites
+
+Section `phrases` du manifeste, fichiers `{ "format": 1, "phrases": [...] }` (`motifs/phrases.json`, regle
+`phrase-lecture`). Une phrase remplace le jeu calcule d'une voix. Elle porte les champs d'une regle (id, titre, niveau,
+source, test) et : `numero` (1 a 255, stable a vie : c'est ce que garde un projet), `nom` (court, pour le menu), `role`
+(`basse`, `arpege`, `melodie`, `contrechant`), `pas` (par mesure, 16 par defaut, 24 pour des triolets), `notes` : une
+chaine par mesure (1, 2 ou 4), espaces permis. Chiffre = degre compte depuis la fondamentale de l'accord, `'` et `,` une
+octave au-dessus ou au-dessous, `!` accent, `?` note douce, `~` glisse vers la suivante, `-` tenue, `.` silence. Seulement
+dans une mesure a 4 temps ; ailleurs le jeu calcule joue. Les variantes du plugin (`../recettes/banque/variantes.json`)
+disent quelle phrase va avec quel son de Humus.
 
 ## Batterie
 

@@ -9699,7 +9699,7 @@ void etapeAL()
 
     // Les patrons : trente-quatre au menu (les vingt d'avant a leur rang), chaque mesure en a.
     {
-        bool connus = nbPatrons == 34 && std::string (patronsDuPlugin[19]) == "batterie-jazz";
+        bool connus = nbPatrons == 40 && std::string (patronsDuPlugin[34]) == "batterie-groovy-claque" && std::string (patronsDuPlugin[19]) == "batterie-jazz";
         for (int k = 0; k < nbPatrons; ++k)
             connus = connus && base.patron (patronsDuPlugin[k]) != nullptr && nomsPatrons[k] != nullptr;
         int dansMenu = 0;
@@ -9709,7 +9709,7 @@ void etapeAL()
         auto* choixPatron = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("batterie_patron"));
         verifier (connus && dansMenu == nbPatrons && choixPatron != nullptr && choixPatron->choices.size() == nbPatrons
                       && choixPatron->choices[20] == "Valse 3/4",
-                  "etape AL : 34 patrons (dix hors 4/4 aux rangs 20 a 29), tous au menu, noms au reglage", juce::String (dansMenu));
+                  "etape AL : 40 patrons (dix hors 4/4 aux rangs 20 a 29), tous au menu, noms au reglage", juce::String (dansMenu));
     }
 
     // La table, pour chaque signature : la batterie joue dans la vraie mesure (kicks aux places du patron joue), le patron
@@ -10421,7 +10421,7 @@ void etapeAO()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 121 /* etape DB : + 4 */ && idDe (99) == "nappe" // etape BH : + accordage et micro_sortie apres && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
+        const bool rangs = params.size() == 125 /* etape DB : + 4 ; les quatre phrases : + 4 */ && idDe (99) == "nappe" // etape BH : + accordage et micro_sortie apres && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
                            && idDe (106) == "muet_contrechant" && idDe (107) == "contrechant_jeu" && idDe (108) == "contrechant_place"
                            && idDe (109) == "contrechant_contraire";
         bool hors = true;
@@ -12763,7 +12763,7 @@ void etapeBH()
             sortieInstance = sortieInstance || std::string (PluginProcessor::reglagesInstance[k]) == "micro_sortie";
         }
         // Etape CF : les cinq reglages des FX viennent apres eux.
-        const bool forme = a != nullptr && m != nullptr && params.size() >= 11 && params[params.size() - 11] == a && params[params.size() - 10] == m /* etape DB : quatre reglages apres */
+        const bool forme = a != nullptr && m != nullptr && params.size() >= 15 && params[params.size() - 15] == a && params[params.size() - 14] == m /* etape DB puis les phrases : huit reglages apres */
                            && a->choices.size() == nbAccordages && m->choices.size() == 2 && a->getIndex() == 0 && m->getIndex() == 0;
         if (a != nullptr && m != nullptr)
         {
@@ -14178,7 +14178,7 @@ void etapeCF()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 121 /* etape DB : + 4 */ && idDe (112) == "fx" && idDe (113) == "muet_fx" && idDe (114) == "fx_jeu"
+        const bool rangs = params.size() == 125 /* etape DB : + 4 ; les quatre phrases : + 4 */ && idDe (112) == "fx" && idDe (113) == "muet_fx" && idDe (114) == "fx_jeu"
                            && idDe (115) == "fx_montee" && idDe (116) == "fx_courbe";
         bool hors = true;
         for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
@@ -14597,6 +14597,56 @@ void variantesParGenre()
         q.suivreReferences();
         verifier (reste && phrase (q, "basse") == 0 && ! q.voixModifiee (partieBasse), "variantes : un autre jeu choisi quitte la phrase ecrite");
     }
+
+    // Le menu de la voix : la section en tete, la posee cochee ; un clic la pose. Un preset sans variantes n'a pas la section.
+    {
+        PluginProcessor q;
+        q.prepareToPlay (48000.0, 480);
+        q.poserPrincipal (PluginProcessor::indicePrincipal ("banque-psy-groovy"), e);
+        q.synchroniserForme();
+        q.synchroniserPartie();
+        std::unique_ptr<juce::AudioProcessorEditor> ed (q.createEditor());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        const auto compter = [editeur] (int& cochee)
+        {
+            int n = 0;
+            cochee = 0;
+            const auto menu = editeur->menuDuRole (partieBasse).menuComplet();
+            for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+                if (const int id = it.getItem().itemID - MenuSousPresets::idVariantes; id > 0)
+                {
+                    ++n;
+                    cochee = it.getItem().isTicked ? id : cochee;
+                }
+            return n;
+        };
+        int cochee = 0;
+        bool ok = editeur != nullptr && compter (cochee) == 5 && cochee == 1;
+        editeur->menuDuRole (partieBasse).choisirExtra (MenuSousPresets::idVariantes + 3);
+        ok = ok && compter (cochee) == 5 && cochee == 3 && q.varianteDeVoix (partieBasse) == 3
+             && editeur->menuDuRole (partieBasse).getText() == PluginProcessor::variantes (q.principalDeVoix (partieBasse), partieBasse)[1].nom;
+        if (const auto dossier = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {}); dossier.isNotEmpty())
+        {
+            const auto ecrire = [&dossier] (juce::Component& c, const char* nom)
+            {
+                const auto f = juce::File (dossier).getChildFile (nom);
+                f.deleteFile();
+                juce::FileOutputStream out (f);
+                juce::PNGImageFormat().writeImageToStream (c.createComponentSnapshot (c.getLocalBounds(), true, 2.0f), out);
+            };
+            ecrire (*ed, "compost-variantes.png");
+            editeur->menuDuRole (partieBasse).showPopup();
+            for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
+                if (auto* c = juce::Desktop::getInstance().getComponent (i); c != nullptr && c != ed.get() && c->isShowing())
+                    ecrire (*c, "compost-variantes-menu.png");
+            juce::PopupMenu::dismissAllActiveMenus();
+        }
+        q.poserPrincipal (PluginProcessor::indicePrincipal ("banque-techno"), e);
+        ok = ok && compter (cochee) == 0;
+        q.editorBeingDeleted (ed.get());
+        ed.reset();
+        verifier (ok, "variantes : en tete du menu de la voix, la posee cochee, un clic la pose ; rien pour un preset sans variantes");
+    }
 }
 
 /** Lien avec Humus : le numero du preset principal (CC 119 = 20 + numero fige), par role joue ; preset pour une voix. */
@@ -14954,7 +15004,7 @@ void etapeDB()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        bool rangs = params.size() == 121 && idDe (112) == "fx" && idDe (116) == "fx_courbe";
+        bool rangs = params.size() == 125 && idDe (112) == "fx" && idDe (116) == "fx_courbe";
         bool deux = true, hors = true, principaux = true;
         for (int k = 0; k < 4; ++k)
         {

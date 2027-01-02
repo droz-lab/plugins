@@ -19,7 +19,7 @@ constexpr float niveauxDesVariantes[] = {
     3.4f, // Psy groovy (offbeat), Lead haché
     -9.1f, // Psy groovy (offbeat), Lead en glissade
     3.9f, // Psy groovy (offbeat), Zap court
-    5.5f, // Psy groovy (offbeat), Goutte d'eau
+    4.6f, // Psy groovy (offbeat), Goutte d'eau
     -6.2f, // Psy groovy (offbeat), Nappe en porte
     -6.3f, // Psy groovy (offbeat), Bourdon qui parle
     0.2f, // Psy groovy (offbeat), Médina sèche

@@ -155,6 +155,10 @@ Plan complet, décisions de Fx et paliers 0 à 8 : `NOTES.md`.
   l'esthétique qu'envoyait Compost 0.1.52, elle désigne le preset qui a remplacé son jeu (16 : Acid). Humus pose le son
   de ce preset pour son rôle, si le cadenas est ouvert et si le preset est nouveau. Le même preset renvoyé (à chaque
   départ de lecture) ne fait rien : les retouches restent.
+- Les variantes : pour Psy groovy, Mentalcore, Acidcore et Tribe, chaque rôle a deux à cinq sons, 57 de plus en tout (`src/SonsVariantes.h`), chacun taillé
+  pour un motif de Compost. La 1 est le son d'origine. Compost dit laquelle par le CC 118, qui accompagne le CC 119 dans un ordre quelconque ;
+  un numéro inconnu donne le son d'origine. À la main : recliquer sur le preset choisi dans la grille passe au son suivant, la case et l'en-tête disent
+  « 2/5 ». Leur niveau vise celui du son d'origine, mesuré sur la phrase qu'elles jouent (`outils/calibrer.py --variantes`).
 - Changement de son : la sortie s'efface en 5 ms, le son change, la sortie revient, en un dixième de seconde environ.
   Une note tenue continue avec le nouveau son. L'effacement ne dure jamais plus de 0,15 s, même si l'hôte est figé.
 - Les effets : Canopée (`src/canopee/`, en C++ pur, écrit pour devenir aussi un plugin seul). Ils passent après tout le

@@ -10,6 +10,9 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.15.0 (02/01/2027) : 57 sons de plus pour Psy groovy, Mentalcore, Acidcore et Tribe : chaque voix y a deux à cinq sons, un par motif de Compost
+  0.16.0 (CC 118). Les sons d'avant n'ont pas bougé, aucun paramètre ajouté. Calibrés sur la phrase qu'ils jouent : un son sec réglé sur une note tenue sort trop
+  bas. Les premières versions étaient trop brillantes (gouttes, élastiques) : filtres baissés. Mesuré, pas encore écouté par Fx.
 - v0.14.0 (01/01/2027) : les sons d'usine réglés d'après 278 morceaux choisis ou joués par Fx, style par style : basses, batteries, équilibre
   des voix, queues et échos ; neuf kicks de plus (un par style psy, techno et house). Aucun paramètre ajouté, un projet enregistré garde ses
   réglages, mais un preset reposé sonne autrement. Mesuré, pas encore écouté par Fx. Détail : « Le top 200 ».
