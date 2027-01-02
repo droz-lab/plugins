@@ -24,7 +24,7 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[Droz Orbiter](plugins/orbiter/FICHE.md)** | 0.23.1 | Zomban | Générateur MIDI du live à rôles (sub | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Orbiter-Setup.exe) |
 | **[Droz Oreille](plugins/oreille/FICHE.md)** | 0.4.0 | Zomban | Ecoute un musicien du live (energie | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Oreille-Setup.exe) |
 | **[Patafill](plugins/patafill/FICHE.md)** | 0.1.0 | YoY | Generateur de fills de batterie a partir d'un pool de samples | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Patafill-Setup.exe) |
-| **[Droz Riff](plugins/riff/FICHE.md)** | 0.3.0 | Zomban | Double synthé de riffs | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Riff-Setup.exe) |
+| **[Droz Riff](plugins/riff/FICHE.md)** | 0.4.0 | Zomban | Double synthé de riffs | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Riff-Setup.exe) |
 | **[Roseau](plugins/roseau/FICHE.md)** | 0.2.1 | Fx | Synthé à souffle | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Roseau-Setup.exe) |
 | **[Droz Snare](plugins/snare/FICHE.md)** | 0.2.0 | YoY | Fabrique des snares : attaque, corps et queue assembles ou superposes, avec un oscillateur | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Snare-Setup.exe) |
 | **[IDGems Stretch](plugins/stretch/FICHE.md)** | 0.1.0 | YoY | Gel de frame sonore a un rate, grain et texture | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/IDGems-Stretch-Setup.exe) |
