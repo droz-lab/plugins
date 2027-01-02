@@ -50,7 +50,7 @@ int main()
         {
             if (k % 40 == 0) { c->vuMeneurMs.store (ms()); p.chercherOrbiter(); }
             m.clear(); p.processBlock (b, m); t.ppq += 512.0 / 24000.0;
-            if (k > 40) { somme += p.valeurAffichee[0].load(); ++n; }
+            if (k > 40) { somme += std::abs (p.valeurAffichee[0].load() - p.valeurPotard (0)); ++n; }
         }
         return (float) (somme / n);
     };
@@ -108,7 +108,7 @@ int main()
         p.synchroniserCourbes();
         const auto v = [&] (int t, const char* x) { return p.apvts.getRawParameterValue (PluginProcessor::id (t, x))->load(); };
         verifier (p.getNbCourbes() == 3 && (int) v (1, "cc") == 41 && p.getFamille (2) == 2 && p.getMembre (2) == 2
-                      && std::abs (v (0, "min") - 10.0f) < 0.2f && std::abs (v (0, "max") - 60.0f) < 0.2f && v (0, "sortie_cc") > 0.5f
+                      && std::abs (p.plageAbsolue (0).first - 0.1f) < 0.002f && std::abs (p.plageAbsolue (0).second - 0.6f) < 0.002f && v (0, "sortie_cc") > 0.5f
                       && PluginProcessor::longueurs()[(size_t) v (0, "longueur")].mesures == 4.0,
                   "courbes partagees : Biocycles ouvert apres Orbiter reprend ses courbes");
         p.apvts.getParameter (PluginProcessor::id (2, "cc"))->setValueNotifyingHost (p.apvts.getParameter (PluginProcessor::id (2, "cc"))->convertTo0to1 (90.0f));
