@@ -28,7 +28,7 @@ struct Structure
     uint8_t rang[5] {};     // 0 = le rang par defaut du role
     uint8_t relation[5] {}; // 0 ignore, 1 suit, 2 evite, 3 unisson, 4 reponse
     uint8_t fin[5] {};      // 0 continue, 1 simplifie, 2 se tait, 3 ornemente, 4 repond, 5 varie
-    uint8_t reserve1[1] {};
+    uint8_t autreAdapte = 0; // Drum Machine, lien miroir : bit i = la piste liee s'adapte au role i + 1, le role joue comme sans lien ; etait reserve1[1]
     uint32_t lien[5] {};    // piste du live (hash de son nom) avec qui le role joue : 0 = aucune
     char lienNom[5][32] {}; // son nom, pour l'affichage
     // pads de jeu (0.22) : densite des hats et des percus (50 = telle quelle), son des coups (hauteur, decay)
@@ -118,7 +118,7 @@ inline int fin (const Structure& st, int role) noexcept
 }
 inline int relation (const Structure& st, int role) noexcept
 {
-    if (role < roles::pouls || role > roles::accompagnement || st.lien[role - 1] == 0)
+    if (role < roles::pouls || role > roles::accompagnement || st.lien[role - 1] == 0 || (st.autreAdapte >> (role - 1) & 1) != 0)
         return ignore;
     return std::min<int> (st.relation[role - 1], nbRelations - 1);
 }

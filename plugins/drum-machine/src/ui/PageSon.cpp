@@ -784,9 +784,12 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte), excl
         c.p.modifier ([this] (Modele& m) {
             m.extra[(size_t) c.piste].sample = {};
             m.extra[(size_t) c.piste].audio = nullptr;
+            m.extra[(size_t) c.piste].yoy = {};
             m.r.pistes[(size_t) c.piste].sample = {};
         });
     };
+    drozSnare.setTooltip (fr ("Droz Snare, de YoY, sur cette piste : ses six layers, ses enveloppes, ses effets et ses presets. Elle remplace le son de la piste (Ctrl + Z revient). Les macros, la présnare et le mixage continuent d'agir dessus."));
+    drozSnare.onClick = [this] { c.ouvrirSnareYoy(); };
     aligner.setTooltip (fr ("Cherche la phase et le décalage où les couches se renforcent au lieu de s'annuler."));
     aligner.onClick = [this] { alignerPhases(); };
     variante.setTooltip (fr ("Le modèle de départ de la synthèse"));
@@ -798,7 +801,7 @@ PageSon::PageSon (Contexte& contexte) : Page (contexte), visuel (contexte), excl
             c.p.ecouter (c.piste);
         }
     };
-    for (auto* b : std::initializer_list<juce::Component*> { &choixPiste, &choixSon, &biblio, &de, &bProches, &infoMacros, &infoBas, &ecouter, &reglages, &importe, &retireSample, &aligner, &variante, &visuel })
+    for (auto* b : std::initializer_list<juce::Component*> { &choixPiste, &choixSon, &biblio, &de, &bProches, &infoMacros, &infoBas, &ecouter, &reglages, &importe, &retireSample, &drozSnare, &aligner, &variante, &visuel })
         addAndMakeVisible (*b);
 
     zoomMoins.setTooltip (fr ("Voir plus long. Aussi à la molette."));
@@ -1066,6 +1069,8 @@ void PageSon::relier()
         if (k != nullptr)
             removeChildComponent (k.get());
         k = std::make_unique<droz::ui::Knob> (fr (inf.macros[i]), fr (inf.aides[i]) + fr (". Double-clic : valeur du son."), " %");
+        if (neutreMacro (i) > 0.0f)
+            k->slider.getProperties().set ("drozMilieu", true); // a double sens : l'arc part du centre
         addAndMakeVisible (*k);
         liens.push_back (std::make_unique<AttacheSlider> (c.p.apvts, PluginProcessor::id (c.piste, "m") + juce::String (i + 1), k->slider));
     }
@@ -1120,6 +1125,9 @@ void PageSon::rafraichir()
     for (int i = 0; i < nbMacros; ++i)
         macros[(size_t) i]->slider.setDoubleClickReturnValue (true, c.m.extra[(size_t) c.piste].macros[(size_t) i] * 100.0f);
 
+    drozSnare.setVisible (p.active != 0 && (p.machine == Machine::snare || p.machine == Machine::clap));
+    drozSnare.setToggleState (c.m.extra[(size_t) c.piste].yoy.isNotEmpty(), juce::dontSendNotification);
+    variante.setVisible (c.m.extra[(size_t) c.piste].yoy.isEmpty());
     const bool k = kick(), s = c.m.extra[(size_t) c.piste].sample.isNotEmpty();
     for (auto& v : vues) v.setVisible (k);
     for (auto* b : std::initializer_list<juce::Component*> { &voirCouches, &voirSomme, &voirBasse, &aligner })
@@ -1255,7 +1263,8 @@ void PageSon::resized()
     ecouter.setBounds (652, 0, 88, 28);
     retireSample.setBounds (746, 0, 76, 28);
     importe.setBounds (828, 0, 70, 28);
-    reglages.setBounds (w - 164, 0, 164, 28);
+    drozSnare.setBounds (904, 0, 92, 28);
+    reglages.setBounds (w - 66, 0, 66, 28);
     if (kick())
     {
         int x = 0;

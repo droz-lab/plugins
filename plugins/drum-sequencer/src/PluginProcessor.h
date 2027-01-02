@@ -366,6 +366,12 @@ public:
     int longueurArc() const noexcept;
     /** Pistes du live inscrites dans Boson (hors Drum Sequencer) : noms, pour le menu « Joue avec ». */
     juce::StringArray pistesDuLive() const;
+    /** Les 24 bits bas de l'instance liee a un role (0 a 4), 0 si elle n'est pas la. */
+    uint32_t instanceLiee (int i) const noexcept { return lienInstance[(size_t) i].load (std::memory_order_relaxed); }
+    /** Le nom de piste d'un plugin Droz entendu, par les 24 bits bas de son instance. */
+    bool nomDuVoisin (uint32_t bas, juce::String& n) const;
+    bool lieARiff (int role) const; // ce role est lie a un Droz Riff : lui sait s'adapter
+    bool voisinPresent (uint32_t bas) const { juce::String n; return nomDuVoisin (bas, n); }
     /** Vrai si la piste liee au role (1..5) a ete entendue dans les 2 dernieres secondes. */
     bool lienEntendu (int role) const noexcept;
     /** Role effectif (1..6) de chaque piste, et la premiere piste d'un role (-1 = aucune). */
