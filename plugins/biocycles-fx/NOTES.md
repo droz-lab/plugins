@@ -30,3 +30,4 @@ chargee dedans, pilotee par les courbes de Biocycles.
   la Sortie CC pour Ableton (un effet audio ne sort pas de MIDI dans Ableton).
 - Une correction de Biocycles se fait dans `plugins/courbes/src` et vaut pour les deux. Tester les deux avant de fusionner.
 - 0.17.0 (26/12) : même code que Biocycles 0.17.0 (courbes partagées avec l'Orbiter de la piste, case « Courbes d'Orbiter »).
+- 0.19.0 (02/01/2027) : même code que Biocycles 0.19.0 (courbes relatives au potard, courbes qui pilotent une autre courbe).
