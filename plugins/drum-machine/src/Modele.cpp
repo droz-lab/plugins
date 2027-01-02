@@ -1,9 +1,48 @@
 #include "Modele.h"
 
 #include <map>
+#include <mutex>
+#include <vector>
 
 namespace ddm
 {
+namespace
+{
+struct Coups { std::mutex verrou; std::vector<std::pair<juce::String, SamplePtr>> l; };
+Coups& coups() { static Coups c; return c; }
+} // namespace
+
+SamplePtr CoupsYoy::trouver (const juce::String& yoy)
+{
+    auto& c = coups();
+    const std::lock_guard<std::mutex> g (c.verrou);
+    for (auto i = c.l.begin(); i != c.l.end(); ++i)
+        if (i->first == yoy)
+        {
+            std::rotate (i, i + 1, c.l.end()); // le dernier servi part en dernier
+            return c.l.back().second;
+        }
+    return nullptr;
+}
+
+void CoupsYoy::garder (const juce::String& yoy, const SamplePtr& a)
+{
+    if (yoy.isEmpty() || a == nullptr || trouver (yoy) != nullptr)
+        return;
+    auto& c = coups();
+    const std::lock_guard<std::mutex> g (c.verrou);
+    if (c.l.size() >= 64)
+        c.l.erase (c.l.begin());
+    c.l.emplace_back (yoy, a);
+}
+
+void CoupsYoy::vider()
+{
+    auto& c = coups();
+    const std::lock_guard<std::mutex> g (c.verrou);
+    c.l.clear();
+}
+
 SamplePtr lireSample (const juce::File& f, bool rogner)
 {
     if (! f.existsAsFile())
@@ -261,6 +300,8 @@ std::unique_ptr<juce::XmlElement> Modele::pisteVersXml (const Piste& p, const Ex
     if (e.sample.isNotEmpty())
     {
         x->setAttribute ("sample", e.sample);
+        if (e.yoy.isNotEmpty())
+            x->setAttribute ("snare_yoy", e.yoy);
         x->setAttribute ("s_rogne", e.rogne ? 1 : 0);
         x->setAttribute ("s_niveau", nombre (p.sample.niveauDb));
         x->setAttribute ("s_decalage", nombre (p.sample.decalageMs));
@@ -339,14 +380,20 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
     p.sample.synthese = reel (x, "s_synthese", 1.0f, 0.0f, 1.0f);
     p.sample.inverse = (uint8_t) entier (x, "s_inverse", 0, 0, 1);
     e.sample = x.getStringAttribute ("sample");
+    e.yoy = e.sample.isNotEmpty() ? x.getStringAttribute ("snare_yoy") : juce::String();
     e.rogne = e.sample.isEmpty() || x.getIntAttribute ("s_rogne", 0) != 0;
     e.audio = nullptr;
     if (connus != nullptr && e.sample.isNotEmpty())
         for (const auto& c : *connus)
             if (c.audio != nullptr && c.sample == e.sample && c.rogne == e.rogne)
                 e.audio = c.audio;
+    if (e.audio == nullptr && e.yoy.isNotEmpty())
+        e.audio = CoupsYoy::trouver (e.yoy);
     if (e.audio == nullptr && e.sample.isNotEmpty() && juce::File::isAbsolutePath (e.sample))
+    {
         e.audio = lireSample (juce::File (e.sample), e.rogne);
+        CoupsYoy::garder (e.yoy, e.audio);
+    }
 
     if (avecPlace)
         p.elan = {}; // un son seul laisse l'elan de la piste, comme un son d'usine
@@ -452,31 +499,35 @@ Macros habiller (Piste& p, const SamplePret& s)
 }
 } // namespace
 
-SamplePret preparerSample (const SampleChoisi& s)
+SamplePret preparerAudio (SamplePtr audio, Machine famille, const timbre::Empreinte& e, const juce::String& chemin, const juce::String& nom)
 {
     const juce::ScopedNoDenormals sansDenormaux;
     SamplePret r;
-    r.chemin = s.fichier.getFullPathName();
-    r.nom = s.nom;
-    r.taille = s.fichier.getSize();
-    r.date = s.fichier.getLastModificationTime().toMilliseconds();
+    r.chemin = chemin;
+    r.nom = nom;
     // Un fantome suit une autre piste : un sample, non
-    const auto machine = s.famille == Machine::kickFantome ? Machine::kick : s.famille == Machine::snareFantome ? Machine::snare : s.famille;
+    const auto machine = famille == Machine::kickFantome ? Machine::kick : famille == Machine::snareFantome ? Machine::snare : famille;
     float mieux = 1.0e9f;
     for (const auto& q : timbre::carte())
-        if (const float d = timbre::distance (s.e, q.e); q.son->machine == machine && d < mieux)
+        if (const float d = timbre::distance (e, q.e); q.son->machine == machine && d < mieux)
         {
             mieux = d;
             r.proche = q.son;
         }
-    if (r.proche == nullptr)
+    if (r.proche == nullptr || audio == nullptr)
         return r;
-    r.audio = lireSample (s.fichier);
-    if (r.audio == nullptr)
-        return r;
+    r.audio = std::move (audio);
     Piste p;
     const auto m = habiller (p, r);
     r.pesee = usine::mesurerPoids (p, m, nullptr, nullptr, r.audio->vue());
+    return r;
+}
+
+SamplePret preparerSample (const SampleChoisi& s)
+{
+    auto r = preparerAudio (lireSample (s.fichier), s.famille, s.e, s.fichier.getFullPathName(), s.nom);
+    r.taille = s.fichier.getSize();
+    r.date = s.fichier.getLastModificationTime().toMilliseconds();
     return r;
 }
 

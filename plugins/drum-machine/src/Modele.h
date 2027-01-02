@@ -27,6 +27,14 @@ using SamplePtr = std::shared_ptr<const Sample>;
 
 constexpr double secondesSample = 12.0;
 /** Lit un fichier audio (12 s au plus). nullptr s'il est illisible. Jamais dans processBlock. */
+/** Les derniers coups de la snare de YoY, par leurs reglages : annuler, rappeler une memoire ou exporter les retrouve sans
+    attendre le fichier. Commun a toutes les instances, borne, jamais depuis le fil audio. */
+struct CoupsYoy
+{
+    static SamplePtr trouver (const juce::String& yoy);
+    static void garder (const juce::String& yoy, const SamplePtr& a);
+    static void vider(); // tests
+};
 SamplePtr lireSample (const juce::File& f, bool rogner = true); // rogner : retire le silence du debut
 
 /** Un sample a jouer seul sur une piste. */
@@ -41,6 +49,8 @@ struct SamplePret
     juce::int64 taille = 0, date = 0; // du fichier lu : reexporte sous le meme nom, il se relit
     bool ajour() const { const juce::File f (chemin); return f.getSize() == taille && f.getLastModificationTime().toMilliseconds() == date; }
 };
+/** Un sample deja en memoire (la snare de YoY), pese comme les autres. */
+SamplePret preparerAudio (SamplePtr audio, Machine famille, const timbre::Empreinte& e, const juce::String& chemin, const juce::String& nom);
 /** La partie longue (disque, mesure), sans toucher au kit : tout fil sauf l'audio. */
 SamplePret preparerSample (const SampleChoisi& s);
 
@@ -75,6 +85,7 @@ struct Modele
         bool rogne = true;       // faux : projet d'avant la 0.3, le silence du debut fait partie du calage
         Macros macros {};        // valeurs d'origine du son : retour au double-clic
         bool cadenas = false;    // le de n'y touche pas
+        juce::String yoy;        // les reglages de Droz Snare (yoy/SnareYoy.h) si elle a fait ce sample : le fichier se refait s'il manque
     };
 
     Reglages r;

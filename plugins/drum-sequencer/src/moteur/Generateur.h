@@ -907,6 +907,8 @@ private:
                 else if (v == 2 && c > 0.6 && s % 4 == 2 && Rr (s, 1) < (c - 0.6) * 0.4)
                     lane[s] = note (80, 60, 6);
             }
+            if (v == 0)
+                kickDAppel (sd);
             fin (v);
             bool* H = v == 0 ? Kh : Sh;
             for (int s = 0; s < N; ++s)
@@ -915,7 +917,7 @@ private:
         }
 
         // Autres pistes : la voie du groove choisi, recombinee avec les grooves voisins (et les cellules des styles legers).
-        const bool leger = st.nbGrooves < 8;
+        const bool leger = gDeb == 0 && st.nbGrooves < 8; // les grooves droits se suffisent : une voie absente se tait
         const auto& CK = st.cellules[u];
         const auto* g0 = gpick (sd);
         const bool sansVoie = g0 == nullptr || g0->voies[u] == nullptr;
@@ -943,6 +945,27 @@ private:
             for (int s = 0; s < len; ++s)
                 if (lane[s].on && (Kh[s % N] || Sh[s % N]))
                     lane[s] = Pas {};
+    }
+
+    /** Drum Machine : un kick sur chaque temps n'est pas toujours le meme. Une figure de petits kicks, a cote des temps, tiree
+        sur la graine ; la partie B en prend plus souvent une (les fins de phrase changent). Les temps ne bougent pas. */
+    void kickDAppel (int64_t sd) noexcept
+    {
+        if (! R.leger || ! quatre || st.kickFixe || N != 16 || kickChaqueTemps (st))
+            return;
+        struct Figure { int8_t pas[2]; uint8_t force[2]; }; // pas -1 = rien ; force en % du kick
+        static constexpr Figure techno[] = { { { 15, -1 }, { 52, 0 } }, { { 11, -1 }, { 48, 0 } }, { { 3, 11 }, { 40, 46 } }, { { 7, 15 }, { 42, 55 } }, { { 14, -1 }, { 58, 0 } }, { { 10, 15 }, { 46, 50 } } };
+        static constexpr Figure house[] = { { { 15, -1 }, { 50, 0 } }, { { 7, -1 }, { 46, 0 } }, { { 14, -1 }, { 56, 0 } }, { { 10, -1 }, { 48, 0 } }, { { 6, 15 }, { 44, 50 } }, { { 13, -1 }, { 46, 0 } } };
+        static constexpr Figure trance[] = { { { 15, -1 }, { 50, 0 } }, { { 14, 15 }, { 46, 56 } } };
+        const bool t = detail::famille (st, "Trance / Psy"), h = detail::famille (st, "House / Garage") || detail::famille (st, "Downtempo") || detail::famille (st, "Syncopes");
+        const double seuil = (t ? 0.15 : 0.25) + 0.1 * intensite() + (isB ? 0.25 : 0.0);
+        if (hash (sd, isB ? 1 : 0, 605) >= seuil)
+            return;
+        const int nb = t ? 2 : 6;
+        const Figure& f = (t ? trance : h ? house : techno)[entier (hash (sd, isB ? 1 : 0, 606) * nb) % nb];
+        for (int i = 0; i < 2; ++i)
+            if (f.pas[i] >= 0 && f.pas[i] < lenV (0) && ! L (0)[f.pas[i]].on)
+                L (0)[f.pas[i]] = note (V (0) * f.force[i] / 100.0, 100, 4);
     }
 
     // contretemps : snare, clap, les deux ou alternes, selon la graine

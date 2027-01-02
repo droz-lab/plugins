@@ -202,3 +202,5 @@ Format final de la PR 370 : annonce (source, note, force + 128 si fin de phrase,
 31/12/2026, sources partagees avec la Drum Machine 0.9 (version d'ici inchangee) : six styles tribaux en fin de catalogue (le parametre `style` a donc plus de crans : a la prochaine sortie, une automation du style ecrite avant tombera a cote), `moteur/Imprevu.h` (Complexite et Asymetrie de la Drum Machine, seulement si `leger`), `Editions::def == 2` (dessine a la main, Drum Machine seule).
 
 02/01/2027 (Drum Machine 0.9.1, source partagee) : `dds::pasTire`, grooves `GRV4` et pas palis ne valent que pour la Drum Machine (`leger`). Le Drum Sequencer seul joue et montre comme avant, empreintes inchangees.
+
+02/01/2027 (Drum Machine 0.10, source partagee) : grooves `GRV4` de six styles de plus, `kickDAppel`, et `Structure::autreAdapte` (ancien octet de reserve, toujours 0 ici) ne valent que pour la Drum Machine. Le Drum Sequencer seul joue comme avant.

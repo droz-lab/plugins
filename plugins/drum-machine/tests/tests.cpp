@@ -773,6 +773,11 @@ int captures (const juce::File& dossier, const juce::String& idKit)
         e->lesCartes().fermer();
         e->montrer (PluginEditor::son);
         image ("0-synthese");
+        e->lEcranSnare().ouvrir (2);
+        juce::Thread::sleep (600); // le calcul de sa forme d'onde
+        image ("0-snare-yoy");
+        e->lEcranSnare().fermer();
+        p.annuler();
         for (const char* id : { "live_vivant", "live_poids", "live_espace", "live_energie", "live_salete" })
             regler (p, id, 40.0f);
         juce::AudioBuffer<float> son (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), 256);
