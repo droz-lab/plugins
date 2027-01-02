@@ -298,7 +298,10 @@ public:
     void suivreDrumMachine();
     void suivreKit (const droz::kit::Kit& k, bool annulable);
     /** 0.39 : branche le plugin qui porte les sons. Une fois, avant la lecture. */
-    void integrer (dds::Integration* i) noexcept { integration = i; }
+    void integrer (dds::Integration* i);
+    static constexpr float ornementsDeDepart = 33.0f; // dans la Drum Machine
+    /** Combien Varier s'eloigne du pattern : un ecart moyen dans la Drum Machine, le reglage Amount sinon. */
+    int doseVarier() const noexcept { return integration != nullptr ? 3 : static_cast<int> (pDose->load()); }
     dds::Integration* sons() const noexcept { return integration; }
     bool kitOublie() const noexcept { return signatureDM == 0; } // apres une memoire, une annulation : redonner le kit
     /** Endormi : les autres plugins Droz ne voient et n'entendent plus ce sequenceur (eteint dans la Drum Machine, ou

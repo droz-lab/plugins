@@ -736,7 +736,7 @@ void PageBiblio::Liste::paint (juce::Graphics& g)
         g.drawText (it.nom, r.getX() + 12, r.getY() + 7, r.getWidth() - (it.son != nullptr || it.ech != nullptr ? 128 : 44), 18, juce::Justification::centredLeft, true);
         g.setColour (couleurs::dim);
         g.setFont (droz::ui::body (11.0f));
-        const auto e = it.etiquettes.replace (",", fr (" · ")) + (it.energie > 0 ? fr (" · énergie ") + juce::String (it.energie) : juce::String());
+        const auto e = it.etiquettes.replace (",", fr (" · ")) + (it.energie > 0 ? fr (" · intensité ") + juce::String (it.energie) : juce::String());
         if (it.kit != nullptr)
         {
             g.drawText (e, r.getX() + 12, r.getY() + 25, r.getWidth() - 24, 16, juce::Justification::centredLeft, true);
@@ -863,7 +863,7 @@ void PageBiblio::Filtres::placer()
         puce (fr (t), fr (t), 1);
     if (! b.sons)
     {
-        titre (fr ("Énergie"), 2);
+        titre (fr ("Intensité"), 2);
         for (int i = 1; i <= 5; ++i)
             puce (juce::String (i), juce::String (i), 2);
     }

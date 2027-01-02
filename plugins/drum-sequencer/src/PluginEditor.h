@@ -374,11 +374,16 @@ public:
     Forme forme;
 };
 
+/** Les cases « Mes regles ». courtes : sous un titre « Toujours » ou « Jamais ». */
+void preparerRegles (PluginProcessor&, std::array<juce::ToggleButton, dds::regles::nb>& cases, bool courtes);
+
 /** Onglet Jeu, comme le prototype : curseurs a de, fill (type, verrou, retour), variations, groove importe. */
 class PanneauJeu final : public juce::Component, public juce::FileDragAndDropTarget
 {
 public:
-    explicit PanneauJeu (PluginProcessor&);
+    /** Dans la Drum Machine, l'onglet se partage : Regles, et le groove en tete de Roles. */
+    enum Sorte { complet, reglesDuJeu, groove };
+    explicit PanneauJeu (PluginProcessor&, Sorte = complet);
     void paint (juce::Graphics&) override;
     void resized() override;
     void maj(); // etat des boutons (appele par le minuteur de l'interface)
@@ -389,11 +394,19 @@ public:
     {
         bool etroit;
         int cw, x[3], y[3];
+        int w[3] {};
     };
     /** 24/12 : trois colonnes cote a cote (fenetre du bas), ou l'une sous l'autre (fenetre de droite). */
     Colonnes colonnes() const
     {
         const int w = getWidth();
+        if (sorte == reglesDuJeu && w >= 640)
+        {
+            const int c0 = (w - 24 - 40) * 29 / 100, c1 = (w - 24 - 40) * 31 / 100;
+            return { false, c0, { 12, 12 + c0 + 20, 12 + c0 + c1 + 40 }, { 0, 0, 0 }, { c0, c1, w - 24 - 40 - c0 - c1 } };
+        }
+        if (sorte == reglesDuJeu)
+            return { true, w - 24, { 12, 12, 12 }, { 0, 4 * 28 + 34, 8 * 28 + 68 }, { w - 24, w - 24, w - 24 } };
         if (w < 640)
             return { true, w - 24, { 12, 12, 12 }, { 0, 4 * 28 + 30, 8 * 28 + 60 } };
         const int cw = (w - 24 - 2 * 20) / 3;
@@ -403,6 +416,11 @@ public:
 private:
     void importer (const juce::File& f);
     PluginProcessor& processor;
+    const Sorte sorte;
+    void placerRegles();
+    void placerGroove();
+    std::array<juce::ToggleButton, dds::regles::nb> regles;
+    Bouton revenirB, garderB;
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ComboAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
@@ -886,7 +904,7 @@ private:
     PadXY forme, montee;
     BoutonIcone deForme { BoutonIcone::de }, deMontee { BoutonIcone::de };
 
-    PanneauJeu jeu { processor };
+    PanneauJeu jeu { processor, PanneauJeu::reglesDuJeu }, jeuGroove { processor, PanneauJeu::groove };
     PanneauCourbes courbesPanneau { processor };
     BoutonIcone prefsB { BoutonIcone::engrenage };
     PanneauPreferences panneauPrefs { processor };

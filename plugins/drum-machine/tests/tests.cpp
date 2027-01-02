@@ -762,6 +762,8 @@ int captures (const juce::File& dossier, const juce::String& idKit)
         image ("0-sequences");
         e->laVueSequences().montrerOnglet (2);
         image ("0-roles");
+        e->laVueSequences().montrerOnglet (5);
+        image ("0-regles");
         e->laVueSequences().montrerOnglet (1);
         e->lesCartes().ouvrir (false);
         e->lesCartes().montrer (ddm::ui::Cartes::Genre::famille, juce::String::fromUTF8 (dds::styleDuRang (0).famille));

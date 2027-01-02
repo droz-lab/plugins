@@ -6,7 +6,7 @@ namespace
 {
 using droz::ui::metrics::corner;
 
-constexpr const char* nomsButs[] = { "Densité", "Complexité", "Symétrie", "Énergie", "Variations", "Swing", "Humain", "Évolution", "Vie",
+constexpr const char* nomsButs[] = { "Densité", "Complexité", "Symétrie", "Frappe", "Ornements", "Swing", "Humain", "Évolution", "Vie",
                                      "Filtre", "Disto", "Clipper", "Punch", "Grave", "Court", "Grain", "Loin", "Largeur", "Volume", "Pièce", "Retour délai",
                                      "Niveau", "Délai", "Reverb", "Clarté", "Longueur", "Hauteur", "Écart", "Coups vivants" };
 static_assert (std::size (nomsButs) == (size_t) live::nbButs);

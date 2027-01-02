@@ -22,7 +22,7 @@ constexpr auto estRaccourci = [] {
 }();
 
 /** Reglages du sequenceur sans objet ici : ils ne sont pas montres a l'hote. */
-bool inutileIci (const juce::String& id) { return id == "canal" || id == "canal_commandes" || id == "ecoute" || id == "volume_ecoute" || id == "dialogue"; }
+bool inutileIci (const juce::String& id) { return id == "canal" || id == "canal_commandes" || id == "ecoute" || id == "volume_ecoute" || id == "dialogue" || id == "dose"; }
 } // namespace
 
 //==============================================================================

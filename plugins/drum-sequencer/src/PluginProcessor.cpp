@@ -212,6 +212,20 @@ PluginProcessor::PluginProcessor()
         reglesActives = static_cast<uint32_t> (x->getIntAttribute ("regles", 0));
 }
 
+/** Le sequenceur entre dans la Drum Machine : ses valeurs de depart a elle. */
+void PluginProcessor::integrer (dds::Integration* i)
+{
+    integration = i;
+    if (i == nullptr)
+        return;
+    uint32_t m = reglesActives.load() & ~(uint32_t) dds::regles::pasKickSurCaisse;
+    if (auto x = juce::XmlDocument::parse (dossierBibliotheque().getChildFile ("preferences.xml")))
+        m = static_cast<uint32_t> (x->getIntAttribute ("regles_drum_machine", (int) m));
+    reglesActives = m;
+    if (auto* q = apvts.getParameter ("variation"))
+        q->setValueNotifyingHost (q->convertTo0to1 (ornementsDeDepart));
+}
+
 void PluginProcessor::creerMappeur()
 {
     const juce::ScopedLock l (verrouMappeur);
@@ -324,7 +338,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
                                                               juce::StringArray { fr ("×½ (half-time)"), fr ("×1"), fr ("×2 (double-time)") }, 1));
     layout.add (geste ("dialogue", "Dialogue (inutilise)", 40.0f)); // identifiant garde (stable a vie) ; retire de l'interface en 0.12
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "type_fill", 1 }, "Type de fill",
-                                                              juce::StringArray { "Auto (selon le style)", "Type qui tourne", "Caisse", "Toms", "Hats", "Coupure",
+                                                              juce::StringArray { "Auto (selon le style)", "Type qui tourne", "Snare", "Toms", "Hats", "Coupure",
                                                                                   "Percus", "Unisson", "Silence", "Break", "Batteur" }, 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (ParameterID { "variations_changent", 1 }, "Variations",
                                                               juce::StringArray { "Fixes", "Changent" }, 1));
@@ -738,7 +752,7 @@ void PluginProcessor::reglerRegles (uint32_t m)
     juce::XmlElement x ("PREFERENCES");
     if (auto ancien = juce::XmlDocument::parse (f))
         x = *ancien;
-    x.setAttribute ("regles", static_cast<int> (m));
+    x.setAttribute (integration != nullptr ? "regles_drum_machine" : "regles", static_cast<int> (m));
     x.writeTo (f);
 }
 
@@ -1870,7 +1884,7 @@ void PluginProcessor::fillPrecedent()
 
 juce::String PluginProcessor::typeFillAffiche() const
 {
-    static const char* const noms[] = { "Caisse", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break", "Batteur" };
+    static const char* const noms[] = { "Snare", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break", "Batteur" };
     const auto c = calques();
     int bar = 3;
     if (! c.fillVerrou)
@@ -1890,7 +1904,7 @@ juce::String PluginProcessor::typeFillAffiche() const
 
 juce::String PluginProcessor::typeFillCase (int q) const
 {
-    static const char* const noms[] = { "Caisse", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break", "Batteur" };
+    static const char* const noms[] = { "Snare", "Toms", "Hats", "Coupure", "Percus", "Unisson", "Silence", "Break", "Batteur" };
     const auto c = calques();
     const int m = hostPlaying.load() ? std::max (0, mesureJouee.load()) : 0;
     int bar = m - (m % 4) + q;
@@ -2100,7 +2114,7 @@ void PluginProcessor::muter (int groupe, uint32_t masque)
 {
     pousserAnnulation();
     noterIdee();
-    const int dose = static_cast<int> (pDose->load());
+    const int dose = doseVarier();
     const int intensiteAvant = static_cast<int> (pVal[(size_t) dds::vIntensite]->load());
     // 0.13 (Zomban) : regenerer une partie seulement. Chaque piste a sa propre graine (decalage) : on ne touche qu'a
     // celles du groupe ; l'intensite visee, la forme, la graine generale et les courbes ne bougent pas.
@@ -2623,7 +2637,8 @@ juce::String PluginProcessor::completer()
     regle ("longueur_fill", static_cast<float> (std::array<int, 4> { 0, 0, 1, 2 }[(size_t) rnd.nextInt (4)]));
     regle ("type_fill", 0.0f);
     editionsUI.fillVerrou = 0;
-    regle ("variation", static_cast<float> (std::round ((0.35 + 0.4 * rnd.nextDouble()) * 100.0)));
+    const double orn = rnd.nextDouble();
+    regle ("variation", integration != nullptr ? ornementsDeDepart : static_cast<float> (std::round ((0.35 + 0.4 * orn) * 100.0)));
     editionsUI.sourceGrille = 1;
     publierEditions();
     memoireActive = -1;
@@ -4830,6 +4845,8 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     }();
     state.setProperty ("instance_mappage", juce::String::toHexString ((juce::int64) monMappage), nullptr);
     state.setProperty ("mes_regles", static_cast<int> (reglesActives.load()), nullptr);
+    if (integration != nullptr)
+        state.setProperty ("regles_0_11", true, nullptr);
     juce::String d;
     for (int v = 0; v < dds::nbPistes; ++v)
         d << (v > 0 ? " " : "") << decalage[(size_t) v].load();
@@ -4904,7 +4921,11 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
             mappeur->poserInstance (instanceMappage);
     }
     if (state.hasProperty ("mes_regles"))
+    {
         reglesActives = static_cast<uint32_t> (static_cast<int> (state.getProperty ("mes_regles")));
+        if (integration != nullptr && ! state.hasProperty ("regles_0_11")) // Zomban (02/01/2027) : decochee de base, aussi dans les projets d'avant
+            reglesActives = reglesActives.load() & ~(uint32_t) dds::regles::pasKickSurCaisse;
+    }
     const auto tokens = juce::StringArray::fromTokens (state.getProperty ("mutations").toString(), " ", "");
     for (int v = 0; v < dds::nbPistes; ++v)
         decalage[(size_t) v] = tokens.size() == dds::nbPistes ? juce::jlimit (0, 1000000, tokens[v].getIntValue()) : 0;
