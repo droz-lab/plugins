@@ -244,6 +244,7 @@ le 24/12/2026. Controles : `libs/droz_ui/include/droz/controles.h`. Notes MIDI e
 | Besoin | Brique | Regle |
 |---|---|---|
 | Curseur | `Curseur (couleur, Reglage::x)`, ou `look.curseursPoint = true` puis `colorerCurseur` pour les `juce::Slider` du plugin | le point un peu lumineux, jamais le trait blanc ; un petit dessin a gauche des que le reglage en a un |
+| Potard avec un corps | `look.potardsCorps = true` | un corps sombre, des graduations et un arc lumineux, d'apres le CCB Rack ; eteint par defaut (arc et trait blanc). Sous 44 points, sans graduations |
 | Petit dessin d'un reglage | `dessinerReglage` | le dessin suit la valeur, et s'anime seulement au survol ou quand ca joue |
 | Choix entre 2 a 5 valeurs | des `juce::TextButton` cote a cote | l'allume est plein orange, texte sombre (comme Biocycles). Au-dela de 5 : un menu |
 | Allume, dans une zone deja pleine d'orange | contour clair ou couleur du role | le contexte prime : une grille doit rester lisible |
