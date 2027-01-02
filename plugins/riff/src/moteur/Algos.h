@@ -50,7 +50,7 @@ using Rangs = Liste<int, maxPas>;
 /** Ce qui s'est passe a une etape : assez pour l'ecrire en toutes lettres (texte dans Textes.h), sans chaine sur le fil audio. */
 enum class Fait : uint8_t { rien = 0, depart, liaisonAjoutee, noteAjoutee, noteRetiree, hauteur, octave, decalee, glisse,
                             developpe, contraste, depouille, seulNoyau, ornements, noyauNeuf, retour, main, memoire, seconde,
-                            longueur, noyauBouge, accent, courbes };
+                            longueur, noyauBouge, accent, courbes, premiere };
 struct Compte
 {
     Fait fait = Fait::rien;

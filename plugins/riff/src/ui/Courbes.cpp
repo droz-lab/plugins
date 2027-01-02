@@ -658,9 +658,8 @@ PageCourbes::PageCourbes (Partage& c) : Page (c)
     muette = &outil ("Mute", "La courbe ne pilote plus rien.", 60, [] (CourbeRiff& q) { q.muette = ! q.muette; });
     evolue = &outil ("Évolue", "L'onglet Évolution peut la faire changer de forme.", 74, [] (CourbeRiff& q) { q.evolue = ! q.evolue; });
     x += 8;
-    bouton ("Supprimer", "Retire la courbe et tous ses liens.", { x, 168, 1262 - x, 28 }, [this] {
-        proc.editerCourbes ([k = ctx.courbe] (Mouvements& m) { m.retirerCourbe (k); }, true);
-        ctx.changer();
+    bouton ("Supprimer", "Retire la courbe et tous ses liens (Suppr). Ctrl Z la ramène.", { x, 168, 1262 - x, 28 }, [this] {
+        supprimer();
     });
     fixes = pieces.size();
     icone (Ic::de, u ("Générer").toRawUTF8(), "Ajoute une courbe qui va avec ce son et ce motif : elle choisit quoi piloter, la forme et la longueur.", { 18, 716, 226, 32 }, [this] {
@@ -678,6 +677,21 @@ PageCourbes::PageCourbes (Partage& c) : Page (c)
     }
     for (int i = 0; i < nbReglagesCourbe; ++i)
         reglages[(size_t) i] = &garder (new ReglageDeCourbe (c, i, 130), { 872, 562 + i * 30 + (i >= cFamille ? 14 : 0), 378, 26 });
+}
+void PageCourbes::supprimer()
+{
+    if (vide || ! ctx.vue.mouv.c[(size_t) ctx.courbe].on)
+        return;
+    proc.editerCourbes ([k = ctx.courbe] (Mouvements& m) { m.retirerCourbe (k); }, true);
+    dit = u ("Courbe ") + juce::String (ctx.courbe + 1) + u (" supprimée. Ctrl Z la ramène.");
+    ctx.changer();
+}
+bool PageCourbes::touche (const juce::KeyPress& k)
+{
+    if (k.getKeyCode() != juce::KeyPress::deleteKey && k.getKeyCode() != juce::KeyPress::backspaceKey)
+        return false;
+    supprimer();
+    return true;
 }
 void PageCourbes::edite (const std::function<void (CourbeRiff&)>& f)
 {

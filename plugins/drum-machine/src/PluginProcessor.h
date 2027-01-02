@@ -215,6 +215,12 @@ public:
     /** Ce que le bouton Roll (et le pad Rolls) fait rouler. */
     enum Rouleur { rHat = 0, rSnare, rKick, rPercs, rSnareHat, rTourne, nbRouleurs };
     std::atomic<int> rouleur { rHat };
+    /** La part d'un coeur que prend le plugin, 0 a 1, lissee sur un tiers de seconde ; nbBlocs dit si l'hote nous appelle. */
+    std::atomic<float> charge { 0.0f };
+    std::atomic<uint32_t> nbBlocs { 0 };
+    std::atomic<int> nbRolls { 4 }; // coups par pas du bouton Roll, 2 a 6 (le pad Rolls, lui, suit la main)
+    void reglerNbRolls (int n);
+    float baisseBuild = 0.0f; // fil audio : 1 a la premiere etape de Build, 0 quand tout joue
     void reglerRouleur (int r);
     /** Accorde le sequenceur au kit : pistes, noms, muets, canal des commandes. 25 fois par seconde (public : tests). */
     void accorder();

@@ -309,4 +309,13 @@ struct Montre
             m[(size_t) i] = (int8_t) rangMacro (depart[i]);
     }
 };
+
+/** Les layouts livres (02/01/2027, Zomban : « une logique facile pour le live »). Le texte est celui de PageLive::layoutEnCours :
+    huit macros, quatre pads, le ressort. */
+struct LayoutDroz { const char* nom; const char* idee; const char* texte; };
+inline constexpr LayoutDroz layoutsDroz[] = {
+    { "Familles", "deux macros et un pad pour le jeu, le son, l'espace, les moments", "energie densite poids ouverture espace dub tension plongee 1 2 17 16 0" },
+    { "Montée", "tout vers la droite fait monter, tout au milieu rend le kit", "ouverture densite energie poids claque ecrase largeur tension 0 4 19 16 0" },
+    { "Ambiance et coups", "les potards posent l'ambiance, les pads lancent un effet et reviennent", "energie complexite vivant swing ouverture hauteur espace balance 20 14 17 16 1" },
+};
 } // namespace ddm::live

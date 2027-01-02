@@ -12,7 +12,7 @@ class Relais final : public juce::RangedAudioParameter, private juce::AudioProce
 {
 public:
     explicit Relais (juce::RangedAudioParameter& s)
-        : RangedAudioParameter (juce::ParameterID { "seq_" + s.paramID, 1 }, juce::String::fromUTF8 ("Séq : ") + s.getName (100),
+        : RangedAudioParameter (juce::ParameterID { "seq_" + s.paramID, 1 }, juce::String::fromUTF8 ("Séq : ") + nomIci (s),
                                 juce::AudioProcessorParameterWithIDAttributes().withLabel (s.getLabel())),
           source (s)
     {
@@ -52,6 +52,12 @@ private:
             endChangeGesture();
     }
 
+    /** Les noms de la Drum Machine, quand ils different de ceux du sequenceur seul. */
+    static juce::String nomIci (const juce::RangedAudioParameter& s)
+    {
+        return s.paramID == "energie" ? juce::String ("Frappe") : s.paramID == "variation" ? juce::String ("Ornements")
+             : s.paramID == "intensite_visee" ? juce::String::fromUTF8 ("Intensité de Varier") : s.getName (100);
+    }
     juce::RangedAudioParameter& source;
     std::atomic<bool> pose { false };
 };

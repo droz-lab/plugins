@@ -49,7 +49,8 @@ enum ParCommun
     fConvDecay = xSon + 2 * nbPlusSon, fConvAvance, fConvBas, fConvLargeur,
     fAigu, fDiffusion, fGrave, fPremieres, fNageVite, fDuckFin,
     fOttTemps, fOttStyle, fOttEntree, fOttGrave, fOttMedium, fOttAigu,
-    iAvec, iRelation = iAvec + 2, iAdapte = iRelation + 2, nbPar = iAdapte + 2 // avec qui chaque sequence joue
+    iAvec, iRelation = iAvec + 2, iAdapte = iRelation + 2, // avec qui chaque sequence joue
+    fBypass = iAdapte + 2, fDelta, iSortie, nbPar = iSortie + 2 // iSortie : un par son
 };
 constexpr int parSon (int seq, int p) noexcept { return p < nbParSon ? seq * nbParSon + p : xSon + seq * nbPlusSon + p - nbParSon; }
 /** L'inverse : a quel son ce parametre appartient (-1 : aucun), et lequel c'est. */

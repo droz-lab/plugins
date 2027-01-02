@@ -24,23 +24,28 @@ juce::Colour couleurCourbe (int i);
 /** « Cutoff 1 », « Reverb Decay » : le nom d'un reglage hors de sa page. */
 juce::String nomReglage (int param);
 
-/** Un potard. Clic droit : les courbes. Un point de couleur : une courbe le fait bouger, un clic dessus la montre. */
+/** Un potard. Clic droit : les courbes. Un point de couleur : une courbe le fait bouger, un clic dessus la montre.
+    En ligne : le nom, la valeur et un trait fin ; c'est la forme des reglages qui se prennent deja sur le dessin. */
 class Pot final : public juce::Component, public juce::DragAndDropTarget
 {
 public:
     static constexpr int l = 72, h = 86;
-    Pot (Partage&, int parametre, const char* nom);
+    Pot (Partage&, int parametre, const char* nom, bool enLigne = false);
+    static constexpr int hLigne = 20;
     void suivre();
     void nommer (const juce::String& n);
     void paint (juce::Graphics&) override;
     void paintOverChildren (juce::Graphics&) override;
     void resized() override;
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseEnter (const juce::MouseEvent&) override { if (ligne) repaint(); }
+    void mouseExit (const juce::MouseEvent&) override { if (ligne) repaint(); }
     bool isInterestedInDragSource (const SourceDetails& d) override { return courbable && d.description.isInt(); }
     void itemDragEnter (const SourceDetails&) override { vise = true; repaint(); }
     void itemDragExit (const SourceDetails&) override { vise = false; repaint(); }
     void itemDropped (const SourceDetails&) override;
     const int param;
+    juce::Colour teinte { droz::ui::colours::accent }; // du trait, en ligne
 
 private:
     void menu();
@@ -50,10 +55,23 @@ private:
     juce::String nom;
     juce::Slider slider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::TextBoxBelow };
     juce::AudioProcessorValueTreeState::SliderAttachment lien;
-    const bool courbable;
+    const bool courbable, ligne;
+    void peindreLigne (juce::Graphics&);
     bool vise = false, armee = false;
     int courbe = -1;
     float bas = 0, haut = 0, vu = -1; // la course : autour du potard, et elle le suit
+};
+
+/** La part d'un coeur que prend le plugin, en bas a droite, comme dans Droz Transi. */
+class JaugeCpu final : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    JaugeCpu();
+    void paint (juce::Graphics&) override;
+    void montrer (int pourCent);
+
+private:
+    int cpu = 0;
 };
 
 /** Un choix a plusieurs valeurs, en boutons ranges par lignes. */

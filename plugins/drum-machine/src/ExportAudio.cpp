@@ -25,6 +25,7 @@ bool ExportAudio::lancer (PluginProcessor& source, const juce::File& fichier, in
     copie->refaireSnaresYoy(); // la copie n'a pas d'horloge
     copie->setNonRealtime (true);
     copie->seq->baseMasque = source.seq->baseMasque.load();
+    copie->seq->suspendus = source.seq->suspendus.load(); // « Tel quel » s'exporte comme il s'entend
     copie->accorder();
     copie->tonique = source.tonique.load();
     cible = fichier.withFileExtension ("wav");

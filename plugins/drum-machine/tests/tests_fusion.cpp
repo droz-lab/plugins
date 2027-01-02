@@ -1277,6 +1277,332 @@ void testRetouches()
     verifier (std::adjacent_find (m.begin(), m.end()) == m.end() && std::none_of (m.begin(), m.end(), [] (int8_t x) { return live::retiree (x); }), "layouts : une macro retiree est remplacee, sans doublon");
 }
 
+/** L'evolution : chaque cycle change ce qu'on entend, meme quand le DAW boucle sur 4 mesures ; tourner le reglage ne touche pas
+    au cycle qui joue ; un retour rend le pattern de depart. Et la grille montre ce qui sonne. */
+/** Le DAW boucle sur une ou deux mesures, a n'importe quel endroit d'un bloc : chaque kick part une fois, ni zero ni deux. */
+void testBoucle()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    auto& a = p.seq->apvts;
+    const double sr = 44100.0;
+    const int blocMax = 512;
+    int bloc = blocMax;
+    p.setRateAndBufferSizeDetails (sr, blocMax);
+    p.prepareToPlay (sr, blocMax);
+    p.sortieMidi = true;
+    Tete t;
+    p.setPlayHead (&t);
+    juce::AudioBuffer<float> b (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), blocMax);
+    juce::MidiBuffer midi;
+    int perdus = 0, doubles = 0, tours = 0, debuts = 0, fins = 0;
+    for (int st = 0; st < dds::donnees::nbStyles; st += 3)
+    {
+        p.seq->choisirGroove (st, 100u + (uint32_t) st, 3);
+        for (auto* id : { "fills", "var_1", "var_2", "var_3", "var_4", "arc" })
+            regler (a, id, 0.0f);
+        regler (a, "forme", 4.0f);
+        regler (a, "humain", 12.0f);
+        for (int mode = 0; mode < 7; ++mode) // 4 a 6 : petits blocs, coups en avance, un roll sur le premier kick ; 0, 1 : la boucle tombe dans un bloc ; 2 : l'hote coupe le bloc ; 3 : et arrondit sa position
+        {
+            static constexpr int blocs[] = { 512, 512, 512, 512, 64, 128, 512 }, avances[] = { 0, 0, 0, 0, -15, -3, -18 };
+            bloc = blocs[mode];
+            for (int ro = 0; ro < 5; ++ro)
+                p.seq->reglerPlaceGroupe (ro, avances[mode], false);
+            if (mode == 4)
+                for (int partie = 0; partie < 2; ++partie)
+                {
+                    dds::Pas x {};
+                    x.on = true;
+                    x.vel = 110;
+                    x.prob = 100;
+                    x.roll = 3;
+                    p.seq->ecrirePas (partie, 0, 0, x);
+                }
+            const double debut = mode == 0 ? 0.0 : 4.0 * ((st / 3 * 5 + mode) % 13), tour = 4.0;
+            t.bpm = 117.0 + st;
+            const double parEch = t.bpm / 60.0 / sr;
+            double pos = debut;
+            const auto un = [&] (int m, double ppq) {
+                b.setSize (b.getNumChannels(), m, false, false, true);
+                b.clear();
+                midi.clear();
+                t.ppq = ppq;
+                p.processBlock (b, midi);
+                for (const auto e : midi)
+                {
+                    debuts += e.getMessage().isNoteOn() ? 1 : 0;
+                    fins += e.getMessage().isNoteOff() ? 1 : 0;
+                }
+                p.seq->synchroniser();
+                p.accorder();
+            };
+            t.joue = false;
+            un (bloc, pos);
+            t.joue = true;
+            // combien il en faut : ce que dit la carte de ce qui sonne
+            auto carte = std::make_unique<SeqProcessor::CarteJouee>();
+            p.seq->carteJouee (*carte, (int) (debut / 4.0));
+            int n = 0;
+            for (const auto& x : carte->pas[(int) (debut / 4.0) % 4][0])
+                n += x.on ? std::max (1, (int) x.roll) : 0;
+            uint32_t vu = p.seq->coups[0].load();
+            for (int k = 0; k < 8;)
+            {
+                int m = bloc;
+                if (mode >= 2)
+                    m = std::min (m, std::max (1, (int) std::ceil ((debut + tour - pos) / parEch - 1.0e-6)));
+                un (m, mode == 3 ? std::max (0.0, pos + ((k * 7919 + (int) (pos * 1000.0)) % 3 - 1) * 2.0e-4) : pos);
+                pos += m * parEch;
+                if (pos < debut + tour - 1.0e-9)
+                    continue;
+                pos -= tour;
+                if (mode >= 2)
+                    pos = debut;
+                // on compte au milieu du tour suivant : loin de la couture
+                ++k;
+                const double milieu = debut + 1.9;
+                while (pos < milieu)
+                {
+                    un (bloc, pos);
+                    pos += bloc * parEch;
+                }
+                const uint32_t ici = p.seq->coups[0].load();
+                if (k >= 2)
+                {
+                    ++tours;
+                    perdus += std::max (0, n - (int) (ici - vu));
+                    doubles += std::max (0, (int) (ici - vu) - n);
+                }
+                vu = ici;
+            }
+        }
+    }
+    p.setPlayHead (nullptr);
+    verifier (perdus == 0 && doubles == 0, "boucle du DAW : aucun kick perdu (" + juce::String (perdus) + ") ni double (" + juce::String (doubles) + ") sur " + juce::String (tours) + " tours");
+    verifier (debuts > 500 && fins >= debuts * 9 / 10, "notes vers le DAW : chacune s'arrete (" + juce::String (debuts) + " debuts, " + juce::String (fins) + " fins)");
+}
+
+/** La fiche d'une case, « Tel quel », Build qui baisse le kit, les layouts livres. */
+void testInfluences()
+{
+    const auto tas = std::make_unique<PluginProcessor>();
+    auto& p = *tas;
+    regler (p.apvts, "seq_actif", 1.0f);
+    p.accorder();
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto& seq = *p.seq;
+    auto& g = dynamic_cast<PluginEditor*> (ed.get())->laVueSequences().laGrille();
+    using S = SeqProcessor;
+    const auto poser = [&] (const char* id, float v) { auto* q = seq.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+    juce::AudioBuffer<float> b (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), 256);
+    juce::MidiBuffer m;
+    p.setRateAndBufferSizeDetails (48000.0, 256);
+    p.prepareToPlay (48000.0, 256);
+    for (const char* id : { "live_vivant", "live_energie" })
+        regler (p.apvts, id, 90.0f);
+    poser ("variation", 90.0f);
+    poser ("arc", 2.0f);
+    for (int i = 0; i < 4; ++i)
+        poser (("var_" + juce::String (i + 1)).toRawUTF8(), 1.0f);
+    for (int i = 0; i < 40; ++i)
+        p.processBlock (b, m);
+    int vues = 0, tetues = 0;
+    std::map<uint32_t, std::pair<int, int>> parEffet;
+    for (float st : { 0.0f, 9.0f, 20.0f })
+    {
+        poser ("style", st);
+        for (int v = 0; v < 12; ++v)
+            for (int s = 0; s < 16; ++s)
+                for (const auto& q : g.ficheDe (v, s).influences)
+                    if (q.retirable)
+                    {
+                        const auto f = g.ficheDe (v, s);
+                        g.retirer (f, q);
+                        ++vues;
+                        ++parEffet[q.effet].first;
+                        for (const auto& r : g.ficheDe (v, s).influences)
+                            if (r.effet == q.effet)
+                            {
+                                ++tetues;
+                                ++parEffet[q.effet].second;
+                            }
+                        seq.annuler();
+                        break;
+                    }
+    }
+    for (const auto& [effet, n] : parEffet)
+        std::printf ("    effet %u : %d retires, %d tetus\n", (unsigned) effet, n.first, n.second);
+    verifier (vues > 30 && tetues == 0, "fiche : une influence retiree n'a plus prise sur la case (" + juce::String (vues) + " essais, " + juce::String (tetues) + " tetues)");
+
+    // « Tel quel » : ce qui part est la grille, rien de plus, rien de moins
+    seq.suspendus = S::telQuel;
+    const auto r = seq.reglages();
+    dds::Motif A, B;
+    const auto& edi = seq.editions();
+    dds::generer (r, A, B, &edi);
+    auto carte = std::make_unique<S::CarteJouee>();
+    seq.carteJouee (*carte, 0);
+    int ecarts = 0, coups = 0;
+    for (int k = 0; k < 4; ++k)
+        for (int v = 0; v < 12; ++v)
+            for (int s = 0; s < r.pas; ++s)
+            {
+                const bool ecrit = (dds::partieDe (r.forme, k) == 'B' ? B : A).pistes[v].pas[s].on;
+                coups += ecrit ? 1 : 0;
+                ecarts += ecrit != (carte->vel[k][v][s] != 0) ? 1 : 0;
+            }
+    verifier (coups > 20 && ecarts == 0, "tel quel : la grille seule (" + juce::String (coups) + " coups, " + juce::String (ecarts) + " ecarts)");
+    seq.suspendus = 0u;
+
+    p.reglerBuild (0, 0);
+    p.basculerBuild();
+    for (int i = 0; i < 400; ++i)
+        p.processBlock (b, m);
+    const float bas = p.baisseBuild;
+    p.reglerBuild (0, PluginProcessor::nbEtapes - 1);
+    for (int i = 0; i < 400; ++i)
+        p.processBlock (b, m);
+    verifier (bas > 0.95f && p.baisseBuild < 0.02f, "build : le kit baisse au depart et revient a zero quand tout joue");
+    p.basculerBuild();
+
+    for (const auto& l : ddm::live::layoutsDroz)
+    {
+        bool ok = true;
+        const auto t = juce::StringArray::fromTokens (l.texte, " ", "");
+        for (int i = 0; i < 8; ++i)
+            ok = ok && ddm::live::rangMacro (t[i].toRawUTF8()) >= 0 && ! ddm::live::retiree (ddm::live::rangMacro (t[i].toRawUTF8()));
+        for (int i = 8; i < 12; ++i)
+            ok = ok && ! ddm::live::padRetire (t[i].getIntValue());
+        verifier (ok && t.size() == 13, juce::String ("layout livre : ") + l.nom);
+    }
+    p.editorBeingDeleted (ed.get());
+}
+
+void testEvolution()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    auto& a = p.seq->apvts;
+    Banc h (p, 2048);
+    h.t.bpm = 240.0;
+    regler (a, "evolution", 25.0f);
+    std::unique_ptr<PluginEditor> e (dynamic_cast<PluginEditor*> (p.createEditor()));
+    auto& g = e->laVueSequences().laGrille();
+    using Carte = SeqProcessor::CarteJouee;
+    const auto ecart = [] (const Carte& x, const Carte& y) {
+        int n = 0;
+        for (int k = 0; k < 4; ++k)
+            for (int v = 0; v < dds::maxPistes; ++v)
+                for (int s = 0; s < dds::maxPas; ++s)
+                    n += x.vel[k][v][s] != y.vel[k][v][s] ? 1 : 0;
+        return n;
+    };
+    const auto coups = [] (const Carte& x) {
+        int n = 0;
+        for (const auto& k : x.vel)
+            for (const auto& v : k)
+                for (auto q : v)
+                    n += q != 0;
+        return n;
+    };
+    int figes = 0, cycles = 0, bouges = 0, faux = 0, cases = 0, pires = 0;
+    double derive = 0.0;
+    juce::String ou;
+    const int styles = dds::donnees::nbStyles;
+    for (int st = 0; st < styles; st += 3)
+    {
+        h.t.joue = false;
+        h.avancer (0.1);
+        p.seq->choisirGroove (st, 100u + (uint32_t) st * 7u, 3);
+        h.avancer (0.1);
+        regler (a, "evolution", 25.0f);
+        h.t.joue = true;
+        h.joues = 0;
+        h.t.ppq = 0.0;
+        auto avant = std::make_unique<Carte>(), ici = std::make_unique<Carte>(), depart = std::make_unique<Carte>();
+        for (int cy = 0; cy < 6; ++cy)
+        {
+            h.avancer (2.0);
+            p.seq->carteJouee (*ici, p.seq->mesureJouee.load());
+            if (cy == 0)
+                *depart = *ici;
+            else
+            {
+                ++cycles;
+                const int n = ecart (*avant, *ici);
+                if (n == 0)
+                {
+                    ++figes;
+                    ou << " " << st << ":" << cy;
+                }
+                pires = std::max (pires, n);
+            }
+            if (cy == 3)
+            {
+                regler (a, "evolution", 90.0f);
+                h.avancer (1.0);
+                p.seq->carteJouee (*avant, p.seq->mesureJouee.load());
+                bouges += ecart (*avant, *ici) != 0;
+                regler (a, "evolution", 25.0f);
+                h.avancer (1.0);
+            }
+            else
+                h.avancer (2.0);
+            // la grille, case par case
+            for (int v = 0; v < 12; ++v)
+                for (int s = 0; s < dds::longueurPiste (p.seq->reglages(), v) && dds::longueurPiste (p.seq->reglages(), v) == p.seq->reglages().pas && cy == 5; ++s)
+                {
+                    const auto q = g.etatCase (v, s);
+                    const bool sonne = ici->vel[g.mesureVue()][v][s] != 0;
+                    ++cases;
+                    faux += (q.first && ! q.second) != sonne ? 1 : 0;
+                }
+            *avant = *ici;
+            h.avancer (12.0);
+            h.joues = 0; // le DAW boucle sur 4 mesures
+            h.t.ppq = 0.0;
+        }
+        derive += std::abs (coups (*ici) - coups (*depart)) / (double) std::max (1, coups (*depart));
+        if (st == 0)
+        {
+            h.avancer (1.0);
+            p.seq->oublierEvolution();
+            h.avancer (1.0);
+            p.seq->carteJouee (*ici, p.seq->mesureJouee.load());
+            verifier (ecart (*ici, *depart) == 0, "evolution : le retour rend le pattern de depart");
+        }
+    }
+    // suspendue ou remise a zero en pleine lecture
+    regler (a, "evolution", 0.0f);
+    h.avancer (1.0);
+    const bool dite = p.seq->cycleEvolution() > 0 && (p.seq->effetsActifs() & SeqProcessor::eEvolution) != 0;
+    p.seq->suspendus = SeqProcessor::telQuel;
+    h.avancer (1.0);
+    verifier (dite && p.seq->cycleEvolution() == 0, "evolution : ce qu'elle a fait se dit, et « Tel quel » l'arrete en lecture");
+    regler (a, "fills", 1.0f);
+    const auto avec = p.seq->notesExport ({}).size();
+    regler (a, "fills", 0.0f);
+    const auto sans = p.seq->notesExport ({}).size();
+    verifier (avec == sans && sans > 0, "export MIDI : « Tel quel » laisse les fills dehors");
+    p.seq->suspendus = 0u;
+    // un depart loin dans le morceau ne doit pas figer le son
+    regler (a, "evolution", 50.0f);
+    h.t.joue = false;
+    h.avancer (0.1);
+    h.t.joue = true;
+    h.t.ppq = 16.0 * 100;
+    h.joues = 0;
+    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+    h.avancer (0.02);
+    std::printf ("    depart au cycle 100 : %.1f ms\n", juce::Time::getMillisecondCounterHiRes() - t0);
+    const int nb = (styles + 2) / 3;
+    verifier (figes == 0, "evolution : chaque cycle change quelque chose, meme en boucle (" + juce::String (figes) + " figes sur " + juce::String (cycles) + ou + "), au plus " + juce::String (pires) + " cases");
+    verifier (bouges == 0, "evolution : tourner le reglage ne change pas le cycle qui joue (" + juce::String (bouges) + ")");
+    verifier (derive / nb < 0.15, "evolution : autant de coups apres 6 cycles, a " + juce::String (100.0 * derive / nb, 1) + " % pres");
+    verifier (faux * 100 < cases, "grille : elle montre ce qui sonne, " + juce::String (faux) + " cases fausses sur " + juce::String (cases));
+}
+
 /** Ce qu'on dessine dans la grille gagne sur les macros, les variations, l'evolution et la densite des pads. */
 void testGrille()
 {
@@ -2266,7 +2592,7 @@ int testsFusion (const juce::String& seul)
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
-                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "miroir", testMiroir }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
+                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "boucle", testBoucle }, { "influences", testInfluences }, { "evolution", testEvolution }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "miroir", testMiroir }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

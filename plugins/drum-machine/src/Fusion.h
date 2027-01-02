@@ -30,6 +30,8 @@ struct PluginProcessor::Pont final : dds::Integration
     void copier (int de, int vers, int marque) override;
     void copieDefaite (int marque) override;
     void copieRefaite (int marque) override;
+    juce::String macrosPoussees (bool jeuSeul) const override;
+    juce::String texteBuild() const override;
     void copiesOubliees() override { std::erase_if (copies, [] (const Copie& c) { return c.defaite; }); }
 
     // La piste qu'une copie a ecrasee, pour la rendre quand le sequenceur annule sa moitie

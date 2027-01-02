@@ -105,6 +105,8 @@ public:
     juce::String layoutEnCours() const;
     void poserLayout (const juce::String& texte);
     bool garderLayout (const juce::String& nom);
+    /** La bulle de la macro a cette place, comme sous la souris (captures). */
+    void montrerBulle (int place) { bulle.montrer (potards[(size_t) place]->macro, potards[(size_t) place]->getBounds(), getLocalBounds()); }
 
 private:
     static constexpr int nbM = live::Montre::nbM, nbP = live::Montre::nbP, nbGroupes = 4;
@@ -158,6 +160,25 @@ private:
         bool seule = false, muette = false;
     };
 
+    /** Ou on en est : les 4 mesures du cycle, le pas qui joue, l'arc. Toucher une mesure la coupe ou la rend. */
+    struct Reperage final : juce::Component, juce::SettableTooltipClient
+    {
+        explicit Reperage (SeqProcessor& s) : seq (s) { setRepaintsOnMouseActivity (true); }
+        void paint (juce::Graphics&) override;
+        void mouseDown (const juce::MouseEvent&) override;
+        void tic();
+        juce::Rectangle<int> mesure (int i) const { const int w = (getWidth() - 18) / 4; return { i * (w + 6), 0, w, getHeight() - 24 }; }
+        SeqProcessor& seq;
+        int64_t vu = -1;
+    };
+    /** Sous la souris, ce que bouge une macro. */
+    struct Bulle final : juce::Component
+    {
+        Bulle() { setInterceptsMouseClicks (false, false); }
+        void paint (juce::Graphics&) override;
+        void montrer (int macro, juce::Rectangle<int> potard, juce::Rectangle<int> dans);
+        int macro = -1;
+    };
     void timerCallback (int tuile) override;
     Tuile& tuile (int rang) { return rang < nbPistes ? *tuiles[(size_t) rang] : *groupes[(size_t) (rang - nbPistes)]; }
     void montrerPad (int k, int pad);
@@ -169,7 +190,7 @@ private:
 
     SeqProcessor& seq;
     Pousse drop, freeze, fill, roll, build;
-    Fleches montee, respiration, intensite, longueurFreeze, chemin, etape, rouleur;
+    Fleches montee, respiration, intensite, longueurFreeze, chemin, etape, rouleur, nbRolls;
     int cheminVu = -1;
     droz::ui::BoutonIcone layouts { droz::ui::BoutonIcone::Icone::bibliotheque, "Layouts" };
     Rangement rangement { "layouts.xml" };
@@ -191,6 +212,12 @@ private:
     std::unique_ptr<AttacheSlider> lienDropDose, lienFillDose;
     std::array<std::unique_ptr<Tuile>, (size_t) nbPistes> tuiles;
     std::array<std::unique_ptr<Tuile>, (size_t) nbGroupes> groupes;
+    Reperage reperage { seq };
+    Bulle bulle;
+    droz::ui::Curseur evolution { couleurs::evolution }, ornements { couleurs::variation }, intensiteVisee { couleurs::accent };
+    std::unique_ptr<AttacheSlider> lienEvolution, lienOrnements, lienIntensite;
+    juce::TextButton garder, revenir;
+    juce::Rectangle<int> zVisu;
     juce::Rectangle<int> zPousser, zMem, zMacros, zPads, zPistes;
 };
 } // namespace ddm::ui

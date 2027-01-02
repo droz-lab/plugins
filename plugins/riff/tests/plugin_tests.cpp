@@ -1670,6 +1670,306 @@ static void testSon()
     verifier (b.p.affiches.preset.isNotEmpty(), "Annuler rend aussi le nom");
 }
 
+static Valeurs valeursDe (PluginProcessor& p)
+{
+    Valeurs v {};
+    for (int i = 0; i < nbPar; ++i)
+        v[(size_t) i] = p.valeur (i);
+    return v;
+}
+
+/** 0.4 : Seq. 1 seule, Dry/Wet, Bypass, Delta, sorties separees, dessins a glisser, Suppr, Generer partout, charge. */
+static void testRetours4()
+{
+    // Un nouveau motif pour la 1 : la 2 reste note pour note
+    for (int i = 0; i < (int) usine::presets().size(); ++i)
+    {
+        Banc b;
+        b.p.choisirPreset (i);
+        for (int k = 0; k < 20; ++k)
+        {
+            Riff x = b.p.motif();
+            b.p.reecrirePremiere();
+            Riff y = b.p.motif();
+            algos::propre (x);
+            algos::propre (y);
+            verifier (texte (x) != texte (y) && y.v[0].notes.n > 0, "Seq. 1 seule : chaque clic change la 1, preset " + std::to_string (i));
+            x.v[0] = y.v[0] = {};
+            verifier (texte (x) == texte (y) && x.nb == y.nb && x.fam == y.fam, "et la 2 ne bouge pas");
+        }
+    }
+    // Varier la source : ni le type ni l'instrument ne changent, et rien hors de la source
+    for (int s = 0; s < 5; ++s)
+    {
+        Banc b;
+        b.regler (parSon (0, sSource), (float) s);
+        const auto avant = valeursDe (b.p);
+        b.p.varierBloc (0, PluginProcessor::bSource);
+        const auto apres = valeursDe (b.p);
+        int autres = 0, dedans = 0;
+        for (int i = 0; i < nbPar; ++i)
+            if (std::abs (avant[(size_t) i] - apres[(size_t) i]) > 1.0e-4f)
+            {
+                const auto q = placeSon (i);
+                const bool source = q.seq == 0 && ((q.p > sSource && q.p <= sTube && table()[(size_t) i].continu()) || q.p == sGlide);
+                (source ? dedans : autres)++;
+            }
+        verifier (autres == 0 && dedans > 0, "varier la source " + std::to_string (s) + " : " + std::to_string (dedans) + " dedans, " + std::to_string (autres) + " ailleurs");
+    }
+    // Le moteur d'effets seul : sec, contourne, delta, sorties a part
+    {
+        constexpr int n = 256;
+        using Pistes = std::array<std::vector<float>, 8>; // les quatre entrees, la principale, puis la gauche de chaque sortie
+        const auto rendre = [] (const std::function<void (Effets&, ReglagesEffets&, int)>& regle, int blocs, Pistes& s) {
+            const auto fx = std::make_unique<Effets>();
+            fx->preparer (48000, n);
+            std::array<std::vector<float>, 4> e;
+            for (auto& x : e)
+                x.resize (n);
+            for (auto& x : s)
+                x.clear();
+            std::vector<float> L (n), R (n);
+            for (int k = 0; k < blocs; ++k)
+            {
+                ReglagesEffets r;
+                r.conv = r.large = r.lofi = r.delay = r.reverb = r.limiter = true;
+                regle (*fx, r, k);
+                for (int i = 0; i < n; ++i)
+                {
+                    const double t = (k * n + i) / 48000.0;
+                    e[0][(size_t) i] = e[1][(size_t) i] = (float) (0.3 * std::sin (6.2831853 * 220 * t));
+                    e[2][(size_t) i] = e[3][(size_t) i] = (float) (0.2 * std::sin (6.2831853 * 331 * t));
+                }
+                for (size_t c = 0; c < 4; ++c)
+                    s[c].insert (s[c].end(), e[c].begin(), e[c].end());
+                float* a[2] = { e[0].data(), e[1].data() };
+                float* b[2] = { e[2].data(), e[3].data() };
+                fx->traiter (a, b, L.data(), R.data(), n, r, 120);
+                s[4].insert (s[4].end(), L.begin(), L.end());
+                s[5].insert (s[5].end(), R.begin(), R.end());
+                for (int q = 0; q < 2; ++q)
+                    s[(size_t) (6 + q)].insert (s[(size_t) (6 + q)].end(), fx->part (q, 0), fx->part (q, 0) + n);
+            }
+        };
+        const auto ecart = [] (const std::vector<float>& x, const std::function<float (size_t)>& f, size_t de) {
+            float m = 0;
+            for (size_t i = de; i < x.size(); ++i)
+                m = std::max (m, std::abs (x[i] - f (i)));
+            return m;
+        };
+        const auto somme2 = [] (const Pistes& s) {
+            auto x = s[0];
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] += s[2][i];
+            return x;
+        };
+        Pistes plein, sec, delta, contourne, part, tout;
+        const size_t fin = 120 * n;
+        rendre ([] (Effets&, ReglagesEffets&, int) {}, 200, plein);
+        rendre ([] (Effets&, ReglagesEffets& r, int) { r.dosage = 0; }, 200, sec);
+        rendre ([] (Effets&, ReglagesEffets& r, int) { r.delta = true; }, 200, delta);
+        rendre ([] (Effets&, ReglagesEffets& r, int k) { r.bypass = k >= 60; r.delta = k >= 60; }, 200, contourne);
+        const auto somme = [&] (size_t i) { return sec[0][i] + sec[2][i]; };
+        verifier (ecart (plein[4], somme, fin) > 0.02f, "les effets s'entendent");
+        verifier (ecart (sec[4], somme, fin) < 1.0e-4f, "Dry/Wet a 0 : le son sec");
+        verifier (ecart (delta[4], [&] (size_t i) { return plein[4][i] - somme (i); }, fin) < 1.0e-4f, "Delta : le traite moins le sec");
+        verifier (ecart (contourne[4], somme, fin) < 1.0e-6f, "Bypass : le son sec exact, meme avec Delta");
+        const auto saut = [] (const std::vector<float>& x, size_t de, size_t a) {
+            float m = 0;
+            for (size_t i = de; i < a; ++i)
+                m = std::max (m, std::abs (x[i] - x[i - 1]));
+            return m;
+        };
+        verifier (saut (contourne[4], 55 * n, 90 * n) < 1.3f * std::max (saut (plein[4], 20 * n, 200 * n), saut (sec[4], 20 * n, 200 * n)), "Bypass entre sans claquer");
+        rendre ([] (Effets& f, ReglagesEffets& r, int) { f.separer (0, true); f.separer (1, true); r.conv = r.large = r.lofi = r.delay = r.reverb = r.limiter = false; }, 60, part);
+        verifier (ecart (part[4], [] (size_t) { return 0.0f; }, 0) < 1.0e-6f, "les deux a part, sans envoi : la principale se tait");
+        verifier (ecart (part[6], [&] (size_t i) { return part[0][i]; }, 0) < 1.0e-6f && ecart (part[7], [&] (size_t i) { return part[2][i]; }, 0) < 1.0e-6f, "chaque son dans sa sortie");
+        rendre ([] (Effets& f, ReglagesEffets& r, int k) { f.separer (0, k >= 60); r.conv = r.large = r.lofi = r.delay = r.reverb = r.limiter = false; }, 120, part);
+        for (size_t c : { (size_t) 4, (size_t) 6 })
+            verifier (saut (part[c], 50 * n, 90 * n) < 1.1f * saut (somme2 (part), 1, 50 * n), "la sortie separee s'ouvre sans claquer");
+        rendre ([] (Effets&, ReglagesEffets& r, int k) { r.dosage = 0; r.delta = k < 60; r.bypass = k >= 60; }, 120, part);
+        verifier (saut (part[4], 50 * n, 90 * n) < 1.1f * saut (somme2 (part), 1, 50 * n), "Bypass depuis Delta muet non plus");
+        rendre ([] (Effets&, ReglagesEffets& r, int) { r.delta = true; r.dosage = 0; }, 4, part);
+        verifier (ecart (part[4], [] (size_t) { return 0.0f; }, 0) < 1.0e-6f, "Delta des la premiere note");
+        rendre ([] (Effets&, ReglagesEffets& r, int) { r.limiter = false; }, 120, tout);
+        rendre ([] (Effets& f, ReglagesEffets& r, int) { f.separer (0, true); r.limiter = false; }, 120, part);
+        verifier (ecart (part[4], [&] (size_t i) { return tout[4][i] - part[6][i]; }, 0) < 1.0e-4f, "principale + sortie 1 = tout");
+        rendre ([] (Effets& f, ReglagesEffets& r, int) { f.separer (0, true); r.bypass = true; }, 120, part);
+        verifier (ecart (part[6], [&] (size_t i) { return part[0][i]; }, 60 * n) < 1.0e-6f, "Bypass vaut aussi pour la sortie separee");
+    }
+    // Les sorties, par l'hote
+    {
+        Banc b;
+        b.p.choisirPreset (0);
+        auto l = b.p.getBusesLayout();
+        verifier (l.outputBuses.size() == 3 && ! b.p.sortieActive (0), "trois sorties, les deux separees eteintes au depart");
+        b.regler (iSortie, 1);
+        b.regler (iSortie + 1, 1);
+        verifier (rms (b.avancer (8)) > -50, "sortie absente de l'hote : le son reste dans la principale");
+        b.p.releaseResources();
+        l.outputBuses.getReference (1) = l.outputBuses.getReference (2) = juce::AudioChannelSet::stereo();
+        verifier (b.p.setBusesLayout (l) && b.p.sortieActive (0) && b.p.sortieActive (1), "les deux sorties s'allument");
+        b.p.prepareToPlay (b.sr, b.bloc);
+        const auto jouer = [&b] {
+            std::array<double, 3> e {};
+            juce::AudioBuffer<float> x (6, 512);
+            for (int k = 0; k < 400; ++k)
+            {
+                juce::MidiBuffer midi;
+                b.p.processBlock (x, midi);
+                b.t.ppq += 512 * 2 / 48000.0;
+                for (int c = 0; c < 6; ++c)
+                    e[(size_t) (c / 2)] += x.getMagnitude (c, 0, 512);
+            }
+            return e;
+        };
+        for (int f : { fReverb, fDelay, fLimiter })
+            b.regler (f, 0);
+        jouer();
+        auto e = jouer();
+        verifier (e[0] < 1.0e-2 && e[1] > 1 && e[2] > 1, "chacun chez soi " + std::to_string (e[0]));
+        b.regler (iSortie, 0);
+        b.regler (iSortie + 1, 0);
+        jouer();
+        e = jouer();
+        verifier (e[0] > 1 && e[1] < 1.0e-9 && e[2] < 1.0e-9, "sans le bouton, tout reste dans la principale");
+        verifier (b.p.chargeActuelle() > 0, "la charge se mesure");
+        for (int i : { (int) iSortie, (int) fBypass, (int) fDelta })
+            b.regler (i, 1);
+        b.p.choisirPreset (3);
+        verifier (b.p.valeur (iSortie) > 0.5f && b.p.valeur (fBypass) > 0.5f && b.p.valeur (fDelta) > 0.5f, "un preset laisse les sorties, Bypass et Delta");
+    }
+    // Les dessins : chaque point se glisse, et ne bouge que ses reglages
+    {
+        Banc b;
+        b.p.choisirPreset (0);
+        const auto tas = std::make_unique<PluginEditor> (b.p);
+        auto& ed = *tas;
+        const auto source = juce::Desktop::getInstance().getMainMouseSource();
+        const auto geste = [&] (Ecran& e, juce::Point<float> de, juce::Point<float> a) {
+            const auto ev = [&] (juce::Point<float> ou) { return juce::MouseEvent (source, ou, juce::ModifierKeys::leftButtonModifier, 1, 0, 0, 0, 0, &e, &e, juce::Time::getCurrentTime(), de, juce::Time::getCurrentTime(), 1, true); };
+            e.mouseDown (ev (de));
+            e.mouseDrag (ev (a));
+            e.mouseUp (ev (a));
+        };
+        struct Gestes final : juce::AudioProcessorParameter::Listener
+        {
+            int ouverts = 0, doubles = 0;
+            void parameterValueChanged (int, float) override {}
+            void parameterGestureChanged (int, bool debut) override
+            {
+                ouverts += debut ? 1 : -1;
+                doubles += ouverts < 0 || ouverts > 2;
+            }
+        } gestes;
+        for (auto* p : b.p.getParameters())
+            p->addListener (&gestes);
+        std::vector<Ecran*> ecrans;
+        std::function<void (juce::Component&)> chercher = [&] (juce::Component& c) {
+            for (auto* x : c.getChildren())
+            {
+                if (auto* e = dynamic_cast<Ecran*> (x))
+                    ecrans.push_back (e);
+                chercher (*x);
+            }
+        };
+        chercher (ed.contenu);
+        verifier (ecrans.size() == 20, "vingt dessins");
+        for (const float type : { 0.0f, 1.0f })
+        {
+            b.regler (fLimType, type);
+            for (auto* e : ecrans)
+                for (int k = 0; k < e->combien() && e->getWidth() > 60; ++k)
+                {
+                    const auto de = e->place (k);
+                    const auto avant = valeursDe (b.p);
+                    geste (*e, de, de + juce::Point<float> (de.x > (float) e->getWidth() / 2 ? -30.0f : 30.0f, de.y > (float) e->getHeight() / 2 ? -25.0f : 25.0f));
+                    const auto apres = valeursDe (b.p);
+                    int n = 0;
+                    for (int i = 0; i < nbPar; ++i)
+                        n += std::abs (avant[(size_t) i] - apres[(size_t) i]) > 1.0e-6f && ! table()[(size_t) i].bascule;
+                    verifier (n >= 1 && n <= 2, "dessin " + std::to_string (e->lequel()) + ", point " + std::to_string (k) + " : " + std::to_string (n) + " reglages bougent");
+                    b.p.annuler();
+                    const auto retour = valeursDe (b.p);
+                    float pire = 0;
+                    for (size_t i = 0; i < (size_t) nbPar; ++i)
+                        pire = std::max (pire, std::abs (retour[i] - avant[i]) / std::max (1.0f, std::abs (avant[i])));
+                    verifier (pire < 1.0e-4f, "et Annuler le ramene");
+                }
+        }
+        // Suppr : la courbe choisie s'en va, Annuler la ramene
+        b.p.relier (parSon (0, sDrive), -1);
+        ed.contenu.montrerPage (Contenu::oCourbes);
+        const auto avant = ecrire (b.p.mouvements());
+        const auto combien = [&b] {
+            int n = 0;
+            const auto m = b.p.mouvements();
+            for (const auto& c : m.c)
+                n += c.on;
+            return n;
+        };
+        const int n = combien();
+        const juce::KeyPress suppr (juce::KeyPress::deleteKey);
+        verifier (ed.contenu.keyPressed (suppr) && n > 0 && combien() == n - 1, "Suppr enleve une courbe");
+        b.p.annuler();
+        verifier (ecrire (b.p.mouvements()) == avant, "Annuler la ramene");
+        ed.contenu.tic (true);
+        for (int k = 0; k < 10; ++k)
+            ed.contenu.keyPressed (suppr);
+        verifier (gestes.ouverts == 0 && gestes.doubles == 0, "chaque geste ouvert se ferme");
+        for (auto* p : b.p.getParameters())
+            p->removeListener (&gestes);
+        verifier (combien() == 0, "jusqu'a la derniere");
+    }
+    // Generer : partout, sur ce qui s'entend, effets compris
+    {
+        std::array<int, 4> ou {}; // source, filtre, le reste du son, effets
+        int muets = 0;
+        for (int i = 0; i < (int) usine::presets().size(); ++i)
+        {
+            Banc b;
+            for (int k = 0; k < 12; ++k)
+            {
+                b.p.choisirPreset (i);
+                int c = -1;
+                b.p.genererCourbe (c);
+                const auto m = b.p.mouvements();
+                if (c < 0)
+                    continue;
+                const int p = m.liens[m.liens.n - 1].param;
+                const auto q = placeSon (p);
+                ou[q.seq < 0 ? 3 : q.p > sSource && q.p <= sTube ? 0 : q.p == sCut || q.p == sRes || q.p == sEnv || q.p == sDec ? 1 : 2]++;
+                const auto eteint = [&b] (int inter) { return b.p.valeur (inter) < 0.5f; };
+                const auto dans = [p] (int de, int a) { return p >= de && p < a; };
+                muets += ((dans (fConv, fLarge) || p == fConvDecay) && eteint (fConv)) || (dans (fLarge, fLofi) && eteint (fLarge)) || (dans (fLofi, fDelay) && eteint (fLofi)) || (dans (fDelay, fReverb) && eteint (fDelay))
+                         || ((dans (fReverb, fLimiter) || p == fAigu) && eteint (fReverb)) || (q.seq >= 0 && (q.p == sDrive || q.p == sChaud) && eteint (parSon (q.seq, sSatOn)))
+                         || (q.seq >= 0 && ((q.p > sEq1 && q.p <= sEq1Haut) || (q.p > sEq2 && q.p <= sEq2Haut)) && std::abs (b.p.valeur (p + 1)) <= 1)
+                         || ((p == fConvTon || p == fConvDecay) && b.p.valeur (fConvMix) < 0.02f);
+            }
+        }
+        const int total = ou[0] + ou[1] + ou[2] + ou[3];
+        std::printf ("Generer : source %d, filtre %d, reste du son %d, effets %d\n", ou[0], ou[1], ou[2], ou[3]);
+        verifier (muets == 0, "jamais sur un effet eteint");
+        for (int k : ou)
+            verifier (k * 100 > total * 10, "chaque endroit a sa part");
+        int avec = 0; // jusqu'a huit de suite, tirees au hasard : le plus souvent, les effets en ont
+        for (int essai = 0; essai < 100; ++essai)
+        {
+            Banc b;
+            b.p.choisirPreset (0);
+            for (int c = 0; c >= 0;)
+                b.p.genererCourbe (c);
+            int effets = 0;
+            const auto m = b.p.mouvements();
+            for (const auto& l : m.liens)
+                effets += ! estCourbe (l.param) && placeSon (l.param).seq < 0;
+            avec += effets > 0;
+        }
+        std::printf ("Huit courbes : %d fois sur 100 avec les effets\n", avec);
+        verifier (avec >= 70, "huit courbes : les effets en ont");
+    }
+}
+
 int main (int argc, char** argv)
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0); // si un test plante, ce qui precede reste lisible
@@ -1734,6 +2034,25 @@ int main (int argc, char** argv)
             static const char* n[] = { "tout eteint", "un son", "deux sons", "deux sons, tous les effets" };
             std::printf ("%-28s %5.2f %% d'un coeur\n", n[cas], 100 * s / (temps * 0.5));
         }
+        for (const double sr : { 48000.0, 192000.0 }) // le plus long bloc autour de l'entree en Bypass, qui vide les effets
+        {
+            Banc b (sr, 64);
+            for (int i : { fConv, fLarge, fLofi, fDelay, fReverb, fLimiter })
+                b.regler (i, 1);
+            b.avancer (4);
+            std::array<double, 2> pire {};
+            for (int k = 0; k < 2; ++k)
+            {
+                b.regler (fBypass, (float) k);
+                for (int i = 0; i < (int) (0.5 * sr / 64); ++i)
+                {
+                    const auto t0 = std::chrono::steady_clock::now();
+                    b.avancer (64 * 2 / sr);
+                    pire[(size_t) k] = std::max (pire[(size_t) k], std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count());
+                }
+            }
+            std::printf ("%.0f Hz, bloc de 64 (%.2f ms) : pire %.2f ms, entree en Bypass %.2f ms\n", sr, 64000 / sr, pire[0], pire[1]);
+        }
         return 0;
     }
     if (quoi == "captures")
@@ -1780,8 +2099,6 @@ int main (int argc, char** argv)
                 q->plie = false;
                 q->change();
             }
-            else if (! q->pliable)
-                q->montrerTout (true);
         for (int i : { 1, 3 })
         {
             ed.contenu.montrerPage (i);
@@ -1795,7 +2112,7 @@ int main (int argc, char** argv)
     // Sans mot : tout. Avec un mot : cette partie seulement.
     const std::pair<const char*, void (*)()> parties[] = { { "reference", testReference }, { "regles", testRegles }, { "lecture", testLecture },
                                                            { "evolution", testEvolution }, { "permis", testPermis }, { "courbes", testCourbes }, { "jeu", testJeu }, { "usine", testUsine }, { "fenetre", testFenetre }, { "ordre", testOrdre }, { "touches", testTouches }, { "grille", testGrille }, { "drop", testDrop }, { "memoires", testMemoires },
-                                                           { "cosmogony", testCosmogony }, { "effets", testEffets }, { "son", testSon }, { "avec", testAvec }, { "extremes", testExtremes }, { "relecture", testRelecture } };
+                                                           { "cosmogony", testCosmogony }, { "effets", testEffets }, { "son", testSon }, { "avec", testAvec }, { "retours4", testRetours4 }, { "extremes", testExtremes }, { "relecture", testRelecture } };
     for (const auto& [nom, f] : parties)
         if (quoi.isEmpty() || quoi == nom)
             f();
