@@ -21,13 +21,14 @@ juce::String nomReglage (int p)
 }
 
 //======================================================================================================================
-Pot::Pot (Partage& c, int p, const char* n)
-    : param (p), ctx (c), nom (ui::libelle (u (n))), lien (c.proc.apvts, table()[(size_t) p].id, slider), courbable (table()[(size_t) p].courbable())
+Pot::Pot (Partage& c, int p, const char* n, bool enLigne)
+    : param (p), ctx (c), nom (ui::libelle (u (n))), lien (c.proc.apvts, table()[(size_t) p].id, slider), courbable (table()[(size_t) p].courbable()), ligne (enLigne)
 {
     const auto& d = table()[(size_t) p];
     slider.setTextBoxStyle (juce::Slider::TextBoxBelow, false, l, 16);
     const auto label = ctx.proc.parametre (p).getLabel();
     slider.setTextValueSuffix (label.isEmpty() || d.entier ? juce::String() : " " + label);
+    slider.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::transparentBlack);
     slider.setTooltip (d.bulle + (courbable ? u (" Clic droit : le relier à une courbe.") : juce::String()));
     slider.setPopupMenuEnabled (false);
     slider.onDragStart = [this] { ctx.proc.retenirGeste (param); };
@@ -36,12 +37,19 @@ Pot::Pot (Partage& c, int p, const char* n)
     if (d.groupe == Groupe::courbes && param >= mValeur1 && param < aValeur1 + nbAxes)
         slider.getProperties().set ("drozMilieu", true);
     slider.addMouseListener (this, true);
+    if (ligne) // il garde ses gestes de potard, la ligne le dessine
+    {
+        nom = u (n);
+        slider.setTextBoxStyle (juce::Slider::NoTextBox, true, 0, 0);
+        slider.setAlpha (0);
+        slider.onValueChange = [this] { repaint(); };
+    }
     addAndMakeVisible (slider);
 }
 
 void Pot::nommer (const juce::String& n)
 {
-    if (std::exchange (nom, ui::libelle (n)) != nom)
+    if (const auto x = ligne ? n : ui::libelle (n); std::exchange (nom, x) != x)
         repaint();
 }
 
@@ -51,8 +59,8 @@ juce::Rectangle<float> Pot::rond() const
     const float d = juce::jmin (r.getWidth(), r.getHeight());
     return r.withSizeKeepingCentre (d, d);
 }
-juce::Rectangle<float> Pot::pastille() const { return juce::Rectangle<float> (9, 9).withCentre (rond().getTopRight().translated (-5, 6)); }
-void Pot::resized() { slider.setBounds (getLocalBounds().withTrimmedTop (13)); }
+juce::Rectangle<float> Pot::pastille() const { return ligne ? juce::Rectangle<float> (1, 5, 7, 7) : juce::Rectangle<float> (9, 9).withCentre (rond().getTopRight().translated (-5, 6)); }
+void Pot::resized() { slider.setBounds (getLocalBounds().withTrimmedTop (ligne ? 0 : 13)); }
 
 void Pot::suivre()
 {
@@ -80,8 +88,48 @@ void Pot::suivre()
     }
 }
 
+void Pot::peindreLigne (juce::Graphics& g)
+{
+    const auto r = getLocalBounds().toFloat();
+    const float a = isEnabled() ? 1.0f : 0.4f;
+    if (vise || armee || isMouseOverOrDragging (true))
+    {
+        g.setColour (vise || armee ? ui::colours::hauteur.withAlpha (vise ? 0.3f : 0.1f) : ui::colours::line.withAlpha (0.35f));
+        g.fillRoundedRectangle (r, 3);
+    }
+    const auto& d = table()[(size_t) param];
+    auto z = getLocalBounds().withTrimmedLeft (11).withTrimmedRight (3).withTrimmedBottom (4);
+    const auto valeur = slider.getTextFromValue (slider.getValue());
+    const auto f = ui::body (12.0f);
+    g.setFont (f);
+    g.setColour (ui::colours::text.withAlpha (a));
+    g.drawText (valeur, z.removeFromRight (juce::GlyphArrangement::getStringWidthInt (f, valeur) + 2), juce::Justification::centredRight, false);
+    g.setColour (ui::colours::dim.withAlpha (a));
+    g.drawText (nom, z, juce::Justification::centredLeft, true);
+    const auto t = juce::Rectangle<float> (11, r.getBottom() - 4, r.getWidth() - 14, 2);
+    const auto x = [&t] (float p) { return t.getX() + juce::jlimit (0.0f, 1.0f, p) * t.getWidth(); };
+    g.setColour (ui::colours::line);
+    g.fillRect (t);
+    const float p = d.versPart ((float) slider.getValue()), zero = slider.getProperties().contains ("drozMilieu") ? 0.5f : 0.0f;
+    g.setColour (teinte.withMultipliedAlpha (a));
+    g.fillRect (juce::Rectangle<float>::leftTopRightBottom (x (juce::jmin (p, zero)), t.getY(), x (juce::jmax (p, zero)), t.getBottom()));
+    if (courbe >= 0)
+    {
+        g.setColour (couleurCourbe (courbe));
+        g.fillRect (juce::Rectangle<float>::leftTopRightBottom (x (juce::jmin (bas, haut)), t.getY() - 1.5f, x (juce::jmax (bas, haut)), t.getY()));
+        g.fillEllipse (pastille());
+    }
+    if (vu >= 0)
+    {
+        g.setColour (ui::colours::variation);
+        g.fillEllipse (juce::Rectangle<float> (5, 5).withCentre ({ x (vu), t.getCentreY() }));
+    }
+}
+
 void Pot::paint (juce::Graphics& g)
 {
+    if (ligne)
+        return peindreLigne (g);
     if (vise || armee)
     {
         g.setColour (ui::colours::hauteur.withAlpha (vise ? 0.3f : 0.1f));
@@ -94,6 +142,8 @@ void Pot::paint (juce::Graphics& g)
 
 void Pot::paintOverChildren (juce::Graphics& g)
 {
+    if (ligne)
+        return;
     const auto r = rond();
     const float R = r.getWidth() * 0.5f - 3.5f;
     const auto p = slider.getRotaryParameters();
@@ -121,10 +171,10 @@ void Pot::paintOverChildren (juce::Graphics& g)
 
 void Pot::mouseDown (const juce::MouseEvent& e)
 {
-    if (! courbable)
-        return;
     if (e.mods.isPopupMenu())
         menu();
+    else if (! courbable)
+        return;
     else if (armee)
     {
         if (const int c = ctx.proc.relier (param, ctx.courbe); c >= 0)
@@ -155,6 +205,28 @@ void Pot::menu()
             moi->ctx.courbe = k;
         moi->ctx.changer();
     };
+    if (ligne)
+    {
+        m.addItem (u ("Écrire la valeur..."), [moi] {
+            if (moi != nullptr)
+                demanderNom (*moi, moi->nom, moi->slider.getTextFromValue (moi->slider.getValue()), [moi] (const juce::String& t) {
+                    if (moi == nullptr || ! t.containsAnyOf ("0123456789"))
+                        return;
+                    moi->ctx.proc.retenirGeste (moi->param);
+                    moi->slider.setValue (moi->slider.getValueFromText (t), juce::sendNotificationSync);
+                });
+        });
+        courbable ? m.addSeparator() : void();
+    }
+    if (! courbable)
+    {
+        if (ligne)
+        {
+            m.setLookAndFeel (&getLookAndFeel());
+            m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (slider));
+        }
+        return;
+    }
     if (courbe >= 0)
     {
         m.addItem (u ("Régler la courbe ") + juce::String (courbe + 1), [moi] { if (moi != nullptr) moi->ctx.detail (moi->param, *moi); });
@@ -176,6 +248,24 @@ void Pot::menu()
         }
     m.setLookAndFeel (&getLookAndFeel());
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (slider), [relier] (int q) { if (q >= 100) relier (q - 100); });
+}
+
+//======================================================================================================================
+JaugeCpu::JaugeCpu() { setTooltip (u ("La part d'un cœur du processeur que le plugin prend en ce moment. Vers 70 %, le son risque de craquer.")); }
+void JaugeCpu::montrer (int p)
+{
+    if (std::exchange (cpu, p) != p)
+        repaint();
+}
+void JaugeCpu::paint (juce::Graphics& g)
+{
+    auto z = getLocalBounds();
+    g.setColour (cpu >= 70 ? ui::colours::accent : ui::colours::text);
+    g.setFont (ui::body (12.0f));
+    g.drawText (juce::String (cpu) + " %", z.removeFromRight (42), juce::Justification::centredRight, false);
+    g.setColour (ui::colours::dim);
+    g.setFont (ui::caps (9.0f));
+    g.drawText ("CPU", z, juce::Justification::centredRight, false);
 }
 
 //======================================================================================================================

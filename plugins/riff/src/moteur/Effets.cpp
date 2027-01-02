@@ -393,6 +393,8 @@ void Effets::preparer (double frequence, int bloc)
     ott.prepare (sr, bloc);
     for (auto& x : t)
         x.assign ((size_t) bloc, 0.0f);
+    for (auto& x : p)
+        x.assign ((size_t) bloc, 0.0f);
     vider();
 }
 
@@ -680,11 +682,26 @@ void Effets::traiter (float* const a[2], float* const b[2], float* L, float* R, 
 {
     jassert (n <= (int) t[0].size());
     auto *secL = t[6].data(), *secR = t[7].data();
+    const float kA = apart[0] ? 0.0f : 1.0f, kB = apart[1] ? 0.0f : 1.0f; // ce qui va dans la sortie principale
     for (int i = 0; i < n; ++i)
     {
-        secL[i] = a[0][i] + b[0][i];
-        secR[i] = a[1][i] + b[1][i];
+        secL[i] = kA * a[0][i] + kB * b[0][i];
+        secR[i] = kA * a[1][i] + kB * b[1][i];
     }
+    for (size_t q = 0; q < 2; ++q)
+        for (size_t c = 0; apart[q] && c < 2; ++c)
+            juce::FloatVectorOperations::copy (p[2 * q + c].data(), (q == 0 ? a : b)[c], n); // sec, pour l'instant
+    if (r.bypass && dose < 1.0e-4f)
+    {
+        if (! std::exchange (dort, true))
+            vider();
+        dose = dDelta = 0;
+        red = 1;
+        juce::FloatVectorOperations::copy (L, secL, n);
+        juce::FloatVectorOperations::copy (R, secR, n);
+        return;
+    }
+    dort = false;
     if (r.large && r.largeType == 3) // une seule horloge : les deux sons se croisent toujours au milieu
     {
         croiseAvant = croise;
@@ -733,8 +750,8 @@ void Effets::traiter (float* const a[2], float* const b[2], float* L, float* R, 
         dr[i] = a[1][i] * sD[0] + b[1][i] * sD[1];
         rl[i] = a[0][i] * sR[0] + b[0][i] * sR[1];
         rr[i] = a[1][i] * sR[0] + b[1][i] * sR[1];
-        L[i] = a[0][i] + b[0][i];
-        R[i] = a[1][i] + b[1][i];
+        L[i] = kA * a[0][i] + kB * b[0][i];
+        R[i] = kA * a[1][i] + kB * b[1][i];
     }
     const auto espace = [&] (auto& effet, int& calme, float* x, float* y, double queue) {
         calme = juce::jmax (pic (x, n), pic (y, n)) > 1.0e-5f ? 0 : juce::jmin (1 << 30, calme + n);
@@ -799,12 +816,26 @@ void Effets::traiter (float* const a[2], float* const b[2], float* L, float* R, 
         espace (reverb, calmeR, rl, rr, 1.2);
     }
     limiter (L, R, n, r);
-    if (r.dosage < 1 || dose < 1)
+    const float voulue = r.bypass ? 0 : r.dosage, seul = r.delta && ! r.bypass ? 1.0f : 0.0f;
+    if (voulue < 1 || dose < 1 || seul > 0 || dDelta > 0)
+    {
         for (int i = 0; i < n; ++i)
         {
-            mettre (dose, r.dosage, k);
-            L[i] = secL[i] + dose * (L[i] - secL[i]);
-            R[i] = secR[i] + dose * (R[i] - secR[i]);
+            mettre (dose, voulue, k);
+            mettre (dDelta, seul, k);
+            for (size_t q = 0; q < 2; ++q)
+                for (size_t c = 0; apart[q] && c < 2; ++c)
+                {
+                    float& sec = p[2 * q + c][(size_t) i];
+                    sec = (1 - dDelta) * sec + dose * ((q == 0 ? a : b)[c][i] - sec);
+                }
+            L[i] = (1 - dDelta) * secL[i] + dose * (L[i] - secL[i]);
+            R[i] = (1 - dDelta) * secR[i] + dose * (R[i] - secR[i]);
         }
+    }
+    else
+        for (size_t q = 0; q < 2; ++q)
+            for (size_t c = 0; apart[q] && c < 2; ++c)
+                juce::FloatVectorOperations::copy (p[2 * q + c].data(), (q == 0 ? a : b)[c], n);
 }
 } // namespace riff

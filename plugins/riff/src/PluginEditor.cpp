@@ -12,7 +12,7 @@ constexpr int yOnglets = 56, yMini = 96, xMini = 98, lMini = 1164, hMini = 28;
 Contenu::Contenu (PluginProcessor& p)
     : ctx { p, {}, false, 0, {}, {}, {} }, proc (p), preset (presetsComplets (p), [&p] { return p.affiches.preset; }, u ("Choisir un preset")), barre (ctx), fenetre (ctx)
 {
-    look.curseursPoint = true;
+    look.curseursPoint = look.potardsCorps = true;
     setLookAndFeel (&look);
     ctx.changer = [this] { suivre (true); };
     ctx.ouvrirCourbes = [this] { montrerPage (oCourbes); };
@@ -77,6 +77,8 @@ Contenu::Contenu (PluginProcessor& p)
         q->setBounds (0, 0, largeur, hauteur);
     }
     barre.setBounds (18, 744, 1244, 48);
+    cpu.setBounds (largeur - ui::metrics::margin - 6 - 76, hauteur - ui::metrics::footer, 76, ui::metrics::footer);
+    addAndMakeVisible (cpu);
     addChildComponent (barre);
     addChildComponent (fenetre);
     setWantsKeyboardFocus (true);
@@ -126,6 +128,11 @@ void Contenu::suivre (bool neuf)
             repaint (xMini, yMini, lMini, 2 * hMini + 4);
         vu = v;
     }
+    if (const auto t = juce::Time::getMillisecondCounter(); neuf || t - lu > 250) // quatre fois par seconde, sinon le chiffre ne se lit pas
+    {
+        lu = t;
+        cpu.montrer (juce::roundToInt (100 * proc.chargeActuelle()));
+    }
     voyant.setRelie (proc.relie.load());
     annuler.setEnabled (proc.peutAnnuler());
     retablir.setEnabled (proc.peutRetablir());
@@ -140,8 +147,8 @@ void Contenu::paint (juce::Graphics& g)
         "Touches 1 à 4 : les outils.  Ctrl C, Ctrl V, Ctrl A, Suppr et les flèches : la sélection.  Clic droit : noyau, accent, glissé.",
         "Point de couleur : une courbe fait bouger ce potard.  Clic droit : le relier.  Cadenas : le dé n'y touche pas.",
         "Point de couleur : une courbe fait bouger ce potard.  Clic droit : le relier.  Cadenas : le dé n'y touche pas.",
-        "Un effet éteint ne coûte rien.  Clic sur un nom suivi d'une flèche : tous ses réglages.",
-        "Glisser un point ou la ligne.  Double-clic : ajouter ou enlever un point.",
+        "Glisse les points des dessins.  Clic droit sur une ligne ou un potard : écrire la valeur, ou le relier à une courbe.  Un effet éteint ne coûte rien.",
+        "Glisser un point ou la ligne.  Double-clic : ajouter ou enlever un point.  Suppr : supprimer la courbe choisie.",
         "Chaque changement est écrit en clair.  Le noyau reste protégé tant qu'il n'est pas coché.",
         "Clic sur une mémoire : la rappeler.  Maj + clic : enregistrer dedans.",
     };

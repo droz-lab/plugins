@@ -220,7 +220,7 @@ std::vector<Def> construire()
     f.nombre ("limiter_drive", "Limiter Drive", 0, 1, 0.25f, "Combien on pousse dedans.");
     f.nombre ("limiter_makeup", "Limiter Make-up", -12, 12, 0, "Le volume après.", "dB");
     f.nombre ("limiter_mix", "Limiter Mix", 0, 1, 1, "Mélange avec le son d'avant.");
-    f.nombre ("fx_dosage", "Dosage", 0, 1, 1, "Tous les effets ensemble, du son sec au son traité.");
+    f.nombre ("fx_dosage", "Dry/Wet", 0, 1, 1, "Tous les effets ensemble, du son sec au son traité.");
     // Macros et pads : la place du bouton et ce qu'il fait partent avec les courbes
     f.groupe = Groupe::courbes;
     const auto roles = [] { juce::StringArray l; for (const auto& r : rolesMacro()) l.add (u (r.nom)); return l; }();
@@ -294,6 +294,12 @@ std::vector<Def> construire()
     deux ("avec", "Joue avec", { "Personne", "Kick", "Snare", "Hats", "Percs", "Toute la batterie", "Un autre synthé" }, "Une partie de la Drum Machine, ou la piste d'un autre synthé Droz.");
     deux ("relation", "Relation", { "Suit", "Évite", "Unisson", "Réponse" }, "Suit : elle s'en rapproche. Évite : elle se tait où l'autre frappe. Unisson : elle frappe avec. Réponse : elle répond juste après.");
     deux ("adapte", "Qui s'adapte", { "Cette séquence", "L'autre" }, "Lequel des deux change ses notes. Un seul à la fois, sinon ils se vident l'un l'autre.");
+    // Ajoutes en 0.4. Une facon d'ecouter, pas un reglage du son : ni les presets ni les memoires n'y touchent
+    f.bascule ("fx_bypass", "Effets Bypass", false, "Contourne tous les effets, pour comparer. Ils ne coûtent alors plus rien.");
+    f.bascule ("fx_delta", "Effets Delta", false, "Fait entendre seulement ce que les effets ajoutent ou enlèvent au son.");
+    for (int s = 1; s <= 2; ++s)
+        f.bascule (("sortie" + juce::String (s)).toRawUTF8(), (juce::String (s) + u (" Sortie séparée")).toRawUTF8(), false,
+                   "Ce son quitte la sortie principale et prend la sienne, à activer aussi dans l'hôte. Il garde Convolution, Stereo et Lo-fi ; Delay et Reverb restent dans la principale.");
     jassert ((int) f.t.size() == nbPar);
     return f.t;
 }
@@ -527,6 +533,8 @@ ReglagesEffets versEffets (const Valeurs& v) noexcept
     r.rendu = lire (fRendu);
     r.limiterMix = lire (fLimMix);
     r.dosage = lire (fDosage);
+    r.bypass = on (fBypass);
+    r.delta = on (fDelta);
     r.convDecay = lire (fConvDecay);
     r.convAvance = lire (fConvAvance);
     r.convBas = lire (fConvBas);
