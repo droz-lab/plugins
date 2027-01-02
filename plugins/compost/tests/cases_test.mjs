@@ -92,6 +92,15 @@ for (const n of ["Configurer", "TempoDuPreset", "GammeDuPreset", "cedevice"]) as
   assert.equal(d.vu("Reglage 3")._parameter_shortname, "Densité de mélodie");
   assert.equal(d.vu("nom3").set, "Densité de mélodie\nCroches");
   assert.equal(d.vu("cedevice").setwidth, 372 + 2 * 66);
+  // Le titre du potard est etroit : sans la voix, dite par le texte du dessous.
+  d.p.cases[3] = "41|0.5000|Batterie : swing|50 %";
+  d.p.revision++;
+  d.tic();
+  assert.equal(d.vu("Reglage 4")._parameter_shortname, "Swing");
+  assert.equal(d.vu("nom4").set, "Batterie : swing\n50 %");
+  d.p.cases[3] = "0";
+  d.p.revision++;
+  d.tic();
   // Le potard bouge : le retour attend, puis suit le plugin.
   d.monde.bouge(3, 80);
   d.p.cases[2] = "40|0.2500|Densité de mélodie|Croches";

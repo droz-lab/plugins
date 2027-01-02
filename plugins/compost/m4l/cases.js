@@ -88,7 +88,10 @@ function uneCase(k, t) {
         c.geste = -100000;
         dire("porte" + (k + 1), "int", 0); // rien ne part pendant le changement
         dire("rang" + (k + 1), "set", rang);
-        var nom = rang > 0 ? t[2] : "Reglage " + (k + 1);
+        // Le titre du potard est etroit : « Batterie : swing » s'y coupait en « Batterie... » (vu dans Live, 02/01/2027). Le nom
+        // complet reste dessous.
+        var nom = rang > 0 ? t[2].split(" : ").pop() : "Reglage " + (k + 1);
+        nom = nom.charAt(0).toUpperCase() + nom.slice(1);
         if (nom !== c.nom) {
             c.nom = nom;
             dire("Reglage " + (k + 1), "_parameter_shortname", nom);

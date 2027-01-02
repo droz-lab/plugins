@@ -18,8 +18,11 @@ Responsable : fx
 > - Relecture par un second agent : le bouton ne pouvait pas fermer le mode (JUCE n'ecrit pas une valeur egale a celle qu'il lit), un
 >   reglage a crans ramenait le potard, la gamme d'un preset sauve sur une partie transposee etait fausse, un petit preset de voix
 >   prenait des places ; corriges. Laisse : une place rendue puis reprise garde l'automation de Live (dit dans la fiche).
-> - Pas encore essaye dans Live. A regarder : largeur du device, nom dans le menu d'automation, noms des gammes, boutons Tempo et Gamme
->   d'un Set d'avant.
+> - Essaye dans Live 12.4.17 sur M2 (02/01/2027, Set Compost 8 voix, ecran pilote) : Configurer prend curseur et boutons a crans, les
+>   potards pilotent Compost, tempo et gamme suivent le preset a l'arret et en lecture, le bouton Tempo eteint est respecte ; Live se ferme
+>   bien apres. Les 17 noms de gammes existent dans la liste de Live.
+> - Vu la : le titre des potards se coupait (« Batterie... »), il dit maintenant le reglage sans la voix. Le menu d'automation et l'API
+>   de Live gardent `Reglage 3` : le nom court n'y remonte pas. Pas essaye : un vrai controleur, une automation enregistree.
 >
 > 0.15.0 (01/01/2027) : d'apres 278 morceaux de Fx, mesures sur son PC (medianes par style seulement, rien d'autre n'en sort).
 > - Tempos : 18 presets prennent la mediane de leur style (au moins quatre morceaux, tempo sans ambiguite) ; Techno (140) est un compromis entre l'usage et dix morceaux plus rapides. Ecrit par
