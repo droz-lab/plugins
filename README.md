@@ -9,12 +9,12 @@ Plugins audio VST3 du collectif [Droz](https://drozrecordz.com).<br>
 | **[CCB Granular](plugins/CCB/ccb-granular/FICHE.md)** | 0.1.0 | YoY | Instrument granulaire : grains, samples, warp, filtre CCB en fin de chaine. | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Granular-Setup.exe) |
 | **[CCB Rack](plugins/CCB/ccb-rack/FICHE.md)** | 0.1.0 | YoY | Rack d'effets CCB (tape | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Rack-Setup.exe) |
 | **[CCB Shaper](plugins/CCB/ccb-shaper/FICHE.md)** | 0.1.0 | YoY | Shaper de volume rythmique cale au tempo, avec un generateur de patterns musicaux. | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/CCB-Shaper-Setup.exe) |
-| **[Droz Biocycles FX](plugins/biocycles-fx/FICHE.md)** | 0.18.1 | Zomban | Biocycles en effet | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-FX-Setup.exe) |
+| **[Droz Biocycles FX](plugins/biocycles-fx/FICHE.md)** | 0.19.0 | Zomban | Biocycles en effet | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-FX-Setup.exe) |
 | **[Breath One](plugins/breath-one/FICHE.md)** | 0.4.0 | YoY | Priorite entre pistes | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Breath-One-Setup.exe) |
 | **[Canopee](plugins/canopee/FICHE.md)** | 0.3.0 | Fx | Huit effets de la forêt | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Canopee-Setup.exe) |
 | **[Compost](plugins/compost/FICHE.md)** | 0.15.0 | Fx | Essai de routage MIDI dans Live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Compost-Setup.exe) |
 | **[Droz Cosmogony](plugins/cosmogony/FICHE.md)** | 0.13.1 | Zomban | Chef du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Cosmogony-Setup.exe) |
-| **[Droz Biocycles](plugins/courbes/FICHE.md)** | 0.18.1 | Zomban | Biotope de courbes calees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-Setup.exe) |
+| **[Droz Biocycles](plugins/courbes/FICHE.md)** | 0.19.0 | Zomban | Biotope de courbes calees au tempo | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Biocycles-Setup.exe) |
 | **[Derive](plugins/derive/FICHE.md)** | 0.3.0 | YoY | Pad XY geant de glitch | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Derive-Setup.exe) |
 | **[Droz Drum Machine](plugins/drum-machine/FICHE.md)** | 0.9.1 | Zomban | La boite a rythme complete du live | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Machine-Setup.exe) |
 | **[Droz Drum Sequencer](plugins/drum-sequencer/FICHE.md)** | 0.40.2 | Zomban | Boite a rythme generative | [Windows](https://github.com/droz-lab/plugins/releases/download/dernier/Droz-Drum-Sequencer-Setup.exe) |
