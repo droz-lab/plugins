@@ -223,6 +223,7 @@ Grille::Vue Grille::vueDe (int v, int s, int bar, const dds::Motif& A, const dds
         return q;
     auto& cs = q.x;
     cs = dds::caseJouee (r, kit, cq, A, B, bar, s, v, ! verrou, fillsOn && ! verrou);
+    q.tu = processor.sons() != nullptr && cs.x.on && ! dds::pasTire (r, cq, true, A, B, bar, s, v, cs.x);
     q.calque = cs.origine != dds::Origine::base
                && ((cs.origine == dds::Origine::variation && voirVariations) || (cs.origine == dds::Origine::fill && voirFills));
     q.couleur = cs.origine == dds::Origine::fill ? pal::fill : pal::variation;
@@ -246,6 +247,7 @@ Grille::Vue Grille::vueDe (int v, int s, int bar, const dds::Motif& A, const dds
             cs.x = gx;
             q.calque = true;
             q.couleur = colours::accent;
+            q.tu = false;
         }
     }
     // Drum Machine : le roll tenu va sur les pistes choisies, ou sur une a la fois, temps par temps (PluginProcessor::coupsDuPas)
@@ -271,6 +273,7 @@ Grille::Vue Grille::vueDe (int v, int s, int bar, const dds::Motif& A, const dds
             cs.x.roll = static_cast<uint8_t> (2 + juce::roundToInt (rx * 4.0f));
             q.calque = true;
             q.couleur = colours::accent;
+            q.tu = false;
         }
     }
     return q;
@@ -778,6 +781,8 @@ juce::String Grille::getTooltip()
         if (! x.on)
             return fr ("Clic : poser une note (vélocité et probabilité des voyants). Glisser de côté : remplir la ligne.");
         juce::String t = fr ("Vélocité ") + juce::String (x.vel) + fr (" · probabilité ") + juce::String (x.prob) + " %";
+        if (processor.sons() != nullptr && x.prob < 100 && vueIci (v, s).tu)
+            t << fr (" · ne sort pas dans cette mesure");
         if (x.ecart > 1)
             t << fr (" · écart ±") << juce::String (x.ecart);
         if (x.roll > 1)
@@ -1622,7 +1627,7 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
         }
         dessinerCadenas (g, bv.withSizeKeepingCentre (12.0f, 12.0f), verrou, verrou ? juce::Colours::white : colours::dim);
 
-        const float alphaPiste = muet ? 0.35f : 1.0f;
+        const float alphaLigne = muet ? 0.35f : 1.0f;
         const int N = r.pas, bt = dds::pasParTemps (N), lenP = longueur (v), cols = colonnes();
         for (int s = 0; s < cols; ++s)
         {
@@ -1645,6 +1650,7 @@ void Grille::draw (juce::Graphics& g, juce::Rectangle<float> area, double)
             const auto& b0 = vue.dessous;
             const auto& cs = vue.x;
             const bool calque = vue.calque;
+            const float alphaPiste = alphaLigne * (vue.tu ? 0.3f : 1.0f);
             const auto colCalque = vue.couleur;
             const bool tete = aMesure ? (memeMesure && s == pj)
                                       : (joue && mj >= 0 && pj >= 0 && s == static_cast<int> ((static_cast<int64_t> (mj) * N + pj) % lenP));

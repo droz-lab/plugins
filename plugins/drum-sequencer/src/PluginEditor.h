@@ -138,6 +138,7 @@ private:
         dds::Case x;
         bool calque = false;
         juce::Colour couleur;  // du calque
+        bool tu = false;       // Drum Machine : le tirage l'eteint dans cette mesure, il se voit a peine
     };
     Vue vueDe (int v, int s, int bar, const dds::Motif& A, const dds::Motif& B, const dds::Calques& cq, bool fillsOn) const;
     Vue vueIci (int v, int s);
