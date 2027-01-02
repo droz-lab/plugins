@@ -10,6 +10,8 @@
 #include "Ecritures.h"
 #include "Roles.h"
 
+#include <array>
+#include <atomic>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -2908,13 +2910,126 @@ inline void evoluer (const Reglages& r, double evo, Editions& ed, int cy, const 
     }
 }
 
-/** Evolution suivie cycle apres cycle (sans allocation) : garde le cycle courant et le precedent. */
+/** Drum Machine (02/01/2027, Zomban : « on veut que ca bouge a chaque cycle ») : chaque cycle change quelque chose qu'on entend.
+    Un nombre de retouches selon la dose (0 a 2), reparties sur des pistes differentes : une note entre, sort ou se decale, un
+    accent passe. Les notes qui entrent sont sures (probabilite 100), et une piste garde a peu pres son nombre de coups.
+    a, b : les parties A et B du cycle d'avant ; nbDepart : les coups de chaque piste dans le pattern de depart. */
+inline void evoluerLeger (const Reglages& r, double dose, Editions& ed, int cy, const Motif& a, const Motif& b, const uint8_t* nbDepart) noexcept
+{
+    if (dose <= 0.0)
+        return;
+    const auto g = static_cast<int64_t> (r.graine);
+    int liste[maxPistes], nb = 0;
+    for (int v = 0; v < nbActives (&ed); ++v)
+        if ((v < nbPistes ? evolue (ed, v) : ed.evolue[v] != 2) && ! ed.verrou[v] && nbDepart[v] > 0)
+            liste[nb++] = v;
+    if (nb == 0)
+        return;
+    Reglages r2 = r;
+    r2.graine = r.graine + 1000u + static_cast<uint32_t> (cy);
+    r2.graineDialogue = r.graineDialogue != 0 ? r.graineDialogue : r.graine;
+    Motif alt, m = a;
+    genererPartie (r2, false, &ed, alt);
+    const int retouches = 2 + entier (borne (dose, 0.0, 2.0) * 6.0);
+    const int depart = entier (hash (g, cy, 41) * nb), saut = nb % 3 != 0 ? 3 : (nb % 2 != 0 ? 2 : 1);
+    const auto ecrire = [&] (int v, int s, const Pas& x) {
+        // la partie B suit la ou elle jouait la meme chose
+        for (int ab = 0; ab < 2; ++ab)
+            if (ab == 0 || (b.pistes[v].pas[s].on == m.pistes[v].pas[s].on && ed.def[1][v][s] != 2))
+            {
+                ed.def[ab][v][s] = 1;
+                ed.pas[ab][v][s] = x;
+            }
+        m.pistes[v].pas[s] = x;
+    };
+    for (int k = 0, faites = 0; k < nb * 3 && faites < retouches; ++k)
+    {
+        const int v = liste[(depart + k * saut) % nb], len = longueurPiste (r, v);
+        int pleins[maxPas], nbPleins = 0, sures[maxPas], nbSures = 0, entrees[maxPas], nbEntrees = 0, total = 0, fort = -1;
+        const auto& piste = m.pistes[v];
+        for (int s = 0; s < len; ++s)
+        {
+            total += piste.pas[s].on;
+            if (ed.def[0][v][s] == 2)
+                continue;
+            if (piste.pas[s].on)
+            {
+                pleins[nbPleins++] = s;
+                if (piste.pas[s].prob >= 100 && piste.pas[s].cd == 0)
+                    sures[nbSures++] = s;
+                if (fort < 0 || piste.pas[s].vel > piste.pas[fort].vel)
+                    fort = s;
+            }
+            else if (alt.pistes[v].pas[s].on)
+                entrees[nbEntrees++] = s;
+        }
+        const double h = hash (g, cy, k, 42), q = hash (g, cy, k, 43);
+        const auto sur = [] (Pas x) {
+            x.prob = 100;
+            x.cd = 0;
+            x.ajout = x.deplace = false;
+            x.vel = std::max<uint8_t> (x.vel, 64);
+            return x;
+        };
+        if (nbEntrees > 0 && (total < nbDepart[v] || (total == nbDepart[v] && h < 0.45)))
+        {
+            const int s = entrees[entier (q * nbEntrees)];
+            ecrire (v, s, sur (alt.pistes[v].pas[s]));
+            ++faites;
+            continue;
+        }
+        if (total > nbDepart[v] && nbSures > 1)
+        {
+            int s = sures[entier (q * nbSures)];
+            if (s == fort)
+                s = sures[(entier (q * nbSures) + 1) % nbSures];
+            ecrire (v, s, Pas {});
+            ++faites;
+            continue;
+        }
+        if (nbPleins == 0)
+            continue;
+        const int s = pleins[entier (q * nbPleins)];
+        static constexpr int cote[] = { 2, -2, 1, -1 };
+        int vers = -1;
+        for (int i = 0; i < 4 && vers < 0; ++i)
+            if (const int t = ((s + cote[(i + entier (h * 97)) % 4]) % len + len) % len; ! piste.pas[t].on && ed.def[0][v][t] != 2)
+                vers = t;
+        if (vers >= 0 && (h < 0.8 || nbSures == 0))
+        {
+            const Pas x = sur (piste.pas[s]);
+            ecrire (v, s, Pas {});
+            ecrire (v, vers, x);
+        }
+        else if (nbSures > 0)
+        {
+            const int t = sures[entier (q * nbSures)];
+            Pas x = piste.pas[t];
+            x.vel = static_cast<uint8_t> (x.vel >= 88 ? x.vel - 36 : x.vel + 36);
+            ecrire (v, t, x);
+        }
+        else
+            continue;
+        ++faites;
+    }
+}
+
+/** Evolution suivie cycle apres cycle (sans allocation) : garde le cycle courant et le precedent.
+    doses (Drum Machine) : la dose de chaque cycle, telle qu'elle etait quand il a commence (negative : pas encore) ; tourner le
+    reglage ne change donc que les cycles a venir. */
 struct Evolution
 {
     static constexpr int maxCycles = 128; // au-dela, le motif reste celui du cycle 128
     Editions ed, edPrec;
     Motif a, b, aPrec, bPrec;
     int cycle = -1, cyclePrec = -1;
+    uint8_t nbDepart[maxPistes] {};
+    using Doses = std::array<std::atomic<float>, maxCycles + 1>;
+    static double doseDe (const Doses& d, int cy, double evo) noexcept
+    {
+        const float x = d[static_cast<size_t> (std::min (cy, maxCycles))].load (std::memory_order_relaxed);
+        return x < 0.0f ? evo : static_cast<double> (x);
+    }
 
     /** Remet a la base (cycle 0) : motifs deja generes avec les editions de base. */
     void depart (const Editions& base, const Motif& a0, const Motif& b0) noexcept
@@ -2924,12 +3039,18 @@ struct Evolution
         b = b0;
         cycle = 0;
         cyclePrec = -1;
+        for (int v = 0; v < maxPistes; ++v)
+        {
+            nbDepart[v] = 0;
+            for (const auto& x : a0.pistes[v].pas)
+                nbDepart[v] = static_cast<uint8_t> (nbDepart[v] + (x.on ? 1 : 0));
+        }
     }
     /** Motifs du cycle cy (cy >= 0). Renvoie false si le cycle demande est derriere (on repart alors de la base). */
-    void aller (const Reglages& r, double evo, const Editions& base, const Motif& a0, const Motif& b0, int cy, const Motif*& outA, const Motif*& outB) noexcept
+    void aller (const Reglages& r, double evo, const Editions& base, const Motif& a0, const Motif& b0, int cy, const Motif*& outA, const Motif*& outB, const Doses* doses = nullptr) noexcept
     {
         cy = std::min (std::max (0, cy), maxCycles);
-        if (evo <= 0.0 || cy == 0)
+        if ((evo <= 0.0 && doses == nullptr) || cy == 0)
         {
             outA = &a0;
             outB = &b0;
@@ -2943,13 +3064,13 @@ struct Evolution
         }
         if (cycle < 0 || cy < cycle)
             depart (base, a0, b0);
-        avancer (r, evo, cy, maxCycles);
+        avancer (r, evo, cy, maxCycles, doses);
         outA = &a;
         outB = &b;
     }
     /** Au plus nbMax cycles de plus vers cy, apres depart(). Vrai : arrive. La partie B n'entre pas dans l'evolution : elle
         n'est ecrite que pour les derniers cycles, les seuls qu'on joue. */
-    bool avancer (const Reglages& r, double evo, int cy, int nbMax) noexcept
+    bool avancer (const Reglages& r, double evo, int cy, int nbMax, const Doses* doses = nullptr) noexcept
     {
         for (int k = 0; cycle < cy && k < nbMax; ++k)
         {
@@ -2957,8 +3078,16 @@ struct Evolution
             bPrec = b;
             edPrec = ed;
             cyclePrec = cycle;
-            evoluer (r, evo, ed, cycle + 1, a);
-            if (cycle + 1 >= cy - 2)
+            if (doses != nullptr && doseDe (*doses, cycle + 1, evo) <= 0.0)
+            {
+                ++cycle; // rien ne bouge a ce cycle : pas de calcul
+                continue;
+            }
+            if (doses != nullptr)
+                evoluerLeger (r, doseDe (*doses, cycle + 1, evo), ed, cycle + 1, a, b, nbDepart);
+            else
+                evoluer (r, evo, ed, cycle + 1, a);
+            if (cycle + 1 >= cy - 2 || doses != nullptr)
                 generer (r, a, b, &ed);
             else
                 genererPartie (r, false, &ed, a);

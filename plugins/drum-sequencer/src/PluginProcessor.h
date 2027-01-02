@@ -84,6 +84,10 @@ struct Integration
     /** Ce que les macros ajoutent a un reglage du jeu (Valeur, ou nbValeurs pour la Vie), en unites du parametre. */
     virtual float decalage (int valeur) const noexcept = 0;
     // Fil de l'interface
+    /** Les noms des macros qui poussent quelque chose, separes par des virgules ; celles qui poussent le jeu seulement, ou toutes. */
+    virtual juce::String macrosPoussees (bool jeuSeul = false) const = 0;
+    /** « Build 2/5 : Kick + Snare », vide s'il est eteint. */
+    virtual juce::String texteBuild() const = 0;
     virtual void memoireRangee (int i, bool avecSons) = 0;
     virtual void memoireVidee (int i) = 0;
     virtual void banqueRetiree (int banque, int nbBanques) = 0;
@@ -298,7 +302,10 @@ public:
     void suivreDrumMachine();
     void suivreKit (const droz::kit::Kit& k, bool annulable);
     /** 0.39 : branche le plugin qui porte les sons. Une fois, avant la lecture. */
-    void integrer (dds::Integration* i) noexcept { integration = i; }
+    void integrer (dds::Integration* i);
+    static constexpr float ornementsDeDepart = 33.0f; // dans la Drum Machine
+    /** Combien Varier s'eloigne du pattern : un ecart moyen dans la Drum Machine, le reglage Amount sinon. */
+    int doseVarier() const noexcept { return integration != nullptr ? 3 : static_cast<int> (pDose->load()); }
     dds::Integration* sons() const noexcept { return integration; }
     bool kitOublie() const noexcept { return signatureDM == 0; } // apres une memoire, une annulation : redonner le kit
     /** Endormi : les autres plugins Droz ne voient et n'entendent plus ce sequenceur (eteint dans la Drum Machine, ou
@@ -465,7 +472,7 @@ public:
     int longueurPiste (int v) const noexcept { return editionsUI.longueur[v]; }
     void reglerLongueur (int v, int pas);
     /** Evolution : ecrit dans le pattern ce que l'evolution a fait jusqu'au cycle qui joue (elle repart de la). */
-    void garderEvolution();
+    bool garderEvolution(); // faux : il n'y avait rien a garder
     /** Courbes CC (0.8) : lues par l'interface, modifiees ici (annulables). */
     const dds::Courbes& courbes() const noexcept { return editionsUI.courbes; }
     void modifierCourbe (int i, const dds::Courbe& c, bool nouvelleAnnulation = true);
@@ -559,6 +566,41 @@ public:
     std::atomic<double> hostBpm { 0.0 };
     std::atomic<bool> hostPlaying { false };
     std::atomic<int> mesureJouee { -1 }, pasJoue { -1 };
+    /** Drum Machine : le pattern du cycle qui joue (evolution comprise), pour la grille. Faux : rien n'a evolue. */
+    bool evoluerVue (dds::Evolution& e, const dds::Reglages& r, dds::Motif& a, dds::Motif& b) const;
+    int cycleEvolution() const noexcept { return hostPlaying.load() ? cycleEvoVu.load() : 0; }
+    std::atomic<int> cycleEvoVu { 0 };
+    std::atomic<uint32_t> versionEvo { 0 };
+    /** Drum Machine : ce qui sonne vraiment pendant le cycle de 4 mesures de cette mesure (tirages, liens, regles, fills compris ;
+        ni muets, ni Build, ni pads tenus). Velocite, 0 = rien. */
+    struct CarteJouee
+    {
+        uint8_t vel[4][dds::maxPistes][dds::maxPas] {};
+        dds::Pas pas[4][dds::maxPistes][dds::maxPas] {}; // le coup qui part, avec ce qui l'a change
+    };
+    void carteJouee (CarteJouee& c, int barre, uint32_t sansEnPlus = 0) const;
+
+    /** Drum Machine (02/01/2027, Zomban : « entre tous les modificateurs on peut se perdre ») : tout ce qui change ce que dit
+        la grille. Un bit chacun : suspendu, il n'agit plus, sans que son reglage bouge. Rien n'est garde dans le projet. */
+    enum Effet : uint32_t
+    {
+        eVariations = 1, eFills = 2, eArc = 4, eEvolution = 8, eCourbes = 16, eMacros = 32, eTirage = 64, eLiens = 128, ePads = 256, eBuild = 512,
+        eRegles = 1024, // seulement pour comparer (fiche d'une case)
+        telQuel = 1023
+    };
+    std::atomic<uint32_t> suspendus { 0 };
+    /** Ceux qui agissent en ce moment (suspendus ou non). */
+    uint32_t effetsActifs() const;
+    juce::String texteBuild() const { return integration != nullptr ? integration->texteBuild() : juce::String(); }
+    juce::String macrosPoussees (bool jeuSeul) const { return integration != nullptr ? integration->macrosPoussees (jeuSeul) : juce::String(); }
+    /** La piste attend son etape de Build. */
+    bool horsBuild (int v) const noexcept
+    {
+        const uint32_t b = baseMasque.load (std::memory_order_relaxed);
+        return b != 0 && (suspendus.load (std::memory_order_relaxed) & eBuild) == 0 && (b >> v & 1u) == 0;
+    }
+    /** L'evolution repart du pattern de depart, maintenant. */
+    void oublierEvolution() noexcept { retourDemande = true; }
     // 0.12 : Drop (progression de la montee 0..1, -1 = aucun ; 2 = armee, pas encore partie) et Freeze
     std::atomic<float> dropProgression { -1.0f };
     std::atomic<bool> gelEnCours { false };
@@ -678,6 +720,8 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         uint32_t rollPistes = 1u << 4;
         bool rollTourne = false, fillTenu = false;
         bool leger = false;  // dans la Drum Machine : crashs rares, drops plus legers
+        uint32_t sans = 0; // Effet suspendus
+        CarteJouee* noter = nullptr; // hors lecture : ou ranger les coups
         uint32_t base = 0; // « Build » : les pistes gardees (0 : tout joue)
         int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
         int N = 16;        // pas par mesure
@@ -697,6 +741,12 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         double evolutionNouvelle = 0.0;
         bool parTranches = false, enRattrapage = false, encore = false;
         int cycleVise = 0, viseRattrapage = 0;
+        // Drum Machine (02/01/2027) : la dose de chaque cycle telle qu'elle etait a son debut, et les mesures ajoutees par les
+        // boucles du DAW (sans elles, une boucle de 4 mesures rejouerait toujours le meme cycle)
+        const dds::Evolution::Doses* doses = nullptr;
+        int sautEvo = 0;
+        /** Cycle d'evolution de cette mesure, 0 = le pattern de depart. */
+        int cycleDe (int bar) const noexcept;
         void repartir() noexcept;
         void rattraper (int nbMax) noexcept; // une fois par bloc
         void calculer() noexcept;
@@ -704,6 +754,13 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         void motifs (int bar, bool arcPermis, const dds::Motif*& A, const dds::Motif*& B) noexcept;
     };
     std::array<Jeu, 3> jeux;
+    dds::Evolution::Doses dosesNulles {}; // un pattern rappele, pas encore tombe : rien n'a evolue
+    dds::Evolution::Doses dosesEvo {}; // ecrites par le fil audio, lues par la grille
+    std::atomic<int> sautEvoVu { 0 };
+    int cycleNote = -1;
+    void noterCycle (int bar) noexcept;
+    void reposerEvolution (int cycle) noexcept; // tout repart du pattern, a partir de ce cycle
+    std::atomic<bool> retourDemande { false };
     std::atomic<uint32_t> reglesActives { 0 };
     uint32_t reglesVues = 0;
     Jeu* jeu = &jeux[0];
@@ -826,6 +883,11 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         int cc = -1, ccv = 0, pt = 0;
         ModFill mf {};
     };
+    // Raccord d'un saut (boucle du DAW) : coups dont la place est passee mais pas le son, et pistes parties en avance
+    std::array<Ev, 64> enRetard {}, reste {};
+    int enRetardNb = 0, resteNb = 0;
+    std::array<uint8_t, dds::maxPistes> enAvance {}, avanceSaut {}; // coups du pas suivant deja partis, par piste
+    double sautA = -1.0e18;
     bool ccFillsPoses = false; // 0.16 : decay / Haas d'un fill partis en CC, a remettre au centre apres le fill
     // 0.38 (fil Drum Machine) : annonces Boson des coups de fond, avanceAnnonce noires avant (presnare devant une vraie snare)
     struct Annonce
@@ -858,7 +920,7 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
             boson.envoyer (e);
     }
     /** Un reglage du jeu tel qu'il joue : le parametre, plus ce que les macros y ajoutent. */
-    float valeurJouee (int i) const noexcept;
+    float valeurJouee (int i, uint32_t sansEnPlus = 0) const noexcept;
     float vieJouee() const noexcept;
     void ajouterMacros (float* val) const noexcept;
     bool dernierDeLaPhrase (Jeu& J, int64_t m, int v) const noexcept;

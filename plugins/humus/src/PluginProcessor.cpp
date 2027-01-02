@@ -675,8 +675,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     const bool tailleValable = version >= 9
                                && static_cast<int> (state.getProperty ("largeur", 0)) > 0
                                && static_cast<int> (state.getProperty ("hauteur", 0)) > 0;
-    editorWidth = tailleValable ? juce::jlimit (1140, 3040, static_cast<int> (state.getProperty ("largeur"))) : 0;
-    editorHeight = tailleValable ? juce::jlimit (660, 1760, static_cast<int> (state.getProperty ("hauteur"))) : 0;
+    editorWidth = tailleValable ? juce::jlimit (760, 3040, static_cast<int> (state.getProperty ("largeur"))) : 0;
+    editorHeight = tailleValable ? juce::jlimit (440, 1760, static_cast<int> (state.getProperty ("hauteur"))) : 0;
     // Un etat plus ancien ne porte pas les reglages ajoutes depuis : `replaceState` leur laisserait leur valeur
     // du moment. Ils reprennent leur valeur par defaut, choisie pour ne pas changer le son.
     juce::StringArray presents;

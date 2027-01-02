@@ -167,13 +167,42 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         entete.addAndMakeVisible (b);
     }
     bExport.setTooltip (fr ("Exporter : MIDI ou audio"));
-    bExport.onClick = [this] { menuExport(); };
+    bExport.onClick = [this] { ouvrirExport (! panneauExport.isVisible()); };
+    bBuild.setTooltip (fr ("Build est allumé : les autres pistes attendent leur étape. Un clic rend les séquences complètes."));
+    bBuild.onClick = [this] { if (processor.buildActif()) processor.basculerBuild(); };
+    bBuild.setBounds (582, 8, 250, 28);
+    bSuspendus.setTooltip (fr ("Des effets du séquenceur sont suspendus (au-dessus de la grille de Séquences). Un clic les rend."));
+    bSuspendus.onClick = [this] { processor.seq->suspendus = 0u; };
+    bSuspendus.setBounds (838, 8, 190, 28);
+    for (auto* b : { &bBuild, &bSuspendus })
+    {
+        b->setColour (juce::TextButton::buttonColourId, droz::ui::colours::text.withAlpha (0.16f));
+        b->setColour (juce::TextButton::textColourOffId, droz::ui::colours::text);
+        entete.addChildComponent (*b);
+    }
+    contenu.addAndMakeVisible (charge);
+    charge.setBounds (largeurBase - droz::ui::metrics::margin - 76, hauteurBase - droz::ui::metrics::footer + 1, 76, droz::ui::metrics::footer - 1);
+    charge.setTooltip (fr ("La part d'un cœur du processeur que le plugin prend en ce moment. Vers 70 %, le son risque de craquer."));
+    contenu.addChildComponent (voile);
+    voile.setBounds (0, droz::ui::metrics::header, largeurBase, hauteurBase - droz::ui::metrics::header);
+    voile.touche = [this] { ouvrirExport (false); };
+    contenu.addChildComponent (panneauExport);
+    panneauExport.fermer = [this] { ouvrirExport (false); };
+    panneauExport.avecAudio ({ [this] (int n, bool parGroupe) { exporterAudio (n, parGroupe); }, [this] { return processor.exporteur().occupe(); }, [this] { return processor.sortieMidi.load(); },
+                               [this] {
+                                   const bool oui = ! processor.sortieMidi.load();
+                                   processor.sortieMidi = oui;
+                                   processor.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+                                   c.dire (fr (oui ? "Les notes du séquenceur sortent aussi en MIDI." : "Sortie MIDI éteinte."));
+                               } });
     bExport.setBounds (largeurBase - 236, 8, 96, 28);
     voyant.setBounds (largeurBase - 122, 12, 40, 20);
     for (auto* b : std::initializer_list<juce::Component*> { &bExport, &voyant })
         entete.addAndMakeVisible (*b);
 
     processor.exporteur().fini = [this] (const juce::Array<juce::File>& f) {
+        if (panneauExport.isVisible())
+            panneauExport.rafraichir(); // un autre export peut partir
         c.dire (f.isEmpty() ? fr ("Export impossible : le fichier n'a pas pu être écrit.")
                             : f.size() == 1 ? fr ("Exporté : ") + f[0].getFullPathName() : juce::String (f.size()) + fr (" fichiers exportés dans ") + f[0].getParentDirectory().getFullPathName());
     };
@@ -237,6 +266,7 @@ void PluginEditor::ouvrir (int laquelle)
     laquelle = juce::jlimit (0, (int) nbPages - 1, laquelle);
     cartes.fermer();
     ecranSnare.fermer();
+    ouvrirExport (false);
     if (laquelle == page)
         return;
     if (page == live)
@@ -399,36 +429,27 @@ void PluginEditor::dupliquerPiste (int de, int vers)
     c.choisir (vers);
 }
 
-void PluginEditor::menuExport()
+void PluginEditor::ouvrirExport (bool oui)
 {
-    juce::PopupMenu m;
-    m.addSectionHeader ("MIDI");
-    m.addItem (1, fr ("Clips à glisser dans le DAW…"));
-    m.addItem (2, fr ("Envoyer aussi les notes au DAW en direct"), true, processor.sortieMidi.load());
-    m.addSectionHeader ("Audio (WAV 24 bits, au tempo du DAW)");
-    for (int n : { 4, 8, 16 })
-        m.addItem (10 + n, juce::String (n) + " mesures, tout le kit", ! processor.exporteur().occupe());
-    for (int n : { 4, 8, 16 })
-        m.addItem (40 + n, juce::String (n) + " mesures, un fichier par groupe", ! processor.exporteur().occupe());
-    m.setLookAndFeel (&look);
-    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (bExport), [garde = juce::Component::SafePointer<PluginEditor> (this)] (int r) {
-        if (garde == nullptr || r == 0)
-            return;
-        if (r == 1)
-        {
-            garde->ouvrir (sequences);
-            garde->seqVue.basculerExport();
-        }
-        else if (r == 2)
-        {
-            const bool oui = ! garde->processor.sortieMidi.load();
-            garde->processor.sortieMidi = oui;
-            garde->processor.updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
-            garde->c.dire (fr (oui ? "Les notes du séquenceur sortent aussi en MIDI." : "Sortie MIDI éteinte."));
-        }
-        else
-            garde->exporterAudio (r >= 40 ? r - 40 : r - 10, r >= 40);
-    });
+    voile.setVisible (oui);
+    panneauExport.setVisible (oui);
+    if (! oui)
+        return;
+    panneauExport.rafraichir();
+    panneauExport.setTopLeftPosition ((largeurBase - panneauExport.getWidth()) / 2, 72);
+    voile.toFront (false);
+    panneauExport.toFront (false);
+}
+
+void PluginEditor::Charge::paint (juce::Graphics& g)
+{
+    auto r = getLocalBounds();
+    g.setColour (part >= 70 ? droz::ui::colours::accent : droz::ui::colours::text);
+    g.setFont (droz::ui::body (12.0f));
+    g.drawText (juce::String (part) + " %", r.removeFromRight (42), juce::Justification::centredRight, false);
+    g.setColour (droz::ui::colours::dim);
+    g.setFont (droz::ui::caps (9.0f));
+    g.drawText ("CPU", r, juce::Justification::centredRight, false);
 }
 
 void PluginEditor::exporterAudio (int mesures, bool parGroupe)
@@ -439,7 +460,9 @@ void PluginEditor::exporterAudio (int mesures, bool parGroupe)
                           [garde = juce::Component::SafePointer<PluginEditor> (this), mesures, parGroupe] (const juce::FileChooser& fc) {
                               if (garde == nullptr || fc.getResult() == juce::File())
                                   return;
-                              if (garde->processor.exporteur().lancer (garde->processor, fc.getResult(), mesures, parGroupe))
+                              const bool parti = garde->processor.exporteur().lancer (garde->processor, fc.getResult(), mesures, parGroupe);
+                              garde->panneauExport.rafraichir();
+                              if (parti)
                                   garde->c.dire (fr ("Export en cours : la musique continue…"));
                           });
 }
@@ -527,6 +550,26 @@ void PluginEditor::battre()
         contenu.repaint();
     }
     voyant.setRelie (processor.cosmogonyVivant.load());
+    {
+        const uint32_t sans = processor.seq->suspendus.load();
+        const bool build = processor.buildActif() && (sans & SeqProcessor::eBuild) == 0;
+        if (const auto t = build ? processor.seq->texteBuild() : juce::String(); build != bBuild.isVisible() || (build && t != bBuild.getButtonText()))
+        {
+            bBuild.setButtonText (t);
+            bBuild.setVisible (build);
+        }
+        bSuspendus.setButtonText (fr (sans == SeqProcessor::telQuel ? "Tel quel" : "Effets suspendus"));
+        bSuspendus.setVisible (sans != 0);
+    }
+    if (++toursCharge % 8 == 0) // quatre fois par seconde : lisible
+    {
+        const auto maintenant = juce::Time::getMillisecondCounter();
+        if (const auto b = processor.nbBlocs.load(); std::exchange (blocsVus, b) != b)
+            dateBlocs = maintenant;
+        const int part = maintenant - dateBlocs < 600 ? juce::roundToInt (processor.charge.load() * 100.0f) : 0;
+        if (std::exchange (charge.part, part) != part)
+            charge.repaint();
+    }
     if (page == synthese)
     {
         placer();

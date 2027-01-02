@@ -28,6 +28,7 @@ public:
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
     bool isBusesLayoutSupported (const BusesLayout&) const override;
+    bool sortieActive (int son) const; // sa sortie separee est allumee dans l'hote
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using juce::AudioProcessor::processBlock;
     void updateTrackProperties (const TrackProperties&) override;
@@ -88,6 +89,10 @@ public:
     riff::Riff motif() const;
 
     void varierMotif (riff::Famille f);
+    void reecrirePremiere(); // un nouveau motif pour la sequence 1 seule
+    /** La part d'un coeur que prend le plugin ; 0 quand l'hote ne l'appelle plus. */
+    float chargeActuelle() const noexcept { return juce::Time::getMillisecondCounter() - dernierBloc.load() < 500 ? charge.load() : 0.0f; }
+    std::atomic<float> charge { 0 };
     void varierMotif() { varierMotif (motif().fam); }
 
     // Les sons et les effets, bloc par bloc : 0 a 5 pour un son, 6 a 11 pour les effets
@@ -369,6 +374,7 @@ private:
     uint64_t instance = 1;
     int compteurPresence = 0;
     std::atomic<uint32_t> dernierBloc { 0 };
+    int dernierTirage = -1; // ce que Generer a choisi la derniere fois : annuler puis recommencer donne autre chose
 
     std::shared_ptr<std::atomic<bool>> vie = std::make_shared<std::atomic<bool>> (true);
     droz::boson::Mappeur mappeur { *this, droz::boson::Source::riff, "Riff" };

@@ -454,8 +454,9 @@ Cadre « Liens », huit liens, préfixes `l1_` à `l8_` :
   Projet de la 0.1.0 : il se rouvre, le volume est gardé, le son change (la 0.1.0 n'était qu'une dent de scie brute).
 - Projet enregistré avec la 0.3.0 ou avant : même son. La fenêtre a changé de proportions (1200 x 700 au lieu de
   820 x 480), sa taille gardée est oubliée et elle se rouvre à sa taille de première ouverture.
+- Fenêtre : ramenée à l'ouverture si elle dépasse l'écran, barre des tâches et barre de titre comptées ; le projet garde sa taille pour un écran plus grand. Barre d'espace : lance ou arrête la lecture de Live (Windows).
 - Première ouverture : 1520 x 880, ou moins si l'écran est petit (la fenêtre tient dans 90 % de sa largeur et 85 % de
-  sa hauteur, jamais sous 1140 x 660). Ensuite la taille choisie est gardée dans le projet (de 1140 x 660 à 3040 x 1760,
+  sa hauteur, jamais sous 760 x 440). Ensuite la taille choisie est gardée dans le projet (de 760 x 440 à 3040 x 1760,
   proportions fixes).
 
 ## Qualite attendue

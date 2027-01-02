@@ -47,6 +47,8 @@ Page Profil (l'instrument et le joueur, gardée à part des sons, rappelable sur
 
 ## Interface
 
+- Fenêtre : ramenée à l'ouverture si elle dépasse l'écran, barre des tâches et barre de titre comptées ; le projet garde sa taille pour un écran plus grand. Barre d'espace : lance ou arrête la lecture de Live (Windows).
+
 Habillage végétal (Fx, 31/12/2026 : « végétalisons le roseau dès que possible »), 1100 x 640. Tout est symétrique.
 
 - De chaque côté, un vrai roseau d'herbier et son reflet. Le souffle les éclaire en montant de la base au plumet (0,4 s) ;

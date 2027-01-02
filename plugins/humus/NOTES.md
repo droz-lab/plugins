@@ -12,6 +12,8 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 - v0.14.2 (02/01/2027) : chaque voix sonne à la même octave dans les 61 presets (retour de Fx, « certaines basses sont trop aigues ») ; basses et
   équilibre refaits. Aucun paramètre ajouté. Mesuré, pas encore écouté par Fx. Détail : « Une même hauteur partout ».
+- v0.14.1 (02/01/2027) : la fenêtre tient dans l'écran, barre des tâches et barre de titre comptées (une fenêtre trop grande est ramenée à l'ouverture, minimum à la
+  moitié de la page), et la barre d'espace lance ou arrête la lecture de Live (`droz/fenetre.h`, PR `commun:` 482). Même son. L'espace n'est pas encore essayé dans Live.
 - v0.14.0 (01/01/2027) : les sons d'usine réglés d'après 278 morceaux choisis ou joués par Fx, style par style : basses, batteries, équilibre
   des voix, queues et échos ; neuf kicks de plus (un par style psy, techno et house). Aucun paramètre ajouté, un projet enregistré garde ses
   réglages, mais un preset reposé sonne autrement. Mesuré, pas encore écouté par Fx. Détail : « Le top 200 ».

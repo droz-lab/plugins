@@ -85,7 +85,7 @@ private:
 class Bloc final : public juce::Component
 {
 public:
-    enum Quand { toujours = -1, plus = -2 }; // sinon : seulement pour ce choix (la source, ou le type du Limiter)
+    enum Quand { toujours = -1 }; // sinon : seulement pour ce choix (la source, ou le type du Limiter)
     static constexpr int parmi (std::initializer_list<int> l) noexcept // ou pour plusieurs
     {
         int m = 64;
@@ -97,21 +97,28 @@ public:
     void grille (int param, std::initializer_list<int> lignes, int quand = toujours);
     void menu (int param, const char* nom, int quand = toujours);
     void pot (int param, const char* nom, int quand = toujours);
+    /** Un reglage ecrit en ligne, deja porte par un point du dessin ou moins souvent touche. */
+    void ligne (int param, const char* nom, int quand = toujours);
+    void groupe (const char* titre, int quand = toujours); // au-dessus des lignes qui suivent
     void deuxSons (int param);
+    void bouton (std::unique_ptr<juce::Component>, int hauteur);
+    void sansDe() { avecDe = false; }
     void suivre();
-    void montrerTout (bool oui) { tout = oui; resized(); }
     void paint (juce::Graphics&) override;
     void resized() override;
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     bool pliable = false, plie = false;
     std::function<void (int dx, bool lache)> deplacer; // on le prend par son titre
+    int colonnes = 1;   // des lignes
+    int hDessin = 0;    // 0 : la place libre
     int condition = -1; // le reglage dont depend ce qui s'affiche
     juce::Colour couleur { droz::ui::colours::accent };
     std::function<void()> change;
 
 private:
-    struct Piece { std::unique_ptr<juce::Component> c; int quand = 0, h = 0; Pot* p = nullptr; };
+    enum Sorte { large, potard, enLigne };
+    struct Piece { std::unique_ptr<juce::Component> c; int quand = 0, h = 0; Pot* p = nullptr; Sorte s = large; };
     int ind (int p) const { return PluginProcessor::estSon (bloc) ? riff::parSon (seq, p) : p; }
     Partage& ctx;
     const int seq, bloc, inter;
@@ -124,7 +131,7 @@ private:
     std::vector<Piece> pieces;
     int source = -1;
     bool voir (int quand) const noexcept;
-    bool tout = false, avecPlus = false, on = true, glisse = false;
+    bool on = true, glisse = false, avecDe = true;
 };
 
 class PageSon final : public Page
@@ -138,6 +145,7 @@ private:
     void placer();
     const int seq;
     Selecteur* nom = nullptr;
+    juce::TextButton* sortie = nullptr;
     std::array<Bloc*, 7> blocs {};
 };
 
@@ -149,13 +157,13 @@ public:
     void paint (juce::Graphics&) override;
 
 private:
-    static int place (int i) { return 18 + i * 208; }
+    static int place (int i) { return 18 + i * 188; }
     void ranger();
     void deplacer (int effet, int dx, bool lache);
     int ordre = -1, pris = -1;
     Selecteur* nom = nullptr;
     std::array<Bloc*, 6> blocs {};
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> lien;
+    Pot* sec = nullptr;
 };
 
 /** La course d'un lien autour de son potard : deux poignees, de -100 a +100 % ; le trait du milieu est le potard. */
@@ -299,8 +307,10 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     bool hitTest (int x, int y) override { return (x < 250 && y > 200) || Page::hitTest (x, y); }
+    bool touche (const juce::KeyPress&) override;
 
 private:
+    void supprimer();
     void edite (const std::function<void (riff::CourbeRiff&)>&);
     static juce::Rectangle<int> ligne (int i) { return { 18, 216 + i * 62, 226, 56 }; }
     VueCourbe* vue = nullptr;
