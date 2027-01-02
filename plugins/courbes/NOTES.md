@@ -341,7 +341,9 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   `oN_potard`, `oN_amount`, `oN_vers`, `oN_vers_reglage` en fin de liste. État v7 : ancien projet -> potard = ancien minimum, course d'un seul
   côté : même son, écosystème et Cosmogony compris. L'automation DAW d'anciens min / max est perdue (compatibilité cassable, Zomban 24/12).
   Le potard de la carte n'écrase plus la courbe (0.12) et ne la suit plus : la petite barre montre plage, potard et valeur.
-  Hote::onPotard n'écoute que pendant un geste (un plugin peut renvoyer les valeurs qu'on lui pousse) ; prise relâchée après 1,5 s sans mouvement.
+  Hote::onPotard n'écoute que pendant un geste (un plugin peut renvoyer les valeurs qu'on lui pousse) ; prise gardée jusqu'au relâchement (plusieurs à la fois : pad XY), ou fenêtre fermée / plugin retiré.
+  Relu par un second agent : prises, chargement à l'arrêt, fondu avec macro pilotée, liaisons gardées au changement d'ensemble.
+  Limite : une courbe qui pilote sa courbe de référence (rôle Unisson, Suiveuse...) la suit avec une génération de retard.
   Fil audio : ordre de calcul par dépendances, écarts des sources par échantillon ; Swing, Lissage, Fondu, Couplage, Grain, Cohérence et
   macros lus au début du bloc. Limite : une macro pilotée refait la forme de la famille, sans le rôle ni la zone « Varier ».
   Limite : changer de preset dans le plugin chargé ne déplace pas le potard (aucun geste de la main).

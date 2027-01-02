@@ -124,7 +124,19 @@ int main()
         q->beginChangeGesture(); q->setValueNotifyingHost (0.3f); s.jouer (1); verifie (std::abs (q->getValue() - 0.3f) < 0.01f, "chaine : la main tient le reglage"); q->endChangeGesture();
         lire(); verifie (std::abs (a - 0.05f) < 0.03f && std::abs (b - 0.55f) < 0.03f, "chaine : lache a 30 %, la course suit (" + juce::String (a, 2) + " a " + juce::String (b, 2) + ")");
         s.regle (0, "mute", 1); s.jouer (1); verifie (std::abs (q->getValue() - 0.3f) < 0.01f, "chaine : muette, le reglage revient au potard");
-        s.regle (0, "mute", 0); s.p.chargerEnsembleUsine (3); verifie (std::abs (s.p.valeurPotard (0) - 0.3f) < 0.01f && std::abs (s.p.valeur (0, "amount") - 50.0f) < 0.1f, "chaine : changer d'ensemble garde le potard et l'amount"); } }
+        s.regle (0, "mute", 0); s.p.chargerEnsembleUsine (3); verifie (std::abs (s.p.valeurPotard (0) - 0.3f) < 0.01f && std::abs (s.p.valeur (0, "amount") - 50.0f) < 0.1f, "chaine : changer d'ensemble garde le potard et l'amount");
+        // Deux reglages tenus ensemble (pad XY), l'un lache avant l'autre ; puis le plugin retire pendant la prise.
+        const auto& ps = s.p.hote.instance (0)->getParameters(); auto* q2 = ps.size() > 1 ? ps[1] : nullptr;
+        if (q2 != nullptr && ! q2->getName (40).containsIgnoreCase ("bypass")) { const int u = s.p.mapper (0, 1);
+          q->beginChangeGesture(); q2->beginChangeGesture(); q->setValueNotifyingHost (0.42f); q2->setValueNotifyingHost (0.7f); s.jouer (1);
+          verifie (std::abs (s.p.valeurPotard (0) - 0.42f) < 0.01f && std::abs (s.p.valeurPotard (u) - 0.7f) < 0.01f && std::abs (q->getValue() - 0.42f) < 0.01f, "chaine : deux reglages tenus ensemble");
+          q->endChangeGesture(); lire(); verifie (b - a > 0.2f && std::abs (q2->getValue() - 0.7f) < 0.01f, "chaine : le premier lache repart, le second reste tenu"); q2->endChangeGesture(); }
+        else std::printf ("info  pas de second reglage : prise double non essayee\n");
+        q->beginChangeGesture(); q->setValueNotifyingHost (0.5f); s.p.hote.retirer (0); s.p.hote.chargerFichier (0, juce::File (juce::String::fromUTF8 (chemin)), err);
+        q = s.p.hote.instance (0)->getParameters()[0]; lire(); verifie (b - a > 0.2f, "chaine : plugin retire pendant la prise, la courbe n'est pas bloquee"); } }
+    // Changer d'ensemble garde une courbe qui en pilote une autre, sans boucle.
+    { Seance s (2); s.p.piloter (0, relatif::rAmount, 1); const float pot = s.p.valeurPotard (1); s.p.chargerEnsembleUsine (5); const auto l = s.p.getLiaison (1);
+      verifie (l.courbe == 0 && l.reglage == relatif::rAmount && std::abs (s.p.valeurPotard (1) - pot) < 0.01f && ! s.p.getLiaison (0).valide(), "changer d'ensemble garde les liaisons entre courbes" + juce::String::formatted (" (vers %d, %d ; reglage %d ; potard %.2f / %.2f ; %d courbes)", l.courbe, s.p.getLiaison (0).courbe, l.reglage, pot, s.p.valeurPotard (1), s.p.getNbCourbes())); }
     std::printf ("%d verifications, %d echec(s)\n", tests, echecs);
     return echecs ? 1 : 0;
 }

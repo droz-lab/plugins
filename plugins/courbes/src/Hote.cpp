@@ -21,7 +21,14 @@ public:
         setVisible (true);
     }
 
-    void closeButtonPressed() override { setVisible (false); }
+    void closeButtonPressed() override
+    {
+        setVisible (false);
+        if (onFermer != nullptr)
+            onFermer();
+    }
+
+    std::function<void()> onFermer;
 };
 } // namespace
 
@@ -299,6 +306,7 @@ bool Hote::chargerDescription (int e, const juce::PluginDescription& d, const ju
 
     std::unique_ptr<juce::AudioPluginInstance> ancienne;
     fenetres[static_cast<size_t> (e)].reset();
+    lacherTout (e);
     {
         const juce::SpinLock::ScopedLockType sl (verrou);
         ancienne = std::move (em.instance);
@@ -326,6 +334,7 @@ void Hote::retirer (int e)
     if (e < 0 || e >= maxPlugins)
         return;
     fenetres[static_cast<size_t> (e)].reset();
+    lacherTout (e);
     std::unique_ptr<juce::AudioPluginInstance> ancienne;
     {
         const juce::SpinLock::ScopedLockType sl (verrou);
@@ -406,7 +415,9 @@ void Hote::ouvrirFenetre (int e)
     juce::AudioProcessorEditor* editeur = instance.hasEditor() ? instance.createEditorAndMakeActive() : nullptr;
     if (editeur == nullptr)
         editeur = new juce::GenericAudioProcessorEditor (instance);
-    fenetre = std::make_unique<FenetrePlugin> (editeur, instance.getName());
+    auto nouvelle = std::make_unique<FenetrePlugin> (editeur, instance.getName());
+    nouvelle->onFermer = [this, e] { lacherTout (e); };
+    fenetre = std::move (nouvelle);
 }
 
 void Hote::fermerFenetres()
@@ -433,33 +444,61 @@ void Hote::audioProcessorParameterChangeGestureBegin (juce::AudioProcessor* p, i
     ++compteurTouche;
     if (juce::MessageManager::existsAndIsCurrentThread())
     {
-        tenuEmplacement = e;
-        tenuParametre = index;
         const auto& ps = p->getParameters();
-        tenuDepart = index >= 0 && index < ps.size() ? ps[index]->getValue() : 0.0f;
+        const float depart = index >= 0 && index < ps.size() ? ps[index]->getValue() : 0.0f;
+        for (auto& g : gestes)
+            if (g.emplacement == e && g.parametre == index)
+            {
+                g.depart = depart;
+                return;
+            }
+        gestes.push_back ({ e, index, depart });
     }
 }
 
 /** Seulement pendant un geste de la main : un plugin peut aussi annoncer les valeurs que la courbe lui envoie. */
 void Hote::audioProcessorParameterChanged (juce::AudioProcessor* p, int index, float valeur)
 {
-    if (! juce::MessageManager::existsAndIsCurrentThread() || index != tenuParametre || tenuEmplacement < 0 || emplacementDe (p) != tenuEmplacement)
+    if (! juce::MessageManager::existsAndIsCurrentThread() || gestes.empty() || ! std::isfinite (valeur))
         return;
-    if (std::abs (valeur - tenuDepart) < 1.0e-4f)
-        return; // un clic sans tourner ne deplace pas le potard
-    tenuDepart = -1.0f; // la main a bouge : tout compte, meme le retour au point de depart
-    if (onPotard != nullptr && std::isfinite (valeur))
-        onPotard (tenuEmplacement, index, valeur);
+    const int e = emplacementDe (p);
+    for (auto& g : gestes)
+        if (g.emplacement == e && g.parametre == index)
+        {
+            if (std::abs (valeur - g.depart) < 1.0e-4f)
+                return; // un clic sans tourner ne deplace pas le potard
+            g.depart = -1.0f; // la main a bouge : tout compte, meme le retour au point de depart
+            if (onPotard != nullptr)
+                onPotard (e, index, valeur);
+            return;
+        }
 }
 
 void Hote::audioProcessorParameterChangeGestureEnd (juce::AudioProcessor* p, int index)
 {
-    if (! juce::MessageManager::existsAndIsCurrentThread() || index != tenuParametre || emplacementDe (p) != tenuEmplacement)
+    if (! juce::MessageManager::existsAndIsCurrentThread())
         return;
-    const int e = tenuEmplacement;
-    tenuEmplacement = tenuParametre = -1;
-    if (onPotardLache != nullptr)
-        onPotardLache (e, index);
+    const int e = emplacementDe (p);
+    for (size_t i = 0; i < gestes.size(); ++i)
+        if (gestes[i].emplacement == e && gestes[i].parametre == index)
+        {
+            gestes.erase (gestes.begin() + static_cast<std::ptrdiff_t> (i));
+            if (onPotardLache != nullptr)
+                onPotardLache (e, index);
+            return;
+        }
+}
+
+void Hote::lacherTout (int e)
+{
+    for (size_t i = gestes.size(); i-- > 0;)
+        if (gestes[i].emplacement == e)
+        {
+            const int index = gestes[i].parametre;
+            gestes.erase (gestes.begin() + static_cast<std::ptrdiff_t> (i));
+            if (onPotardLache != nullptr)
+                onPotardLache (e, index);
+        }
 }
 
 //==============================================================================

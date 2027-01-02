@@ -559,7 +559,10 @@ private:
     std::array<std::atomic<float>*, nombreOnglets> pSortieBrut {};
     std::array<int, nombreOnglets> indexSortie {};
     std::array<std::atomic<bool>, nombreOnglets> mainTenue {}, relais {};
-    std::array<std::atomic<uint32_t>, nombreOnglets> hoteTenuJusqua {}; // la main tourne le reglage dans la fenetre du plugin
+    std::array<std::atomic<bool>, nombreOnglets> hoteTient {}; // la main tourne le reglage dans la fenetre du plugin
+    std::array<std::pair<int, int>, nombreOnglets> priseHote {}; // ce reglage (emplacement, parametre), valable si hoteTient
+    /** Potards changes par un chargement, pas par la main : 0 rien, 1 en cours, 2 places, 3 projet rouvert. */
+    std::atomic<int> potardsCharges { 0 };
     std::array<std::vector<float>, nombreOnglets> ecartsSource;         // ecart de chaque courbe qui en pilote une autre, par echantillon
     std::array<std::vector<uint8_t>, nombreOnglets> toursSource;        // 1 : elle recommence un tour
     std::array<std::array<float, relatif::nombreReglages>, nombreOnglets> ecartDebut {}; // fil audio : au debut du bloc
