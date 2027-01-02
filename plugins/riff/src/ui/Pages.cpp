@@ -142,10 +142,11 @@ PageMotifs::PageMotifs (Partage& c) : Page (c)
         m.setLookAndFeel (&getLookAndFeel());
         m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (*famille));
     });
-    icone (Ic::de, "Motif", "Un nouveau motif de la même façon d'écrire. Les sons ne changent pas.", place (86, 16), [this] { proc.varierMotif(); });
+    icone (Ic::de, "Motif", "Un nouveau motif de la même façon d'écrire, pour les deux séquences. Les sons ne changent pas.", place (86), [this] { proc.varierMotif(); });
+    icone (Ic::de, "Séq. 1", "Un nouveau motif pour la séquence 1 seule. La 2 ne change pas.", place (78), [this] { proc.reecrirePremiere(); });
+    icone (Ic::de, "Séq. 2", "Compose la séquence 2 contre la 1 : elle remplit ses trous ou frappe avec elle, selon Imbrication. La 1 ne change pas.", place (78, 16), [this] { proc.seconde(); });
     icone (Ic::de, "Noyau", "Un nouveau noyau : les notes qui font reconnaître le riff. Les ornements restent.", place (86), [this] { proc.noyauNeuf(); });
-    icone (Ic::de, "Ornements", "De nouveaux ornements autour du même noyau.", place (118), [this] { proc.ornements(); });
-    icone (Ic::de, "Séq. 2", "Compose la séquence 2 contre la 1 : elle remplit ses trous ou frappe avec elle, selon Imbrication.", place (90, 16), [this] { proc.seconde(); });
+    icone (Ic::de, "Ornements", "De nouveaux ornements autour du même noyau.", place (118, 16), [this] { proc.ornements(); });
     MenuPresets mm;
     mm.titre = "Mes motifs";
     mm.format = "riff-motif-1";
@@ -214,7 +215,9 @@ PageMotifs::PageMotifs (Partage& c) : Page (c)
     mode = &choix (gMode, "Mode", { 562, y, 150, 38 });
     garder (new Bascule<juce::ToggleButton> (proc, gSuivre, "Suivre Cosmogony"), { 464, y + 50, 180, 24 });
     choix (gClavier, "Clavier", { 464, y + 92, 168, 38 });
-    pot (gTransposition, "Transposer", { 644, y + 44, 80, Pot::h });
+    pot (gTransposition, "Transposer", { 638, y + 46, 76, Pot::h });
+    for (int s = 0; s < 2; ++s)
+        pot (parSon (s, sOctave), s == 0 ? "Octave 1" : "Octave 2", { 714 + s * 70, y + 46, 70, Pot::h });
     // Joue avec : la batterie, ou un autre synthe
     for (int s = 0; s < 2; ++s)
     {
@@ -384,11 +387,11 @@ void PageMotifs::paint (juce::Graphics& g)
     ui::drawPanel (g, { 18, 576, 1244, 212 });
     titre (g, "Réglages du motif", 34, 584);
     titre (g, "Hauteurs", 464, 584);
-    titre (g, "Ce que l'algorithme a fait", 800, 584);
+    titre (g, "Ce que l'algorithme a fait", 872, 584);
     juce::AttributedString as;
     as.append (texte(), ui::body (13.5f), ui::colours::text);
     as.setLineSpacing (3.0f);
-    as.draw (g, { 800, 606, 440, 130 });
+    as.draw (g, { 872, 606, 376, 130 });
     for (int s = 0; s < 2; ++s)
         titre (g, s == 0 ? "Séq. 1 joue avec" : "Séq. 2 joue avec", 232 + s * 516, 742, 190);
     // Legende
@@ -441,25 +444,54 @@ void Bloc::menu (int p, const char* n, int quand)
 {
     pieces.push_back ({ std::make_unique<Choix> (ctx.proc, ind (p), n), quand, 38, nullptr });
     addChildComponent (*pieces.back().c);
-    avecPlus |= quand == plus;
 }
 void Bloc::pot (int p, const char* n, int quand)
 {
     auto k = std::make_unique<Pot> (ctx, ind (p), n);
     auto* q = k.get();
-    pieces.push_back ({ std::move (k), quand, Pot::h, q });
+    pieces.push_back ({ std::move (k), quand, Pot::h, q, potard });
     addChildComponent (*pieces.back().c);
-    avecPlus |= quand == plus;
+}
+void Bloc::ligne (int p, const char* n, int quand)
+{
+    auto k = std::make_unique<Pot> (ctx, ind (p), n, true);
+    auto* q = k.get();
+    pieces.push_back ({ std::move (k), quand, Pot::hLigne, q, enLigne });
+    q->teinte = couleur;
+    addChildComponent (*pieces.back().c);
+}
+/** Un petit titre, et un trait jusqu'au bord. */
+struct Groupage final : juce::Component
+{
+    explicit Groupage (const char* t) : nom (ui::libelle (u (t))) { setInterceptsMouseClicks (false, false); }
+    void paint (juce::Graphics& g) override
+    {
+        const auto f = ui::policeLibelle (8.0f);
+        g.setFont (f);
+        g.setColour (ui::colours::text.withAlpha (0.75f));
+        g.drawText (nom, getLocalBounds(), juce::Justification::centredLeft);
+        const int l = juce::GlyphArrangement::getStringWidthInt (f, nom) + 8;
+        g.setColour (ui::colours::line);
+        g.fillRect (l, getHeight() / 2, juce::jmax (0, getWidth() - l), 1);
+    }
+    const juce::String nom;
+};
+void Bloc::groupe (const char* t, int quand)
+{
+    pieces.push_back ({ std::make_unique<Groupage> (t), quand, 13, nullptr });
+    addChildComponent (*pieces.back().c);
 }
 void Bloc::deuxSons (int p)
 {
     pieces.push_back ({ std::make_unique<DeuxSons> (ctx.proc, ind (p)), toujours, 22, nullptr });
     addChildComponent (*pieces.back().c);
 }
-bool Bloc::voir (int q) const noexcept
+void Bloc::bouton (std::unique_ptr<juce::Component> c, int h)
 {
-    return q == toujours || (q == plus ? tout : q >= 64 ? (q & (128 << juce::jmax (0, source))) != 0 : q == source);
+    pieces.push_back ({ std::move (c), toujours, h, nullptr });
+    addChildComponent (*pieces.back().c);
 }
+bool Bloc::voir (int q) const noexcept { return q == toujours || (q >= 64 ? (q & (128 << juce::jmax (0, source))) != 0 : q == source); }
 void Bloc::suivre()
 {
     if (! plie)
@@ -482,15 +514,11 @@ void Bloc::suivre()
 void Bloc::resized()
 {
     source = condition >= 0 ? juce::roundToInt (ctx.proc.valeur (ind (condition))) : -1;
-    int potards = 0;
-    for (auto& p : pieces)
-        potards += p.p != nullptr;
-    const bool tourne = tout && potards > 12; // trop pour une page : les reglages de plus prennent la place des autres
     ecran.setVisible (! plie);
-    de.setVisible (! plie);
+    de.setVisible (! plie && avecDe);
     cadenas.setVisible (! plie);
     for (auto& p : pieces)
-        p.c->setVisible (! plie && voir (p.quand) && ! (tourne && p.p != nullptr && p.quand == toujours));
+        p.c->setVisible (! plie && voir (p.quand));
     if (plie)
     {
         marche.setBounds (0, 8, getWidth(), 20);
@@ -501,31 +529,50 @@ void Bloc::resized()
         marche.setBounds (haut.removeFromRight (34));
     cadenas.setBounds (haut.removeFromRight (18));
     de.setBounds (haut.removeFromRight (24));
-    int fixe = 160, k = 0, nb = 0;
-    for (auto& p : pieces)
-        if (p.c->isVisible())
-            p.p == nullptr ? (void) (fixe += p.h + 8) : (void) ++nb;
-    const int col = nb <= 4 ? 2 : 3, rangs = (nb + col - 1) / col, w = (getWidth() - 12) / col;
-    // la place libre va au dessin et entre les rangs
-    const int libre = juce::jmax (0, getHeight() - 8 - fixe - rangs * 90), ecranEnPlus = juce::jmin (70, libre / 2);
-    const int pas = rangs > 3 ? 80 : 90 + juce::jmin (24, (libre - ecranEnPlus) / juce::jmax (1, rangs));
-    ecran.setBounds (8, 32, getWidth() - 16, 116 + ecranEnPlus);
-    int y = 156 + ecranEnPlus;
-    for (auto& p : pieces)
-        if (p.c->isVisible())
+    // Les lignes et le reste descendent sous le dessin ; les potards tiennent le bas, a la meme hauteur dans tous les blocs
+    constexpr int ecart = 7;
+    const auto poser = [this] (int y, bool pourDeVrai) {
+        int k = 0; // place dans le rang de lignes
+        const int l = (getWidth() - 16 - (colonnes - 1) * 10) / colonnes;
+        for (auto& p : pieces)
         {
-            if (p.p == nullptr)
+            if (! p.c->isVisible() || p.s == potard)
+                continue;
+            if (p.s == enLigne)
             {
-                p.c->setBounds (8, y, getWidth() - 16, p.h);
-                y += p.h + 8;
+                if (pourDeVrai)
+                    p.c->setBounds (8 + k * (l + 10), y, l, p.h);
+                if (++k == colonnes)
+                {
+                    k = 0;
+                    y += p.h;
+                }
+                continue;
             }
+            if (k > 0)
+                y += Pot::hLigne;
+            k = 0;
+            if (pourDeVrai)
+                p.c->setBounds (8, y, getWidth() - 16, p.h);
+            y += p.h + (p.h < 20 ? 1 : ecart);
         }
-    y += 4;
+        return y + (k > 0 ? Pot::hLigne : 0);
+    };
+    int nb = 0;
     for (auto& p : pieces)
-        if (p.c->isVisible() && p.p != nullptr)
+        nb += p.c->isVisible() && p.s == potard;
+    const int col = juce::jmax (1, nb <= 4 ? juce::jmin (nb, 2) : (getWidth() - 8) / 74), rangs = (nb + col - 1) / col, w = (getWidth() - 12) / col;
+    const int pris = poser (0, false), libre = getHeight() - 32 - ecart - pris - rangs * 90 - 6;
+    const int h = hDessin > 0 ? hDessin : juce::jlimit (90, 190, libre);
+    ecran.setBounds (8, 32, getWidth() - 16, h);
+    poser (32 + h + ecart, true);
+    const int pas = 90 + juce::jlimit (0, hDessin > 0 ? 0 : 26, (libre - h) / juce::jmax (1, rangs));
+    int k = 0;
+    for (auto& p : pieces)
+        if (p.c->isVisible() && p.s == potard)
         {
-            const int l = juce::jmin (w, 84);
-            p.c->setBounds (6 + (k % col) * w + (w - l) / 2, y + (k / col) * pas, l, juce::jmin (pas, (int) Pot::h));
+            const int l = juce::jmin (w, 84), y = getHeight() - 4 - (rangs - k / col) * pas;
+            p.c->setBounds (6 + (k % col) * w + (w - l) / 2, y, l, (int) Pot::h);
             ++k;
         }
     repaint();
@@ -550,7 +597,7 @@ void Bloc::paint (juce::Graphics& g)
     if (deplacer != nullptr)
         for (int i = 0; i < 6; ++i)
             g.fillEllipse (10 + (float) (i % 2) * 4, 11 + (float) (i / 2) * 4, 2, 2);
-    g.drawText (titre + (avecPlus ? u (tout ? " ▾" : " ▸") : juce::String()), deplacer != nullptr ? 22 : 10, 4, getWidth() - (deplacer != nullptr ? 102 : 88), 24, juce::Justification::centredLeft, true);
+    g.drawText (pliable ? titre.upToFirstOccurrenceOf (u (" ·"), false, false) : titre, deplacer != nullptr ? 22 : 10, 4, getWidth() - (deplacer != nullptr ? 102 : 88), 24, juce::Justification::centredLeft, true);
 }
 void Bloc::mouseDrag (const juce::MouseEvent& e)
 {
@@ -575,11 +622,6 @@ void Bloc::mouseUp (const juce::MouseEvent& e)
         plie = ! plie;
         change();
     }
-    else if (avecPlus && e.y < 30)
-    {
-        tout = ! tout;
-        resized();
-    }
 }
 
 PageSon::PageSon (Partage& c, int s) : Page (c), seq (s)
@@ -588,6 +630,7 @@ PageSon::PageSon (Partage& c, int s) : Page (c), seq (s)
     icone (Ic::de, "Son entier", "Tire tous les blocs sans cadenas.", { 334, 168, 118, 28 }, [this] { proc.varierSon (seq); });
     icone (Ic::de, "Varier un peu", "Le même son, un peu plus loin.", { 456, 168, 138, 28 }, [this] { proc.varierSon (seq, true); });
     icone (Ic::de, "Réglages seuls", "D'autres réglages, sans changer de type de son : la source, l'instrument, le filtre et la saturation restent.", { 598, 168, 150, 28 }, [this] { proc.varierReglages (seq); });
+    sortie = &garder (new Bascule<juce::TextButton> (proc, iSortie + s, u ("Sortie séparée")), { 752, 168, 190, 28 });
     bouton (s == 0 ? "Copier vers le son 2" : "Copier vers le son 1", "L'autre son devient celui-ci.", { 946, 168, 180, 28 }, [this] { proc.copierSon (seq, 1 - seq); });
     bouton ("Échanger 1 et 2", "Les deux sons changent de place, les motifs restent.", { 1130, 168, 132, 28 }, [this] { proc.echangerSons(); });
 
@@ -603,7 +646,15 @@ PageSon::PageSon (Partage& c, int s) : Page (c), seq (s)
     }
     blocs[0]->condition = blocs[6]->condition = sSource;
     auto& a = *blocs[0];
-    a.grille (sSource, { 2, 2, 1 });
+    a.menu (sSource, "Type de source");
+    {
+        auto b = std::make_unique<ui::BoutonIcone> (Ic::de, "Varier la source");
+        b->setTooltip (u ("D'autres réglages pour cette source, sans changer de type."));
+        b->setWantsKeyboardFocus (false);
+        b->onClick = [this] { proc.varierBloc (seq, P::bSource); };
+        a.bouton (std::move (b), 26);
+        a.sansDe();
+    }
     a.grille (sPoly, { 2 }, 0);
     a.pot (sOnde, "Wave", 0);
     a.pot (sSub, "Sub", 0);
@@ -630,7 +681,6 @@ PageSon::PageSon (Partage& c, int s) : Page (c), seq (s)
     a.pot (sClair, "Tone", 4);
     a.pot (sTube, "Tube", 4);
     a.pot (sGlide, "Glide", Bloc::parmi ({ 0, 2 })); // les autres sources frappent chaque note
-    a.pot (sOctave, "Octave");
     auto& v = *blocs[6];
     v.pot (sAttaqueA, "Attack");
     v.pot (sTenue, "Decay");
@@ -649,8 +699,12 @@ PageSon::PageSon (Partage& c, int s) : Page (c), seq (s)
         auto& q = *blocs[e == 0 ? 2 : 4];
         const int d = e == 0 ? sEq1 : sEq2;
         static const char* n[] = { "Low cut", "Bell 1", "Gain 1", "Bell 2", "Gain 2", "High cut" };
-        for (int i : { 1, 2, 4, 6, 3, 5 })
-            q.pot (d + i, n[i - 1]);
+        q.groupe ("Coupures");
+        for (int i : { 1, 6 })
+            q.ligne (d + i, n[i - 1]);
+        q.groupe ("Cloches");
+        for (int i : { 2, 3, 4, 5 })
+            q.ligne (d + i, n[i - 1]);
     }
     auto& t = *blocs[3];
     t.grille (sSat, { 2, 2 });
@@ -670,15 +724,22 @@ void PageSon::placer()
 {
     if (blocs[6] == nullptr)
         return;
-    int plies = 0;
-    for (auto* b : blocs)
-        plies += b->plie;
-    const int l = (1244 - 6 * 8 - plies * 34) / (7 - plies);
-    int x = 18;
+    static constexpr int besoin[] = { 244, 190, 150, 168, 150, 176, 154 }; // ce que chaque bloc a a montrer
+    int plies = 0, somme = 0;
+    for (size_t i = 0; i < blocs.size(); ++i)
+        blocs[i]->plie ? (void) ++plies : (void) (somme += besoin[i]);
+    const int place = 1244 - 6 * 8 - plies * 34;
+    int x = 18, reste = place, encore = somme;
     for (int i : { 0, 6, 1, 2, 3, 4, 5 }) // l'enveloppe a cote de la source
     {
         auto* b = blocs[(size_t) i];
-        const int w = b->plie ? 34 : l;
+        int w = 34;
+        if (! b->plie)
+        {
+            w = reste * besoin[i] / encore; // ce qui reste d'arrondi va au suivant
+            reste -= w;
+            encore -= besoin[i];
+        }
         b->setBounds (x, 208, w, 530);
         b->resized();
         x += w + 8;
@@ -689,79 +750,96 @@ void PageSon::suivre (bool)
     nom->suivre();
     for (auto* b : blocs)
         b->suivre();
+    const bool oui = proc.valeur (iSortie + seq) > 0.5f, la = proc.sortieActive (seq);
+    sortie->setButtonText (u (oui && ! la ? "Sortie à activer dans l'hôte" : "Sortie séparée"));
 }
 
 PageEffets::PageEffets (Partage& c) : Page (c)
 {
     nom = &garder (new Selecteur (presetsEffets (proc), [this] { return proc.affiches.effets; }, u ("Effets retouchés")), { 18, 168, 300, 28 });
     icone (Ic::de, "Tous les effets", "Tire tous les effets sans cadenas.", { 334, 168, 150, 28 }, [this] { proc.varierEffets(); });
-    auto& d = garder (new ui::Curseur (ui::colours::accent), { 1060, 170, 202, 24 });
-    d.setTooltip (table()[fDosage].bulle);
-    d.onDragStart = [this] { proc.retenirGeste(); };
-    lien = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, table()[fDosage].id, d);
+    garder (new Bascule<juce::TextButton> (proc, fBypass, "Bypass"), { 900, 168, 74, 28 });
+    garder (new Bascule<juce::TextButton> (proc, fDelta, "Delta"), { 978, 168, 74, 28 });
+    sec = &garder (new Pot (c, fDosage, "Dry/Wet", true), { 1064, 172, 198, Pot::hLigne });
     static const char* noms[] = { "Convolution", "Stereo", "Lo-fi", "Delay", "Reverb", "Limiter" };
     static constexpr int inter[] = { fConv, fLarge, fLofi, fDelay, fReverb, fLimiter };
     for (int i = 0; i < 6; ++i)
-        blocs[(size_t) i] = &garder (new Bloc (c, 0, P::bConv + i, noms[i], inter[i]), { place (i), 224, 204, 514 });
+        blocs[(size_t) i] = &garder (new Bloc (c, 0, P::bConv + i, noms[i], inter[i]), { i < 3 ? place (i) : i == 3 ? 582 : i == 4 ? 774 : 1072, 224, i < 3 ? 180 : i == 3 ? 184 : i == 4 ? 290 : 190, 514 });
     for (int i = 0; i < 3; ++i)
         blocs[(size_t) i]->deplacer = [this, i] (int dx, bool lache) { deplacer (i, dx, lache); };
     blocs[5]->condition = fLimType;
     auto &k = *blocs[0], &s = *blocs[1], &l = *blocs[2], &e = *blocs[3], &r = *blocs[4], &m = *blocs[5];
-    k.grille (fConvType, { 4 });
+    for (auto* b : blocs)
+        b->hDessin = 150;
+    k.grille (fConvType, { 2, 2 });
     k.deuxSons (fConvSur);
-    k.pot (fConvTaille, "Size");
-    k.pot (fConvTon, "Tone");
-    k.pot (fConvDecay, "Decay");
+    k.groupe ("Temps");
+    k.ligne (fConvAvance, "Pre-delay");
+    k.ligne (fConvDecay, "Decay");
+    k.ligne (fConvTaille, "Size");
+    k.groupe ("Filtres");
+    k.ligne (fConvBas, "Low cut");
+    k.ligne (fConvTon, "Tone");
+    k.pot (fConvLargeur, "Width");
     k.pot (fConvMix, "Mix");
-    k.pot (fConvAvance, "Pre-delay", Bloc::plus);
-    k.pot (fConvBas, "Low cut", Bloc::plus);
-    k.pot (fConvLargeur, "Width", Bloc::plus);
     s.grille (fLargeType, { 2, 2 });
     s.deuxSons (fLargeSur);
-    s.pot (fLargeur, "Width");
-    s.pot (fVitesse, "Rate");
+    s.groupe ("Image");
+    s.ligne (fLargeur, "Width");
+    s.ligne (fVitesse, "Rate");
     s.pot (fLargeMix, "Mix");
     l.grille (fLofiType, { 2 });
     l.deuxSons (fLofiSur);
-    l.pot (fUsure, "Drive");
-    l.pot (fWow, "Wow");
+    l.groupe ("Usure");
+    l.ligne (fUsure, "Drive");
+    l.ligne (fWow, "Wow");
     l.pot (fLofiMix, "Mix");
     e.grille (fDelayMode, { 2, 1 });
     e.menu (fDelayTemps, "Time");
+    e.groupe ("Répétitions");
+    e.ligne (fFeedback, "Feedback");
+    e.ligne (fDelayAge, "Age");
+    e.ligne (fDelayTon, "Tone");
+    e.ligne (fDelayDuck, "Ducking");
     e.pot (fDelay1, "Send son 1");
     e.pot (fDelay2, "Send son 2");
-    e.pot (fFeedback, "Feedback");
-    e.pot (fDelayDuck, "Ducking");
-    e.pot (fDelayTon, "Tone", Bloc::plus);
-    e.pot (fDelayAge, "Age", Bloc::plus);
+    r.colonnes = 2;
     r.grille (fRevType, { 2 });
+    r.groupe ("Temps");
+    r.ligne (fDuree, "Decay");
+    r.ligne (fTaille, "Size");
+    r.ligne (fAvance, "Pre-delay");
+    r.ligne (fPremieres, "Early");
+    r.groupe ("Filtres");
+    r.ligne (fBasse, "Low cut");
+    r.ligne (fAigu, "High cut");
+    r.ligne (fGrave, "Bass decay");
+    r.ligne (fAmorti, "Damping");
+    r.groupe ("Espace et mouvement");
+    r.ligne (fRevLargeur, "Width");
+    r.ligne (fDiffusion, "Diffusion");
+    r.ligne (fNage, "Mod");
+    r.ligne (fNageVite, "Mod Rate");
+    r.groupe ("Ducking");
+    r.ligne (fRevDuck, "Amount");
+    r.ligne (fDuckFin, "Release");
     r.pot (fReverb1, "Send son 1");
     r.pot (fReverb2, "Send son 2");
-    r.pot (fDuree, "Decay");
-    r.pot (fTaille, "Size");
-    r.pot (fAmorti, "Damping", Bloc::plus);
-    r.pot (fAvance, "Pre-delay", Bloc::plus);
-    r.pot (fPremieres, "Early", Bloc::plus);
-    r.pot (fDiffusion, "Diffusion", Bloc::plus);
-    r.pot (fGrave, "Bass decay", Bloc::plus);
-    r.pot (fBasse, "Low cut", Bloc::plus);
-    r.pot (fAigu, "High cut", Bloc::plus);
-    r.pot (fRevLargeur, "Width", Bloc::plus);
-    r.pot (fNage, "Mod", Bloc::plus);
-    r.pot (fNageVite, "Mod Rate", Bloc::plus);
-    r.pot (fRevDuck, "Ducking", Bloc::plus);
-    r.pot (fDuckFin, "Duck release", Bloc::plus);
     m.grille (fLimType, { 2 });
-    m.pot (fPousse, "Drive", 0);
+    m.groupe ("Bandes", 1);
+    m.ligne (fOttGrave, "Low", 1);
+    m.ligne (fOttMedium, "Mid", 1);
+    m.ligne (fOttAigu, "High", 1);
+    m.groupe ("Dynamique", 1);
+    m.ligne (fOttEntree, "Input", 1);
+    m.ligne (fOttTemps, "Time", 1);
+    m.ligne (fOttStyle, "Upward", 1);
+    m.groupe ("Niveau");
+    m.ligne (fPousse, "Drive", 0);
+    m.ligne (fRendu, "Make-up");
+    m.ligne (fLimMix, "Mix", 1);
     m.pot (fPousse, "Depth", 1);
-    m.pot (fOttTemps, "Time", 1);
-    m.pot (fOttStyle, "Upward", 1);
-    m.pot (fOttEntree, "Input", 1);
-    m.pot (fOttGrave, "Low", 1);
-    m.pot (fOttMedium, "Mid", 1);
-    m.pot (fOttAigu, "High", 1);
-    m.pot (fRendu, "Make-up");
-    m.pot (fLimMix, "Mix");
+    m.pot (fLimMix, "Mix", 0);
     m.pot (gVolume, "Volume");
     for (auto* b : blocs)
         b->resized();
@@ -789,7 +867,7 @@ void PageEffets::deplacer (int effet, int dx, bool lache)
         b.toFront (false);
         b.setTopLeftPosition (juce::jlimit (place (0) - 10, place (2) + 10, place (depart) + dx), 224);
     }
-    const int vise = juce::jlimit (0, 2, juce::roundToInt ((float) (b.getX() - place (0)) / 208));
+    const int vise = juce::jlimit (0, 2, juce::roundToInt ((float) (b.getX() - place (0)) / (float) (place (1) - place (0))));
     int autres[2], n = 0;
     for (int i = 0; i < 3; ++i)
         if (ordresEffets[ordre][i] != effet)
@@ -815,6 +893,7 @@ void PageEffets::deplacer (int effet, int dx, bool lache)
 void PageEffets::suivre (bool)
 {
     nom->suivre();
+    sec->suivre();
     if (pris < 0 && juce::roundToInt (proc.valeur (fOrdre)) != ordre)
         ranger();
     for (auto* b : blocs)
@@ -823,11 +902,8 @@ void PageEffets::suivre (bool)
 void PageEffets::paint (juce::Graphics& g)
 {
     titre (g, "Matière : glisse un titre pour changer l'ordre", 20, 206);
-    titre (g, "Espace, un send par son", 644, 206);
-    titre (g, "Master", 1060, 206);
-    g.setFont (ui::body (13.0f));
-    g.setColour (ui::colours::dim);
-    g.drawText ("Dosage " + juce::String (juce::roundToInt (100 * proc.entendu[fDosage].load())) + " %", 960, 170, 94, 24, juce::Justification::centredRight);
+    titre (g, "Espace, un send par son", 584, 206);
+    titre (g, "Master", 1072, 206);
 }
 
 //======================================================================================================================

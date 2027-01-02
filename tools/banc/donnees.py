@@ -52,6 +52,6 @@ const char* getNamedResourceOriginalFilename (const char* n) {{ for (const auto&
 
 savoir = sorted((compost / "savoir").rglob("*.json"))
 paquet("CompostSavoir", "CompostSavoir", savoir)
-paquet("CompostBanque", "CompostBanque", [compost / "recettes/banque/repertoire.json"])
+paquet("CompostBanque", "CompostBanque", sorted((compost / "recettes/banque").glob("*.json")))  # le repertoire, et tout ce qui le complete
 lignes = "\n".join(f'    {{ "{f.relative_to(compost / "savoir").as_posix()}", "{f.name}" }},' for f in savoir)
 ecrire("CompostSavoirNoms.h", "#pragma once\nstatic constexpr const char* compostSavoirNoms[][2] = {\n" + lignes + "\n};\n")
