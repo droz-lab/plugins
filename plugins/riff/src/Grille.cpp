@@ -75,7 +75,7 @@ void Grille::paint (juce::Graphics& g)
     {
         g.setColour (ui::colours::dim);
         g.setFont (ui::body (14.0f));
-        g.drawText (textes::u ("Ce motif se joue à une séquence. « Écrire la 2 » en compose une contre lui."), z, juce::Justification::centred);
+        g.drawText (textes::u ("Ce motif se joue à une séquence. « Séq. 2 » en compose une contre lui."), z, juce::Justification::centred);
         return;
     }
     const auto& v = voie();

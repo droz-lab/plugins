@@ -2,64 +2,68 @@
 
 ## Intention
 
-Un double synthé de riffs pour le live : deux séquences pensées ensemble, chacune avec son motif et son son, vues comme un tout. Un noyau de quelques notes fait reconnaître le riff, des ornements bougent autour, et l'évolution écrit chaque changement en toutes lettres. Pour composer un riff vite, puis le faire vivre pendant un live mené par Cosmogony.
+Un double synthé de riffs pour le live : deux séquences pensées ensemble, chacune avec son motif et son son, vues comme un tout. Un noyau de quelques notes fait reconnaître le riff, des ornements bougent autour, des courbes font vivre le son, et l'évolution écrit chaque changement en toutes lettres. Pour composer un riff vite, puis le jouer pendant un live mené par Cosmogony.
 
 ## References d'ecoute
 
 - Acid V (Arturia) : la boucle d'accents d'une autre longueur que les notes, l'acid moderne qui sonne tout de suite. Pas la copie d'une TB-303.
 - SebastiAn, Justice : la saturation large et lourde, la compression qui pompe. Pas leurs samples.
-- Orbiter et la Drum Machine (Droz) : les motifs générés, motif et son changés séparément, les mémoires. Le son est ici dans le même plugin.
+- Droz CCB Rack : la saturation, l'EQ, la compression, le Delay, la Reverb et la bande viennent de lui, sans les modifier. Riff n'en reprend que ce qui lui sert.
+- Biocycles, Orbiter et la Drum Machine (Droz) : les courbes, les motifs générés, motif et son changés séparément, les mémoires.
 
 ## Signal
 
 - Motif : un générateur écrit une ou deux séquences (2 à 128 pas), en la mineur ; la tonalité et le mode les transposent à la lecture.
-- Chaque séquence : source (analogique, FM, scies, corde, lame), saturation, filtre (échelle, diode, cri, double), chaleur, compression avec make-up et pompage, largeur, niveau. Éteinte, elle n'est pas calculée.
-- Ensemble : corps par convolution (ampli, haut-parleur, tôle, tube, cymbale), écrasement, réverb à huit lignes (pièce, plaque, hall, tunnel), volume, sécurité transparente sous -2 dB.
-- Entrée MIDI : les notes jouent le son 1, le son 2 ou transposent ; canal 16 : commandes. Sortie stéréo. Latence 0. Calé au tempo.
+- Chaque son : source (Analog, FM, Wavetable, String, Mallet), un filtre par note (Ladder, Diode, Scream, Vowel), EQ 1, saturation (Tube, Diode, Fuzz, Fold), EQ 2, compression et sidechain, niveau. Une séquence éteinte n'est pas calculée.
+- Effets : Convolution, Stereo et Lo-fi dans l'ordre choisi, sur un son ou les deux ; Delay et Reverb avec un envoi par son ; Limiter. Un effet éteint n'est pas calculé. Volume, puis une sécurité transparente sous -2 dB.
+- Jusqu'à huit courbes ; une courbe peut piloter plusieurs réglages, chacun avec sa course.
+- Entrée MIDI : les notes jouent le son 1, le son 2, transposent ou écrivent le noyau ; canal 16 : commandes. Sortie stéréo. Calé au tempo.
 
 ## Reglages en facade
 
-Les autres réglages sont dans les onglets Motif, Son 1, Son 2, Effets et Live.
+Ceux qu'on tient pendant le live. Les autres sont dans les onglets Motifs, Son 1, Son 2, Effets, Courbes et Évolution.
 
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
-| evolution | Évolution | arrêtée, toutes les 1 à 16 mesures | 4 mesures | le riff change une chose à la fois, plus ou moins souvent |
+| macro1 | Macro 1 (Ouverture) | 0 à 100 % | 50 % | les deux sons s'ouvrent ou se ferment ; au centre, rien ne change |
+| macro2 | Macro 2 (Mordant) | 0 à 100 % | 50 % | plus doux, ou plus saturé et accentué |
+| macro3 | Macro 3 (Espace) | 0 à 100 % | 50 % | le riff est près ou loin |
+| macro4 | Macro 4 (Ornements) | 0 à 100 % | 50 % | le noyau seul, ou des notes en plus |
+| macro5 | Macro 5 (Mouvement) | 0 à 100 % | 50 % | les courbes se calment ou s'amplifient |
+| macro6 | Macro 6 (Évolution) | 0 à 100 % | 50 % | une chose change à la fois, ou plusieurs |
 | au_drop | Au drop | Continuer, Développer, Revenir | Continuer | après la montée : les mêmes notes, le riff rempli, ou le riff du départ |
-| s1_cut | 1 Coupure | 1 à 9,4 octaves | selon le son | la séquence 1 s'ouvre |
-| s1_res | 1 Résonance | 0 à 100 % | selon le son | le filtre chante |
-| s1_drive | 1 Drive | 0 à 100 % | selon le son | la séquence 1 sature |
-| ecrase | Écrasement | 0 à 100 % | 0 % | l'ensemble sature et se tasse d'un bloc |
-| reverb | Réverb | 0 à 100 % | 12 % | l'espace autour du riff |
 | volume | Volume | silence à +6 dB | 0 dB | le niveau général |
 
 ## Cas limites
 
-- Silence en entree, puis reprise du son : c'est un instrument. À l'arrêt du transport les notes finissent, la réverb s'éteint, puis plus rien n'est calculé.
-- Niveau d'entree a 0 dBFS, reglages au maximum : la sortie ne dépasse jamais 0 dBFS, sans valeur infinie, pour les 16 couples filtre et saturation.
+- Silence en entree, puis reprise du son : c'est un instrument. À l'arrêt du transport les notes finissent, les queues s'éteignent, puis plus rien n'est calculé.
+- Niveau d'entree a 0 dBFS, reglages au maximum : la sortie ne dépasse jamais 0 dBFS, sans valeur infinie, même avec tous les réglages continus à un bout de leur course.
 - Transport arrete, boucle, saut de position, changement de tempo : la lecture se recale sur la position de l'hôte. Un saut coupe les notes tenues. Une boucle courte n'arrête ni l'évolution ni une montée en cours. Arrêté, « Écouter » joue au tempo de l'hôte.
 - Automation rapide d'un reglage : tous les réglages continus sont lissés. Un changement de source ou de type se fait à la note suivante ou en fondu court.
 - 44,1 a 192 kHz, blocs de 16 a 2048 echantillons, mono : même son quelle que soit la taille de bloc, notes et clavier à l'échantillon près. En mono, la moyenne des deux côtés.
 
 ## Qualite attendue
 
-Sources non linéaires : la voix et l'écrasement sont suréchantillonnés. Charge : moins de 10 % d'un cœur à 48 kHz avec tout allumé (mesuré sur une machine de test, pas encore sur le PC de Zomban). Latence 0. Pas de position neutre : c'est un instrument.
+La saturation est suréchantillonnée quatre fois ; sa latence, courte et constante, est annoncée à l'hôte. Charge mesurée à 48 kHz sur une machine de test (pas encore sur le PC de Zomban) : environ 8 % d'un cœur pour un son, 14 % pour deux, 25 à 30 % avec les six effets. Pousser la saturation, la compression ou la convolution ne fait pas sauter le volume. Pas de position neutre : c'est un instrument.
 
 ## Comment on verifie
 
-- `DrozRiff_plugin_tests` : 378 motifs comparés note à note au banc d'essai que Zomban a joué, le noyau intact après 40 étapes, la lecture, le drop, les mémoires, Cosmogony, les effets, les extrêmes.
-- `DrozRiff_plugin_tests rendus <dossier>` : les 14 idées en WAV, avec leurs niveaux.
-- À l'oreille, dans Bitwig avec Cosmogony : l'idée « Deux séquences imbriquées », évolution toutes les 2 mesures, puis un drop avec chacune des trois arrivées ; ensuite « Acid chaud » en poussant drive et compression.
+- `DrozRiff_plugin_tests` : les motifs comparés note à note au banc d'essai que Zomban a joué, le noyau intact pendant l'évolution, les droits de l'évolution, les courbes, les presets, la lecture, le drop, les mémoires, Cosmogony, chaque effet sur chaque source, les extrêmes.
+- `DrozRiff_plugin_tests niveaux` : le volume perçu de chaque son et de chaque preset. `mesures` : la charge. `rendus <dossier>` : les 27 presets en WAV.
+- À l'oreille, dans Bitwig avec Cosmogony : « Deux horloges », puis « Acid velours » en bougeant Ouverture et Mordant ; « Pizz imbriqué » pour juger le cello et le violon ; « Lourd et saturé » avec le kick de la Drum Machine ; puis un drop avec chacune des trois arrivées.
 
 ## Hors perimetre
 
-- Mesures autres que 4/4, MPE, export MIDI, bibliothèque de l'utilisateur sur disque.
-- Les courbes de Biocycles dans le plugin et la surface TouchOSC.
+- Mesures autres que 4/4, MPE, export MIDI, surface TouchOSC.
+- Le CCB Rack entier : son filtre, son bruit, ses LFO et son pad restent chez lui.
 - Suivre la grille d'accords de Cosmogony : seuls la tonalité, le mode, la transposition, l'énergie, les drops et les mémoires sont suivis.
 
 ## Questions ouvertes
 
+- SUPPOSE : les projets faits avec la 0.1 repartent sur les réglages de la 0.2, les deux synthèses n'ayant presque rien en commun.
 - SUPPOSE : les mémoires d'un snapshot de Cosmogony rappellent la même case quelle que soit la Galaxy.
 - SUPPOSE : l'énergie de Cosmogony ouvre les filtres, sans toucher aux notes.
 - SUPPOSE : pendant la montée la boucle se resserre (8, 4 puis 2 pas), avec un court silence de deux pas avant l'arrivée.
-- SUPPOSE : l'évolution garde ce qu'elle a changé quand on relance la lecture ; un export part donc du riff affiché. Pour l'export identique à l'écoute : « Revenir », ou évolution arrêtée.
-- SUPPOSE : changer d'idée laisse la tonalité, l'évolution et la durée de réverb telles quelles.
+- SUPPOSE : l'évolution garde ce qu'elle a changé quand on relance la lecture. Pour un export identique à l'écoute : « Revenir », ou évolution arrêtée.
+- SUPPOSE : changer de preset laisse la tonalité telle quelle.
+- SUPPOSE : une courbe ou une évolution n'est dans un preset que si elle le sert.

@@ -49,12 +49,14 @@ using Rangs = Liste<int, maxPas>;
 
 /** Ce qui s'est passe a une etape : assez pour l'ecrire en toutes lettres (texte dans Textes.h), sans chaine sur le fil audio. */
 enum class Fait : uint8_t { rien = 0, depart, liaisonAjoutee, noteAjoutee, noteRetiree, hauteur, octave, decalee, glisse,
-                            developpe, contraste, depouille, seulNoyau, ornements, noyauNeuf, retour, main, memoire, seconde };
+                            developpe, contraste, depouille, seulNoyau, ornements, noyauNeuf, retour, main, memoire, seconde,
+                            longueur, noyauBouge, accent, courbes };
 struct Compte
 {
     Fait fait = Fait::rien;
     uint8_t nombre = 0;
     uint8_t sequence = 0; // 1 ou 2, 0 = les deux ou une seule ecrite
+    uint8_t autres = 0;   // changements de plus dans la meme etape
 };
 
 namespace algos
@@ -75,6 +77,15 @@ Riff creer (Famille f, uint32_t graine, const Consigne& c) noexcept;
 
 // Transformations : r devient la nouvelle version. Le noyau garde sa place. Appelables sur le fil audio, sauf noyauNeuf.
 Compte etape (Riff& r, uint32_t graine, bool premiereSeule = false) noexcept;
+/** Ce que l'evolution a le droit de changer, et vers ou elle va. */
+struct Permis
+{
+    bool noyau = false, ornements = true, accents = true, hauteurs = true, longueurs = false;
+    int caractere = 0; // 0 vivante, 1 en construction, 2 en deconstruction
+    int combien = 1;
+};
+/** Une etape de l'evolution, dans les limites donnees. Fil audio. */
+Compte evoluer (Riff& r, uint32_t graine, const Permis& p, bool premiereSeule) noexcept;
 Compte developper (Riff& r, uint32_t graine) noexcept;
 Compte contraster (Riff& r, uint32_t graine) noexcept;
 Compte depouiller (Riff& r, uint32_t graine) noexcept;

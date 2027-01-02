@@ -1,10 +1,10 @@
 #pragma once
 
+#include "Ecriture.h"
 #include "Reglages.h"
 #include "Textes.h"
+#include "Usine.h"
 #include "moteur/Algos.h"
-#include "moteur/Effets.h"
-#include "moteur/Synthe.h"
 
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/boson.h>
@@ -12,9 +12,10 @@
 #include <droz/mappeur.h>
 
 #include <atomic>
+#include <functional>
 #include <limits>
 
-/** Deux sequences, deux sons, une evolution. Le motif vit dans `Partage`, sous un SpinLock : l'interface le change sous le
+/** Deux sequences, deux sons, des courbes, une evolution. Le motif et les courbes vivent dans `Partage`, sous un SpinLock : l'interface le change sous le
     verrou, le fil audio n'essaie que le verrou et joue sa propre copie. */
 class PluginProcessor final : public juce::AudioProcessor, private juce::Timer
 {
@@ -35,7 +36,13 @@ public:
     bool acceptsMidi() const override { return true; }
     bool producesMidi() const override { return false; }
     bool isMidiEffect() const override { return false; }
-    double getTailLengthSeconds() const override { return 1.0 + 2.0 * valeur (riff::fDuree); }
+    double getTailLengthSeconds() const override
+    {
+        // le plus long des deux : la reverb, ou les repetitions du Delay jusqu'a -60 dB (une minute au plus)
+        const double temps = ccb::DelayProcessor::divisionMs (juce::roundToInt (valeur (riff::fDelayTemps)), bpmVu.load()) * 0.001;
+        const double echos = valeur (riff::fDelay) > 0.5f ? temps * (1 + 6.9 / -std::log (juce::jlimit (0.01, 0.95, (double) valeur (riff::fFeedback)))) : 0;
+        return 2.0 + juce::jmin (60.0, juce::jmax (2.0 * valeur (riff::fDuree), echos));
+    }
     int getNumPrograms() override { return 1; }
     int getCurrentProgram() override { return 0; }
     void setCurrentProgram (int) override {}
@@ -45,28 +52,31 @@ public:
     void setStateInformation (const void*, int) override;
 
     juce::AudioProcessorValueTreeState apvts;
-    std::atomic<int> editorWidth { 1120 }, editorHeight { 760 };
+    std::atomic<int> editorWidth { 1280 }, editorHeight { 820 };
 
     //==================================================================================================================
     // Le motif. Tout ce qui suit : fil de l'interface.
     static constexpr int nbMemoires = 16, maxTrajet = 12;
-    using Valeurs = std::array<float, riff::nbPar>;
+    using Valeurs = riff::Valeurs;
 
     struct Etape
     {
         riff::Compte quoi;
         riff::Riff riff;
+        riff::Mouvements mouv;
     };
     struct Memoire
     {
         bool pleine = false;
         int couleur = 0;
         riff::Riff riff;
+        riff::Mouvements mouv;
         Valeurs valeurs {};
     };
     struct Vue // ce que l'interface dessine
     {
         riff::Riff riff;
+        riff::Mouvements mouv;
         riff::Liste<Etape, maxTrajet> trajet;
         int ici = 0;
         uint32_t version = 0;
@@ -77,9 +87,34 @@ public:
 
     void varierMotif (riff::Famille f);
     void varierMotif() { varierMotif (motif().fam); }
-    void varierSon (int seq);
+
+    // Les sons et les effets, bloc par bloc : 0 a 5 pour un son, 6 a 11 pour les effets
+    enum Bloc { bSource = 0, bFiltre, bEq1, bSat, bEq2, bComp, bConv, bStereo, bLofi, bDelay, bReverb, bLimiter, nbBlocs };
+    void varierBloc (int seq, int bloc);          // un tirage neuf
+    void varierSon (int seq, bool unPeu = false); // les blocs sans cadenas
+    void varierEffets();
+    bool cadenas (int seq, int bloc) const noexcept { return (verrous.load() >> (bloc >= bConv ? bloc + 6 : bloc + 6 * seq) & 1) != 0; }
+    void cadenasser (int seq, int bloc, bool oui) noexcept;
     void choisirSon (int seq, int rang);
-    void choisirIdee (int rang);
+    void choisirEffets (int rang);
+    void choisirPreset (int rang);
+    void copierSon (int de, int vers);
+    void echangerSons();
+    // En texte, pour la bibliotheque
+    juce::String texteSon (int seq) const;
+    juce::String texteEffets() const;
+    juce::String texteComplet() const;
+    void poserTexteSon (int seq, const juce::String& t, const juce::String& nom);
+    void poserTexteEffets (const juce::String& t, const juce::String& nom);
+    void poserTexteMotif (const juce::String& t);
+    bool poserTexteComplet (const juce::String& t, const juce::String& nom);
+    struct Noms
+    {
+        juce::String preset, effets;
+        std::array<juce::String, 2> son;
+    };
+    Noms affiches; // ce qui est charge, pour les menus
+
     void unPas();
     void developper();
     void contraster();
@@ -97,8 +132,23 @@ public:
     /** Edition a la main : f change le motif, puis l'etape « Ecrit a la main » se met a jour. debut : premier geste (annulable). */
     void editer (const std::function<void (riff::Riff&)>& f, bool debut);
 
+    // Les courbes
+    riff::Mouvements mouvements() const;
+    /** f change les courbes. debut : premier geste (annulable). */
+    void editerCourbes (const std::function<void (riff::Mouvements&)>& f, bool debut);
+    /** Relie un reglage a une courbe (-1 : une nouvelle), autour de sa valeur. Renvoie la courbe, -1 si plus de place. */
+    int relier (int param, int courbe);
+    void delier (int param);
+
     void annuler();
     void retablir();
+    /** A appeler avant un geste de souris sur un reglage : il devient annulable. */
+    /** Avant qu'on touche un reglage ; ceux qu'Annuler ne rend pas ne comptent pas. */
+    void retenirGeste (int param = -1)
+    {
+        if (param < 0 || riff::table()[(size_t) param].memoire())
+            retenir();
+    }
     bool peutAnnuler() const noexcept { return ! passe.empty(); }
     bool peutRetablir() const noexcept { return ! futur.empty(); }
 
@@ -110,6 +160,7 @@ public:
     bool memoirePleine (int i) const;
     juce::String nomMemoire (int i) const { return noms[(size_t) i]; }
     int couleurMemoire (int i) const;
+    riff::Riff riffMemoire (int i) const;
     /** La phase a montrer : un drop demande a l'arret attend deja. */
     int phaseDropVue() const noexcept { return demandeDrop.load() == 1 ? 4 : phaseDrop.load(); }
     int memoireActive() const noexcept { return active.load(); }
@@ -124,6 +175,9 @@ public:
     void poser (int i, float v);
     juce::RangedAudioParameter& parametre (int i) const { return *params[(size_t) i]; }
 
+    /** Les notes recues au clavier s'ecrivent dans le noyau. */
+    std::atomic<bool> ecritClavier { false };
+
     // Ce qui joue, pour l'interface
     std::atomic<double> positionVue { 0 };      // en doubles croches depuis l'origine du riff
     std::atomic<bool> joueVu { false }, relie { false }, ecoute { false }; // ecoute : lecture sans l'hote
@@ -133,6 +187,11 @@ public:
     std::array<std::atomic<float>, 2> reductionVue { 1.0f, 1.0f };
     std::array<std::atomic<bool>, 2> calcule { false, false };
     std::atomic<float> ecraseVu { 1 };
+    std::atomic<double> horlogeCourbes { 0 }; // en doubles croches : ou en sont les courbes
+    std::array<std::atomic<float>, riff::nbPar> entendu {}; // les reglages avec courbes, macros et gestes
+    std::atomic<int> mesuresAvantEtape { -1 };
+    void ecouterChaine (int seq, std::array<float, riff::Chaine::tailleEcoute>& s) const noexcept { chaines[(size_t) seq].ecouter (s); }
+    int latenceChaine() const noexcept { return chaines[0].latence(); }
 
     /** Hauteur entendue pour une note du motif, avec la tonalite, le mode et l'octave de la sequence. */
     int hauteurEntendue (int m, int seq) const noexcept;
@@ -145,6 +204,7 @@ private:
     struct Partage
     {
         riff::Riff riff, depart;
+        riff::Mouvements mouv, mouvDepart;
         riff::Liste<Etape, maxTrajet> trajet;
         int ici = 0;
         uint32_t version = 1, graine = 7;
@@ -153,7 +213,9 @@ private:
     struct Instant
     {
         riff::Riff riff, depart;
+        riff::Mouvements mouv, mouvDepart;
         Valeurs valeurs;
+        Noms noms;
     };
 
     void ajouterEtape (Partage&, const riff::Compte&) noexcept;
@@ -164,6 +226,9 @@ private:
     riff::Consigne consigne() const noexcept;
     static uint32_t graineNeuve();
     void timerCallback() override;
+    void poserTombee();
+    void nommerRappel (int);
+    static bool pareils (const Instant&, const Instant&);
 
     // fil audio
     void lireValeurs() noexcept;
@@ -175,7 +240,16 @@ private:
     void oublierDrop() noexcept;
     void changerMotif (long long k) noexcept;
     void quitterAvant (Partage&) noexcept;
-    void poserSon (int seq, int rang);
+    void calculer (double position) noexcept;
+    void jouerNotes (int seq, const int* m, int nb, float force, bool glisse, float duree, bool lie) noexcept;
+    bool faireEvoluerCourbes (Partage&, uint32_t graine) noexcept;
+    riff::algos::Permis permis() const noexcept;
+    static bool rappele (riff::Groupe g, const Valeurs& v) noexcept;
+    /** Pose ces reglages d'un coup : le son ne passe pas par les etats du milieu. Fil de l'interface. */
+    void poserTout (const Valeurs& x);
+    Valeurs valeurs() const noexcept;
+    void tirer (Valeurs& x, int seq, int bloc, bool unPeu);
+    void poserRiff (const riff::Riff& r, const riff::Mouvements* m);
     void rappeler (int i) noexcept;
 
     std::vector<juce::RangedAudioParameter*> params;
@@ -185,24 +259,38 @@ private:
     std::unique_ptr<Partage> partage = std::make_unique<Partage>();
     std::vector<Instant> passe, futur;
     std::array<juce::String, nbMemoires> noms;
+    std::array<Noms, nbMemoires> nomsDe; // les presets charges quand chaque memoire a ete rangee
     std::atomic<bool> avant { false };
 
     // copie du fil audio
     riff::Riff joue;
+    riff::Mouvements courbes;
     uint32_t versionJouee = 0;
-    Valeurs v {};       // valeurs du bloc
+    Valeurs v {};       // valeurs du bloc, telles que les potards les donnent
+    Valeurs e {};       // avec les courbes, les macros et les gestes
     Valeurs forcees {}; // d'une memoire tout juste rappelee, jusqu'a ce que l'interface ait pose les parametres
+    std::atomic<double> bpmVu { 120 };
+    std::atomic<bool> gestesAOter { false };
     std::atomic<bool> force { false };
+    std::atomic<uint32_t> verrous { 0 };
     std::atomic<int> tombee { -1 }, demandeMemoire { -1 }, active { -1 }, demandeGarde { -1 };
     std::atomic<int> demandeDrop { 0 }; // 1 : lancer, 2 : annuler
     std::array<std::atomic<int>, 8> gestes;
     std::atomic<uint32_t> ecritGeste { 0 };
     uint32_t luGeste = 0;
+    std::array<std::atomic<int>, 32> recues; // note | pas << 8, pour l'ecriture au clavier
+    std::atomic<uint32_t> ecritRecue { 0 };
+    uint32_t luRecue = 0, derniereNote = 0;
+    int curseurClavier = -2;
+    void ecrireNote (int pas, int note);
 
     std::array<riff::Voix, 2> voix;
+    std::array<riff::Chaine, 2> chaines;
+    std::array<int, 2> calme {}; // echantillons de silence a la sortie d'une chaine : elle s'endort
     riff::Effets effets;
     double sr = 48000;
-    static constexpr int tranche = 256;
+    static constexpr int tranche = 64;
+    std::array<std::array<std::array<float, tranche>, 2>, 2> brut {};
     std::array<float, tranche> tL {}, tR {};
     droz::Smoother volume;
 
@@ -212,6 +300,9 @@ private:
     bool premiere = true, evolutionDue = false; // premiere mesure depuis un depart ; une etape attend le verrou
     int depuis = 0, arriveeDue = 0;             // mesures jouees depuis la derniere etape ; 1 developper, 2 revenir
     struct Precedente { bool lie = false; long long fin = -1; };
+    struct Derniere { std::array<int, riff::maxVoix> m {}; int nb = 0; };
+    std::array<Derniere, 2> derniere; // pour le Stutter
+    double libre = 0, kick = -1;      // horloge des courbes a l'arret ; un kick a venir, en noires
     std::array<Precedente, 2> prec;
     std::array<bool, 128> tenues {};
     int transpoClavier = 0;

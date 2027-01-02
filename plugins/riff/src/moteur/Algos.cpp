@@ -974,6 +974,104 @@ Compte etape (Riff& riff0, uint32_t graine, bool premiereSeule) noexcept
     return {};
 }
 
+Compte evoluer (Riff& x, uint32_t graine, const Permis& p, bool premiereSeule) noexcept
+{
+    Hasard r (graine ^ 0x5bd1e995u);
+    const int ton = base (x.fam);
+    Compte tout;
+    Riff y = x;
+    propre (y);
+    for (int fois = 0; fois < p.combien; ++fois)
+    {
+        Compte fait;
+        Riff z = y;
+        for (int essai = 0; essai < 30 && fait.fait == Fait::rien; ++essai)
+        {
+            const bool presse = essai < 15; // le caractere d'abord, puis tout ce qui est permis
+            const double w[] = { p.ornements ? 3.0 : 0, p.hauteurs && ! (p.caractere != 0 && presse) ? 2.0 : 0, p.accents && ! (p.caractere == 2 && presse) ? 1.4 : 0,
+                                 p.noyau ? 0.7 : 0, p.longueurs && x.nb > 1 && ! premiereSeule && ! x.v[1].lente() ? 0.6 : 0 };
+            double somme = 0;
+            for (double q : w)
+                somme += q;
+            if (somme <= 0)
+                return tout;
+            const int quoi = r.poids (w, 5);
+            const int s = x.nb < 2 || premiereSeule || x.v[1].lente() ? 0 : r.rang (2);
+            const auto seq = (uint8_t) (x.nb > 1 ? s + 1 : 0);
+            if (quoi <= 1)
+            {
+                Riff essaye = y;
+                const auto c = etape (essaye, r.a + (uint32_t) essai * 7919u, premiereSeule);
+                r();
+                const bool plus = c.fait == Fait::noteAjoutee || c.fait == Fait::liaisonAjoutee, moins = c.fait == Fait::noteRetiree;
+                const bool bouge = c.fait == Fait::hauteur || c.fait == Fait::octave;
+                const bool ok = quoi == 0 ? (plus || moins || c.fait == Fait::decalee) && ! (presse && ((p.caractere == 1 && ! plus) || (p.caractere == 2 && ! moins))) : bouge;
+                if (ok)
+                {
+                    z = essaye;
+                    fait = c;
+                }
+            }
+            else if (quoi == 2) // un accent qui va ou qui vient, ou un glisse
+            {
+                auto& v = z.v[(size_t) s];
+                if (v.notes.n == 0)
+                    continue;
+                auto& n = v.notes[r.rang (v.notes.n)];
+                if (n.k == Genre::pedale)
+                    continue;
+                if (r() < 0.35 && ! n.g && v.indice (n.p + n.l) >= 0)
+                {
+                    n.g = 1;
+                    fait = { Fait::glisse, 1, seq };
+                }
+                else
+                {
+                    n.a = ! n.a;
+                    fait = { Fait::accent, 1, seq };
+                }
+                n.c = 1;
+            }
+            else if (quoi == 3) // une note du noyau fait un pas dans la gamme
+            {
+                auto& v = z.v[(size_t) s];
+                if (v.notes.n == 0)
+                    continue;
+                auto& n = v.notes[r.rang (v.notes.n)];
+                if (! n.n || n.k == Genre::accord)
+                    continue;
+                const int d = r.de ({ -2, -1, 1, 2 });
+                for (int q = 0; q < n.nbm; ++q)
+                    n.m[(size_t) q] = (int8_t) hauteurValide (marche (n.m[(size_t) q], d, ton));
+                n.c = 1;
+                fait = { Fait::noyauBouge, 1, seq };
+            }
+            else // la boucle 2 gagne un pas, ou perd un pas vide
+            {
+                auto& v = z.v[1];
+                const int d = v.len <= 5 ? 1 : v.len >= 30 ? -1 : r.de ({ -1, 1 });
+                if (d < 0 && v.indice (v.len - 1) >= 0)
+                    continue;
+                v.len += d;
+                fait = { Fait::longueur, (uint8_t) v.len, 2 };
+            }
+        }
+        if (fait.fait == Fait::rien)
+            break;
+        // ce qui avait deja change dans cette etape reste marque
+        for (size_t s = 0; s < 2; ++s)
+            for (const auto& n : y.v[s].notes)
+                if (n.c)
+                    if (const int q = z.v[s].indice (n.p); q >= 0)
+                        z.v[s].notes[q].c = 1;
+        y = z;
+        fait.autres = (uint8_t) (tout.fait == Fait::rien ? 0 : tout.autres + 1);
+        tout = fait;
+    }
+    x = y;
+    return tout;
+}
+
 Compte developper (Riff& x, uint32_t graine) noexcept
 {
     Hasard r (graine);
