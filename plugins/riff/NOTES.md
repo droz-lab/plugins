@@ -31,6 +31,7 @@ Double synthé de riffs : deux séquences pensées ensemble, chacune avec son mo
 ### Pièges
 
 - Vider un effet remet aussi ses index à zéro : un second `prepareToPlay` à une fréquence plus basse raccourcit les tampons, et la réverb lisait alors hors du sien. Les tests du plugin passaient, `DrozRiff_outil test` tombait. L'outil remplace malloc : pour chercher avec `-fsanitize=address`, compiler aussi `tools/outil/outil.cpp` avec.
+- Tests : jamais un `PluginProcessor` ou un grand etat sur la pile. Elle fait 8 Mo sous Linux et 1 Mo sous Windows, où MSVC additionne les blocs d'une fonction : tout passait ici et plantait là-bas.
 - `retenir()` ne garde pas deux fois le même état : ne jamais dépiler `passe` à l'aveugle après un geste composé.
 - Comparer deux états par leurs valeurs, pas par leur texte : l'aller-retour par 0 à 1 de l'hôte arrondit les grandes valeurs (20000 Hz), et un test échouait une fois sur quatre.
 - Un `Bloc` de la fenêtre se place après l'ajout de ses pièces : `setBounds` avant, et rien ne s'affiche.

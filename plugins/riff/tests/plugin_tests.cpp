@@ -38,7 +38,9 @@ struct Tete final : juce::AudioPlayHead
 
 struct Banc
 {
-    PluginProcessor p;
+    // sur le tas : l'instance pese 100 Ko et la pile de Windows ne fait que 1 Mo
+    const std::unique_ptr<PluginProcessor> instance = std::make_unique<PluginProcessor>();
+    PluginProcessor& p = *instance;
     Tete t;
     double sr;
     int bloc;
@@ -250,7 +252,8 @@ static void testEvolution()
     b.regler (gEvolution, 1); // chaque mesure
     const auto avant = b.p.motif();
     b.avancer (4 * 6 + 0.5);
-    PluginProcessor::Vue v;
+    const auto tasV = std::make_unique<PluginProcessor::Vue>();
+    auto& v = *tasV;
     b.p.lireVue (v);
     verifier (v.trajet.n == 7, "six etapes ecrites en six mesures, lu " + std::to_string (v.trajet.n - 1));
     verifier (texte (avant) != texte (v.riff), "le motif a change");
@@ -392,7 +395,8 @@ static void testMemoires()
     // Etat complet
     juce::MemoryBlock m;
     b.p.getStateInformation (m);
-    PluginProcessor q;
+    const auto tasq = std::make_unique<PluginProcessor>();
+    auto& q = *tasq;
     q.setStateInformation (m.getData(), (int) m.getSize());
     verifier (texte (q.motif()) == acid && q.memoirePleine (5) && q.nomMemoire (5) == b.p.nomMemoire (5), "le projet rend motif et memoires");
     q.rappelerMemoire (5);
@@ -605,7 +609,8 @@ static void testUsine()
         vus.push_back (texte (b.p.motif()));
         // Ecrit puis relu : le meme preset
         const auto t = b.p.texteComplet();
-        PluginProcessor c;
+        const auto tasc = std::make_unique<PluginProcessor>();
+        auto& c = *tasc;
         verifier (c.poserTexteComplet (t, "x") && c.texteComplet() == t, "preset ecrit puis relu : " + nom);
     }
     const auto total = (int) usine::presets().size();
@@ -651,7 +656,8 @@ static void testCourbes()
     // Projet
     juce::MemoryBlock m;
     b.p.getStateInformation (m);
-    PluginProcessor q;
+    const auto tasq = std::make_unique<PluginProcessor>();
+    auto& q = *tasq;
     q.setStateInformation (m.getData(), (int) m.getSize());
     verifier (ecrire (q.mouvements()) == ecrire (b.p.mouvements()), "le projet rend les courbes");
     // Elles evoluent si elles le disent
@@ -748,10 +754,10 @@ static void testJeu()
         return true;
     };
     const auto lire = [&b] {
-        Valeurs v {};
+        Valeurs lues {};
         for (int k = 0; k < nbPar; ++k)
-            v[(size_t) k] = b.p.valeur (k);
-        return v;
+            lues[(size_t) k] = b.p.valeur (k);
+        return lues;
     };
     const auto t0 = lire();
     b.p.cadenasser (0, PluginProcessor::bFiltre, true);
@@ -817,7 +823,8 @@ static void testFenetre()
 {
     Banc b;
     b.p.choisirPreset (0);
-    PluginEditor ed (b.p);
+    const auto tasE = std::make_unique<PluginEditor> (b.p);
+    auto& ed = *tasE;
     for (int tour = 0; tour < 2; ++tour)
         for (int i = 0; i < Contenu::nbOnglets; ++i)
         {
@@ -935,7 +942,8 @@ static void testRelecture()
             b.t.ppq = 0;
             b.avancer (16);
         }
-        PluginProcessor::Vue v;
+        const auto tasV = std::make_unique<PluginProcessor::Vue>();
+        auto& v = *tasV;
         b.p.lireVue (v);
         verifier (v.trajet.n == 3, "evolution dans une boucle, etapes " + std::to_string (v.trajet.n - 1));
         // Et le drop aussi
@@ -985,7 +993,8 @@ static void testRelecture()
         b.avancer (12);
         verifier (b.p.ecouteAvant() && texte (b.p.motif()) == entendu, "l'evolution attend pendant qu'on compare");
         b.p.unPas();
-        PluginProcessor::Vue v;
+        const auto tasV = std::make_unique<PluginProcessor::Vue>();
+        auto& v = *tasV;
         b.p.lireVue (v);
         verifier (! b.p.ecouteAvant() && v.trajet.n == 3 && v.ici == 2, "modifier la version d'avant repart d'elle");
     }
@@ -1028,6 +1037,7 @@ static void ecrireWav (const juce::File& f, const juce::AudioBuffer<float>& b, d
 
 int main (int argc, char** argv)
 {
+    std::setvbuf (stdout, nullptr, _IONBF, 0); // si un test plante, ce qui precede reste lisible
     juce::ScopedJuceInitialiser_GUI init;
     const juce::String quoi = argc > 1 ? argv[1] : "";
     const auto dossier = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 2 ? argv[2] : ".");
@@ -1107,7 +1117,8 @@ int main (int argc, char** argv)
         b.p.relier (parSon (0, sDrive), 0);
         b.regler (gEvolution, 1);
         b.avancer (17.2);
-        PluginEditor ed (b.p);
+        const auto tasE = std::make_unique<PluginEditor> (b.p);
+        auto& ed = *tasE;
         const auto photo = [&] (const juce::String& nom) {
             const auto im = ed.createComponentSnapshot (ed.getLocalBounds(), true, 1.0f);
             const auto f = dossier.getChildFile (nom + ".png");
