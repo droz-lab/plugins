@@ -8,6 +8,8 @@
 #include "moteur/Annonces.h"
 #include "moteur/Moteur.h"
 
+#include "yoy/SnareYoy.h"
+
 #include <droz/bibliotheque.h>
 #include <droz/boson.h>
 #include <droz/dsp.h>
@@ -19,6 +21,7 @@
 #include <bitset>
 #include <functional>
 #include <map>
+#include <set>
 
 class SeqProcessor; // le Drum Sequencer (Sequenceur.h)
 class ExportAudio;
@@ -85,6 +88,15 @@ public:
     bool chargerEchantillon (int piste, const ddm::Echantillon& s) { return chargerEchantillon (piste, ddm::preparerSample (ddm::Chargeur::choix (s))); }
     /** Le meme, deja lu et pese (ddm::Chargeur) : immediat. */
     bool chargerEchantillon (int piste, const ddm::SamplePret& s);
+    /** La snare de YoY prend la piste : son coup fini joue comme un sample seul. La premiere fois les macros repartent de la
+        leur ; ensuite (le son change sous la main) elles restent ou elles sont. Fil de l'interface. Faux : silence, rien ne change. */
+    bool poserSnareYoy (int piste, const yoy::Snare& s);
+    /** Le coup de YoY en fichier, pour que le projet se rouvre sans le refaire. */
+    void ecrireSnareYoy (int piste) const;
+    /** Joue un son une fois, a part du kit. nullptr : silence. */
+    void essayer (std::shared_ptr<const juce::AudioBuffer<float>> son, double frequence);
+    static juce::File dossierSnares();
+    void refaireSnaresYoy(); // leur fichier a disparu (autre ordinateur) : rendues depuis leurs reglages. Par l'horloge
     /** Pour essayer un son puis rendre la piste comme elle etait. */
     struct Avant { ddm::Modele kit; int piste = -1; /* la seule rendue */ ddm::Macros macros {}; };
     Avant garder (int piste) const { return { modele(), piste, macros (piste) }; }
@@ -247,6 +259,10 @@ public:
     std::atomic<double> frequence { 48000.0 };
 
 private:
+    std::set<juce::String> snaresPerdues; // celles qui ne se refont pas
+    struct Essai { std::shared_ptr<const juce::AudioBuffer<float>> son; double position = 0.0, pas = 1.0; };
+    juce::SpinLock verrouEssai;
+    Essai essai;
     std::vector<PatternGarde> gardes; // sous verrou ; le plus recent a la fin
     int tourDuBuild = 0;
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();

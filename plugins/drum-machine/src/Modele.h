@@ -41,6 +41,8 @@ struct SamplePret
     juce::int64 taille = 0, date = 0; // du fichier lu : reexporte sous le meme nom, il se relit
     bool ajour() const { const juce::File f (chemin); return f.getSize() == taille && f.getLastModificationTime().toMilliseconds() == date; }
 };
+/** Un sample deja en memoire (la snare de YoY), pese comme les autres. */
+SamplePret preparerAudio (SamplePtr audio, Machine famille, const timbre::Empreinte& e, const juce::String& chemin, const juce::String& nom);
 /** La partie longue (disque, mesure), sans toucher au kit : tout fil sauf l'audio. */
 SamplePret preparerSample (const SampleChoisi& s);
 
@@ -75,6 +77,7 @@ struct Modele
         bool rogne = true;       // faux : projet d'avant la 0.3, le silence du debut fait partie du calage
         Macros macros {};        // valeurs d'origine du son : retour au double-clic
         bool cadenas = false;    // le de n'y touche pas
+        juce::String yoy;        // les reglages de Droz Snare (yoy/SnareYoy.h) si elle a fait ce sample : le fichier se refait s'il manque
     };
 
     Reglages r;

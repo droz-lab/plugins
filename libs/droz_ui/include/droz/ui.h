@@ -369,6 +369,9 @@ public:
         lumineux sur tous ses curseurs. Les autres plugins gardent le trait blanc tant qu'ils ne l'allument pas. */
     bool curseursPoint = false;
     juce::Colour couleurCurseurs { colours::valeur };
+    /** 02/01/2027 : potard avec un corps, des graduations et un arc lumineux, d'apres le CCB Rack (demande de Zomban pour la
+        Drum Machine). Les autres plugins gardent l'arc et le trait blanc tant qu'ils ne l'allument pas. */
+    bool potardsCorps = false;
 
     LookAndFeel()
     {
@@ -403,6 +406,71 @@ public:
         setColour (ScrollBar::thumbColourId, colours::line);
     }
 
+    /** Trait lumineux : deux passes larges et transparentes sous le trait net. */
+    static void tracerLueur (juce::Graphics& g, const juce::Path& p, juce::Colour c, float largeur, float lueur)
+    {
+        const auto trait = [&] (juce::Colour teinte, float l) {
+            g.setColour (teinte);
+            g.strokePath (p, juce::PathStrokeType (l, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+        };
+        if (lueur > 0.0f)
+        {
+            trait (c.withMultipliedAlpha (0.07f * lueur), largeur + 8.0f);
+            trait (c.withMultipliedAlpha (0.14f * lueur), largeur + 4.0f);
+        }
+        trait (c, largeur);
+    }
+
+    /** Le potard de potardsCorps. En dessous de 44 points, sans graduations : le corps garde la place. */
+    static void dessinerPotardCorps (juce::Graphics& g, juce::Rectangle<float> zone, float position, float startAngle, float endAngle, juce::Slider& slider)
+    {
+        const float cote = juce::jmin (zone.getWidth(), zone.getHeight());
+        const bool petit = cote < 44.0f;
+        const auto c = zone.getCentre();
+        const float r = juce::jmax (4.0f, cote * 0.5f - (petit ? 3.0f : 4.0f)); // la marge laisse la place de la lueur
+        const float rArc = petit ? r - 1.0f : r - 6.0f, rCorps = rArc - (petit ? 3.5f : juce::jmax (4.5f, rArc * 0.2f));
+        position = std::isfinite (position) ? juce::jlimit (0.0f, 1.0f, position) : 0.0f; // meme garde que drawRotarySlider
+        const float angle = startAngle + position * (endAngle - startAngle);
+        const bool actif = slider.isEnabled() && slider.isMouseOverOrDragging();
+        const float alpha = slider.isEnabled() ? 1.0f : 0.35f;
+        const auto teinte = colours::valeur.withMultipliedAlpha (alpha);
+
+        g.setColour (colours::line.withMultipliedAlpha (alpha));
+        if (! petit)
+            for (int i = 0; i <= 10; ++i)
+            {
+                const float a = startAngle + (endAngle - startAngle) * 0.1f * (float) i;
+                g.drawLine ({ c.getPointOnCircumference (r - 2.5f, a), c.getPointOnCircumference (r, a) }, i % 5 == 0 ? 1.5f : 1.0f);
+            }
+        const float l = petit ? 2.0f : 3.0f;
+        juce::Path piste;
+        piste.addCentredArc (c.x, c.y, rArc, rArc, 0.0f, startAngle, endAngle, true);
+        g.strokePath (piste, juce::PathStrokeType (l, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+        // Une course symetrique (-50 a +50) part du centre sans qu'on ait a le dire.
+        const bool milieu = slider.getProperties().contains ("drozMilieu") || (slider.getMinimum() < 0.0 && juce::approximatelyEqual (slider.getMinimum(), -slider.getMaximum()));
+        const float depart = milieu ? 0.5f * (startAngle + endAngle) : startAngle;
+        if (std::abs (angle - depart) > 0.01f)
+        {
+            juce::Path valeur;
+            valeur.addCentredArc (c.x, c.y, rArc, rArc, 0.0f, juce::jmin (depart, angle), juce::jmax (depart, angle), true);
+            tracerLueur (g, valeur, teinte, l, (actif ? 1.6f : 0.8f) * (petit ? 0.6f : 1.0f));
+        }
+
+        if (rCorps < 2.0f)
+            return;
+        const auto corps = juce::Rectangle<float> (2.0f * rCorps, 2.0f * rCorps).withCentre (c);
+        g.setGradientFill (juce::ColourGradient (colours::panel.brighter (0.14f), c.x, c.y - rCorps, colours::background.darker (0.35f), c.x, c.y + rCorps, false));
+        g.fillEllipse (corps);
+        g.setColour (actif ? teinte.withMultipliedAlpha (0.6f) : colours::line.withMultipliedAlpha (alpha));
+        g.drawEllipse (corps, 1.0f);
+
+        juce::Path aiguille;
+        aiguille.startNewSubPath (c.getPointOnCircumference (rCorps * 0.25f, angle));
+        aiguille.lineTo (c.getPointOnCircumference (rCorps * 0.9f, angle));
+        tracerLueur (g, aiguille, actif ? teinte : colours::text.withMultipliedAlpha (alpha), petit ? 1.5f : 2.0f, actif && ! petit ? 1.0f : 0.0f);
+    }
+
     //==========================================================================
     // Potard : arc fin, valeur en orange, repere blanc.
     void drawRotarySlider (juce::Graphics& g, int x, int y, int width, int height,
@@ -412,6 +480,11 @@ public:
         const auto bounds = juce::Rectangle<int> (x, y, width, height).toFloat().reduced (terre && juce::jmin (width, height) < 48 ? 2.0f : 8.0f);
         const float radius = juce::jmin (bounds.getWidth(), bounds.getHeight()) * 0.5f;
         const auto centre = bounds.getCentre();
+        if (potardsCorps)
+        {
+            dessinerPotardCorps (g, juce::Rectangle<int> (x, y, width, height).toFloat(), position, startAngle, endAngle, slider);
+            return;
+        }
         // JUCE ne borne pas la position : infinie, addCentredArc ajoute des points sans fin et l'hote tombe (docs/PIEGES.md).
         position = std::isfinite (position) ? juce::jlimit (0.0f, 1.0f, position) : 0.0f;
         const float angle = startAngle + position * (endAngle - startAngle);

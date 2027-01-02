@@ -4,6 +4,7 @@
 #include "Guet.h"
 #include "ui/BandePas.h"
 #include "ui/Cartes.h"
+#include "ui/EcranSnare.h"
 #include "ui/PageBiblio.h"
 #include "ui/PageKit.h"
 #include "ui/PageLive.h"
@@ -41,6 +42,7 @@ public:
     ddm::ui::PageBiblio& biblio() { return pageBiblio; }
     ddm::ui::PageLive& laPageLive() { return pageLive; }
     ddm::ui::Cartes& lesCartes() { return cartes; }
+    ddm::ui::EcranSnare& lEcranSnare() { return ecranSnare; }
     ::Contenu& laVueSequences() { return seqVue; }
     bool keyPressed (const juce::KeyPress&) override;
     void montrerElan (bool oui) { pageSon.montrerElan (oui); }
@@ -115,6 +117,7 @@ private:
     ddm::ui::BandePas bandePas;
     ddm::ui::PageLive pageLive;
     ddm::ui::Cartes cartes; // par-dessus les pages
+    ddm::ui::EcranSnare ecranSnare;
     ddm::ui::Onde ondeChoisie;
     uint64_t empreinteChoisie = 0;
     juce::Rectangle<int> zKit, zChoisie;

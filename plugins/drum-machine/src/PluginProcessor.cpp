@@ -395,6 +395,7 @@ bool PluginProcessor::chargerSample (int piste, const juce::File& f)
         k.extra[(size_t) piste].sample = f.getFullPathName();
         k.extra[(size_t) piste].audio = s;
         k.extra[(size_t) piste].rogne = true;
+        k.extra[(size_t) piste].yoy = {};
     });
     return true;
 }
@@ -407,6 +408,125 @@ bool PluginProcessor::chargerEchantillon (int piste, const SamplePret& s)
     modifier ([&] (Modele& k) { k.poserSample (piste, s, m); });
     poserMacros (piste, m);
     return true;
+}
+
+//==============================================================================
+// La snare de YoY
+juce::File PluginProcessor::dossierSnares() { return Dossiers::dossierDonnees().getChildFile ("Snares YoY"); }
+
+static SamplePtr coupYoy (const yoy::Snare& s)
+{
+    auto b = s.rendre();
+    const int n = juce::jmin (b.getNumSamples(), (int) (secondesSample * yoy::frequence));
+    if (n < 2 || b.getNumChannels() < 1 || ! (b.getMagnitude (0, n) > 1.0e-4f) || ! std::isfinite (b.getRMSLevel (0, 0, n)))
+        return nullptr;
+    auto a = std::make_shared<Sample>();
+    a->frequence = yoy::frequence;
+    b.setSize (b.getNumChannels(), n, true);
+    a->audio = std::move (b);
+    return a;
+}
+
+static bool ecrireWav (const juce::File& f, const Sample& s)
+{
+    if (f.existsAsFile())
+        return true; // le nom porte l'empreinte du son : le meme fichier, le meme coup
+    if (! f.getParentDirectory().createDirectory())
+        return false;
+    const juce::TemporaryFile temporaire (f);
+    {
+        std::unique_ptr<juce::OutputStream> flux = temporaire.getFile().createOutputStream();
+        if (flux == nullptr)
+            return false;
+        const auto w = juce::WavAudioFormat().createWriterFor (flux, juce::AudioFormatWriterOptions {}.withSampleRate (s.frequence).withNumChannels (s.audio.getNumChannels()).withBitsPerSample (24));
+        if (w == nullptr || ! w->writeFromAudioSampleBuffer (s.audio, 0, s.audio.getNumSamples()))
+            return false;
+    }
+    return temporaire.overwriteTargetFileWithTemporary();
+}
+
+bool PluginProcessor::poserSnareYoy (int piste, const yoy::Snare& s)
+{
+    if (piste < 0 || piste >= nbPistes)
+        return false;
+    const auto a = coupYoy (s);
+    if (a == nullptr)
+        return false;
+    const auto etat = s.etat();
+    const auto nom = s.nom() == "Nouveau" || s.nom().isEmpty() ? juce::String ("Droz Snare") : s.nom();
+    const auto chemin = dossierSnares().getChildFile (juce::File::createLegalFileName (nom) + " " + juce::String::toHexString (etat.hashCode64()) + ".wav").getFullPathName();
+    const auto avant = modele();
+    const auto i = (size_t) piste;
+    const auto machine = avant.r.pistes[i].machine == Machine::clap ? Machine::clap : Machine::snare;
+    const int d = a->audio.getNumChannels() > 1 ? 1 : 0;
+    const auto pret = preparerAudio (a, machine, timbre::mesurerSon (a->audio.getReadPointer (0), a->audio.getReadPointer (d), a->audio.getNumSamples()), chemin, nom);
+    if (pret.proche == nullptr)
+        return false;
+    if (avant.extra[i].yoy.isNotEmpty() && avant.sampleSeul (piste))
+        modifier ([&] (Modele& k) {
+            auto& e = k.extra[i];
+            e.sample = chemin;
+            e.audio = a;
+            e.yoy = etat;
+            droz::kit::copierNom (k.r.pistes[i].nom, nom.toRawUTF8());
+            k.r.pistes[i].trimDb = usine::trimPour (k.r.pistes[i].son, k.r.pistes[i].machine, pret.pesee);
+        });
+    else
+    {
+        Macros m {};
+        modifier ([&] (Modele& k) {
+            k.poserSample (piste, pret, m);
+            k.extra[i].yoy = etat;
+        });
+        poserMacros (piste, m);
+    }
+    return true;
+}
+
+void PluginProcessor::ecrireSnareYoy (int piste) const
+{
+    if (piste < 0 || piste >= nbPistes)
+        return;
+    const auto e = modele().extra[(size_t) piste];
+    if (e.yoy.isNotEmpty() && e.audio != nullptr && juce::File::isAbsolutePath (e.sample))
+        ecrireWav (juce::File (e.sample), *e.audio); // sans fichier, le coup se refait depuis ses reglages
+}
+
+void PluginProcessor::refaireSnaresYoy()
+{
+    const auto m = modele();
+    for (size_t i = 0; i < (size_t) nbPistes; ++i)
+    {
+        const auto& e = m.extra[i];
+        if (e.yoy.isEmpty() || e.audio != nullptr || snaresPerdues.count (e.yoy) != 0)
+            continue;
+        const auto s = yoy::Snare::creer();
+        const auto a = s->poser (e.yoy) ? coupYoy (*s) : nullptr;
+        if (a == nullptr)
+        {
+            snaresPerdues.insert (e.yoy);
+            continue;
+        }
+        // Le chemin vient peut-etre d'un autre ordinateur
+        const auto chemin = dossierSnares().getChildFile (juce::File::createLegalFileName (m.nom ((int) i)) + " " + juce::String::toHexString (e.yoy.hashCode64()) + ".wav");
+        ecrireWav (chemin, *a);
+        rattraper();
+        const juce::ScopedLock l (verrou);
+        for (auto& q : kit.extra) // pas un geste : rien a annuler
+            if (q.yoy == e.yoy && q.audio == nullptr)
+            {
+                q.audio = a;
+                q.sample = chemin.getFullPathName();
+            }
+        pousser();
+    }
+}
+
+void PluginProcessor::essayer (std::shared_ptr<const juce::AudioBuffer<float>> son, double frequence)
+{
+    Essai e { std::move (son), 0.0, frequence / juce::jmax (1.0, getSampleRate()) };
+    const juce::SpinLock::ScopedLockType l (verrouEssai);
+    std::swap (essai, e); // l'ancien son se libere ici, pas dans le fil audio
 }
 
 void PluginProcessor::rendre (const Avant& a)
@@ -726,7 +846,9 @@ void PluginProcessor::etiqueterTablette()
         const bool la = p.active != 0;
         const auto& e = m.extra[(size_t) i];
         juce::String son;
-        if (e.sample.isNotEmpty())
+        if (e.yoy.isNotEmpty())
+            son = m.nom (i);
+        else if (e.sample.isNotEmpty())
             son = juce::File::createFileWithoutCheckingPath (e.sample).getFileNameWithoutExtension();
         else
             for (const auto& s : usine::sons())
@@ -760,6 +882,7 @@ void PluginProcessor::timerCallback()
     if (battements++ % 12 != 0)
         return;
     publierKit();
+    refaireSnaresYoy();
     const auto t = maintenantMs();
     const auto vu = vuSequenceur.load();
     sequenceurVivant = vu != 0 && t < vu + 3000;
@@ -1452,6 +1575,20 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     }
     sequencer (n);
     avancer (n);
+
+    // Un son a l'essai dans l'ecran de la snare, a part du kit
+    if (const juce::SpinLock::ScopedTryLockType l (verrouEssai); l.isLocked() && essai.son != nullptr)
+    {
+        const auto& b = *essai.son;
+        const int fin = b.getNumSamples() - 1, droite = b.getNumChannels() > 1 ? 1 : 0;
+        for (int i = 0; i < n && essai.position < (double) fin; ++i, essai.position += essai.pas)
+        {
+            const int k = (int) essai.position;
+            const float q = (float) (essai.position - k);
+            sorties[0][0][i] += 0.7f * (b.getSample (0, k) * (1.0f - q) + b.getSample (0, k + 1) * q);
+            sorties[0][1][i] += 0.7f * (b.getSample (droite, k) * (1.0f - q) + b.getSample (droite, k + 1) * q);
+        }
+    }
 }
 
 //==============================================================================

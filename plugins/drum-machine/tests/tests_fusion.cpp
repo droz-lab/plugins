@@ -1608,6 +1608,106 @@ void testTirage()
 }
 
 /** 02/01/2027 (Zomban) : plus de patterns a kick sur chaque temps, dans les styles ou il n'y en avait aucun. */
+/** La snare de YoY : son ecran pose un coup fini sur la piste, garde par le projet meme si son fichier disparait. */
+void testYoy()
+{
+    PluginProcessor::dossierSnares().deleteRecursively();
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    Banc banc (p);
+    banc.t.joue = false;
+    const auto e = std::make_unique<PluginEditor> (p);
+    int snare = -1;
+    for (int i = 0; i < nbPistes && snare < 0; ++i)
+        if (p.modele().r.pistes[(size_t) i].machine == Machine::snare)
+            snare = i;
+    const auto coup = [&] {
+        banc.avancer (4.0);
+        p.ecouter (snare);
+        return banc.avancer (1.0);
+    };
+    const auto niveau = [] (const juce::AudioBuffer<float>& b) { return b.getRMSLevel (0, 0, b.getNumSamples()); };
+    const auto ecart = [] (const juce::AudioBuffer<float>& a, const juce::AudioBuffer<float>& b) {
+        float d = 0.0f;
+        for (int i = 0; i < a.getNumSamples(); ++i)
+            d = std::max (d, std::abs (a.getSample (0, i) - b.getSample (0, i)));
+        return d;
+    };
+    p.figer();
+    const auto avant = p.photo()->toString();
+    e->choisirPiste (snare);
+    e->montrer (PluginEditor::son);
+    auto& ecran = e->lEcranSnare();
+    ecran.ouvrir (snare);
+    verifier (ecran.isVisible() && ecran.snare() != nullptr && p.modele().sampleSeul (snare) && p.modele().extra[(size_t) snare].yoy.isNotEmpty(), "snare de YoY : l'ecran s'ouvre, la piste joue son coup");
+    bool tous = true;
+    double pire = 0.0;
+    juce::String niveaux;
+    for (int k = 0; k < yoy::Snare::nbPresetsUsine(); ++k)
+    {
+        ecran.snare()->presetUsine (k);
+        const auto t0 = juce::Time::getMillisecondCounterHiRes();
+        ecran.snare()->onEcouter();
+        pire = std::max (pire, juce::Time::getMillisecondCounterHiRes() - t0);
+        const float n = niveau (banc.avancer (1.0));
+        niveaux << juce::String (juce::Decibels::gainToDecibels (n), 1) << " ";
+        tous = tous && std::isfinite (n) && n > 0.003f;
+        banc.avancer (4.0);
+    }
+    verifier (tous, "snare de YoY : ses " + juce::String (yoy::Snare::nbPresetsUsine()) + " presets sonnent, niveaux dB " + niveaux + ", pose en " + juce::String (pire, 0) + " ms au pire");
+    // Les macros restent quand le son change sous la main
+    auto* macro = p.parametre (snare, "m1");
+    macro->setValueNotifyingHost (0.7f);
+    ecran.snare()->presetUsine (2);
+    ecran.snare()->onEcouter();
+    verifier (std::abs (macro->getValue() - 0.7f) < 0.01f, "snare de YoY : la macro reglee reste la quand le son change");
+    banc.avancer (4.0);
+    const auto voulu = coup();
+    const auto nom = p.modele().nom (snare);
+    ecran.fermer();
+    const juce::File fichier (p.modele().extra[(size_t) snare].sample);
+    verifier (! ecran.isVisible() && fichier.existsAsFile(), "snare de YoY : fermee, son coup est ecrit (" + nom + ", " + juce::String (fichier.getSize() / 1024) + " ko, reglages " + juce::String (p.modele().extra[(size_t) snare].yoy.length() / 1024) + " ko)");
+
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    for (const bool sansFichier : { false, true })
+    {
+        if (sansFichier)
+            PluginProcessor::dossierSnares().deleteRecursively();
+        const auto tas_q = std::make_unique<PluginProcessor>();
+        tas_q->setStateInformation (etat.getData(), (int) etat.getSize());
+        Banc autre (*tas_q);
+        autre.t.joue = false;
+        const bool muette = tas_q->modele().extra[(size_t) snare].audio == nullptr;
+        tas_q->refaireSnaresYoy();
+        autre.avancer (4.0);
+        tas_q->ecouter (snare);
+        const float d = ecart (voulu, autre.avancer (1.0));
+        verifier (muette == sansFichier && d < 0.001f, juce::String (sansFichier ? "snare de YoY : fichier disparu, le coup se refait" : "snare de YoY : le projet se rouvre pareil") + ", ecart " + juce::String (d, 5));
+    }
+    // Rouvrir l'ecran ne change rien au son
+    const auto memoire = p.photo()->toString();
+    ecran.ouvrir (snare);
+    ecran.tic();
+    verifier (p.photo()->toString() == memoire, "snare de YoY : rouvrir l'ecran ne touche pas a la piste");
+    // Annuler pendant que l'ecran est ouvert : il suit, et se ferme quand la piste n'est plus a lui
+    p.figer();
+    for (int k = 0; k < 40 && p.annuler(); ++k)
+        ecran.tic();
+    ecran.tic();
+    verifier (! ecran.isVisible() && p.photo()->toString() == avant, "snare de YoY : annuler rend le son d'avant et ferme l'ecran");
+    // Un autre son la remplace vraiment
+    ecran.ouvrir (snare);
+    ecran.fermer();
+    for (const auto& s : usine::sons())
+        if (s.machine == Machine::snare)
+        {
+            p.chargerSon (snare, s);
+            break;
+        }
+    verifier (p.modele().extra[(size_t) snare].yoy.isEmpty(), "snare de YoY : un son d'usine prend la suite");
+}
+
 void testDroits()
 {
     const auto tas_p = std::make_unique<PluginProcessor>();
@@ -2024,7 +2124,7 @@ int testsFusion (const juce::String& seul)
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
-                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
+                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();
