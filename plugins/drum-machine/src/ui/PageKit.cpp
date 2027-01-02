@@ -161,6 +161,10 @@ void Tuile::rafraichir()
     for (int i = 0; i < nbBase; ++i)
     {
         const int k = reliees[(size_t) i];
+        if (neutreMacro (k) > 0.0f)
+            potards[(size_t) i].slider.getProperties().set ("drozMilieu", true);
+        else
+            potards[(size_t) i].slider.getProperties().remove ("drozMilieu");
         potards[(size_t) i].decrire (fr (inf.macros[k]), fr (inf.aides[k]) + fr (". Double-clic : valeur du son."));
         potards[(size_t) i].slider.setDoubleClickReturnValue (true, c.m.extra[(size_t) piste].macros[(size_t) k] * 100.0f);
     }
