@@ -260,8 +260,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     const bool connue = largeur > 0 && hauteur > 0;
     if (connue || getActiveEditor() == nullptr) // fenetre ouverte et taille inconnue : elle garde la sienne
     {
-        editorWidth = connue ? juce::jlimit (largeurDeBase * 3 / 4, largeurDeBase * 2, largeur) : 0;
-        editorHeight = connue ? juce::jlimit (hauteurDeBase * 3 / 4, hauteurDeBase * 2, hauteur) : 0;
+        editorWidth = connue ? juce::jlimit (largeurDeBase / 2, largeurDeBase * 2, largeur) : 0;
+        editorHeight = connue ? juce::jlimit (hauteurDeBase / 2, hauteurDeBase * 2, hauteur) : 0;
     }
     page = juce::jlimit (0, 1, static_cast<int> (state.getProperty ("page", 0)));
     // Un reglage absent de l'etat (projet d'une version plus ancienne) reprend sa valeur par defaut.

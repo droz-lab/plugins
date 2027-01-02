@@ -116,6 +116,7 @@ compte, renommer ensuite la piste ne change plus rien.
 
 ## Cas limites
 
+- Fenêtre : ramenée à l'ouverture si elle dépasse l'écran, barre des tâches et barre de titre comptées ; le projet garde sa taille pour un écran plus grand. Barre d'espace : lance ou arrête la lecture de Live (Windows).
 - Silence en entree, puis reprise du son : les queues finissent, puis silence exact et presque plus de calcul.
 - Niveau d'entree a 0 dBFS, reglages au maximum : la sortie des effets s'arrondit à 0 dBFS, à partir de -2 dB en Piste et de
   -0,5 dB en Mix (un morceau masterisé est déjà fort). Volume au-dessus de 0 dB : à

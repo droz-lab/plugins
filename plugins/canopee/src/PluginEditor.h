@@ -4,6 +4,7 @@
 #include "PluginProcessor.h"
 
 #include <droz/boutons.h>
+#include <droz/fenetre.h>
 #include <droz/ui.h>
 
 #include <functional>
@@ -154,6 +155,7 @@ private:
     int tics = 0;
 
     juce::TooltipWindow tooltips { this }; // affiche les info-bulles des controles
+    droz::ui::FenetreHote hote { *this }; // tient dans l'ecran, espace = lecture de Live
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };
