@@ -570,9 +570,24 @@ void testerLesFrappes()
         bloc (r, &la);
         return crete (r, 100);
     };
-    PluginProcessor neuf;
-    neuf.prepareToPlay (48000.0, 512);
-    const float avecCourbe = jouerNappe (p), sansCourbe = jouerNappe (neuf);
+    // Deux Humus neufs, le meme nombre de blocs : seule la courbe les separe. « p » attend l'horloge du poste, ses
+    // oscillateurs ne sont jamais au meme point et la crete de la nappe varie presque du simple au double (vu le 02/01/2027).
+    const auto apresFx = [&] (bool courbe) {
+        PluginProcessor r;
+        r.prepareToPlay (48000.0, 512);
+        regler (r, "role", 8.0f);
+        r.poserSon (humus::rangDuSon (techno, humus::Role::fx));
+        bloc (r, &montee);
+        for (int i = 0; i < 120; ++i)
+        {
+            const auto c = juce::MidiMessage::controllerEvent (8, 74, i);
+            bloc (r, courbe ? &c : nullptr);
+        }
+        bloc (r, courbe ? &zero : nullptr);
+        bloc (r, &fin);
+        return jouerNappe (r);
+    };
+    const float avecCourbe = apresFx (true), sansCourbe = apresFx (false);
     verifier (avecCourbe > 0.8f * sansCourbe, "retour a une voix : la courbe des FX n'a pas ferme le son",
               std::to_string (avecCourbe) + " " + std::to_string (sansCourbe));
 }

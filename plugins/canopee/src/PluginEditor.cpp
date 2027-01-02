@@ -554,13 +554,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         // Premiere ouverture : la taille de base, ou moins si l'ecran est petit.
         float echelle = 1.0f;
         if (const auto* affichage = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
-            echelle = juce::jlimit (0.75f, 1.0f, juce::jmin ((float) affichage->userBounds.getWidth() * 0.9f / (float) largeurBase,
+            echelle = juce::jlimit (0.5f, 1.0f, juce::jmin ((float) affichage->userBounds.getWidth() * 0.9f / (float) largeurBase,
                                                               (float) affichage->userBounds.getHeight() * 0.85f / (float) hauteurBase));
         width = juce::roundToInt ((float) largeurBase * echelle);
         height = juce::roundToInt ((float) hauteurBase * echelle);
     }
     setResizable (true, true);
-    setResizeLimits (largeurBase * 3 / 4, hauteurBase * 3 / 4, largeurBase * 2, hauteurBase * 2);
+    setResizeLimits (largeurBase / 2, hauteurBase / 2, largeurBase * 2, hauteurBase * 2);
     if (auto* contrainte = getConstrainer())
         contrainte->setFixedAspectRatio ((double) largeurBase / (double) hauteurBase);
     setSize (width, height);
@@ -638,7 +638,7 @@ void PluginEditor::paint (juce::Graphics& g) { g.fillAll (couleurs::background);
 
 void PluginEditor::resized()
 {
-    if (ready)
+    if (ready && ! hote.ajuste())
     {
         processor.editorWidth = getWidth();
         processor.editorHeight = getHeight();
