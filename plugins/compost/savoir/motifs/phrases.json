@@ -321,7 +321,7 @@
     },
     {
       "id": "phrase-tekno-basse-courte",
-      "titre": "Contretemps court : des coups secs a contretemps, un rebond a l'octave toutes les deux mesures",
+      "titre": "Contretemps court : des coups secs a contretemps, la derniere note des deux mesures saute a l'octave",
       "niveau": "I",
       "signe": "claude",
       "source": {
@@ -340,7 +340,7 @@
       ],
       "notes": [
         ". . 1! . | . . 1! . | . . 1! . | . . 1! .",
-        ". . 1! . | . . 1! . | . . 1! . | . . 1! 1'?"
+        ". . 1! . | . . 1! . | . . 1! . | . . 1'! ."
       ]
     },
     {

@@ -171,6 +171,12 @@ def verifier():
              "batterie": {"batterie_patron"}, "nappe": {"nappe_motif"}, "contrechant": {"phrase_contrechant"},
              "fx": {"fx_jeu", "fx_echo", "fx_coupure", "fx_descente", "fx_balayage"}}
     phrases = {str(f["numero"]): f["role"] for f in json.loads(lire(os.path.join(COMPOST, "savoir", "motifs", "phrases.json")))["phrases"]}
+    # En tekno, la basse n'enchaine jamais deux doubles (Fx, 02/01/2027).
+    for f in json.loads(lire(os.path.join(COMPOST, "savoir", "motifs", "phrases.json")))["phrases"]:
+        if f["role"] == "basse" and {"mentalcore", "acidcore", "tribe"} & set(f["genres"]):
+            joue = [c not in ".-" for m in f["notes"] for c in m.replace("|", " ").split()]
+            if any(x and y for x, y in zip(joue, joue[1:] + joue[:1])):
+                erreurs.append("phrase %d : deux doubles de suite dans une basse tekno" % f["numero"])
     places, noms = {}, set()
     for v in json.loads(lire(VARIANTES))["variantes"]:
         n = "%s/%s/%s" % (v["preset"], v["role"], v["numero"])

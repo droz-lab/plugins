@@ -38,7 +38,7 @@ constexpr float niveauxDesVariantes[] = {
     -1.5f, // Mentalcore, Fonderie nue
     -1.3f, // Mentalcore, Bitume mental
     -7.0f, // Mentalcore, Spirale longue
-    2.0f, // Acidcore, Basse courte
+    2.2f, // Acidcore, Basse courte
     -0.7f, // Acidcore, Basse au carré
     2.3f, // Acidcore, Coup acide
     -2.6f, // Acidcore, Acide en scie
