@@ -414,7 +414,6 @@ void PageLive::Potard::montrer (int m)
     {
         lien = std::make_unique<AttacheSlider> (page.c.p.apvts, PluginProcessor::idLive (m), bouton);
         bouton.setDoubleClickReturnValue (true, 0.0);
-        bouton.setTooltip (aideMacro (live::macros[m]));
         bouton.setColour (juce::Slider::rotarySliderFillColourId, teinteDe (live::macros[m]));
     }
     repaint();
@@ -431,19 +430,6 @@ void PageLive::Potard::paint (juce::Graphics& g)
 {
     if (macro < 0)
         return;
-    // Ce qu'elle bouge ; la phrase est dans l'info-bulle
-    const auto effets = effetsDe (live::macros[macro]);
-    g.setFont (droz::ui::body (11.0f));
-    const float pas = std::min (13.0f, ((float) getHeight() - 128.0f) / (float) std::max<size_t> (1, effets.size()));
-    float y = 128.0f;
-    for (const auto& [t, teinte] : effets)
-    {
-        g.setColour (teinte);
-        g.fillEllipse (14.0f, y + pas * 0.5f - 2.5f, 5.0f, 5.0f);
-        g.setColour (couleurs::dim.brighter (0.15f));
-        g.drawText (t, juce::Rectangle<float> (24.0f, y, (float) getWidth() - 28.0f, pas), juce::Justification::centredLeft, true);
-        y += pas;
-    }
     // Ce que le drop ou un fill y ajoute en ce moment
     const float voulue = live::raccourci (macro) != nullptr ? 0.0f : (float) bouton.getValue() * 0.01f;
     if (std::abs (entendue - voulue) > 0.02f)
@@ -452,6 +438,133 @@ void PageLive::Potard::paint (juce::Graphics& g)
         g.setColour (couleurs::fill);
         g.fillRect (juce::Rectangle<float>::leftTopRightBottom (cx + demi * std::min (voulue, entendue), 120.0f, cx + demi * std::max (voulue, entendue), 122.0f));
     }
+}
+
+void PageLive::Bulle::montrer (int m, juce::Rectangle<int> potard, juce::Rectangle<int> dans)
+{
+    if (m < 0)
+        return setVisible (false);
+    if (m == macro && isVisible())
+        return;
+    macro = m;
+    const auto n = (int) effetsDe (live::macros[m]).size();
+    const int w = 268, h = 30 + 34 + 15 * ((n + 1) / 2) + 24;
+    setBounds (juce::jlimit (dans.getX(), dans.getRight() - w, potard.getCentreX() - w / 2), potard.getBottom() + 4, w, h);
+    setVisible (true);
+    toFront (false);
+    repaint();
+}
+
+void PageLive::Bulle::paint (juce::Graphics& g)
+{
+    if (macro < 0)
+        return;
+    const auto& m = live::macros[macro];
+    const auto r = getLocalBounds().toFloat();
+    g.setColour (couleurs::background);
+    g.fillRoundedRectangle (r, corner + 1.0f);
+    g.setColour (teinteDe (m));
+    g.drawRoundedRectangle (r.reduced (0.5f), corner + 1.0f, 1.0f);
+    auto z = getLocalBounds().reduced (12, 8);
+    g.setColour (couleurs::text);
+    g.setFont (droz::ui::body (13.5f));
+    g.drawText (fr (m.nom), z.removeFromTop (18), juce::Justification::centredLeft);
+    g.setColour (couleurs::dim.brighter (0.15f));
+    g.setFont (droz::ui::body (11.5f));
+    g.drawFittedText (fr (m.aide), z.removeFromTop (32), juce::Justification::topLeft, 2, 1.0f);
+    z.removeFromTop (4);
+    const auto effets = effetsDe (m);
+    for (size_t i = 0; i < effets.size(); ++i)
+    {
+        const float x = (float) (z.getX() + (int) (i % 2) * z.getWidth() / 2), y = (float) z.getY() + 15.0f * (float) (i / 2);
+        g.setColour (effets[i].second);
+        g.fillEllipse (x, y + 5.0f, 5.0f, 5.0f);
+        g.setColour (couleurs::text);
+        g.drawText (effets[i].first, juce::Rectangle<float> (x + 10.0f, y, (float) z.getWidth() * 0.5f - 12.0f, 15.0f), juce::Justification::centredLeft, true);
+    }
+    g.setColour (couleurs::dim);
+    g.drawText (fr (live::raccourci (macro) != nullptr ? "Double-clic : valeur de départ." : "Double-clic : au neutre."), getLocalBounds().reduced (12, 6).removeFromBottom (15), juce::Justification::centredLeft);
+}
+
+//==============================================================================
+void PageLive::Reperage::tic()
+{
+    const auto cq = seq.calques();
+    int64_t h = seq.hostPlaying.load() ? 1 + (int64_t) std::max (0, seq.mesureJouee.load()) * 64 + std::max (0, seq.pasJoue.load()) : 0;
+    for (int i = 0; i < 4; ++i)
+        h = h * 8 + (cq.variation[i] ? 1 : 0) + (cq.fill[i] ? 2 : 0) + (seq.mesureCoupee (i) ? 4 : 0);
+    h = h * 100 + seq.reglages().forme + cq.arc * 20;
+    if (h != vu)
+    {
+        vu = h;
+        repaint();
+    }
+}
+
+void PageLive::Reperage::paint (juce::Graphics& g)
+{
+    const auto r = seq.reglages();
+    const auto cq = seq.calques();
+    const bool joue = seq.hostPlaying.load() && seq.mesureJouee.load() >= 0;
+    const int mj = joue ? seq.mesureJouee.load() : 0, pj = joue ? seq.pasJoue.load() : -1;
+    const int N = std::max (1, r.pas), bt = std::max (1, dds::pasParTemps (N));
+    for (int i = 0; i < 4; ++i)
+    {
+        const auto c = mesure (i).toFloat();
+        const bool ici = joue && mj % 4 == i, coupee = seq.mesureCoupee (i);
+        g.setColour (ici ? couleurs::line.withAlpha (0.55f) : couleurs::background);
+        g.fillRoundedRectangle (c, corner);
+        g.setColour (ici ? couleurs::accent : isMouseOver() && c.contains (getMouseXYRelative().toFloat()) ? couleurs::dim : couleurs::line);
+        g.drawRoundedRectangle (c.reduced (0.5f), corner, 1.0f);
+        const float a = coupee ? 0.3f : 1.0f; // grisee, jamais barree
+        g.setColour ((ici ? couleurs::text : couleurs::dim).withMultipliedAlpha (a));
+        g.setFont (droz::ui::caps (14.0f));
+        g.drawText (juce::String::charToString ((juce::juce_wchar) dds::partieDe (r.forme, i)), c.withTrimmedLeft (10.0f).withHeight (26.0f), juce::Justification::centredLeft);
+        g.setFont (droz::ui::caps (8.5f));
+        float x = c.getX() + 30.0f;
+        for (auto [oui, nom, teinte] : { std::tuple { cq.variation[i], "VAR", couleurs::variation }, { cq.fill[i], "FILL", couleurs::fill } })
+            if (oui)
+            {
+                g.setColour (teinte.withMultipliedAlpha (a));
+                g.drawText (nom, juce::Rectangle<float> (x, c.getY(), 32.0f, 26.0f), juce::Justification::centredLeft);
+                x += 32.0f;
+            }
+        // les pas de la mesure, celui qui joue allume
+        const auto l = c.reduced (8.0f, 0.0f).withTop (c.getBottom() - 15.0f).withBottom (c.getBottom() - 7.0f);
+        const float w = l.getWidth() / (float) N;
+        for (int s = 0; s < N; ++s)
+        {
+            g.setColour (ici && s == pj ? couleurs::accent : ici && s < pj ? couleurs::accent.withAlpha (0.35f) : (s / bt % 2 == 0 ? couleurs::line.brighter (0.1f) : couleurs::line.darker (0.25f)).withMultipliedAlpha (a));
+            g.fillRoundedRectangle (l.getX() + w * (float) s + 1.0f, l.getY(), std::max (1.0f, w - 2.0f), l.getHeight(), 1.0f);
+        }
+    }
+    // l'arc : ou il en est, et sa hauteur
+    const auto z = getLocalBounds().removeFromBottom (18).toFloat();
+    g.setFont (droz::ui::body (11.5f));
+    g.setColour (couleurs::dim);
+    if (cq.arc <= 0)
+    {
+        g.drawText (joue ? "Mesure " + juce::String (mj + 1) + fr (" depuis le départ · arc éteint") : fr ("À l'arrêt · arc éteint"), z, juce::Justification::centredLeft);
+        return;
+    }
+    const int la = joue ? mj % cq.arc : -1;
+    g.drawText ("Arc " + juce::String (std::max (0, la) + 1) + "/" + juce::String (cq.arc), z.withWidth (72.0f), juce::Justification::centredLeft);
+    const auto b = z.withTrimmedLeft (72.0f);
+    const float w = b.getWidth() / (float) cq.arc;
+    for (int i = 0; i < cq.arc; ++i)
+    {
+        const float h = juce::jlimit (0.12f, 1.0f, 0.5f + (float) dds::arcQ (cq, i));
+        g.setColour (i == la ? couleurs::evolution : couleurs::evolution.withAlpha (i < la ? 0.5f : 0.22f));
+        g.fillRect (b.getX() + w * (float) i, b.getBottom() - h * b.getHeight(), std::max (1.0f, w - 1.0f), h * b.getHeight());
+    }
+}
+
+void PageLive::Reperage::mouseDown (const juce::MouseEvent& e)
+{
+    for (int i = 0; i < 4; ++i)
+        if (mesure (i).contains (e.getPosition()))
+            seq.basculerMesure (i);
+    tic();
 }
 
 //==============================================================================
@@ -611,11 +724,11 @@ PageLive::PageLive (Contexte& contexte)
     freeze.onClick = [this] { auto* p = seq.apvts.getParameter ("freeze"); poser (p, p->getValue() > 0.5f ? 0.0f : 1.0f); };
     fill.setTooltip (fr ("Tant que tu tiens, le batteur part en fill, avec toutes les pistes, même pendant un Build."));
     fill.tenir = [this] (bool oui) { seq.fillTenu = oui; };
-    roll.setTooltip (fr ("Tant que tu tiens, ça roule : sur le hat, ou sur la piste choisie dessous. Marche aussi pendant un Build. Le pad « Rolls » règle la vitesse."));
+    roll.setTooltip (fr ("Tant que tu tiens, ça roule : sur le hat, ou sur la piste choisie dessous. Marche aussi pendant un Build. Le pad « Rolls » change la vitesse sous la main."));
     roll.tenir = [this] (bool oui) {
         if (oui)
             seq.padRollY.store (0.75f);
-        seq.padRollX.store (oui ? 0.5f : -1.0f);
+        seq.padRollX.store (oui ? (float) (c.p.nbRolls.load() - 2) * 0.25f : -1.0f);
     };
     build.setTooltip (fr ("Quelques sons seulement, la partie A, sans fill, variation, arc ni crash. Monte les étapes pour faire entrer les autres. Un second appui, ou l'impact d'un drop, rend les séquences complètes."));
     build.onClick = [this] {
@@ -624,7 +737,7 @@ PageLive::PageLive (Contexte& contexte)
     };
     montee.relier (ds.getParameter ("drop_montee"), fr ("Montée"), 72, { { 0, "1 mesure" }, { 1, "2 mesures" }, { 2, "4 mesures" }, { 3, "8 mesures" }, { 4, "16 mesures" }, { 5, "32 mesures" } }, fr ("Longueur de la montée du drop."), couleurs::accent);
     respiration.relier (ds.getParameter ("drop_respiration"), "Respiration", 72, { { 0, "Aucune" }, { 1, fr ("½ temps") }, { 2, "1 temps" }, { 3, "2 temps" }, { 4, "1 mesure" } }, fr ("Le trou juste avant l'impact. Se change pendant la montée."), couleurs::accent);
-    intensite.relier (ds.getParameter ("drop_intensite"), fr ("Intensité"), 72, { { 1, fr ("1 · on le devine") }, { 2, fr ("2 · léger") }, { 3, fr ("3 · net") }, { 4, fr ("4 · fort") }, { 5, fr ("5 · abusé") } }, fr ("Force du drop."), couleurs::accent);
+    intensite.relier (ds.getParameter ("drop_intensite"), "Force", 72, { { 1, fr ("1 · on le devine") }, { 2, fr ("2 · léger") }, { 3, fr ("3 · net") }, { 4, fr ("4 · fort") }, { 5, fr ("5 · abusé") } }, fr ("Force du drop."), couleurs::accent);
     longueurFreeze.relier (ds.getParameter ("freeze_longueur"), "Freeze", 72, { { 4, fr ("½ temps") }, { 5, "1 temps" }, { 6, "2 temps" }, { 0, fr ("½ mesure") }, { 1, "1 mesure" }, { 2, "2 mesures" }, { 3, "4 mesures" } }, fr ("Longueur de la boucle du freeze."), couleurs::variation);
     std::vector<std::pair<int, juce::String>> l;
     for (int i = 0; i < PluginProcessor::nbChemins; ++i)
@@ -634,6 +747,11 @@ PageLive::PageLive (Contexte& contexte)
     rouleur.relier ([this] { return c.p.rouleur.load(); }, [this] (int v) { c.p.reglerRouleur (v); }, "Roll", 50,
                     { { PluginProcessor::rHat, "Hat" }, { PluginProcessor::rSnare, "Snare" }, { PluginProcessor::rKick, "Kick" }, { PluginProcessor::rPercs, "Percus" }, { PluginProcessor::rSnareHat, "Snare + hat" }, { PluginProcessor::rTourne, fr ("Tour à tour") } },
                     fr ("Ce que Roll fait rouler. Percus et Tour à tour changent de piste à chaque temps."), couleurs::evolution);
+    nbRolls.relier ([this] { return c.p.nbRolls.load(); }, [this] (int v) {
+                        c.p.reglerNbRolls (v);
+                        if (roll.isDown()) // tenu en ce moment : il suit
+                            seq.padRollX.store ((float) (v - 2) * 0.25f);
+                    }, "Nombre", 50, { { 2, fr ("× 2 par pas") }, { 3, fr ("× 3 par pas") }, { 4, fr ("× 4 par pas") }, { 6, fr ("× 6 par pas") } }, fr ("Combien de coups Roll joue dans chaque pas."), couleurs::evolution);
 
     varier.setTooltip (fr ("Une autre idée : le pattern, les sons, ou les deux (« Agit sur »)."));
     varier.onClick = [this] { inventer (PluginProcessor::gVarier); };
@@ -675,7 +793,27 @@ PageLive::PageLive (Contexte& contexte)
     ressort.setTooltip (fr ("Allumé : un pad lâché revient au neutre. Éteint : il reste où tu l'as laissé."));
     ressort.onClick = [this] { c.p.changerMontre ([this] (live::Montre& m) { m.ressort = ressort.getToggleState(); }); };
 
-    for (auto* q : std::initializer_list<juce::Component*> { &drop, &freeze, &fill, &roll, &build, &montee, &respiration, &intensite, &longueurFreeze, &chemin, &etape, &rouleur, &layouts, &varier, &biblio, &avant, &memoires, &portee, &bascule, &reprendre,
+    reperage.setTooltip (fr ("Où on en est : la mesure et le pas qui jouent, et l'arc. Toucher une mesure : la couper, ou la rendre."));
+    lienEvolution = std::make_unique<AttacheSlider> (ds, "evolution", evolution);
+    lienOrnements = std::make_unique<AttacheSlider> (ds, "variation", ornements);
+    evolution.setTooltip (fr ("Évolution : ce qui change à chaque cycle. 0 : rien ne bouge. Le même réglage que dans l'onglet Règles."));
+    ornements.setTooltip (fr ("Ornements : ce que les mesures « Var » ajoutent. Le même réglage que dans l'onglet Règles."));
+    lienIntensite = std::make_unique<AttacheSlider> (ds, "intensite_visee", intensiteVisee);
+    intensiteVisee.setDoubleClickReturnValue (true, 3.0);
+    intensiteVisee.setTooltip (fr ("Intensité : vers quel niveau va Varier, de 1 (groove nu) à 5 (sommet). Le même réglage que sur la page Séquences."));
+    intensiteVisee.onValueChange = [this] { repaint (zMem); };
+    addAndMakeVisible (intensiteVisee);
+    for (auto* q : { &evolution, &ornements })
+        q->setPopupDisplayEnabled (true, true, this);
+    garder.setButtonText ("Garder");
+    garder.setTooltip (fr ("Écrit dans la grille ce que l'évolution joue en ce moment."));
+    garder.onClick = [this] { seq.garderEvolution(); c.dire (fr ("Le pattern du moment est gardé.")); };
+    revenir.setButtonText (fr ("Départ"));
+    revenir.setTooltip (fr ("Oublie ce que l'évolution a changé : le pattern de départ revient au cycle suivant."));
+    revenir.onClick = [this] { seq.oublierEvolution(); c.dire (fr ("Retour au pattern de départ.")); };
+    addChildComponent (bulle);
+
+    for (auto* q : std::initializer_list<juce::Component*> { &reperage, &evolution, &ornements, &garder, &revenir, &nbRolls, &drop, &freeze, &fill, &roll, &build, &montee, &respiration, &intensite, &longueurFreeze, &chemin, &etape, &rouleur, &layouts, &varier, &biblio, &avant, &memoires, &portee, &bascule, &reprendre,
                                                               &neutre, &ressort, &dropMacro, &fillMacro, &dropDose, &fillDose })
         addAndMakeVisible (*q);
 
@@ -807,7 +945,10 @@ void PageLive::menuLayouts()
         noms.add (nom);
     const auto ici = layoutEnCours();
     juce::PopupMenu m, retirer;
-    m.addSectionHeader ("Layouts");
+    m.addSectionHeader ("Droz");
+    for (int i = 0; i < (int) std::size (live::layoutsDroz); ++i)
+        m.addItem (50 + i, fr (live::layoutsDroz[i].nom) + " : " + fr (live::layoutsDroz[i].idee), true, ici == live::layoutsDroz[i].texte);
+    m.addSectionHeader (fr ("Les miens"));
     for (int i = 0; i < noms.size(); ++i)
     {
         m.addItem (100 + i, noms[i], true, rangement.noms[noms[i]] == ici);
@@ -829,6 +970,11 @@ void PageLive::menuLayouts()
         }
         else if (r == 2)
             p.nommerLayout();
+        else if (r >= 50 && r < 50 + (int) std::size (live::layoutsDroz))
+        {
+            p.poserLayout (live::layoutsDroz[r - 50].texte);
+            p.c.dire ("Layout : " + fr (live::layoutsDroz[r - 50].nom));
+        }
         else if (r >= 10000)
             p.rangement.changer ([&] (Rangement& q) { q.noms.erase (noms[r - 10000]); });
         else
@@ -961,8 +1107,16 @@ void PageLive::tic()
     build.etat (c.p.buildActif());
     if (c.p.cheminBuild.load() != cheminVu)
         relierEtapes();
-    for (auto* q : { &montee, &respiration, &intensite, &longueurFreeze, &chemin, &etape, &rouleur })
+    for (auto* q : { &montee, &respiration, &intensite, &longueurFreeze, &chemin, &etape, &rouleur, &nbRolls })
         q->tic();
+    reperage.tic();
+    {
+        int dessus = -1;
+        for (int i = 0; i < nbM; ++i)
+            if (const auto& q = *potards[(size_t) i]; q.macro >= 0 && q.isMouseOver (true) && ! q.choix.isMouseButtonDown())
+                dessus = i;
+        bulle.montrer (dessus < 0 ? -1 : potards[(size_t) dessus]->macro, dessus < 0 ? juce::Rectangle<int>() : potards[(size_t) dessus]->getBounds(), getLocalBounds());
+    }
     for (auto* q : { &portee, &bascule, &reprendre })
         q->tic();
     if (const auto v = c.p.montre(); v.m != montreVu.m || v.p != montreVu.p || v.ressort != montreVu.ressort) // la tablette les change aussi
@@ -997,10 +1151,12 @@ void PageLive::resized()
     const int e = 12;
     auto haut = r.removeFromTop (274);
     r.removeFromTop (e);
-    zMacros = r.removeFromTop (252);
+    zMacros = r.removeFromTop (174); // 02/01/2027, Zomban : plus basse, ce que fait une macro se lit sous la souris
     r.removeFromTop (e);
     zPistes = r.removeFromRight (590);
     r.removeFromRight (e);
+    zVisu = r.removeFromBottom (128);
+    r.removeFromBottom (e);
     zPads = r;
     zPousser = haut.removeFromLeft (470);
     haut.removeFromLeft (e);
@@ -1019,11 +1175,12 @@ void PageLive::resized()
     for (auto* q : { &montee, &respiration, &intensite, &longueurFreeze })
         q->setBounds (g.getX(), g.getY() + 30 * k++, g.getWidth(), 26);
     k = 0;
-    for (auto* q : { &chemin, &etape, &rouleur })
+    for (auto* q : { &chemin, &etape, &rouleur, &nbRolls })
         q->setBounds (d.getX(), d.getY() + 30 * k++, d.getWidth(), 26);
 
     auto m = zMem.reduced (e, 10);
     l = m.removeFromTop (32);
+    intensiteVisee.setBounds (l.removeFromLeft (226).withTrimmedLeft (60).withTrimmedRight (28).withSizeKeepingCentre (138, 22));
     juce::Component* rangee[] = { &varier, &biblio, &gestes[0], &gestes[1], &gestes[2], &avant };
     const int wb = (l.getWidth() - 5 * 6) / 6;
     for (int i = 0; i < 6; ++i)
@@ -1049,6 +1206,17 @@ void PageLive::resized()
     for (int i = 0; i < nbM; ++i)
         potards[(size_t) i]->setBounds (z.getX() + z.getWidth() * i / nbM, z.getY(), z.getWidth() / nbM, z.getHeight());
 
+    auto v = zVisu.reduced (e, 10);
+    auto cote = v.removeFromRight (236);
+    v.removeFromRight (18);
+    reperage.setBounds (v.withTrimmedTop (22));
+    cote.removeFromTop (4);
+    for (auto* q : { &evolution, &ornements })
+        q->setBounds (cote.removeFromTop (34).withTrimmedLeft (76).withSizeKeepingCentre (160, 22));
+    cote.removeFromTop (6);
+    garder.setBounds (cote.removeFromTop (26).removeFromLeft (115));
+    revenir.setBounds (garder.getBounds().translated (121, 0));
+
     auto p = zPads.reduced (e, 8);
     ressort.setBounds (p.removeFromTop (26).removeFromRight (110));
     p.removeFromTop (6);
@@ -1066,7 +1234,7 @@ void PageLive::resized()
 
 void PageLive::paint (juce::Graphics& g)
 {
-    for (const auto& z : { zPousser, zMem, zMacros, zPads, zPistes })
+    for (const auto& z : { zPousser, zMem, zMacros, zPads, zVisu, zPistes })
         droz::ui::drawPanel (g, z);
     g.setColour (couleurs::dim);
     g.setFont (droz::ui::caps (9.0f));
@@ -1074,9 +1242,16 @@ void PageLive::paint (juce::Graphics& g)
     t ("À pousser", zPousser, 4);
     t ("Macros", zMacros);
     t ("Pads", zPads);
+    t ("Où on en est", zVisu, 6);
     t ("Pistes", zPistes, 7);
     g.setFont (droz::ui::body (12.0f));
     g.drawText (fr ("toucher : couper  ·  tenir : seule"), zPistes.reduced (12, 7).removeFromTop (24), juce::Justification::centredRight);
+    for (auto [q, nom] : { std::pair { &evolution, "Évolution" }, { &ornements, "Ornements" } })
+        g.drawText (fr (nom), q->getX() - 76, q->getY(), 72, q->getHeight(), juce::Justification::centredLeft);
+    g.drawText (fr ("Intensité"), intensiteVisee.getX() - 60, intensiteVisee.getY(), 58, intensiteVisee.getHeight(), juce::Justification::centredLeft);
+    g.setColour (couleurs::text);
+    g.drawText (juce::String (juce::roundToInt (intensiteVisee.getValue())), intensiteVisee.getRight(), intensiteVisee.getY(), 18, intensiteVisee.getHeight(), juce::Justification::centredRight);
+    g.setColour (couleurs::dim);
     g.drawText ("Le drop pousse", dropMacro.getX() - 106, dropMacro.getY(), 100, 26, juce::Justification::centredRight);
     g.drawText ("les fills", fillMacro.getX() - 66, fillMacro.getY(), 60, 26, juce::Justification::centredRight);
     auto l = juce::Rectangle<int> (zMacros.getX() + 90, zMacros.getY() + 8, 200, 24);

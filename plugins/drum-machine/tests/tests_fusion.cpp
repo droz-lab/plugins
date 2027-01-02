@@ -1361,6 +1361,102 @@ void testBoucle()
     verifier (perdus == 0 && doubles == 0, "boucle du DAW : aucun kick perdu (" + juce::String (perdus) + ") ni double (" + juce::String (doubles) + ") sur " + juce::String (tours) + " tours");
 }
 
+/** La fiche d'une case, « Tel quel », Build qui baisse le kit, les layouts livres. */
+void testInfluences()
+{
+    const auto tas = std::make_unique<PluginProcessor>();
+    auto& p = *tas;
+    regler (p.apvts, "seq_actif", 1.0f);
+    p.accorder();
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto& seq = *p.seq;
+    auto& g = dynamic_cast<PluginEditor*> (ed.get())->laVueSequences().laGrille();
+    using S = SeqProcessor;
+    const auto poser = [&] (const char* id, float v) { auto* q = seq.apvts.getParameter (id); q->setValueNotifyingHost (q->convertTo0to1 (v)); };
+    juce::AudioBuffer<float> b (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), 256);
+    juce::MidiBuffer m;
+    p.setRateAndBufferSizeDetails (48000.0, 256);
+    p.prepareToPlay (48000.0, 256);
+    for (const char* id : { "live_vivant", "live_energie" })
+        regler (p.apvts, id, 90.0f);
+    poser ("variation", 90.0f);
+    poser ("arc", 2.0f);
+    for (int i = 0; i < 4; ++i)
+        poser (("var_" + juce::String (i + 1)).toRawUTF8(), 1.0f);
+    for (int i = 0; i < 40; ++i)
+        p.processBlock (b, m);
+    int vues = 0, tetues = 0;
+    std::map<uint32_t, std::pair<int, int>> parEffet;
+    for (float st : { 0.0f, 9.0f, 20.0f })
+    {
+        poser ("style", st);
+        for (int v = 0; v < 12; ++v)
+            for (int s = 0; s < 16; ++s)
+                for (const auto& q : g.ficheDe (v, s).influences)
+                    if (q.retirable)
+                    {
+                        const auto f = g.ficheDe (v, s);
+                        g.retirer (f, q);
+                        ++vues;
+                        ++parEffet[q.effet].first;
+                        for (const auto& r : g.ficheDe (v, s).influences)
+                            if (r.effet == q.effet)
+                            {
+                                ++tetues;
+                                ++parEffet[q.effet].second;
+                            }
+                        seq.annuler();
+                        break;
+                    }
+    }
+    for (const auto& [effet, n] : parEffet)
+        std::printf ("    effet %u : %d retires, %d tetus\n", (unsigned) effet, n.first, n.second);
+    verifier (vues > 30 && tetues == 0, "fiche : une influence retiree n'a plus prise sur la case (" + juce::String (vues) + " essais, " + juce::String (tetues) + " tetues)");
+
+    // « Tel quel » : ce qui part est la grille, rien de plus, rien de moins
+    seq.suspendus = S::telQuel;
+    const auto r = seq.reglages();
+    dds::Motif A, B;
+    const auto& edi = seq.editions();
+    dds::generer (r, A, B, &edi);
+    auto carte = std::make_unique<S::CarteJouee>();
+    seq.carteJouee (*carte, 0);
+    int ecarts = 0, coups = 0;
+    for (int k = 0; k < 4; ++k)
+        for (int v = 0; v < 12; ++v)
+            for (int s = 0; s < r.pas; ++s)
+            {
+                const bool ecrit = (dds::partieDe (r.forme, k) == 'B' ? B : A).pistes[v].pas[s].on;
+                coups += ecrit ? 1 : 0;
+                ecarts += ecrit != (carte->vel[k][v][s] != 0) ? 1 : 0;
+            }
+    verifier (coups > 20 && ecarts == 0, "tel quel : la grille seule (" + juce::String (coups) + " coups, " + juce::String (ecarts) + " ecarts)");
+    seq.suspendus = 0u;
+
+    p.reglerBuild (0, 0);
+    p.basculerBuild();
+    for (int i = 0; i < 400; ++i)
+        p.processBlock (b, m);
+    const float bas = p.baisseBuild;
+    p.reglerBuild (0, PluginProcessor::nbEtapes - 1);
+    for (int i = 0; i < 400; ++i)
+        p.processBlock (b, m);
+    verifier (bas > 0.95f && p.baisseBuild < 0.02f, "build : le kit baisse au depart et revient a zero quand tout joue");
+    p.basculerBuild();
+
+    for (const auto& l : ddm::live::layoutsDroz)
+    {
+        bool ok = true;
+        const auto t = juce::StringArray::fromTokens (l.texte, " ", "");
+        for (int i = 0; i < 8; ++i)
+            ok = ok && ddm::live::rangMacro (t[i].toRawUTF8()) >= 0 && ! ddm::live::retiree (ddm::live::rangMacro (t[i].toRawUTF8()));
+        for (int i = 8; i < 12; ++i)
+            ok = ok && ! ddm::live::padRetire (t[i].getIntValue());
+        verifier (ok && t.size() == 13, juce::String ("layout livre : ") + l.nom);
+    }
+    p.editorBeingDeleted (ed.get());
+}
+
 void testEvolution()
 {
     const auto tas_p = std::make_unique<PluginProcessor>();
@@ -2451,7 +2547,7 @@ int testsFusion (const juce::String& seul)
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
-                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "boucle", testBoucle }, { "evolution", testEvolution }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "miroir", testMiroir }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
+                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "boucle", testBoucle }, { "influences", testInfluences }, { "evolution", testEvolution }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "miroir", testMiroir }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

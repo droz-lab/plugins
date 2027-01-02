@@ -904,6 +904,14 @@ juce::String PluginProcessor::Pont::macrosPoussees (bool jeuSeul) const
     return l.joinIntoString (", ");
 }
 
+juce::String PluginProcessor::Pont::texteBuild() const
+{
+    if (! p.buildActif())
+        return {};
+    const int e = p.etapeBuild.load();
+    return "Build " + juce::String (e + 1) + "/" + juce::String (nbEtapes) + juce::String::fromUTF8 (" · ") + juce::String::fromUTF8 (nomEtape (p.cheminBuild.load(), e));
+}
+
 //==============================================================================
 // Memoires : le pattern est range par le sequenceur, le kit ici, au meme rang (fil des messages)
 

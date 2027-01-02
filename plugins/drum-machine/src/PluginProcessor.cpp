@@ -1364,6 +1364,21 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
+    struct Mesure // la duree du bloc, quel que soit le chemin de sortie
+    {
+        PluginProcessor& p;
+        const double duree;
+        const juce::int64 debut = juce::Time::getHighResolutionTicks();
+        ~Mesure()
+        {
+            if (duree <= 0.0)
+                return;
+            const double part = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - debut) / duree;
+            const float avant = p.charge.load (std::memory_order_relaxed);
+            p.charge.store (avant + ((float) part - avant) * (float) std::min (1.0, duree / 0.33), std::memory_order_relaxed);
+            p.nbBlocs.fetch_add (1, std::memory_order_relaxed);
+        }
+    } mesure { *this, (double) n / std::max (1.0, frequence.load (std::memory_order_relaxed)) };
 
     // L'entree partage la memoire de la sortie : on la copie avant d'effacer.
     const float* entree = nullptr;

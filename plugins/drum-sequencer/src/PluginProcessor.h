@@ -86,6 +86,8 @@ struct Integration
     // Fil de l'interface
     /** Les noms des macros qui poussent quelque chose, separes par des virgules ; celles qui poussent le jeu seulement, ou toutes. */
     virtual juce::String macrosPoussees (bool jeuSeul = false) const = 0;
+    /** « Build 2/5 : Kick + Snare », vide s'il est eteint. */
+    virtual juce::String texteBuild() const = 0;
     virtual void memoireRangee (int i, bool avecSons) = 0;
     virtual void memoireVidee (int i) = 0;
     virtual void banqueRetiree (int banque, int nbBanques) = 0;
@@ -589,6 +591,14 @@ public:
     std::atomic<uint32_t> suspendus { 0 };
     /** Ceux qui agissent en ce moment (suspendus ou non). */
     uint32_t effetsActifs() const;
+    juce::String texteBuild() const { return integration != nullptr ? integration->texteBuild() : juce::String(); }
+    juce::String macrosPoussees (bool jeuSeul) const { return integration != nullptr ? integration->macrosPoussees (jeuSeul) : juce::String(); }
+    /** La piste attend son etape de Build. */
+    bool horsBuild (int v) const noexcept
+    {
+        const uint32_t b = baseMasque.load (std::memory_order_relaxed);
+        return b != 0 && (suspendus.load (std::memory_order_relaxed) & eBuild) == 0 && (b >> v & 1u) == 0;
+    }
     /** L'evolution repart du pattern de depart, maintenant. */
     void oublierEvolution() noexcept { retourDemande = true; }
     // 0.12 : Drop (progression de la montee 0..1, -1 = aucun ; 2 = armee, pas encore partie) et Freeze

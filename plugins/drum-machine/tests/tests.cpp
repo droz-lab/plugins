@@ -788,10 +788,42 @@ int captures (const juce::File& dossier, const juce::String& idKit)
         p.processBlock (son, midi); // ce que les macros poussent se calcule la
         e->ouvrir (PluginEditor::live);
         image ("0-live");
+        e->laPageLive().montrerBulle (6);
+        juce::FileOutputStream bulle (dossier.getChildFile ("0-live-bulle.png"));
+        juce::PNGImageFormat().writeImageToStream (e->createComponentSnapshot (e->getLocalBounds(), true, 2.0f), bulle);
         e->montrer (PluginEditor::kit);
         image ("0-kit-macros"); // les points cyan : ou Live pousse les effets
         e->ouvrir (PluginEditor::sequences);
         image ("0-sequences-macros");
+        {
+            // une case retouchee, avec les macros, l'evolution et les fills
+            auto& vue = e->laVueSequences();
+            auto& g = vue.laGrille();
+            int v = 0, s = 0;
+            size_t mieux = 0;
+            for (int i = 0; i < 12; ++i)
+                for (int k = 0; k < 16; ++k)
+                    if (const auto n = g.ficheDe (i, k).influences.size(); n > mieux)
+                    {
+                        mieux = n;
+                        v = i;
+                        s = k;
+                    }
+            vue.laFiche().epingler (v, s);
+            for (int i = 0; i < 12; ++i)
+                vue.pourTests();
+            image ("0-fiche");
+            vue.laFiche().fermer();
+            e->montrerExport();
+            image ("0-export");
+            p.reglerBuild (0, 1);
+            p.basculerBuild();
+            e->ouvrir (PluginEditor::sequences);
+            for (int i = 0; i < 12; ++i)
+                vue.pourTests();
+            image ("0-build");
+            p.basculerBuild();
+        }
         p.neutreLive();
         p.setPlayHead (nullptr);
         if (idKit == "pages") // les trois pages seulement
