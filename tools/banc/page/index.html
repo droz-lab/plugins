@@ -435,7 +435,10 @@ addEventListener('keydown', e => { if (e.code === 'Space' && !/^(INPUT|TEXTAREA|
   try {
     versions = await fetch('versions.json', { cache: 'no-store' }).then(r => r.json());
     $('version').replaceChildren(...versions.map(v => el('option', { value: v.id, textContent: v.nom })));
-    await charger(versions.find(v => v.id === memoire.lire('version')) || versions[0]);
+    // Une version nouvelle ou refaite depuis la derniere visite passe devant le choix garde : sinon on rejuge l'ancienne sans le savoir.
+    const empreinte = versions.map(v => v.id + ' ' + v.commit).join(), neuve = memoire.lire('versions') !== empreinte;
+    memoire.ecrire('versions', empreinte);
+    await charger(neuve ? versions[versions.length - 1] : versions.find(v => v.id === memoire.lire('version')) || versions[0]);
   } catch (x) { panne(x.message); }
 })();
 window.claude?.hot?.ready?.(d => { if (d?.texte && !$('texte').value) { $('texte').value = d.texte; puces = new Set(d.puces || []); dessinerPuces(); } });
