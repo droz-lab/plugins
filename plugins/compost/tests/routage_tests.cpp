@@ -12928,7 +12928,7 @@ void etapeBH()
             sortieInstance = sortieInstance || std::string (PluginProcessor::reglagesInstance[k]) == "micro_sortie";
         }
         // Etape CF : les cinq reglages des FX viennent apres eux.
-        const bool forme = a != nullptr && m != nullptr && params.size() >= 11 && params[params.size() - 11] == a && params[params.size() - 10] == m /* etape DB : quatre reglages apres */
+        const bool forme = a != nullptr && m != nullptr && params.size() >= 112 && params[110] == a && params[111] == m /* rangs fixes : le device Max parle par rang */
                            && a->choices.size() == nbAccordages && m->choices.size() == 2 && a->getIndex() == 0 && m->getIndex() == 0;
         if (a != nullptr && m != nullptr)
         {
@@ -14978,7 +14978,7 @@ void etapeDB()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        bool rangs = params.size() == 121 && idDe (112) == "fx" && idDe (116) == "fx_courbe";
+        bool rangs = params.size() == 121 + compost_plugin::CasesLive::nb + 2 && idDe (112) == "fx" && idDe (116) == "fx_courbe";
         bool deux = true, hors = true, principaux = true;
         for (int k = 0; k < 4; ++k)
         {
