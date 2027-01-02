@@ -147,7 +147,7 @@ void Contenu::paint (juce::Graphics& g)
         "Touches 1 à 4 : les outils.  Ctrl C, Ctrl V, Ctrl A, Suppr et les flèches : la sélection.  Clic droit : noyau, accent, glissé.",
         "Point de couleur : une courbe fait bouger ce potard.  Clic droit : le relier.  Cadenas : le dé n'y touche pas.",
         "Point de couleur : une courbe fait bouger ce potard.  Clic droit : le relier.  Cadenas : le dé n'y touche pas.",
-        "Glisse les points des dessins.  Clic droit sur une ligne ou un potard : écrire la valeur, ou le relier à une courbe.  Un effet éteint ne coûte rien.",
+        "Glisse les points des dessins.  Clic droit sur une ligne : écrire la valeur. Sur une ligne ou un potard : le relier à une courbe.  Un effet éteint ne coûte rien.",
         "Glisser un point ou la ligne.  Double-clic : ajouter ou enlever un point.  Suppr : supprimer la courbe choisie.",
         "Chaque changement est écrit en clair.  Le noyau reste protégé tant qu'il n'est pas coché.",
         "Clic sur une mémoire : la rappeler.  Maj + clic : enregistrer dedans.",

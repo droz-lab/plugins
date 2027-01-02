@@ -212,7 +212,7 @@ void Pot::menu()
                 demanderNom (*moi, moi->nom, moi->slider.getTextFromValue (moi->slider.getValue()), [moi] (const juce::String& t) {
                     if (moi == nullptr || ! t.containsAnyOf ("0123456789"))
                         return;
-                    moi->ctx.proc.retenirGeste (moi->param);
+                    juce::Slider::ScopedDragNotification geste (moi->slider); // annulable, et un vrai geste pour l'hote
                     moi->slider.setValue (moi->slider.getValueFromText (t), juce::sendNotificationSync);
                 });
         });

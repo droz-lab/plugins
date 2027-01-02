@@ -10,6 +10,7 @@ class Ecran final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
     Ecran (Partage&, int sequence, int bloc);
+    ~Ecran() override { lacher(); }
     void suivre();
     void paint (juce::Graphics&) override;
     void mouseMove (const juce::MouseEvent&) override;
@@ -51,6 +52,8 @@ private:
     int proche (juce::Point<float>) const;
     void points (juce::Graphics&, juce::Colour);
     void bouger (juce::Point<float>);
+    void lacher();
+    std::array<int, 2> tenus { -1, -1 }; // les reglages dont le geste d'automation est ouvert
     juce::Point<float> ecart;
     static float versX (float hz) { return std::log (hz / 20.0f) / std::log (1000.0f); }
     static float versHz (float x) { return 20.0f * std::pow (1000.0f, x); }

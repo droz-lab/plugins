@@ -17,7 +17,7 @@ Un double synthé de riffs pour le live : deux séquences pensées ensemble, cha
 - Joue avec : chaque séquence peut écouter une piste de la Drum Machine ou un autre synthé Droz et la suivre, l'éviter, jouer à l'unisson ou lui répondre. Elle se cale sur ce que l'autre a joué à la mesure d'avant. Le choix se règle des deux côtés : bouger l'un bouge l'autre, dès que l'autre plugin connaît ce lien. Les notes écrites ne changent pas.
 - Chaque son : source (Analog, FM, Wavetable, String, Mallet), une enveloppe de volume (Attack, Decay, Sustain sur Analog et Wavetable, Release), un filtre par note (Ladder, Diode, Scream, Vowel) avec son Env Amount, EQ 1, saturation (Tube, Diode, Fuzz, Fold), EQ 2, compression et sidechain, niveau. Filtre, EQ, saturation et compression s'éteignent chacun. Une séquence éteinte n'est pas calculée.
 - Effets : Convolution, Stereo et Lo-fi dans l'ordre choisi en glissant leur titre, sur un son ou les deux ; en mode Cross, les deux sons se croisent de gauche à droite, de plus en plus lentement jusqu'à rester fixes ; Delay et Reverb avec un envoi par son ; Limiter. Un effet éteint n'est pas calculé. Dry/Wet règle la part de tous les effets ensemble ; Bypass rend le son sans effets, Delta ne laisse entendre que ce qu'ils ajoutent. Volume, puis une sécurité transparente sous -2 dB.
-- Jusqu'à huit courbes ; une courbe peut piloter plusieurs réglages, chacun avec sa course. Cette course est relative : elle part de la position du potard et le suit quand on le tourne. Une courbe peut aussi piloter les réglages d'une autre courbe (amplitude, vitesse et les autres), sans boucle. « Générer » tire une courbe sur la source, le filtre, l'enveloppe, la saturation ou un effet allumé, jamais sur un réglage qui ne s'entend pas.
+- Jusqu'à huit courbes ; une courbe peut piloter plusieurs réglages, chacun avec sa course. Cette course est relative : elle part de la position du potard et le suit quand on le tourne. Une courbe peut aussi piloter les réglages d'une autre courbe (amplitude, vitesse et les autres), sans boucle. « Générer » tire une courbe sur la source, le filtre, l'enveloppe, la saturation, une cloche d'EQ ou un effet allumé, jamais sur un réglage qui ne s'entend pas.
 - Entrée MIDI : les notes jouent le son 1, le son 2, transposent ou écrivent le noyau ; canal 16 : commandes. Sortie stéréo, plus une sortie « Son 1 » et une sortie « Son 2 » à activer dans l'hôte : avec « Sortie séparée », le son quitte la sortie principale, garde Convolution, Stereo et Lo-fi, et ses envois de Delay et de Reverb restent dans la principale. Le Limiter ne traite que la principale. Calé au tempo.
 
 ## Reglages en facade
@@ -61,7 +61,7 @@ La saturation est suréchantillonnée quatre fois ; sa latence, courte et consta
 
 ## Questions ouvertes
 
-- SUPPOSE : Bypass, Delta et les sorties séparées ne sont ni dans les presets ni dans les mémoires : ils dépendent du projet.
+- SUPPOSE : Bypass, Delta et les sorties séparées ne sont ni dans les presets, ni dans les mémoires, ni dans Annuler : ils dépendent du projet.
 - SUPPOSE : si la sortie séparée n'est pas activée dans l'hôte, le son reste dans la principale au lieu de disparaître.
 - SUPPOSE : les projets faits avec la 0.1 repartent sur les réglages de la 0.2, les deux synthèses n'ayant presque rien en commun.
 - SUPPOSE : les projets et mémoires de la 0.2 gardent leur son : la course de chaque courbe est convertie autour du potard. Exception : avec Mouvement ou la macro 5 loin de leur départ, la courbe revient vers le potard et non plus vers le milieu de sa course.

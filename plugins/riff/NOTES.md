@@ -33,6 +33,8 @@ Double synthé de riffs : deux séquences pensées ensemble, chacune avec son mo
 - Relecture de la 0.2 par un second agent le 02/01/2027 : 11 points, tous corrigés, avec un test pour les projets de la 0.1, les échos longs et Annuler.
 - Relecture par un second agent le 31/12/2026 : 15 points, tous corrigés sauf l'évolution qui ne revient pas au départ à la relance (choix écrit dans FICHE.md). Chaque cas de lecture a son test (`relecture`).
 
+- Relecture de la 0.4 par un second agent le 02/01/2027 : 9 points, corrigés (gestes d'automation tenus sur les dessins, fondu des sorties séparées, « Générer » sur un réglage muet).
+
 ### Pièges
 
 - Les points des dessins (`Dessins.cpp`) ont une seule table : ajouter un point, c'est une ligne, et `retours4` le glisse tout seul.

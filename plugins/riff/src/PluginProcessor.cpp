@@ -799,7 +799,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     for (int q = 0; q < 2; ++q)
     {
         const bool oui = v[(size_t) (iSortie + q)] > 0.5f && sortieActive (q);
-        if (oui)
+        if (sortieActive (q)) // remplie aussi bouton eteint : le son en sort en fondu
         {
             auto s = getBusBuffer (buffer, false, q + 1);
             sortie[(size_t) q] = { s.getWritePointer (0), s.getWritePointer (1) };
@@ -1358,8 +1358,14 @@ juce::String PluginProcessor::genererCourbe (int& courbe)
     if (vaut (du (sSatOn)) > 0.5f)
         ou.push_back ({ 1.5f, { { du (sDrive), 2, 0.7f }, { du (sChaud), 1, 0.8f } } });
     for (const int q : { sEq1, sEq2 })
-        if (vaut (du (q)) > 0.5f)
-            ou.push_back ({ 1, { { du (q + 2), 1, 0.5f }, { du (q + 4), 1, 0.5f } } });
+        for (const int cloche : { q + 2, q + 4 }) // une cloche a plat ne s'entend pas
+            if (vaut (du (q)) > 0.5f && std::abs (vaut (du (cloche + 1))) > 1)
+                ou.push_back ({ 0.7f, { { du (cloche), 1, 0.5f } } });
+    const auto avecMix = [&] (int mix, float poids, std::initializer_list<Cible> autres) { // Mix a zero : lui seul peut faire entendre l'effet
+        ou.push_back ({ 2, { { mix, poids, 0.6f } } });
+        if (vaut (mix) > 0.02f)
+            ou.back().l.insert (ou.back().l.end(), autres);
+    };
     if (vaut (fBypass) < 0.5f && vaut (fDosage) > 0.05f)
     {
         if (vaut (fReverb) > 0.5f)
@@ -1375,11 +1381,11 @@ juce::String PluginProcessor::genererCourbe (int& courbe)
                 ou.back().l.insert (ou.back().l.end(), { { fFeedback, 1, 0.4f }, { fDelayTon, 1, 0.8f } });
         }
         if (sur (fConv, fConvSur))
-            ou.push_back ({ 2, { { fConvTon, 2, 1 }, { fConvMix, 2, 0.6f }, { fConvDecay, 1, 0.8f } } });
+            avecMix (fConvMix, 2, { { fConvTon, 2, 1 }, { fConvDecay, 1, 0.8f } });
         if (sur (fLarge, fLargeSur))
-            ou.push_back ({ 2, { { fLargeur, 2, 0.8f }, { fLargeMix, 1, 0.6f } } });
+            avecMix (fLargeMix, 1, { { fLargeur, 2, 0.8f } });
         if (sur (fLofi, fLofiSur))
-            ou.push_back ({ 2, { { fUsure, 2, 0.6f }, { fWow, 1, 0.6f } } });
+            avecMix (fLofiMix, 1, { { fUsure, 2, 0.6f }, { fWow, 1, 0.6f } });
     }
     const auto tirerUn = [&h] (const auto& l, const auto& poids) {
         float somme = 0;
@@ -1398,7 +1404,7 @@ juce::String PluginProcessor::genererCourbe (int& courbe)
         return k;
     };
     const auto libreLa = [&] (const Cible& c) { return m.lienDe (c.p) >= 0 || c.p == dernierTirage ? 0.0f : c.poids; };
-    const int endroit = tirerUn (ou, [&] (const Endroit& x) {
+    const auto choisir = [&] { return tirerUn (ou, [&] (const Endroit& x) {
         int prises = 0;
         bool reste = false;
         for (const auto& c : x.l)
@@ -1407,7 +1413,10 @@ juce::String PluginProcessor::genererCourbe (int& courbe)
             reste |= libreLa (c) > 0;
         }
         return reste ? x.poids / (float) (1 + 5 * prises) : 0.0f;
-    });
+    }); };
+    int endroit = choisir();
+    if (endroit < 0 && std::exchange (dernierTirage, -1) >= 0) // il ne restait que le reglage du tirage d'avant
+        endroit = choisir();
     if (endroit < 0)
         return u ("Tout ce qui compte dans ce son a déjà sa courbe.");
     const auto cible = ou[(size_t) endroit].l[(size_t) tirerUn (ou[(size_t) endroit].l, libreLa)];

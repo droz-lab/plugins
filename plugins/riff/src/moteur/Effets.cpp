@@ -395,7 +395,10 @@ void Effets::preparer (double frequence, int bloc)
         x.assign ((size_t) bloc, 0.0f);
     for (auto& x : p)
         x.assign ((size_t) bloc, 0.0f);
+    for (auto& x : gApart)
+        x.assign ((size_t) bloc, 0.0f);
     vider();
+    frais = true;
 }
 
 void Effets::vider() noexcept
@@ -682,16 +685,31 @@ void Effets::traiter (float* const a[2], float* const b[2], float* L, float* R, 
 {
     jassert (n <= (int) t[0].size());
     auto *secL = t[6].data(), *secR = t[7].data();
-    const float kA = apart[0] ? 0.0f : 1.0f, kB = apart[1] ? 0.0f : 1.0f; // ce qui va dans la sortie principale
+    const float k = (float) (1 - std::exp (-1 / (0.02 * sr)));
+    const float voulue = r.bypass ? 0 : r.dosage, seul = r.delta && ! r.bypass ? 1.0f : 0.0f;
+    if (std::exchange (frais, false))
+    {
+        dose = voulue;
+        dDelta = seul;
+        for (size_t q = 0; q < 2; ++q)
+            dApart[q] = apart[q] ? 1.0f : 0.0f;
+    }
+    auto *gA = gApart[0].data(), *gB = gApart[1].data();
     for (int i = 0; i < n; ++i)
     {
-        secL[i] = kA * a[0][i] + kB * b[0][i];
-        secR[i] = kA * a[1][i] + kB * b[1][i];
+        mettre (dApart[0], apart[0] ? 1.0f : 0.0f, k);
+        mettre (dApart[1], apart[1] ? 1.0f : 0.0f, k);
+        gA[i] = dApart[0];
+        gB[i] = dApart[1];
+        secL[i] = (1 - gA[i]) * a[0][i] + (1 - gB[i]) * b[0][i];
+        secR[i] = (1 - gA[i]) * a[1][i] + (1 - gB[i]) * b[1][i];
+        for (size_t c = 0; c < 2; ++c) // sec, pour l'instant
+        {
+            p[c][(size_t) i] = gA[i] * a[c][i];
+            p[2 + c][(size_t) i] = gB[i] * b[c][i];
+        }
     }
-    for (size_t q = 0; q < 2; ++q)
-        for (size_t c = 0; apart[q] && c < 2; ++c)
-            juce::FloatVectorOperations::copy (p[2 * q + c].data(), (q == 0 ? a : b)[c], n); // sec, pour l'instant
-    if (r.bypass && dose < 1.0e-4f)
+    if (r.bypass && dose < 1.0e-4f && dDelta < 1.0e-4f)
     {
         if (! std::exchange (dort, true))
             vider();
@@ -727,7 +745,6 @@ void Effets::traiter (float* const a[2], float* const b[2], float* L, float* R, 
     }
     // Les envois
     auto *dl = t[2].data(), *dr = t[3].data(), *rl = t[4].data(), *rr = t[5].data();
-    const float k = (float) (1 - std::exp (-1 / (0.02 * sr)));
     std::array<float, 2> vd {}, vr {};
     for (size_t q = 0; q < 2; ++q)
     {
@@ -750,8 +767,8 @@ void Effets::traiter (float* const a[2], float* const b[2], float* L, float* R, 
         dr[i] = a[1][i] * sD[0] + b[1][i] * sD[1];
         rl[i] = a[0][i] * sR[0] + b[0][i] * sR[1];
         rr[i] = a[1][i] * sR[0] + b[1][i] * sR[1];
-        L[i] = kA * a[0][i] + kB * b[0][i];
-        R[i] = kA * a[1][i] + kB * b[1][i];
+        L[i] = (1 - gA[i]) * a[0][i] + (1 - gB[i]) * b[0][i];
+        R[i] = (1 - gA[i]) * a[1][i] + (1 - gB[i]) * b[1][i];
     }
     const auto espace = [&] (auto& effet, int& calme, float* x, float* y, double queue) {
         calme = juce::jmax (pic (x, n), pic (y, n)) > 1.0e-5f ? 0 : juce::jmin (1 << 30, calme + n);
@@ -816,7 +833,6 @@ void Effets::traiter (float* const a[2], float* const b[2], float* L, float* R, 
         espace (reverb, calmeR, rl, rr, 1.2);
     }
     limiter (L, R, n, r);
-    const float voulue = r.bypass ? 0 : r.dosage, seul = r.delta && ! r.bypass ? 1.0f : 0.0f;
     if (voulue < 1 || dose < 1 || seul > 0 || dDelta > 0)
     {
         for (int i = 0; i < n; ++i)
@@ -824,10 +840,10 @@ void Effets::traiter (float* const a[2], float* const b[2], float* L, float* R, 
             mettre (dose, voulue, k);
             mettre (dDelta, seul, k);
             for (size_t q = 0; q < 2; ++q)
-                for (size_t c = 0; apart[q] && c < 2; ++c)
+                for (size_t c = 0; c < 2; ++c)
                 {
                     float& sec = p[2 * q + c][(size_t) i];
-                    sec = (1 - dDelta) * sec + dose * ((q == 0 ? a : b)[c][i] - sec);
+                    sec = (1 - dDelta) * sec + dose * (gApart[q][(size_t) i] * (q == 0 ? a : b)[c][i] - sec);
                 }
             L[i] = (1 - dDelta) * secL[i] + dose * (L[i] - secL[i]);
             R[i] = (1 - dDelta) * secR[i] + dose * (R[i] - secR[i]);
@@ -835,7 +851,7 @@ void Effets::traiter (float* const a[2], float* const b[2], float* L, float* R, 
     }
     else
         for (size_t q = 0; q < 2; ++q)
-            for (size_t c = 0; apart[q] && c < 2; ++c)
-                juce::FloatVectorOperations::copy (p[2 * q + c].data(), (q == 0 ? a : b)[c], n);
+            for (size_t c = 0; c < 2; ++c)
+                juce::FloatVectorOperations::multiply (p[2 * q + c].data(), (q == 0 ? a : b)[c], gApart[q].data(), n);
 }
 } // namespace riff

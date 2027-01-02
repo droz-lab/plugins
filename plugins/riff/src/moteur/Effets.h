@@ -160,6 +160,9 @@ private:
     double phaseCroise = 0.25, croise = 1, croiseAvant = 1;
     std::array<std::vector<float>, 8> t;
     std::array<bool, 2> apart {};
+    std::array<float, 2> dApart {};          // sa part dans la sortie separee, en fondu
+    std::array<std::vector<float>, 2> gApart;
+    bool frais = true;                        // premier bloc apres `preparer` : pas de fondu
     std::array<std::vector<float>, 4> p; // les sons qui sortent a part
 };
 } // namespace riff

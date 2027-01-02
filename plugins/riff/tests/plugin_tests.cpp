@@ -1755,6 +1755,12 @@ static void testRetours4()
                 m = std::max (m, std::abs (x[i] - f (i)));
             return m;
         };
+        const auto somme2 = [] (const Pistes& s) {
+            auto x = s[0];
+            for (size_t i = 0; i < x.size(); ++i)
+                x[i] += s[2][i];
+            return x;
+        };
         Pistes plein, sec, delta, contourne, part, tout;
         const size_t fin = 120 * n;
         rendre ([] (Effets&, ReglagesEffets&, int) {}, 200, plein);
@@ -1776,6 +1782,13 @@ static void testRetours4()
         rendre ([] (Effets& f, ReglagesEffets& r, int) { f.separer (0, true); f.separer (1, true); r.conv = r.large = r.lofi = r.delay = r.reverb = r.limiter = false; }, 60, part);
         verifier (ecart (part[4], [] (size_t) { return 0.0f; }, 0) < 1.0e-6f, "les deux a part, sans envoi : la principale se tait");
         verifier (ecart (part[6], [&] (size_t i) { return part[0][i]; }, 0) < 1.0e-6f && ecart (part[7], [&] (size_t i) { return part[2][i]; }, 0) < 1.0e-6f, "chaque son dans sa sortie");
+        rendre ([] (Effets& f, ReglagesEffets& r, int k) { f.separer (0, k >= 60); r.conv = r.large = r.lofi = r.delay = r.reverb = r.limiter = false; }, 120, part);
+        for (size_t c : { (size_t) 4, (size_t) 6 })
+            verifier (saut (part[c], 50 * n, 90 * n) < 1.1f * saut (somme2 (part), 1, 50 * n), "la sortie separee s'ouvre sans claquer");
+        rendre ([] (Effets&, ReglagesEffets& r, int k) { r.dosage = 0; r.delta = k < 60; r.bypass = k >= 60; }, 120, part);
+        verifier (saut (part[4], 50 * n, 90 * n) < 1.1f * saut (somme2 (part), 1, 50 * n), "Bypass depuis Delta muet non plus");
+        rendre ([] (Effets&, ReglagesEffets& r, int) { r.delta = true; r.dosage = 0; }, 4, part);
+        verifier (ecart (part[4], [] (size_t) { return 0.0f; }, 0) < 1.0e-6f, "Delta des la premiere note");
         rendre ([] (Effets&, ReglagesEffets& r, int) { r.limiter = false; }, 120, tout);
         rendre ([] (Effets& f, ReglagesEffets& r, int) { f.separer (0, true); r.limiter = false; }, 120, part);
         verifier (ecart (part[4], [&] (size_t i) { return tout[4][i] - part[6][i]; }, 0) < 1.0e-4f, "principale + sortie 1 = tout");
@@ -1837,6 +1850,18 @@ static void testRetours4()
             e.mouseDrag (ev (a));
             e.mouseUp (ev (a));
         };
+        struct Gestes final : juce::AudioProcessorParameter::Listener
+        {
+            int ouverts = 0, doubles = 0;
+            void parameterValueChanged (int, float) override {}
+            void parameterGestureChanged (int, bool debut) override
+            {
+                ouverts += debut ? 1 : -1;
+                doubles += ouverts < 0 || ouverts > 2;
+            }
+        } gestes;
+        for (auto* p : b.p.getParameters())
+            p->addListener (&gestes);
         std::vector<Ecran*> ecrans;
         std::function<void (juce::Component&)> chercher = [&] (juce::Component& c) {
             for (auto* x : c.getChildren())
@@ -1889,6 +1914,9 @@ static void testRetours4()
         ed.contenu.tic (true);
         for (int k = 0; k < 10; ++k)
             ed.contenu.keyPressed (suppr);
+        verifier (gestes.ouverts == 0 && gestes.doubles == 0, "chaque geste ouvert se ferme");
+        for (auto* p : b.p.getParameters())
+            p->removeListener (&gestes);
         verifier (combien() == 0, "jusqu'a la derniere");
     }
     // Generer : partout, sur ce qui s'entend, effets compris
@@ -1912,7 +1940,9 @@ static void testRetours4()
                 const auto eteint = [&b] (int inter) { return b.p.valeur (inter) < 0.5f; };
                 const auto dans = [p] (int de, int a) { return p >= de && p < a; };
                 muets += ((dans (fConv, fLarge) || p == fConvDecay) && eteint (fConv)) || (dans (fLarge, fLofi) && eteint (fLarge)) || (dans (fLofi, fDelay) && eteint (fLofi)) || (dans (fDelay, fReverb) && eteint (fDelay))
-                         || ((dans (fReverb, fLimiter) || p == fAigu) && eteint (fReverb)) || (q.seq >= 0 && (q.p == sDrive || q.p == sChaud) && eteint (parSon (q.seq, sSatOn)));
+                         || ((dans (fReverb, fLimiter) || p == fAigu) && eteint (fReverb)) || (q.seq >= 0 && (q.p == sDrive || q.p == sChaud) && eteint (parSon (q.seq, sSatOn)))
+                         || (q.seq >= 0 && ((q.p > sEq1 && q.p <= sEq1Haut) || (q.p > sEq2 && q.p <= sEq2Haut)) && std::abs (b.p.valeur (p + 1)) <= 1)
+                         || ((p == fConvTon || p == fConvDecay) && b.p.valeur (fConvMix) < 0.02f);
             }
         }
         const int total = ou[0] + ou[1] + ou[2] + ou[3];
@@ -1995,6 +2025,25 @@ int main (int argc, char** argv)
             const double s = std::chrono::duration<double> (std::chrono::steady_clock::now() - t0).count();
             static const char* n[] = { "tout eteint", "un son", "deux sons", "deux sons, tous les effets" };
             std::printf ("%-28s %5.2f %% d'un coeur\n", n[cas], 100 * s / (temps * 0.5));
+        }
+        for (const double sr : { 48000.0, 192000.0 }) // le plus long bloc autour de l'entree en Bypass, qui vide les effets
+        {
+            Banc b (sr, 64);
+            for (int i : { fConv, fLarge, fLofi, fDelay, fReverb, fLimiter })
+                b.regler (i, 1);
+            b.avancer (4);
+            std::array<double, 2> pire {};
+            for (int k = 0; k < 2; ++k)
+            {
+                b.regler (fBypass, (float) k);
+                for (int i = 0; i < (int) (0.5 * sr / 64); ++i)
+                {
+                    const auto t0 = std::chrono::steady_clock::now();
+                    b.avancer (64 * 2 / sr);
+                    pire[(size_t) k] = std::max (pire[(size_t) k], std::chrono::duration<double, std::milli> (std::chrono::steady_clock::now() - t0).count());
+                }
+            }
+            std::printf ("%.0f Hz, bloc de 64 (%.2f ms) : pire %.2f ms, entree en Bypass %.2f ms\n", sr, 64000 / sr, pire[0], pire[1]);
         }
         return 0;
     }

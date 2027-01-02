@@ -346,7 +346,13 @@ void Ecran::poserAxe (const Axe& a, float place)
     const auto& d = table()[(size_t) ind (a.p)];
     const float p = juce::jlimit (0.0f, 1.0f, (place - a.de) / a.large);
     const float v = a.loi == Axe::hz ? versHz (p) : a.loi == Axe::duree ? d.max * std::pow (p, 2.5f) : d.dePart (p);
-    ctx.proc.poser (ind (a.p), juce::jlimit (d.min, d.max, d.continu() ? v : std::round (v)));
+    auto& q = ctx.proc.parametre (ind (a.p));
+    const float n = q.convertTo0to1 (juce::jlimit (d.min, d.max, d.continu() ? v : std::round (v)));
+    if (std::abs (n - q.getValue()) < 1.0e-6f)
+        return;
+    if (std::find (tenus.begin(), tenus.end(), ind (a.p)) == tenus.end()) // le type a change pendant le geste : ce n'est plus le reglage tenu
+        return ctx.proc.poser (ind (a.p), q.convertFrom0to1 (n));
+    q.setValueNotifyingHost (n);
 }
 int Ecran::proche (juce::Point<float> q) const
 {
@@ -561,7 +567,13 @@ void Ecran::mouseDown (const juce::MouseEvent& e)
     ctx.proc.retenirGeste();
     if (fft != nullptr)
         ctx.proc.poser (ind (bloc == B::bEq1 ? sEq1 : sEq2), 1);
-    const auto p = poignees().v[(size_t) prise].ou;
+    lacher();
+    const auto tenue = poignees().v[(size_t) prise];
+    tenus = { tenue.x.p < 0 ? -1 : ind (tenue.x.p), tenue.y.p < 0 || tenue.y.p == tenue.x.p ? -1 : ind (tenue.y.p) };
+    for (const int i : tenus) // un seul geste du clic au relacher : l'automation de l'hote ne reprend pas la main entre-temps
+        if (i >= 0)
+            ctx.proc.parametre (i).beginChangeGesture();
+    const auto p = tenue.ou;
     ecart = bloc == B::bFiltre || p.getDistanceFrom (e.position) > 24 ? juce::Point<float>() : p - e.position; // le point ne saute pas sous la souris
     bouger (e.position + ecart);
 }
@@ -582,7 +594,18 @@ void Ecran::bouger (juce::Point<float> q)
         poserAxe (k.y, (z.getBottom() - q.y) / z.getHeight());
     repaint();
 }
-void Ecran::mouseUp (const juce::MouseEvent&) { prise = -1; repaint(); }
+void Ecran::mouseUp (const juce::MouseEvent&)
+{
+    lacher();
+    prise = -1;
+    repaint();
+}
+void Ecran::lacher()
+{
+    for (int& i : tenus)
+        if (const int k = std::exchange (i, -1); k >= 0)
+            ctx.proc.parametre (k).endChangeGesture();
+}
 void Ecran::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const int k = proche (e.position);
