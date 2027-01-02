@@ -1,6 +1,7 @@
 // Interface de Compost : regler au clavier (etape EB, demande de Fx du 31/12/2026 : « un reglage aux fleches du clavier des
 // parametres selectionnes »). Le dernier reglage clique est le reglage choisi, encadre d'un filet ; les fleches le font
-// bouger d'un cran, avec Maj de dix ; Echap le lache. Toute autre touche va a l'hote (espace lance toujours la lecture).
+// bouger d'un cran, avec Maj de dix ; Echap le lache. Espace lance la
+// lecture de Live (droz/fenetre.h) ; toute autre touche va a l'hote.
 #include "EditeurCommun.h"
 
 #include <cmath>

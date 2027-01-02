@@ -12,6 +12,12 @@ Responsable : fx
 >   passage sous 35. Une fondamentale deja jouee revient a la meme hauteur (`ciblesBasse`). Le moteur seul garde son registre (28 a 55).
 > - Un projet enregistre recalcule ses notes de basse avec ces regles. Recliquer le preset pose aussi le nouveau son de Humus.
 > - Relecture par un second agent : avec un plancher a 38 la tonique changeait d'octave dans une meme boucle (Punk hardcore) ; corrige, et teste sur les 61 presets.
+> 0.15.1 (02/01/2027, moteur et sons inchanges) : la fenetre tient dans l'ecran, la barre d'espace lance la lecture (demandes de Fx).
+> - Son ecran de 1366 x 768 etait plein a 85 % : la barre de titre ne comptait nulle part. « 100 % » = la plus grande taille qui tient
+>   (environ 83 % de la page chez lui). A l'ouverture, une fenetre trop grande est ramenee ; l'application autonome compte sa barre.
+> - Espace : dans un device Max, la touche partait a la fenetre de Max et se perdait. Elle est envoyee a la fenetre principale de Live
+>   (`droz/fenetre.h`, PR `commun:` 482). PAS essaye dans un vrai Live : Fx l'essaie lui-meme. Maj + espace n'est pas traite.
+> - Si Live ignore la touche : piste de secours, `live_set is_playing` par le device Max.
 >
 > 0.15.0 (01/01/2027) : d'apres 278 morceaux de Fx, mesures sur son PC (medianes par style seulement, rien d'autre n'en sort).
 > - Tempos : 18 presets prennent la mediane de leur style (au moins quatre morceaux, tempo sans ambiguite) ; Techno (140) est un compromis entre l'usage et dix morceaux plus rapides. Ecrit par

@@ -419,6 +419,17 @@ public:
         addAndMakeVisible (*editeur);
         addAndMakeVisible (barre);
         editeur->addComponentListener (this);
+        if (auto* ed = editeurCompost())
+        {
+            // La barre compte dans la hauteur ; reduit avant que la fenetre se centre, sa barre de titre reste a l'ecran.
+            ed->fenetreHote().enPlus = static_cast<float> (Barre::hauteur) / static_cast<float> (PluginEditor::hauteurBase);
+            if (const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
+            {
+                const float tient = droz::ui::echelleQuiTient (d->userBounds.toNearestInt(), PluginEditor::largeurBase, PluginEditor::hauteurBase + Barre::hauteur);
+                if (ed->echelle() > tient)
+                    ed->choisirEchelle (tient);
+            }
+        }
         suivre();
     }
     ~Contenu() override
