@@ -12,6 +12,7 @@
 
 #include "Courbe.h"
 #include "Memoire.h"
+#include "Relatif.h"
 #include "Ecosysteme.h"
 #include "Hote.h"
 #include "Preferences.h"
@@ -355,6 +356,16 @@ private:
         bool aPublier = true;
         double phaseLibre = 0.0, positionNote = 0.0;
         droz::Smoother sortie, decalage, bas, haut;
+        // 0.19 : courbe relative au potard, et pilotee par d'autres courbes.
+        droz::Smoother potard, amount, ecartLisse;
+        double derive = 0.0;     // avance de lecture accumulee quand une courbe pilote la vitesse (en cycles)
+        float potardVu = 0.0f;
+        int cleCible = -100001; // reglage de la chaine vise au dernier bloc (-1, -1 : aucun)
+        bool etaitVu = false, etaitMuette = false, manuel = false, regleArret = false;
+        courbes::Courbe transformee; // la forme jouee, macros pilotees
+        courbes::Reglage rTransformee;
+        int fTransformee = -1;
+        bool transformeeValide = false;
         int dernierCc = -1, numero = -1, canal = -1, compteurEnvoi = 0;
         float valeur = 0.0f;
         int versionAudio = 0, versionSeedAudio = 0;
@@ -370,9 +381,9 @@ private:
 
 public:
     /** Parametres de chaque onglet, dans l'ordre de nomsParametresOnglet(). */
-    enum Champ : int { mute = 0, solo, longueur, ternaire, grille, grilleTernaire, phase, cc, canal, min, max, lissage,
+    enum Champ : int { mute = 0, solo, longueur, ternaire, grille, grilleTernaire, phase, cc, canal, moins, plus, lissage,
                        swing, depart, evolution, lie, coherence, fondu, verrou, sortieCc, role, reference, couplage, grain,
-                       tilt, zone, nombreChamps };
+                       tilt, zone, potard, amount, vers, versReglage, nombreChamps };
     /** L'onglet envoie-t-il son CC (mute / solo, comme sur une table de mixage) ? */
     bool envoie (int onglet) const noexcept;
     static const char* nomParametreOnglet (int champ);
@@ -515,29 +526,50 @@ private:
     droz::Smoother ecoute, ton;
 
 public:
-    /** 0.12 : potard de la courbe t (« Sortie N ») : suit la courbe ; tenu a la main, il pilote la sortie a sa place,
-        et le geste part au looper de Cosmogony (qui pourra le rejouer : la prise prend alors le relais). Fil interface. */
+    /** Potard de la courbe t : le point autour duquel elle bouge (reglage oN_potard, 0.19 ; avant, il remplacait la courbe).
+        Le geste part au looper de Cosmogony. Fil interface. */
     void tenirMain (int t, bool oui);
     void bougerMain (int t, float v);
-    /** La courbe t est-elle pilotee par la main ou par une prise de Cosmogony ? */
+    float valeurPotard (int t) const { return valeur (t, "potard") * 0.01f; }
+
+    // 0.19 : une courbe peut piloter un reglage d'une autre courbe (relatif::Reglage). Une courbe a une seule cible :
+    // un reglage de la chaine ou un reglage d'une autre courbe. Fil interface.
+    struct Liaison
+    {
+        int courbe = -1, reglage = 0;
+        bool valide() const noexcept { return courbe >= 0; }
+    };
+    Liaison getLiaison (int t) const;
+    bool peutPiloter (int source, int courbe) const; // faux : elle-meme, courbe fermee ou boucle
+    /** `source` (-1 : une courbe libre, sinon une nouvelle) pilote ce reglage. Renvoie la source, -1 si impossible. */
+    int piloter (int courbe, int reglage, int source = -1);
+    void retirerLiaison (int t);
+    juce::String nomReglageCourbe (int t, int reglage) const;
+    /** Ce que pilote la courbe t : un reglage de la chaine ou d'une autre courbe (vide : rien). */
+    juce::String nomPilote (int t) const;
+    /** La plage parcourue (bas, haut), 0..1. */
+    std::pair<float, float> plageAbsolue (int t) const;
+    std::array<std::array<std::atomic<float>, relatif::nombreReglages>, nombreOnglets> ecartAffiche {}; // ce que les autres courbes ajoutent
+    std::array<std::atomic<double>, nombreOnglets> deriveAffichee {};
+
+    /** La courbe t est-elle remplacee par une prise de Cosmogony sur « Sortie N » ? */
     bool relaisActif (int t) const noexcept { return t >= 0 && t < nombreOnglets && relais[static_cast<size_t> (t)].load (std::memory_order_relaxed); }
 
 private:
     std::array<std::atomic<float>*, nombreOnglets> pSortieBrut {};
     std::array<int, nombreOnglets> indexSortie {};
     std::array<std::atomic<bool>, nombreOnglets> mainTenue {}, relais {};
-    // 0.12.1 (choix Zomban) : courbe muette = potard manuel. mainMuette : la main a pris le reglage pendant le mute,
-    // il reste ou elle l'a lache jusqu'au de-mute. valeurTenue : la derniere valeur envoyee (le potard d'une courbe
-    // muette la montre, et part d'elle a la prise : pas de saut).
-    std::array<std::atomic<bool>, nombreOnglets> mainMuette {};
-    std::array<std::atomic<float>, nombreOnglets> valeurTenue {};
-public:
-    /** Valeur que le potard doit montrer : la courbe quand elle joue, le reglage tenu quand elle est muette. */
-    float valeurPotard (int t) const noexcept
-    {
-        if (t < 0 || t >= nombreOnglets) return 0.0f;
-        return envoie (t) ? valeurAffichee[static_cast<size_t> (t)].load() : valeurTenue[static_cast<size_t> (t)].load();
-    }
+    std::array<std::atomic<uint32_t>, nombreOnglets> hoteTenuJusqua {}; // la main tourne le reglage dans la fenetre du plugin
+    std::array<std::vector<float>, nombreOnglets> ecartsSource;         // ecart de chaque courbe qui en pilote une autre, par echantillon
+    std::array<std::vector<uint8_t>, nombreOnglets> toursSource;        // 1 : elle recommence un tour
+    std::array<std::array<float, relatif::nombreReglages>, nombreOnglets> ecartDebut {}; // fil audio : au debut du bloc
+    float lirePilote (int onglet, int champ) const noexcept;
+    void regler (int t, const char* base, float v);
+    void poserPlage (int t, float position);
+    bool plageNeuve (int t) const;
+    float positionReglage (int t, int reglage) const;
+    void potardTourne (int emplacement, int parametre, float v);
+    void potardLache (int emplacement, int parametre);
 private:
     std::unique_ptr<droz::boson::Reglages> lignesCosmo = std::make_unique<droz::boson::Reglages>();
 

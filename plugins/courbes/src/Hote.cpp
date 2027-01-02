@@ -415,16 +415,51 @@ void Hote::fermerFenetres()
         f.reset();
 }
 
-void Hote::audioProcessorParameterChangeGestureBegin (juce::AudioProcessor* p, int index)
+int Hote::emplacementDe (const juce::AudioProcessor* p) const noexcept
 {
     for (int e = 0; e < maxPlugins; ++e)
         if (emplacements[static_cast<size_t> (e)].instance.get() == p)
-        {
-            toucheEmplacement = e;
-            toucheParametre = index;
-            ++compteurTouche;
-            return;
-        }
+            return e;
+    return -1;
+}
+
+void Hote::audioProcessorParameterChangeGestureBegin (juce::AudioProcessor* p, int index)
+{
+    const int e = emplacementDe (p);
+    if (e < 0)
+        return;
+    toucheEmplacement = e;
+    toucheParametre = index;
+    ++compteurTouche;
+    if (juce::MessageManager::existsAndIsCurrentThread())
+    {
+        tenuEmplacement = e;
+        tenuParametre = index;
+        const auto& ps = p->getParameters();
+        tenuDepart = index >= 0 && index < ps.size() ? ps[index]->getValue() : 0.0f;
+    }
+}
+
+/** Seulement pendant un geste de la main : un plugin peut aussi annoncer les valeurs que la courbe lui envoie. */
+void Hote::audioProcessorParameterChanged (juce::AudioProcessor* p, int index, float valeur)
+{
+    if (! juce::MessageManager::existsAndIsCurrentThread() || index != tenuParametre || tenuEmplacement < 0 || emplacementDe (p) != tenuEmplacement)
+        return;
+    if (std::abs (valeur - tenuDepart) < 1.0e-4f)
+        return; // un clic sans tourner ne deplace pas le potard
+    tenuDepart = -1.0f; // la main a bouge : tout compte, meme le retour au point de depart
+    if (onPotard != nullptr && std::isfinite (valeur))
+        onPotard (tenuEmplacement, index, valeur);
+}
+
+void Hote::audioProcessorParameterChangeGestureEnd (juce::AudioProcessor* p, int index)
+{
+    if (! juce::MessageManager::existsAndIsCurrentThread() || index != tenuParametre || emplacementDe (p) != tenuEmplacement)
+        return;
+    const int e = tenuEmplacement;
+    tenuEmplacement = tenuParametre = -1;
+    if (onPotardLache != nullptr)
+        onPotardLache (e, index);
 }
 
 //==============================================================================

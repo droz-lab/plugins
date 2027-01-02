@@ -335,3 +335,15 @@ de Bitwig ou d'un autre plugin. Un bouton "Generer" invente de nouvelles formes 
   paramètres, setCourbe + setSeed (l'évolution repart de la courbe reprise). Le canal MIDI des courbes n'est pas partagé
   (Biocycles garde le sien). Test : tests/orbiter.cpp (hors CI ; tests/CMakeLists.txt ne se configure plus seul, le
   chemin tools/outil y manque : compiler orbiter.cpp contre DrozCourbes depuis un CMakeLists à la racine).
+
+- 0.19.0 (02/01/2027, demandes Zomban) : courbes relatives au potard et courbes qui pilotent une autre courbe (calculs dans src/Relatif.h, sans
+  JUCE ; règle accordée avec Droz Riff). `oN_min` / `oN_max` (absolus) remplacés par `oN_moins` / `oN_plus` (même place dans la liste), plus
+  `oN_potard`, `oN_amount`, `oN_vers`, `oN_vers_reglage` en fin de liste. État v7 : ancien projet -> potard = ancien minimum, course d'un seul
+  côté : même son, écosystème et Cosmogony compris. L'automation DAW d'anciens min / max est perdue (compatibilité cassable, Zomban 24/12).
+  Le potard de la carte n'écrase plus la courbe (0.12) et ne la suit plus : la petite barre montre plage, potard et valeur.
+  Hote::onPotard n'écoute que pendant un geste (un plugin peut renvoyer les valeurs qu'on lui pousse) ; prise relâchée après 1,5 s sans mouvement.
+  Fil audio : ordre de calcul par dépendances, écarts des sources par échantillon ; Swing, Lissage, Fondu, Couplage, Grain, Cohérence et
+  macros lus au début du bloc. Limite : une macro pilotée refait la forme de la famille, sans le rôle ni la zone « Varier ».
+  Limite : changer de preset dans le plugin chargé ne déplace pas le potard (aucun geste de la main).
+  Corrigé au passage : l'aperçu en pointillés ne se dessinait plus (juce::Path::isEmpty reste vrai après un simple départ).
+  Tests : tests/relatif.cpp (hors CI). tests/evolution.cpp demande `ulimit -s unlimited` (sessions sur la pile).

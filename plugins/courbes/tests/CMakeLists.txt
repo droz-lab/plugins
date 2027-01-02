@@ -34,3 +34,9 @@ add_executable(orbiter orbiter.cpp)
 target_link_libraries(orbiter PRIVATE DrozCourbes droz::dsp)
 target_compile_definitions(orbiter PRIVATE $<TARGET_PROPERTY:DrozCourbes,COMPILE_DEFINITIONS>)
 target_include_directories(orbiter PRIVATE $<TARGET_PROPERTY:DrozCourbes,INCLUDE_DIRECTORIES>)
+
+# 0.19 : courbes relatives au potard, courbes qui pilotent une autre courbe.
+add_executable(relatif relatif.cpp)
+target_link_libraries(relatif PRIVATE DrozCourbes droz::dsp)
+target_compile_definitions(relatif PRIVATE $<TARGET_PROPERTY:DrozCourbes,COMPILE_DEFINITIONS>)
+target_include_directories(relatif PRIVATE $<TARGET_PROPERTY:DrozCourbes,INCLUDE_DIRECTORIES>)

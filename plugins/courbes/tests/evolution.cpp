@@ -359,13 +359,8 @@ int main()
       droz::boson::Reglages lignes; lignes.ecrire (250, b.mappeur.instance(), n, 0.25f); b.mappeur.traiter();
       verifie (std::abs (ps[n]->getValue() - 0.25f) < 0.01f && b.mappeur.appliques() >= 1, "mappage : une prise de Cosmogony regle le parametre");
       lignes.ecrire (250, 0, 0, 0.0f); }
-    // 0.12 : potard de courbe : la main remplace la courbe jusqu'au lacher ; une prise de Cosmogony sur « Sortie 1 » aussi.
+    // 0.12 : une prise de Cosmogony sur « Sortie 1 » remplace la courbe, puis elle reprend. (Potard : voir relatif.cpp.)
     { Session s; s.daw.joue = true; s.jouer (0.5);
-      s.p.tenirMain (0, true); s.p.bougerMain (0, 1.0f); s.cc[0].clear(); s.jouer (0.5);
-      const bool main = ! s.cc[0].empty() && s.cc[0].back() == 127 && s.p.relaisActif (0);
-      s.p.tenirMain (0, false); s.cc[0].clear(); s.jouer (2.0);
-      bool bouge = false; for (int v : s.cc[0]) bouge = bouge || v != 127;
-      verifie (main && bouge && ! s.p.relaisActif (0), "potard : la main pilote la sortie, la courbe reprend au lacher");
       const auto& ps = s.p.getParameters(); int n = -1;
       for (int i = 0; i < ps.size(); ++i)
           if (auto* r = dynamic_cast<juce::RangedAudioParameter*> (ps[i]); r != nullptr && r->getParameterID() == "sortie_1") n = i;
@@ -374,18 +369,6 @@ int main()
       const bool prise = s.p.relaisActif (0) && ! s.cc[0].empty() && s.cc[0].back() == 0;
       lignes.ecrire (251, 0, 0, 0.0f); s.jouer (0.1);
       verifie (prise && ! s.p.relaisActif (0), "potard : une prise de Cosmogony le rejoue, puis la courbe reprend"); }
-    // 0.12.1 (choix Zomban) : courbe muette : son potard devient manuel ; le reglage reste ou la main le lache, la courbe reprend au de-mute.
-    { Session s; s.daw.joue = true; s.jouer (0.5);
-      s.cc[1].clear(); s.jouer (0.3); const bool silence = s.cc[1].empty();
-      s.p.tenirMain (1, true); s.p.bougerMain (1, 1.0f); s.jouer (0.3); s.p.tenirMain (1, false);
-      s.cc[1].clear(); s.jouer (1.0);
-      const bool tenu = std::abs (s.p.valeurPotard (1) - 1.0f) < 0.01f && (s.cc[1].empty() || s.cc[1].back() == 127);
-      s.regleO (1, "mute", 0); s.cc[1].clear(); s.jouer (2.0);
-      bool reprend = false; for (int v : s.cc[1]) reprend = reprend || v != 127;
-      s.regleO (1, "mute", 1); s.jouer (0.5);
-      const float gele = s.p.valeurPotard (1); s.jouer (0.5);
-      verifie (silence && tenu && reprend && std::abs (s.p.valeurPotard (1) - gele) < 1.0e-6f,
-               "potard : courbe muette = potard manuel qui reste ou on le lache, la courbe reprend au de-mute"); }
     // 0.12.1 : l'apercu en pointilles part de la position du DAW (pas de l'horloge interne qui commence a 0).
     { Session s; s.regleO (0, "phase", 0); s.daw.joue = true; s.daw.ppq = 7.0;
       juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m; s.p.processBlock (b, m);

@@ -32,8 +32,10 @@ Les mêmes réglages que Biocycles, avec les mêmes identifiants (un ensemble ou
 | id | Nom | Plage | Defaut | Ce qu'on entend en le tournant |
 |---|---|---|---|---|
 | `o1_longueur` | Longueur | 1/32 à 32 mesures | 2 mesures | la durée d'un passage de la courbe : court = tremblement, long = lente montée |
-| `o1_min` | Minimum | 0 à 100 % | 0 % | le bas de la course du réglage piloté |
-| `o1_max` | Maximum | 0 à 100 % | 100 % | le haut de la course du réglage piloté |
+| `o1_potard` | Potard | 0 à 100 % | 50 % | le point autour duquel la courbe bouge : le tourner déplace toute la course |
+| `o1_amount` | Amount | 0 à 100 % | 100 % (50 % après un Map) | de combien la courbe s'écarte du potard ; à 0 %, le réglage reste pile au potard |
+| `o1_moins` | Minimum | -100 à 100 % | -50 % | jusqu'où la courbe descend, compté depuis le potard |
+| `o1_plus` | Maximum | -100 à 100 % | 50 % | jusqu'où elle monte, compté depuis le potard ; plus petit que le minimum, elle s'inverse |
 | `o1_lissage` | Lissage | 0 à 200 ms | 2 ms | arrondit les marches et les sauts : à 0 des crans nets, plus haut un glissement |
 | `o1_evolution` | Evolution | Non, Oui | Non | la courbe change d'une génération à l'autre, dans sa famille, au lieu de se répéter |
 | `o1_role` | Rôle | Libre, Unisson, Suiveuse, Réponse, Contraire, Canon, Écho | Libre | comment la courbe écoute sa référence |
