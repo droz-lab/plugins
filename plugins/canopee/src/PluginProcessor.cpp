@@ -388,7 +388,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     // Ici : convertir les anciens formats si state["version_etat"] < stateVersion.
     const auto taille = [&state] (const char* nom, int base) {
         const int v = state.getProperty (nom, 0);
-        return v <= 0 ? 0 : juce::jlimit (base * 3 / 4, base * 2, v);
+        return v <= 0 ? 0 : juce::jlimit (base / 2, base * 2, v);
     };
     editorWidth = taille ("largeur", PluginEditor::largeurBase);
     editorHeight = taille ("hauteur", PluginEditor::hauteurBase);

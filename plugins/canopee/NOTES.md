@@ -9,6 +9,8 @@ le kick du live. Fiche : `FICHE.md`.
 
 ## Etat
 
+- v0.3.1 (02/01/2027) : la fenêtre tient dans l'écran, barre des tâches et barre de titre comptées (une fenêtre trop grande est ramenée à l'ouverture, minimum à la
+  moitié de la page), et la barre d'espace lance ou arrête la lecture de Live (`droz/fenetre.h`, PR `commun:` 482). Même son. L'espace n'est pas encore essayé dans Live.
 - v0.3.0 (01/01/2027) : doses par preset recalées sur 278 morceaux de Fx : queues plus courtes en Psychill, Chillgressive, Psybient, Ambient,
   Post-rock et Dub techno (Chillout suit ses voisins, sans morceau mesuré), un peu plus de séquoia sur les solos en Forest et Dark psy, échos à la noire en Acidcore et à la croche en Deep house. Mêmes réglages, même fenêtre.
   Doses partagées avec Humus 0.14.0 (`plugins/humus/src/canopee/Dosages.h`). Pas encore écouté par Fx.
