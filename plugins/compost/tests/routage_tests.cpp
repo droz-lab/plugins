@@ -10429,8 +10429,8 @@ void etapeAO()
             hors = hors && ! juce::String (PluginProcessor::idsEmplacement[k]).startsWith ("contrechant");
         int r[PluginProcessor::reglagesParRoleMax] {};
         const int n = PluginProcessor::reglagesDuRole (partieContrechant, r);
-        bool suivis = n == 3;
-        for (int i = 0; i < n; ++i)
+        bool suivis = n == 4 && std::string (PluginProcessor::idsRoles[r[3]]) == "phrase_contrechant";
+        for (int i = 0; i < 3; ++i)
             suivis = suivis && juce::String (PluginProcessor::idsRoles[r[i]]).startsWith ("contrechant_");
         const auto defauts = p.reglagesParametres();
         const bool neufs = defauts.contrechantJeu == 1 && defauts.contrechantPlace == 0 && defauts.contrechantContraire == 60
@@ -14598,6 +14598,82 @@ void variantesParGenre()
         verifier (reste && phrase (q, "basse") == 0 && ! q.voixModifiee (partieBasse), "variantes : un autre jeu choisi quitte la phrase ecrite");
     }
 
+    // Hors de quatre vrais temps, aucune voix ne joue sa phrase, quelle que soit la duree des accords ; a 4/4, toutes.
+    {
+        struct Mesure { double noires; int num, den, parAccord; bool phrases; };
+        juce::String faux;
+        for (const auto& m : { Mesure { 4.0, 4, 4, 1, true }, Mesure { 4.0, 4, 4, 2, true }, Mesure { 4.0, 2, 2, 1, true }, Mesure { 3.0, 3, 4, 1, false },
+                               Mesure { 3.0, 3, 4, 4, false }, Mesure { 2.0, 2, 4, 2, false }, Mesure { 3.0, 6, 8, 4, false }, Mesure { 5.0, 5, 4, 1, false },
+                               Mesure { 3.5, 7, 8, 1, false }, Mesure { 6.0, 12, 8, 1, false } })
+        {
+            Reglages r;
+            r.basseJeu = 1;
+            r.mesureNoires = m.noires;
+            r.mesureNum = m.num;
+            r.mesureDen = m.den;
+            r.mesuresParAccord = m.parAccord;
+            auto sans = std::make_unique<Table>(), avec = std::make_unique<Table>();
+            std::string erreur;
+            composerTable (base, r, *sans, erreur);
+            r.phraseBasse = 1;
+            r.phraseArpege = 5;
+            r.phraseMelodie = 9;
+            r.phraseContrechant = 12;
+            composerTable (base, r, *avec, erreur);
+            const auto pareil = [] (const NoteLigne* x, int nx, const NoteLigne* y, int ny)
+            {
+                bool p = nx == ny;
+                for (int i = 0; p && i < nx; ++i)
+                    p = x[i].hauteur == y[i].hauteur && std::abs (x[i].debut - y[i].debut) < 1.0e-6f && std::abs (x[i].fin - y[i].fin) < 1.0e-6f;
+                return p;
+            };
+            const bool basse = pareil (sans->basse, sans->nbBasse, avec->basse, avec->nbBasse), arpege = pareil (sans->arpege, sans->nbArpege, avec->arpege, avec->nbArpege);
+            const bool melodie = pareil (sans->melodie, sans->nbMelodie, avec->melodie, avec->nbMelodie);
+            const bool contrechant = pareil (sans->contrechant, sans->nbContrechant, avec->contrechant, avec->nbContrechant);
+            if (sans->nbBasse == 0 || sans->nbMelodie == 0 || basse == m.phrases || arpege == m.phrases || melodie == m.phrases || contrechant == m.phrases)
+                faux << m.num << "/" << m.den << "x" << m.parAccord << ":" << (int) basse << (int) arpege << (int) melodie << (int) contrechant << " ";
+        }
+        verifier (faux.isEmpty(), "variantes : phrases a 4/4 seulement, toutes les voix ensemble, quelle que soit la duree des accords", faux);
+    }
+
+    // Un projet d'avant : ses voix gardent leur nom et ne se disent pas modifiees.
+    {
+        PluginProcessor q;
+        q.poserPrincipal (PluginProcessor::indicePrincipal ("banque-psytrance"), e);
+        for (const int r : { partieBasse, partieArpege, partieMelodie, partieContrechant, partieBatterie })
+            q.poserPrincipalVoix (r, PluginProcessor::indicePrincipal ("banque-psytrance"), e);
+        juce::MemoryBlock m;
+        q.getStateInformation (m);
+        auto arbre = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (m.getData(), static_cast<int> (m.getSize())));
+        auto refs = arbre.getChildWithName ("REFERENCES");
+        refs.removeProperty ("patrons", nullptr);
+        for (auto voix : refs)
+        {
+            auto valeurs = juce::StringArray::fromTokens (voix["valeurs"].toString(), ",", {});
+            const auto role = voix["role"].toString();
+            if (role == "batterie")
+            {
+                const auto avant = [] (double x) { return juce::String (x * (nbPatrons - 1) / 33.0, 6); };
+                voix.setProperty ("motif", avant (voix["motif"]), nullptr);
+                valeurs.set (0, avant (valeurs[0].getDoubleValue()));
+            }
+            else if (role == "basse" || role == "arpege" || role == "melodie" || role == "contrechant")
+                valeurs.remove (valeurs.size() - 1);
+            voix.setProperty ("valeurs", valeurs.joinIntoString (","), nullptr);
+        }
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*arbre.createXml(), vieux);
+        PluginProcessor relu2;
+        relu2.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        relu2.suivreReferences();
+        relu2.suivreReferences();
+        juce::String perdus;
+        for (const int r : { partieBasse, partieArpege, partieMelodie, partieContrechant, partieBatterie })
+            if (relu2.nomSousPreset (r) != q.nomSousPreset (r) || relu2.voixModifiee (r))
+                perdus << r << ":" << relu2.texteMenuVoix (r) << " ";
+        verifier (refs.getNumChildren() > 0 && q.nomSousPreset (partieBasse) == "Psytrance" && perdus.isEmpty(), "variantes : un projet d'avant garde le nom de ses voix", perdus);
+    }
+
     // Le menu de la voix : la section en tete, la posee cochee ; un clic la pose. Un preset sans variantes n'a pas la section.
     {
         PluginProcessor q;
@@ -14641,6 +14717,10 @@ void variantesParGenre()
                     ecrire (*c, "compost-variantes-menu.png");
             juce::PopupMenu::dismissAllActiveMenus();
         }
+        // Le jeu d'origine rechoisi dans la liste : le reglage du jeu ne bouge pas, la phrase s'arrete quand meme.
+        if (editeur->menuDuRole (partieBasse).choisi)
+            editeur->menuDuRole (partieBasse).choisi();
+        ok = ok && phrase (q, "basse") == 0 && ! q.voixModifiee (partieBasse);
         q.poserPrincipal (PluginProcessor::indicePrincipal ("banque-techno"), e);
         ok = ok && compter (cochee) == 0;
         q.editorBeingDeleted (ed.get());

@@ -1457,7 +1457,7 @@ Composition composer (const Base& base, const Recette& lue)
         }
         // Basse et kick (regles batterie-basse-*) : la basse posee se cale sur le kick, Suit ou Evite.
         // Une phrase ecrite laisse deja sa place au kick : elle se joue telle quelle.
-        if (rec.roles.batterie && rec.roles.reglagesBasse.ecrite.empty())
+        if (rec.roles.batterie && (rec.roles.reglagesBasse.ecrite.empty() || ! phraseJouable (c)))
             c.basse = basseSurKick (c, c.basse, c.batterie, basseKickDe (base, rec.roles));
     }
     if (rec.roles.arpege && retouche ("arpege"))
@@ -1487,7 +1487,7 @@ Composition composer (const Base& base, const Recette& lue)
         // Etape AH (regles accents-grille-commune, melodie-caisse-claire) : la melodie sur les accents de la batterie ou
         // des accords ; en backbeat, elle evite la caisse claire. Libre : comme avant.
         const auto& rm = rec.roles.reglagesMelodie;
-        if (rm.accents != AccentsMelodie::libre && rm.ecrite.empty())
+        if (rm.accents != AccentsMelodie::libre && (rm.ecrite.empty() || ! phraseJouable (c)))
         {
             const double parCase = static_cast<double> (rec.temps) / rec.accordsParMesure;
             std::vector<double> grille;

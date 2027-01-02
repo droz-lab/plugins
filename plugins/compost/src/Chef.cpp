@@ -191,6 +191,12 @@ std::string phraseDuRole (const compost::Base& base, int numero, const char* rol
     return p != nullptr && p->role == role ? p->id : std::string {};
 }
 
+bool mesureAQuatreTemps (const Reglages& r) noexcept
+{
+    const double mesure = std::isfinite (r.mesureNoires) && r.mesureNoires > 0.0 ? r.mesureNoires : 4.0;
+    return std::abs (mesure - 4.0) < 1.0e-6 && tempsGrilleHote (mesure, r.mesureNum, r.mesureDen) == 4;
+}
+
 std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base& base)
 {
     // Les styles dans l'ordre de leur premier patron (compost::stylesBatterie), sous leur nom ; dans un style, du plus
@@ -1210,8 +1216,9 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
     rm.silences = std::clamp (r.melodieSilences, 0, 100) / 100.0;
     rm.liees = r.melodieLiees;
     rm.glide = r.melodieGlide;
-    rm.ecrite = phraseDuRole (base, r.phraseMelodie, "melodie");
-    const bool melodieEcrite = ! rm.ecrite.empty() && compost::phraseJouable (c); // jouee telle quelle : ni calee ni deplacee
+    const bool aQuatre = mesureAQuatreTemps (r) && compost::phraseJouable (c);
+    rm.ecrite = aQuatre ? phraseDuRole (base, r.phraseMelodie, "melodie") : std::string {};
+    const bool melodieEcrite = ! rm.ecrite.empty(); // jouee telle quelle : ni calee ni deplacee
     if (const auto profil = profilDe (composition)) // etape AE : registre et densite de la partie
     {
         rm.registre = compost::registreSelon (rm.registre, profil->registre);
@@ -1274,7 +1281,7 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
         rc.jeu = static_cast<compost::JeuContrechant> (std::clamp (r.contrechantJeu, 0, nbJeuxContrechant - 1));
         rc.place = static_cast<compost::PlaceContrechant> (std::clamp (r.contrechantPlace, 0, nbPlacesContrechant - 1));
         rc.contraire = std::clamp (r.contrechantContraire, 0, 100) / 100.0;
-        rc.ecrite = phraseDuRole (base, r.phraseContrechant, "contrechant");
+        rc.ecrite = aQuatre ? phraseDuRole (base, r.phraseContrechant, "contrechant") : std::string {};
         contrechant = compost::composerContrechant (base, c, rc);
         if (contrechant)
         {
@@ -1415,6 +1422,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     const auto profil = profilDe (composition); // etape AE
     erreur.clear();
     t.nbBasse = t.nbArpege = t.nbNappe = 0;
+    t.basseEcrite = false;
     t.alerte[0] = 0;
     // Les lignes suivent la grille de l'hote : le moteur les calcule avec une case de "temps" noires entieres (mesure de
     // l'hote x mesures par accord, arrondie : 7/8 compte 4 noires), et la table les garde en cases (date / duree de la
@@ -1424,6 +1432,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     // Etape AL : la grille de l'hote (tempsGrilleHote : 6/8 en deux noires pointees, 12/8 en quatre, 7/8 etire).
     const int grille = tempsGrilleHote (mesure, r.mesureNum, r.mesureDen);
     c.recette.temps = std::clamp (grille * std::clamp (r.mesuresParAccord, 1, 4), 1, 32);
+    const bool aQuatre = mesureAQuatreTemps (r) && compost::phraseJouable (c);
     const double noiresCase = static_cast<double> (c.recette.temps) / std::max (1, c.recette.accordsParMesure);
     t.mesureLignes = mesure;
     t.mesureNum = r.mesureNum;
@@ -1499,11 +1508,11 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
             basse = {};
         }
     }
-    else if (const auto ecrite = phraseDuRole (base, r.phraseBasse, "basse"); (r.basseJeu > 0 && r.basseJeu < nbJeuxBasse) || (! ecrite.empty() && compost::phraseJouable (c)))
+    else if (const auto ecrite = aQuatre ? phraseDuRole (base, r.phraseBasse, "basse") : std::string {}; (r.basseJeu > 0 && r.basseJeu < nbJeuxBasse) || ! ecrite.empty())
     {
         compost::ReglagesBasse rb;
         rb.ecrite = ecrite;
-        const bool basseEcrite = ! ecrite.empty() && compost::phraseJouable (c); // son rythme est le sien : le kick ne la cale pas
+        t.basseEcrite = ! ecrite.empty(); // son rythme est le sien : le kick ne la cale pas
         rb.jeu = static_cast<compost::JeuBasse> (r.basseJeu); // 1 a 15 : tenue a shuffle (le 0 du moteur, "motif", n'est pas propose)
         if (r.basseApproche > 0 && r.basseApproche < nbApproches)
         {
@@ -1513,7 +1522,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
         basse = compost::ligneDeBasse (base, c, rb);
         // Basse et kick (etape V, regles batterie-basse-*) : en Suit ou Evite, la basse posee prend le rythme du kick du
         // patron choisi ; Libre (defaut) : elle garde son jeu, le son d'avant la batterie.
-        if (basse && ! basseEcrite && batterieOk && r.batterieBasseKick != basseKickLibre)
+        if (basse && ! t.basseEcrite && batterieOk && r.batterieBasseKick != basseKickLibre)
         {
             c.recette.roles.reglagesBasse = rb;
             basse = compost::basseSurKick (c, basse, batterie,
@@ -1540,7 +1549,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     ra.octaves = std::clamp (r.arpegeOctaves, 1, 4);
     ra.gate = std::clamp (r.arpegeGate, 10, 200) / 100.0;
     ra.redemarrage = static_cast<compost::Redemarrage> (std::clamp (r.arpegeRedemarrage, 0, nbRedemarrages - 1));
-    ra.ecrite = phraseDuRole (base, r.phraseArpege, "arpege");
+    ra.ecrite = aQuatre ? phraseDuRole (base, r.phraseArpege, "arpege") : std::string {};
     ra.voix = 1; // sans la voix grave : dans le plugin, la basse est toujours un role (le sien ou celui du 0.1)
     if (profil)
         ra.octaves = compost::octavesSelon (ra.octaves, profil->energie); // etape AE : l'arpege s'ouvre
@@ -1928,7 +1937,7 @@ void appliquerTernaire (Table& t, const Reglages& r) noexcept
 {
     const double ternaire = r.ternaire ? 1.0 : 0.0;
     const double batterie = std::max (ternaire, std::clamp (r.batterieSwing, 0, 100) / 100.0);
-    const bool basseSurKick = r.batterieBasseKick != basseKickLibre && r.basseJeu > 0 && r.phraseBasse == 0 && t.nbBatterie > 0;
+    const bool basseSurKick = r.batterieBasseKick != basseKickLibre && r.basseJeu > 0 && ! t.basseEcrite && t.nbBatterie > 0;
     const double basse = basseSurKick ? batterie : ternaire;
     if (! (batterie > 0.0))
         return; // ni ternaire ni swing : la table d'avant
@@ -2232,7 +2241,7 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     if (aCoupure (t))
         couperTable (t, t.coupureDebut, t.coupureFin);
     // Etape Y : une basse tenue sur un accord de plusieurs cases tient tout l'accord (pas une note par case).
-    if (d.decoupee && r.basseJeu == 1 && r.phraseBasse == 0 && t.nbBasse > 1)
+    if (d.decoupee && r.basseJeu == 1 && ! t.basseEcrite && t.nbBasse > 1)
     {
         int n = 0;
         for (int i = 0; i < t.nbBasse; ++i)

@@ -263,6 +263,7 @@ public:
     bool voixModifiee (int role) const;
     juce::String nomSousPreset (int role) const;   // le sous-preset rappele, sinon le motif ("Marchante")
     juce::String texteMenuVoix (int role) const;   // "Marchante" ou "Marchante (modifié)"
+    void quitterPhrase (int role);                 // la voix reprend son jeu calcule (rien sur un pupitre)
     void suivreReferences();                       // minuterie : un motif change reprend la reference
     static const char* const idsMotifs[compost_plugin::nbRoles]; // le reglage du menu de motifs de chaque role
     /** Parties (R5) : ajouter ou supprimer des parties dans la forme. La suite ainsi changee vaut pour la forme du reglage

@@ -61,7 +61,11 @@ void MenuSousPresets::showPopup()
                 moi->choisirExtra (r);
         }
         else
+        {
             moi->setSelectedId (r);
+            if (moi->choisi)
+                moi->choisi();
+        }
     });
 }
 
@@ -93,6 +97,7 @@ void PluginEditor::construireSousPresets()
         auto& boite = menuDuRole (r);
         boite.completer = [this, r] (juce::PopupMenu& m) { completerMenuVoix (r, m); };
         boite.choisirExtra = [this, r] (int id) { choisirExtraVoix (r, id); };
+        boite.choisi = [this, r] { processor.quitterPhrase (r); releverSousPresets(); }; // le jeu d'origine, rechoisi, doit s'entendre
 
         auto& cad = cadenasRoles[static_cast<size_t> (r)];
         cad = std::make_unique<juce::ShapeButton> ("cadenas", c::dim, c::text, c::text);

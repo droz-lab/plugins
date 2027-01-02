@@ -3,7 +3,7 @@
 Responsable : fx
 
 
-> 0.16.0 (02/01/2027) : variantes par genre (demande de Fx du 02/01). Pour une voix d'un preset, d'autres motifs, chacun avec son son dans Humus 0.15.0.
+> 0.17.0 (02/01/2027) : variantes par genre (demande de Fx du 02/01). Pour une voix d'un preset, d'autres motifs, chacun avec son son dans Humus 0.15.0.
 > - Moteur : phrases ecrites (`savoir/motifs/phrases.json`, 24, numeros 1 a 24), lues par `basse`, `arpege`, `melodie` et `contrechant` (champ `ecrite`).
 >   Six patrons de batterie de plus (groovy sans caisse, balancee, tribale ; tekno nue, mentale, tribe).
 > - Plugin : quatre reglages `phrase_*` en fin de liste, CC 118 avec le CC 119, section "Variantes" en tete du menu de la voix.
@@ -11,6 +11,9 @@ Responsable : fx
 >   commune a tous les styles (elle ne dit rien du genre).
 > - Ecarte : s'appuyer sur les jeux calcules. Un jeu calcule donne une densite, pas une figure ; une basse groovy se reconnait a ses trous.
 > - Ajouter un genre : ecrire les phrases, les variantes, puis leurs sons (`SonsVariantes.h`), et calibrer (`outils/calibrer.py --variantes`). `compost_repertoire` et `humus_sons` verifient que tout se repond.
+> - Relecture par un second agent, corrige : en 3/4 ou 2/4 avec des accords longs, et en 5/4 ou 7/8, certaines voix jouaient quand meme leur phrase ; un projet d'avant perdait
+>   le nom de ses voix ; rechoisir le jeu d'origine dans le menu ne quittait pas la phrase.
+> - Laisse : six patrons de plus en fin de liste, une automation deja ecrite de "Batterie : patron" peut tomber a cote (comme a chaque patron ajoute). Le projet, lui, garde son patron.
 > - Pas encore ecoute par Fx.
 >
 > 0.15.0 (01/01/2027) : d'apres 278 morceaux de Fx, mesures sur son PC (medianes par style seulement, rien d'autre n'en sort).

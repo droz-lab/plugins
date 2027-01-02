@@ -635,6 +635,7 @@ struct Table
     RampeTable rampesRelance[2] {};
     std::array<std::uint8_t, nbRoles> jeuxSons {}; // lien avec Humus, voir Reglages::jeuxSons
     std::array<std::uint8_t, nbRoles> variantesSons {};
+    bool basseEcrite = false; // la basse joue une phrase ecrite : ni calee sur le kick, ni liee d'une case a l'autre
     // Etape DB (regle fx-coupure) : la mesure coupee du cycle, en cases comme les lignes (fin <= debut : aucune). Les
     // lignes des roles tons sont deja coupees dans la table (couperTable) ; les accords, que le motif rythme a la lecture,
     // le sont par le fil audio (PluginProcessor::frapper) et par notesDuRole (clip, portee).
@@ -754,6 +755,9 @@ compost::MotifCompile motifDe (const Table&);
 int tempsGrilleHote (double mesureNoires, int num, int den) noexcept;
 // Vrai si la grille de la table n'est pas en noires reelles (6/8, 12/8, 7/8) : pas de swing ni de groove.
 bool grilleEtiree (const Table&) noexcept;
+/** La mesure de l'hote porte une phrase ecrite : quatre vrais temps (4/4, 2/2). Ailleurs, et dans une mesure etiree sur
+    quatre (7/8, 12/8), toutes les voix jouent leur jeu calcule, quelle que soit la duree des accords. */
+bool mesureAQuatreTemps (const Reglages&) noexcept;
 
 // Longueur d'une case de la table en noires, pour une mesure de "mesureNoires" noires.
 double noiresParCase (const Table&, double mesureNoires) noexcept;
