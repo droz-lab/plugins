@@ -22,7 +22,7 @@ constexpr auto estRaccourci = [] {
 }();
 
 /** Reglages du sequenceur sans objet ici : ils ne sont pas montres a l'hote. */
-bool inutileIci (const juce::String& id) { return id == "canal" || id == "canal_commandes" || id == "ecoute" || id == "volume_ecoute" || id == "dialogue"; }
+bool inutileIci (const juce::String& id) { return id == "canal" || id == "canal_commandes" || id == "ecoute" || id == "volume_ecoute" || id == "dialogue" || id == "dose"; }
 } // namespace
 
 //==============================================================================
@@ -350,6 +350,12 @@ void PluginProcessor::reglerBuild (int chemin, int etape)
     updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
 }
 
+void PluginProcessor::reglerNbRolls (int n)
+{
+    nbRolls = juce::jlimit (2, 6, n);
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
+}
+
 void PluginProcessor::reglerRouleur (int r)
 {
     rouleur = juce::jlimit (0, (int) nbRouleurs - 1, r);
@@ -545,6 +551,7 @@ void PluginProcessor::ecrireFusion (juce::XmlElement& etat)
     etat.setAttribute ("live_ressort", vueLive.ressort);
     etat.setAttribute ("live_build", juce::String (cheminBuild.load()) + " " + juce::String (etapeBuild.load()));
     etat.setAttribute ("live_roll", rouleur.load());
+    etat.setAttribute ("live_roll_coups", nbRolls.load());
     etat.setAttribute ("swing_par_role", true); // depuis la 0.8
     etat.setAttribute ("pattern_cle", garde.cle);
     etat.setAttribute ("pattern_nom", garde.nom);
@@ -609,6 +616,7 @@ bool PluginProcessor::lireFusion (juce::XmlElement& etat)
     cheminBuild = juce::jlimit (0, nbChemins - 1, build[0].getIntValue());
     etapeBuild = juce::jlimit (0, nbEtapes - 1, build[1].getIntValue());
     rouleur = juce::jlimit (0, (int) nbRouleurs - 1, etat.getIntAttribute ("live_roll", 0));
+    nbRolls = juce::jlimit (2, 6, etat.getIntAttribute ("live_roll_coups", 4));
     seq->baseMasque = 0;
     sortieMidi = etat.getBoolAttribute ("sortie_midi", false);
     porteeMemoire = juce::jlimit (0, 2, etat.getIntAttribute ("portee_memoire", 0));
@@ -627,6 +635,8 @@ void PluginProcessor::calculerLive (double ppq, int n, bool joue) noexcept
     std::array<float, (size_t) live::nbLive> v;
     for (size_t i = 0; i < v.size(); ++i)
         v[i] = estRaccourci[i] ? 0.0f : (macrosForcees ? macrosMemoire[i] : pLive[i]->load()) * 0.01f; // un raccourci agit par son reglage
+    if ((seq->suspendus.load (std::memory_order_relaxed) & SeqProcessor::eMacros) != 0)
+        v.fill (0.0f);
     const bool sequence = seqActif() && joue;
     // Le drop pousse sa macro pendant la montee, la lache a l'impact ; chaque fill dose la sienne un peu autrement
     const int phase = sequence ? seq->dropPhase.load() : 0;
@@ -655,6 +665,26 @@ void PluginProcessor::calculerLive (double ppq, int n, bool joue) noexcept
     if (const int m = juce::roundToInt (pFillMacro->load()) - 1; m >= 0 && niveauFill > 0.0f)
         v[(size_t) juce::jmin (m, live::nbLive - 1)] += niveauFill * pFillDose->load() * 0.01f;
     effets = live::calculer (v);
+    {
+        // 02/01/2027 (Zomban) : Build baisse un peu le kit ; il remonte a chaque etape, et revient a zero quand tout joue
+        const uint32_t sans = seq->suspendus.load (std::memory_order_relaxed);
+        const bool build = seq->baseMasque.load (std::memory_order_relaxed) != 0 && (sans & SeqProcessor::eBuild) == 0;
+        const float viseBuild = build ? 1.0f - (float) etapeBuild.load (std::memory_order_relaxed) / (float) (nbEtapes - 1) : 0.0f;
+        if (baisseBuild < 0.0f)
+            baisseBuild = viseBuild;
+        suivre (baisseBuild, viseBuild, 0.25);
+        if (baisseBuild > 0.0f)
+        {
+            const auto piece = [&] (live::But b, float x) { effets.piece[(size_t) (b - live::nbJeu)] += x * baisseBuild; };
+            const auto son = [&] (live::But b, float x) { for (auto& q : effets.son[(size_t) (b - live::finPiece)]) q += x * baisseBuild; };
+            piece (live::kFiltre, -0.22f);
+            piece (live::kPunch, -0.15f);
+            piece (live::kLargeur, -0.35f);
+            piece (live::kVolume, -1.0f);
+            son (live::sClarte, -0.12f);
+            son (live::sLongueur, -0.1f);
+        }
+    }
     // Un raccourci automatise, avant que le fil de l'interface l'ait pose sur son reglage (export hors ligne, surtout)
     for (size_t k = 0; k < pRaccourci.size() && ! macrosForcees; ++k)
     {
@@ -688,7 +718,7 @@ void PluginProcessor::lireParametres() noexcept
     std::array<float, nbPistes> plusClair {}, plusLong {}, plusFort {};
     std::array<float, nbPistes> cote {}, envoi {};
     std::array<std::array<float, nbMacros>, nbPistes> plus {};
-    for (const auto& c : courbesSon)
+    for (const auto& c : (seq->suspendus.load (std::memory_order_relaxed) & SeqProcessor::eCourbes) != 0 ? decltype (courbesSon) {} : courbesSon)
     {
         if (c.date < ppqBloc - 1.5 || c.date > ppqBloc + 64.0)
             continue; // plus personne ne la tient : le son revient a ses reglages
@@ -858,6 +888,31 @@ float PluginProcessor::Pont::decalage (int valeur) const noexcept
         if (valeurDuJeu[i] == valeur)
             return p.decalagesJeu[i].load (std::memory_order_relaxed);
     return 0.0f;
+}
+
+juce::String PluginProcessor::Pont::macrosPoussees (bool jeuSeul) const
+{
+    juce::StringArray l;
+    for (int i = 0; i < live::nbLive; ++i)
+    {
+        const auto& m = live::macros[i];
+        if (estRaccourci[(size_t) i] || std::abs (p.pLive[(size_t) i]->load()) < 0.5f)
+            continue;
+        bool jeu = ! jeuSeul;
+        for (const auto& q : m.cibles)
+            jeu = jeu || q.but < live::nbJeu;
+        if (jeu)
+            l.add (juce::String::fromUTF8 (m.nom));
+    }
+    return l.joinIntoString (", ");
+}
+
+juce::String PluginProcessor::Pont::texteBuild() const
+{
+    if (! p.buildActif())
+        return {};
+    const int e = p.etapeBuild.load();
+    return "Build " + juce::String (e + 1) + "/" + juce::String (nbEtapes) + juce::String::fromUTF8 (" · ") + juce::String::fromUTF8 (nomEtape (p.cheminBuild.load(), e));
 }
 
 //==============================================================================

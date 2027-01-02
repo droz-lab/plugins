@@ -801,9 +801,9 @@ void Cartes::paint (juce::Graphics& g)
         bouton (g, r, fr (k == 0 ? "Patterns" : "Kits"), (int) modeKits == k, [this, k] { if ((int) modeKits != k) ouvrir (k == 1); }, fr (k == 0 ? "Ce que joue la batterie." : "Les seize sons ensemble."), (int) (k == 0 ? R::pattern : R::sons));
     }
     const int x0 = recherche.getRight() + 24;
-    texte (g, fr ("Énergie"), { x0, 12, 52, 30 }, 13.0f, couleurs::dim);
+    texte (g, fr ("Intensité"), { x0, 12, 56, 30 }, 13.0f, couleurs::dim);
     for (int e = 1; e <= 5; ++e)
-        bouton (g, { x0 + 56 + (e - 1) * 32, 13, 28, 28 }, juce::String (e), (energies >> (e - 1) & 1u) != 0, [this, e] { energies ^= 1u << (e - 1); filtrer(); }, fr ("Ne montrer que cette énergie. Plusieurs possibles."), -1, ambre);
+        bouton (g, { x0 + 56 + (e - 1) * 32, 13, 28, 28 }, juce::String (e), (energies >> (e - 1) & 1u) != 0, [this, e] { energies ^= 1u << (e - 1); filtrer(); }, fr ("Ne montrer que cette intensité. Plusieurs possibles."), -1, ambre);
     bouton (g, { x0 + 232, 13, 104, 28 }, "Favoris", seulFavoris, [this] { seulFavoris = ! seulFavoris; filtrer(); }, fr ("Ne montrer que les favoris."), (int) R::etoile, ambre);
     const int xr = getWidth() - 12 - 32;
     bouton (g, { xr, 12, 32, 30 }, fr ("×"), false, [this] { fermer(); }, fr ("Fermer (Échap)."));
@@ -1093,7 +1093,7 @@ void Cartes::peindreDroite (juce::Graphics& g)
     droz::reperes::dessinerRepere (g, et.toFloat().withSizeKeepingCentre (17.0f, 17.0f), R::etoile, aime (q) ? ambre : sous (et) ? couleurs::text : couleurs::line.brighter (0.3f));
     zone (et, [this, q] { c.aimer (q.cle, q.nom); filtrer(); }, fr ("Favori."));
     y += 28;
-    juce::String sousTitre = q.groupe + fr (" · énergie ") + juce::String (q.energie);
+    juce::String sousTitre = q.groupe + fr (" · intensité ") + juce::String (q.energie);
     if (! modeKits && q.style >= 0)
         if (const auto u = ddsui::tempoUsuel (q.style); u.first > 0)
             sousTitre << fr (" · ") << juce::String (u.first) << "-" << juce::String (u.second) << " BPM";
@@ -1379,7 +1379,10 @@ void Cartes::mouseDoubleClick (const juce::MouseEvent& e)
                 for (const auto& [r, cle] : rectsCartes)
                     if (r.contains (e.getPosition()))
                         if (const auto* q = trouver (cle))
-                            return charger (*q);
+                        {
+                            charger (*q);
+                            return fermer();
+                        }
             return;
         }
 }
