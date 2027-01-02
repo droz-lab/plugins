@@ -1,0 +1,563 @@
+{
+  "format": 1,
+  "phrases": [
+    {
+      "id": "phrase-groovy-basse-trous",
+      "titre": "Trous : des doubles sautees et une montee d'octave ; la septieme d'en dessous relance la deuxieme mesure",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Bonedo, Psytrance produzieren Workshop 1 : variations de la basse en contretemps, triolets, swing, notes de forces inegales, notes sautees ; lu le 2027-01-02",
+        "url": "https://www.bonedo.de/artikel/psytrance-produzieren-workshop-1-kick-bass-percussion/",
+        "licence": "article publie, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 1,
+      "nom": "Trous",
+      "role": "basse",
+      "genres": [
+        "psy-groovy"
+      ],
+      "notes": [
+        ". . 1! 1 | . 1? 1! . | . . 1! 1 | . 1 . 1'",
+        ". . 1! 1 | . 1? 1! . | . . 1 1 | . 7, 1! 1"
+      ]
+    },
+    {
+      "id": "phrase-groovy-basse-contretemps",
+      "titre": "Contretemps qui saute : une croche sur chaque contretemps, la tierce et l'octave au bout",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Bonedo, Psytrance produzieren Workshop 1 : variations de la basse en contretemps, triolets, swing, notes de forces inegales, notes sautees ; lu le 2027-01-02",
+        "url": "https://www.bonedo.de/artikel/psytrance-produzieren-workshop-1-kick-bass-percussion/",
+        "licence": "article publie, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 2,
+      "nom": "Contretemps qui saute",
+      "role": "basse",
+      "genres": [
+        "psy-groovy"
+      ],
+      "notes": [
+        ". . 1! - | . . 1 - | . . 1! - | . . 1 1'",
+        ". . 1! - | . . 1 - | . . 3 - | . . 1'! -"
+      ]
+    },
+    {
+      "id": "phrase-groovy-basse-roulement",
+      "titre": "Roulement troue : trois doubles apres le kick, coupees un temps sur deux, descente a la fin",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Psynews, The ins and outs of psytrance bassline : raccourcir les notes plutot que les retirer, durees inegales sur la grille de doubles, sauts d'octave ; lu le 2027-01-02",
+        "url": "https://psynews.org/forums/topic/72935-the-ins-and-outs-of-psytrance-bassline",
+        "licence": "forum public, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 3,
+      "nom": "Roulement troue",
+      "role": "basse",
+      "genres": [
+        "psy-groovy"
+      ],
+      "notes": [
+        ". 1? 1 1! | . 1? 1 . | . 1? 1 1! | . . 1 1'",
+        ". 1? 1 1! | . 1? 1 . | . 1? 1 5 | . 4 3 1!"
+      ]
+    },
+    {
+      "id": "phrase-groovy-basse-glissee",
+      "titre": "Glissee : elastique : un glisse d'octave sur le premier contretemps, beaucoup de vide",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Blacklite Records, The Zenonesque Groove : basse syncopee a contretemps, trous voulus, glisse marque entre les notes ; lu le 2027-01-02",
+        "url": "https://blackliterecords.com/blog/article026",
+        "licence": "article publie, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 4,
+      "nom": "Glissee",
+      "role": "basse",
+      "genres": [
+        "psy-groovy"
+      ],
+      "notes": [
+        ". . 1!~ 1' | . . . 1 | . 1? 3~ 1 | . . 1 .",
+        ". . 1!~ 1' | . . . 1 | . 1? 3~ 4 | . 3 1! ."
+      ]
+    },
+    {
+      "id": "phrase-groovy-sequence-sauts",
+      "titre": "Sequence a sauts : des doubles sur la fondamentale, la melodie nait des sauts",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Bonedo, Psytrance produzieren Workshop 2 : suites de doubles croches monotones, le rythme et la melodie viennent des sauts de hauteur ; grilles de sons FM et d'accords courts qui repondent au lead ; lu le 2027-01-02",
+        "url": "https://www.bonedo.de/artikel/psytrance-produzieren-2-synths-melodien-und-sounddesign",
+        "licence": "article publie, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 5,
+      "nom": "Sequence a sauts",
+      "role": "arpege",
+      "genres": [
+        "psy-groovy"
+      ],
+      "notes": [
+        "1! 1 1' 1 | 1 3 1! 1' | 1 1 2 1 | 1'! 1 5 1",
+        "1! 1 1' 1 | 1 3 1! 1' | 1 4 3 1 | 7! 5 3 2"
+      ]
+    },
+    {
+      "id": "phrase-groovy-sequence-trois",
+      "titre": "Trois contre quatre : des groupes de trois doubles qui tournent contre le kick",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Bonedo, Psytrance produzieren Workshop 2 : suites de doubles croches monotones, le rythme et la melodie viennent des sauts de hauteur ; grilles de sons FM et d'accords courts qui repondent au lead ; lu le 2027-01-02",
+        "url": "https://www.bonedo.de/artikel/psytrance-produzieren-2-synths-melodien-und-sounddesign",
+        "licence": "article publie, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 6,
+      "nom": "Trois contre quatre",
+      "role": "arpege",
+      "genres": [
+        "psy-groovy"
+      ],
+      "notes": [
+        "1! . 5 1'! | . 5 1! . | 5 1'! . 5 | 1! . 3 5",
+        "1! . 5 1'! | . 7 1'! . | 5 3! . 5 | 1! . 3 2"
+      ]
+    },
+    {
+      "id": "phrase-groovy-grille",
+      "titre": "Grille de coups : des coups courts hors des temps, qui laissent la place au lead",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Bonedo, Psytrance produzieren Workshop 2 : suites de doubles croches monotones, le rythme et la melodie viennent des sauts de hauteur ; grilles de sons FM et d'accords courts qui repondent au lead ; lu le 2027-01-02",
+        "url": "https://www.bonedo.de/artikel/psytrance-produzieren-2-synths-melodien-und-sounddesign",
+        "licence": "article publie, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 7,
+      "nom": "Grille de coups",
+      "role": "arpege",
+      "genres": [
+        "psy-groovy"
+      ],
+      "notes": [
+        ". . . 1'! | . . 5 . | . 3 . . | . 1'! . 7",
+        ". . . 1'! | . . 5 . | . 3 . 4 | . . 3! ."
+      ]
+    },
+    {
+      "id": "phrase-groovy-triolets",
+      "titre": "Triolets : croches ternaires contre le kick droit, un trait de doubles ternaires au quatrieme temps",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Bonedo, Psytrance produzieren Workshop 1 : variations de la basse en contretemps, triolets, swing, notes de forces inegales, notes sautees ; lu le 2027-01-02",
+        "url": "https://www.bonedo.de/artikel/psytrance-produzieren-workshop-1-kick-bass-percussion/",
+        "licence": "article publie, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 8,
+      "nom": "Triolets",
+      "role": "arpege",
+      "genres": [
+        "psy-groovy"
+      ],
+      "pas": 24,
+      "notes": [
+        "1! . 1 . 5 . | 1'! . 5 . 3 . | 1! . 1 . 5 . | 1' 7 5 4 3 2"
+      ]
+    },
+    {
+      "id": "phrase-groovy-melodie-appel",
+      "titre": "Appel : deux mesures qui demandent, deux qui concluent, avec du vide pour la reponse et l'echo",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Beat (english), Bass and leads a la Suduaya : arpege d'au moins cinq notes, certaines retardees d'une double, silence d'une mesure pour laisser l'echo repondre ; lu le 2027-01-02",
+        "url": "https://www.pressreader.com/germany/beat-english/20221006/282050510958856",
+        "licence": "article publie, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 9,
+      "nom": "Appel",
+      "role": "melodie",
+      "genres": [
+        "psy-groovy"
+      ],
+      "notes": [
+        "1! - . 1 | . 3 - . | 4 - 3 . | 1 . . .",
+        ". . . . | . . 1 3 | 4! - - 3~ | 1 - - .",
+        "1! - . 1 | . 3 - . | 4 - 5 . | 7 . . .",
+        ". . 7 . | 5! - . 4 | . 3 . 2~ | 1 - - ."
+      ]
+    },
+    {
+      "id": "phrase-groovy-melodie-hachee",
+      "titre": "Hachee : un lead FM presque sur une note, le demi-tour au bout de la deuxieme mesure",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Bonedo, Psytrance produzieren Workshop 2 : suites de doubles croches monotones, le rythme et la melodie viennent des sauts de hauteur ; grilles de sons FM et d'accords courts qui repondent au lead ; lu le 2027-01-02",
+        "url": "https://www.bonedo.de/artikel/psytrance-produzieren-2-synths-melodien-und-sounddesign",
+        "licence": "article publie, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 10,
+      "nom": "Hachee",
+      "role": "melodie",
+      "genres": [
+        "psy-groovy"
+      ],
+      "notes": [
+        "1! . 1 2 | . 1 . 7, | 1! . 1 3 | . 2 . 1",
+        "1! . 1 2 | . 1 . 7, | 1! . 5 . | 4 3~ 2 ."
+      ]
+    },
+    {
+      "id": "phrase-groovy-melodie-glissandi",
+      "titre": "Glissandi : de longues notes qui glissent d'un degre a l'autre",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Blacklite Records, The Zenonesque Groove : basse syncopee a contretemps, trous voulus, glisse marque entre les notes ; lu le 2027-01-02",
+        "url": "https://blackliterecords.com/blog/article026",
+        "licence": "article publie, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 11,
+      "nom": "Glissandi",
+      "role": "melodie",
+      "genres": [
+        "psy-groovy"
+      ],
+      "notes": [
+        "1'! - - - | - - - - | - - 7~ - | 5 - - -",
+        "- - - - | . . . . | . . 4 - | 5 - . .",
+        "1'! - - - | - - - - | - - 2'~ - | 1' - - -",
+        "- - - - | 7 - 5~ - | 4 - - - | . . . ."
+      ]
+    },
+    {
+      "id": "phrase-groovy-reponse-doubles",
+      "titre": "Reponse : une relance dans les silences de l'Appel",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Bonedo, Psytrance produzieren Workshop 2 : suites de doubles croches monotones, le rythme et la melodie viennent des sauts de hauteur ; grilles de sons FM et d'accords courts qui repondent au lead ; lu le 2027-01-02",
+        "url": "https://www.bonedo.de/artikel/psytrance-produzieren-2-synths-melodien-und-sounddesign",
+        "licence": "article publie, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 12,
+      "nom": "Reponse",
+      "role": "contrechant",
+      "genres": [
+        "psy-groovy"
+      ],
+      "notes": [
+        ". . . . | . . . . | . . . . | . 5 . 5",
+        "3! . 5 . | . . . . | . . . . | . . . .",
+        ". . . . | . . . . | . . . . | . 5 . 5",
+        "3! . . . | . . . . | . . . . | . . . 7"
+      ]
+    },
+    {
+      "id": "phrase-groovy-reponse-gouttes",
+      "titre": "Gouttes : des notes seules a contretemps",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Blacklite Records, The Zenonesque Groove : basse syncopee a contretemps, trous voulus, glisse marque entre les notes ; lu le 2027-01-02",
+        "url": "https://blackliterecords.com/blog/article026",
+        "licence": "article publie, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 13,
+      "nom": "Gouttes",
+      "role": "contrechant",
+      "genres": [
+        "psy-groovy"
+      ],
+      "notes": [
+        ". . 5 . | . . . . | . . 5 . | . . . 4",
+        ". . 5 . | . . . . | . . 7 . | . 5 . ."
+      ]
+    },
+    {
+      "id": "phrase-tekno-basse-trois-notes",
+      "titre": "Contretemps, trois notes : une croche a contretemps, la tierce a la troisieme mesure, la septieme d'en dessous a la quatrieme",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "NOTES.md de Humus, « Les kicks de teuf » : 213 kicks mesures chez Fx, le medium remonte au milieu du temps, la basse y est a contretemps, collee au kick",
+        "url": "https://github.com/droz-lab/plugins/blob/main/plugins/humus/NOTES.md",
+        "licence": "mesures de l'atelier, aucun audio repris"
+      },
+      "test": "phrases",
+      "numero": 14,
+      "nom": "Contretemps, trois notes",
+      "role": "basse",
+      "genres": [
+        "mentalcore",
+        "acidcore",
+        "tribe"
+      ],
+      "notes": [
+        ". . 1! - | . . 1 - | . . 1! - | . . 1 -",
+        ". . 1! - | . . 1 - | . . 1! - | . . 1 -",
+        ". . 3! - | . . 3 - | . . 3! - | . . 3 -",
+        ". . 7,! - | . . 7, - | . . 7,! - | . . 7, -"
+      ]
+    },
+    {
+      "id": "phrase-tekno-basse-courte",
+      "titre": "Contretemps court : des coups secs a contretemps, la derniere note des deux mesures saute a l'octave",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "NOTES.md de Humus, « Les kicks de teuf » : 213 kicks mesures chez Fx, le medium remonte au milieu du temps, la basse y est a contretemps, collee au kick",
+        "url": "https://github.com/droz-lab/plugins/blob/main/plugins/humus/NOTES.md",
+        "licence": "mesures de l'atelier, aucun audio repris"
+      },
+      "test": "phrases",
+      "numero": 15,
+      "nom": "Contretemps court",
+      "role": "basse",
+      "genres": [
+        "mentalcore",
+        "acidcore",
+        "tribe"
+      ],
+      "notes": [
+        ". . 1! . | . . 1! . | . . 1! . | . . 1! .",
+        ". . 1! . | . . 1! . | . . 1! . | . . 1'! ."
+      ]
+    },
+    {
+      "id": "phrase-tekno-basse-un-sur-deux",
+      "titre": "Un temps sur deux : le kick porte tout, la basse ne repond qu'aux temps 1 et 3",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "NOTES.md de Humus, « Les kicks de teuf » : 213 kicks mesures chez Fx, le medium remonte au milieu du temps, la basse y est a contretemps, collee au kick",
+        "url": "https://github.com/droz-lab/plugins/blob/main/plugins/humus/NOTES.md",
+        "licence": "mesures de l'atelier, aucun audio repris"
+      },
+      "test": "phrases",
+      "numero": 16,
+      "nom": "Un temps sur deux",
+      "role": "basse",
+      "genres": [
+        "mentalcore",
+        "acidcore",
+        "tribe"
+      ],
+      "notes": [
+        ". . 1! - | . . . . | . . 1! - | . . . .",
+        ". . 1! - | . . . . | . . 1! - | . . 1'? ."
+      ]
+    },
+    {
+      "id": "phrase-tekno-acide-tournante",
+      "titre": "Acide tournante : octaves liees et seconde accentuee, la fin change une mesure sur deux",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Melodigging, Modern hardtek : harmonie minimale, riffs mineurs courts, coups percussifs qui completent la basse ; lu le 2027-01-02",
+        "url": "https://www.melodigging.com/genre/modern-hardtek",
+        "licence": "page publiee, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 17,
+      "nom": "Acide tournante",
+      "role": "arpege",
+      "genres": [
+        "mentalcore",
+        "acidcore",
+        "tribe"
+      ],
+      "notes": [
+        "1! 1 . 1'~ | 1 . 2! 1 | . 1 1'! . | 3~ 1 . 1",
+        "1! 1 . 1'~ | 1 . 2! 1 | . 1 5! . | 4~ 3 2 1"
+      ]
+    },
+    {
+      "id": "phrase-tekno-acide-serree",
+      "titre": "Acide serree : une mesure qui se repete, le filtre fait l'histoire",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Melodigging, Modern hardtek : harmonie minimale, riffs mineurs courts, coups percussifs qui completent la basse ; lu le 2027-01-02",
+        "url": "https://www.melodigging.com/genre/modern-hardtek",
+        "licence": "page publiee, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 18,
+      "nom": "Acide serree",
+      "role": "arpege",
+      "genres": [
+        "mentalcore",
+        "acidcore",
+        "tribe"
+      ],
+      "notes": [
+        "1! . 1 1 | 2~ 1 . 1 | 1'! . 1 3 | . 1 2~ 1"
+      ]
+    },
+    {
+      "id": "phrase-tekno-mentale",
+      "titre": "Mentale : presque une seule note, decalee contre le kick par groupes de trois",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Melodigging, Modern hardtek : harmonie minimale, riffs mineurs courts, coups percussifs qui completent la basse ; lu le 2027-01-02",
+        "url": "https://www.melodigging.com/genre/modern-hardtek",
+        "licence": "page publiee, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 19,
+      "nom": "Mentale",
+      "role": "arpege",
+      "genres": [
+        "mentalcore",
+        "acidcore",
+        "tribe"
+      ],
+      "notes": [
+        "1! . . 1 | . . 1! . | . 1 . . | 1! . 2 .",
+        "1! . . 1 | . . 1! . | . 1 . . | 7,! . 2 ."
+      ]
+    },
+    {
+      "id": "phrase-tekno-pompe",
+      "titre": "Pompe : deux doubles a chaque contretemps, fondamentale et quinte",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Melodigging, Modern hardtek : harmonie minimale, riffs mineurs courts, coups percussifs qui completent la basse ; lu le 2027-01-02",
+        "url": "https://www.melodigging.com/genre/modern-hardtek",
+        "licence": "page publiee, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 20,
+      "nom": "Pompe",
+      "role": "arpege",
+      "genres": [
+        "mentalcore",
+        "acidcore",
+        "tribe"
+      ],
+      "notes": [
+        ". . 1 5! | . . 1 5! | . . 1 3! | . . 5 1'!"
+      ]
+    },
+    {
+      "id": "phrase-tekno-sirene",
+      "titre": "Sirene : une note tenue, du vide, la meme a l'octave",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Melodigging, Modern hardtek : harmonie minimale, riffs mineurs courts, coups percussifs qui completent la basse ; lu le 2027-01-02",
+        "url": "https://www.melodigging.com/genre/modern-hardtek",
+        "licence": "page publiee, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 21,
+      "nom": "Sirene",
+      "role": "melodie",
+      "genres": [
+        "mentalcore",
+        "acidcore",
+        "tribe"
+      ],
+      "notes": [
+        "1! - - - | - - - - | - - - - | - - . .",
+        ". . . . | . . . . | . . . . | . . 2 .",
+        "1'! - - - | - - - - | 7 - - - | 5 - . .",
+        ". . . . | . . . . | . . 3 . | . 2 . ."
+      ]
+    },
+    {
+      "id": "phrase-tekno-coups",
+      "titre": "Coups : des coups de synthe espaces, la seconde en tension",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Melodigging, Modern hardtek : harmonie minimale, riffs mineurs courts, coups percussifs qui completent la basse ; lu le 2027-01-02",
+        "url": "https://www.melodigging.com/genre/modern-hardtek",
+        "licence": "page publiee, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 22,
+      "nom": "Coups",
+      "role": "melodie",
+      "genres": [
+        "mentalcore",
+        "acidcore",
+        "tribe"
+      ],
+      "notes": [
+        "1! . . . | . . 1 . | . . . . | . 2! . .",
+        "1! . . . | . . 1 . | . . . 3 | . 2! . ."
+      ]
+    },
+    {
+      "id": "phrase-tekno-riff",
+      "titre": "Riff de teuf : un riff mineur en croches, qui monte d'un degre la deuxieme fois",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Melodigging, Modern hardtek : harmonie minimale, riffs mineurs courts, coups percussifs qui completent la basse ; lu le 2027-01-02",
+        "url": "https://www.melodigging.com/genre/modern-hardtek",
+        "licence": "page publiee, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 23,
+      "nom": "Riff de teuf",
+      "role": "melodie",
+      "genres": [
+        "mentalcore",
+        "acidcore",
+        "tribe"
+      ],
+      "notes": [
+        "1 . 1! . | 3 . 1 . | 4! . 3 . | 1 . 7, .",
+        "1 . 1! . | 3 . 1 . | 5! . 4 . | 3 . 2 ."
+      ]
+    },
+    {
+      "id": "phrase-tekno-relance",
+      "titre": "Relance : trois notes toutes les deux mesures, la ou les Coups se taisent",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Melodigging, Modern hardtek : harmonie minimale, riffs mineurs courts, coups percussifs qui completent la basse ; lu le 2027-01-02",
+        "url": "https://www.melodigging.com/genre/modern-hardtek",
+        "licence": "page publiee, aucune note reprise"
+      },
+      "test": "phrases",
+      "numero": 24,
+      "nom": "Relance",
+      "role": "contrechant",
+      "genres": [
+        "mentalcore",
+        "acidcore",
+        "tribe"
+      ],
+      "notes": [
+        ". . . . | . . . . | . . . . | . . 5! .",
+        ". . . . | . . . 5 | . 4 . . | . . . ."
+      ]
+    }
+  ]
+}

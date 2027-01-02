@@ -250,6 +250,9 @@ constexpr int voixNappeDefaut = 4, nbOuverturesNappe = 3, ouvertureNappeDefaut =
 // du reglage "batterie_patron". Un patron ajoute a la base s'ajoute en fin de liste.
 extern const char* const patronsDuPlugin[];
 extern const int nbPatrons;
+constexpr int numeroPhraseMax = 255; // phrases ecrites : la course du reglage, figee (l'automation la normalise)
+/** L'identifiant de la phrase ecrite de ce numero pour ce role ("basse"...), vide : aucune, le jeu calcule joue. */
+std::string phraseDuRole (const compost::Base&, int numero, const char* role);
 extern const char* const nomsPatrons[]; // noms courts, dans l'ordre de patronsDuPlugin (le reglage et le menu)
 constexpr int patronDefaut = 4; // batterie-rock-simple : kick 1 et 3, caisse claire 2 et 4, charley en croches
 // "Basse et kick" (regles batterie-basse-*) : Libre d'abord, pour qu'un Set d'avant la batterie sonne pareil (un jeu de
@@ -428,6 +431,10 @@ struct Reglages
     // Lien avec Humus : le numero du jeu de sons de chaque role (20 + numero du preset principal ; 0 : aucun). Ne
     // change aucune note : la table le transporte jusqu'aux pupitres.
     std::array<std::uint8_t, nbRoles> jeuxSons {};
+    std::array<std::uint8_t, nbRoles> variantesSons {}; // la variante du son (CC 118) ; 0 ou 1 : celui d'origine
+    // Variantes par genre : le numero stable d'une phrase ecrite (savoir/motifs/phrases.json) qui remplace le jeu calcule
+    // de la voix. 0 : le jeu. Une phrase inconnue, d'un autre role, ou hors d'une mesure a 4 temps : le jeu aussi.
+    int phraseBasse = 0, phraseArpege = 0, phraseMelodie = 0, phraseContrechant = 0;
     bool operator== (const Reglages&) const = default;
 
     bool imposee (int i) const noexcept { return i >= 0 && i < accordsMax && cases[static_cast<size_t> (i)][0] != 0; }
@@ -627,6 +634,8 @@ struct Table
     int nbRampesRelance = 0;
     RampeTable rampesRelance[2] {};
     std::array<std::uint8_t, nbRoles> jeuxSons {}; // lien avec Humus, voir Reglages::jeuxSons
+    std::array<std::uint8_t, nbRoles> variantesSons {};
+    bool basseEcrite = false; // la basse joue une phrase ecrite : ni calee sur le kick, ni liee d'une case a l'autre
     // Etape DB (regle fx-coupure) : la mesure coupee du cycle, en cases comme les lignes (fin <= debut : aucune). Les
     // lignes des roles tons sont deja coupees dans la table (couperTable) ; les accords, que le motif rythme a la lecture,
     // le sont par le fil audio (PluginProcessor::frapper) et par notesDuRole (clip, portee).
@@ -746,6 +755,9 @@ compost::MotifCompile motifDe (const Table&);
 int tempsGrilleHote (double mesureNoires, int num, int den) noexcept;
 // Vrai si la grille de la table n'est pas en noires reelles (6/8, 12/8, 7/8) : pas de swing ni de groove.
 bool grilleEtiree (const Table&) noexcept;
+/** La mesure de l'hote porte une phrase ecrite : quatre vrais temps (4/4, 2/2). Ailleurs, et dans une mesure etiree sur
+    quatre (7/8, 12/8), toutes les voix jouent leur jeu calcule, quelle que soit la duree des accords. */
+bool mesureAQuatreTemps (const Reglages&) noexcept;
 
 // Longueur d'une case de la table en noires, pour une mesure de "mesureNoires" noires.
 double noiresParCase (const Table&, double mesureNoires) noexcept;

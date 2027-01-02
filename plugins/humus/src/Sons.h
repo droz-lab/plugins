@@ -15,6 +15,7 @@
 #include "frappes/Frappes.h"
 #include "moteur/Moteur.h"
 
+#include <algorithm>
 #include <cstring>
 #include <iterator>
 #include <string>
@@ -24,6 +25,7 @@ namespace humus
 {
 constexpr int presetDeDepart = 37;    // Psytrance : quand on choisit un role sur un Humus tout neuf
 constexpr int controleurDuPreset = 119; // CC envoye par Compost, voir `presetDuCode`
+constexpr int controleurDeVariante = 118; // juste avant lui : la variante du son, 1 si Compost n'en dit rien
 constexpr int premierCode = 20;         // la valeur envoyee est 20 + le numero du preset
 
 /** Les seize jeux de la 0.5.0, un par esthetique : l'ancien nom et le preset qui le remplace. Compost 0.1.52 envoie encore
@@ -80,6 +82,7 @@ struct SonUsine
     const char* kit = nullptr;
     std::array<ReglagesPiece, nombreDePieces> pieces {};
     int saveur = 0;    // Batterie : la saveur du kick (SaveursKick.h), 0 = celui du kit
+    int variante = 1;  // 1 : le son d'origine du preset ; les autres sont dans SonsVariantes.h
 };
 
 /** La fin de l'identifiant d'un son. Stable a vie. */
@@ -233,11 +236,15 @@ inline void bassePsy (Reglages& r, float coupure, float force, float duree) noex
 } // namespace humus
 
 #include "SonsVoix.h" // Accords, Arpege, Contrechant, Batterie, FX
+#include "SonsVariantes.h"
 
 namespace humus
 {
 namespace detail
 {
+/** L'octave de la premiere couche, par voix, comptee depuis la note ecrite par Compost : basse et melodie sonnent une octave dessous. */
+constexpr int octaveDeVoix (Role r) noexcept { return r == Role::basse || r == Role::melodie ? -1 : 0; }
+
 inline std::vector<SonUsine> fabriquer()
 {
     std::vector<SonUsine> s;
@@ -1412,8 +1419,8 @@ inline std::vector<SonUsine> fabriquer()
         lier (r, sOnde1, cCoupure1, 0.18f);
         lier (r, sOnde1, cFormeB, 0.2f);
     });
-    // --- 50. Psy groovy (offbeat)
-    ajouter (50, B, "Basse à contretemps", [] (Reglages& r) {
+    // --- 50. Psy groovy
+    ajouter (50, B, "Basse qui rebondit", [] (Reglages& r) {
         // D'apres deux morceaux de reference (NOTES.md, « References de Fx »)
         r.a = { analogique, 0.0f, 0.0f, 1.0f, -1, 0.0f, 0.0f };
         r.b = { analogique, 0.6f, 0.0f, 0.38f, -1, 0.0f, 0.0f };
@@ -1532,7 +1539,7 @@ inline std::vector<SonUsine> fabriquer()
         lier (r, sOnde1, cFormeB, 0.3f);
         lier (r, sOnde2, cSouffle, -0.28f);
     });
-    // En 54, 55 et 56, la grosse caisse porte deja le grave (frappes/SaveursKick.h) : la basse joue une octave au-dessus.
+    // En 54, 55 et 56, la grosse caisse porte deja le grave (frappes/SaveursKick.h) ; la basse joue entre ses coups.
     // --- 54. Mentalcore
     ajouter (54, B, "Basse mentale", [] (Reglages& r) {
         r.a = { analogique, 0.0f, 0.0f, 1.0f, 0, 0.0f, 0.0f };
@@ -1784,12 +1791,21 @@ inline std::vector<SonUsine> fabriquer()
         x.pieces[2].niveau = a.clap;
         x.pieces[4].couleur = a.charleysCouleur; x.pieces[4].niveau = a.charleys;
     }
+    ajouterLesVariantes (s); // une batterie part du son d'origine, accorde
+    // Une meme hauteur par voix, quel que soit le preset : la premiere couche se cale sur l'octave de sa voix, la seconde la suit.
+    for (auto& x : s)
+        if (x.role == B || x.role == M || x.role == N || x.role == Role::accords || x.role == Role::arpege || x.role == Role::contrechant)
+        {
+            const int ecart = octaveDeVoix (x.role) - x.reglages.a.octave;
+            x.reglages.a.octave += ecart;
+            x.reglages.b.octave = std::clamp (x.reglages.b.octave + ecart, -2, 2);
+        }
     return s;
 }
 } // namespace detail
 
 /** Tous les sons, ranges par preset : d'abord Basse, Melodie, Nappe, puis Accords, Arpege,
-    Contrechant, puis Batterie, puis FX. Fabriques au premier appel : jamais depuis le fil audio. */
+    Contrechant, puis Batterie, puis FX, et enfin les variantes. Fabriques au premier appel : jamais depuis le fil audio. */
 inline const std::vector<SonUsine>& sonsDUsine()
 {
     static const std::vector<SonUsine> sons = detail::fabriquer();
@@ -1814,6 +1830,31 @@ inline int rangDuSon (int numero, Role role) noexcept
             return static_cast<int> (i);
     return -1;
 }
+
+/** Pareil, pour une variante. Inconnue (un Compost plus recent) : le son d'origine du preset. */
+inline int rangDuSon (int numero, Role role, int variante) noexcept
+{
+    const auto& tous = sonsDUsine();
+    for (size_t i = 0; i < tous.size(); ++i)
+        if (tous[i].preset == numero && tous[i].role == role && tous[i].variante == variante)
+            return static_cast<int> (i);
+    return rangDuSon (numero, role);
+}
+
+/** Combien de sons un preset a pour un role, celui d'origine compris. */
+inline int nombreDeVariantes (int numero, Role role) noexcept
+{
+    int n = 0;
+    for (const auto& s : sonsDUsine())
+        n += s.preset == numero && s.role == role ? 1 : 0;
+    return n;
+}
+
+/** Ce que Compost demande, en un nombre : la valeur du CC 119 et, au-dessus, la variante. La variante 1 ne s'ecrit pas :
+    un projet d'avant les variantes garde la meme valeur. */
+constexpr int codeAvecVariante (int code, int variante) noexcept { return code + (variante > 1 ? 256 * variante : 0); }
+constexpr int codeSeul (int demande) noexcept { return demande & 255; }
+constexpr int varianteDe (int demande) noexcept { return demande >= 512 ? demande / 256 : 1; }
 
 /** Le rang d'un son par son identifiant (ceux de la 0.5.0 compris), -1 s'il est inconnu. */
 inline int rangDuSon (const char* id)

@@ -734,6 +734,134 @@
         "clap": "....x.......x...",
         "charley-ferme": "x.x.x.xxx.x.x.x."
       }
+    },
+    {
+      "id": "batterie-groovy-claque",
+      "titre": "Psy groovy, sans caisse : kick sur chaque temps, charley ouvert entre les kicks, une claque de bois qui se deplace sur deux mesures",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Blacklite, The Zenonesque Groove ; lu le 2027-01-02",
+        "licence": "article publie, seule l'idee est reprise ; les grilles sont de Claude"
+      },
+      "test": "batterie",
+      "style": "psy-groovy",
+      "pas": 16,
+      "mesures": 2,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-house",
+      "lignes": {
+        "kick": "X...X...X...X...X...X...X...X...",
+        "charley-ouvert": "..x...x...x...x...x...x...x...x.",
+        "rim": "...x......x........x......x..x.."
+      }
+    },
+    {
+      "id": "batterie-groovy-balancee",
+      "titre": "Psy groovy, balancee : clap sur 2 et 4, charley ferme fort entre les kicks et fantome juste apres, double avant le retour du un",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Blacklite, The Zenonesque Groove ; lu le 2027-01-02",
+        "licence": "article publie, seule l'idee est reprise ; les grilles sont de Claude"
+      },
+      "test": "batterie",
+      "style": "psy-groovy",
+      "pas": 16,
+      "mesures": 2,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-house",
+      "lignes": {
+        "kick": "X...X...X...X...X...X...X...X...",
+        "clap": "....x.......x.......x.......x...",
+        "charley-ferme": "x.Xgx.Xgx.Xgx.Xgx.Xgx.Xgx.XgxxXg",
+        "rim": ".......g......x........g......x."
+      }
+    },
+    {
+      "id": "batterie-groovy-tribale",
+      "titre": "Psy groovy, tribale : toms graves et aigus qui se repondent entre les kicks, charley ouvert entre les kicks, caisse claire douce sur 2 et 4",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Blacklite, The Zenonesque Groove ; lu le 2027-01-02",
+        "licence": "article publie, seule l'idee est reprise ; les grilles sont de Claude"
+      },
+      "test": "batterie",
+      "style": "psy-groovy",
+      "pas": 16,
+      "mesures": 2,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-house",
+      "lignes": {
+        "kick": "X...X...X...X...X...X...X...X...",
+        "snare": "....x.......x.......x.......x...",
+        "charley-ouvert": "..x...x...x...x...x...x...x...x.",
+        "charley-ferme": "g..gg..gg..gg..gg..gg..gg..gg..g",
+        "tom-grave": "...x..x....x.......x..x....x..x.",
+        "tom-aigu": ".......x.....x.........x.....x.x"
+      }
+    },
+    {
+      "id": "batterie-tekno-nue",
+      "titre": "Tekno nue : le kick sur chaque temps et le charley ouvert entre les kicks, rien d'autre",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Melodigging, Modern hardtek ; lu le 2027-01-02",
+        "licence": "article publie, seule l'idee est reprise ; les grilles sont de Claude"
+      },
+      "test": "batterie",
+      "style": "tekno",
+      "pas": 16,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-house",
+      "lignes": {
+        "kick": "X...X...X...X...",
+        "charley-ouvert": "..X...X...X...X."
+      }
+    },
+    {
+      "id": "batterie-tekno-mentale",
+      "titre": "Tekno mentale : kick sur chaque temps, charley ferme entre les kicks, une percussion seche toutes les trois doubles qui tourne sur deux mesures",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "r/Tekno, How to mental tekno ; lu le 2027-01-02",
+        "licence": "discussion publique, seule l'idee est reprise ; les grilles sont de Claude"
+      },
+      "test": "batterie",
+      "style": "tekno",
+      "pas": 16,
+      "mesures": 2,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-house",
+      "lignes": {
+        "kick": "X...X...X...X...X...X...X...X...",
+        "charley-ferme": "x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.x.",
+        "rim": "...x..x..x..x......x..x..x..x.x."
+      }
+    },
+    {
+      "id": "batterie-tekno-tribe",
+      "titre": "Tribe roulante : charley en doubles qui pousse vers l'entre-deux des kicks, caisse claire sur 2 et 4 et fantomes juste avant chaque kick",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Melodigging, Modern hardtek ; lu le 2027-01-02",
+        "licence": "article publie, seule l'idee est reprise ; les grilles sont de Claude"
+      },
+      "test": "batterie",
+      "style": "tekno",
+      "pas": 16,
+      "basse_kick": "libre",
+      "remplissage": "remplissage-house",
+      "lignes": {
+        "kick": "X...X...X...X...",
+        "snare": "....x..g....x..g",
+        "charley-ferme": ".xX..xX..xX..xXg",
+        "charley-ouvert": "..x...x...x...x."
+      }
     }
   ]
 }

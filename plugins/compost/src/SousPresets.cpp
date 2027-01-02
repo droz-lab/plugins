@@ -107,6 +107,17 @@ juce::String PluginProcessor::texteMenuVoix (int role) const
     return voixModifiee (role) ? nom + suffixeModifie : nom;
 }
 
+void PluginProcessor::quitterPhrase (int role)
+{
+    auto* phrase = role >= 0 && role < compost_plugin::nbRoles ? apvts.getParameter (juce::String ("phrase_") + idsPortees[role]) : nullptr;
+    if (phrase == nullptr || choix (pMode, 1) != 0 || phrase->getValue() <= 0.0f)
+        return;
+    phrase->beginChangeGesture();
+    phrase->setValueNotifyingHost (0.0f);
+    phrase->endChangeGesture();
+    prendreReference (role);
+}
+
 void PluginProcessor::suivreReferences()
 {
     if (chargement.load())
@@ -130,13 +141,22 @@ void PluginProcessor::suivreReferences()
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
         if (auto* p = apvts.getParameter (idsMotifs[r]))
         {
-            float vu;
+            float vu, phraseVue = -1.0f;
+            auto* phrase = apvts.getParameter (juce::String ("phrase_") + idsPortees[r]); // nul : une voix sans phrases ecrites
             {
                 const juce::ScopedLock v (verrouEmplacements);
                 vu = referenceDe (r).motif;
+                if (phrase != nullptr && ! referenceDe (r).valeurs.empty())
+                    phraseVue = referenceDe (r).valeurs.back(); // la phrase est le dernier reglage de sa voix (reglagesDuRole)
             }
             if (std::abs (p->getValue() - vu) > 1.0e-6f)
+            {
+                // Une phrase ecrite jouait : choisir un autre jeu la quitte, sinon le choix ne s'entendrait pas. Sur le chef
+                // seulement (un pupitre recopie les deux), et pas si la phrase vient de changer avec le jeu (un preset).
+                if (phrase != nullptr && std::abs (phrase->getValue() - phraseVue) < 1.0e-6f)
+                    quitterPhrase (r);
                 prendreReference (r);
+            }
         }
     // Une autre forme (menu, automation) : la suite changee et la reference de l'ancienne ne valent plus.
     const int numero = juce::jlimit (0, formeMax, juce::roundToInt (pForme->load()));
@@ -263,6 +283,7 @@ void PluginProcessor::ecrireSousPresets (juce::ValueTree& state) const
     }
     state.removeChild (state.getChildWithName ("REFERENCES"), nullptr);
     juce::ValueTree refs ("REFERENCES");
+    refs.setProperty ("patrons", compost_plugin::nbPatrons, nullptr); // la course des valeurs normalisees du menu Patron
     for (int e = 0; e < 8; ++e)
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
     {
@@ -333,6 +354,21 @@ void PluginProcessor::lireSousPresets (const juce::ValueTree& state)
         // Etape DB : la voix FX d'avant a trois valeurs (jeu, montee, courbe) ; ses quatre options, rangees apres, sont coupees.
         if (ok && r == roleFx && lues.size() == 3)
             lues.resize (valeursDuRole (r).size(), 0.0f);
+        // Variantes par genre (0.17.0) : basse, arpege, melodie et contrechant finissent par leur phrase ; avant, aucune.
+        const bool avecPhrase = apvts.getParameter (juce::String ("phrase_") + idsPortees[r]) != nullptr;
+        if (ok && avecPhrase && lues.size() + 1 == valeursDuRole (r).size())
+            lues.push_back (0.0f);
+        // Le menu Patron s'est allonge (34 avant la 0.17.0) : la valeur normalisee se remet a la course du moment.
+        const int anciens = static_cast<int> (refs.getProperty ("patrons", 34));
+        const auto remettre = [anciens] (float x)
+        {
+            return anciens > 1 && anciens < compost_plugin::nbPatrons ? std::round (x * static_cast<float> (anciens - 1)) / static_cast<float> (compost_plugin::nbPatrons - 1) : x;
+        };
+        const bool patron = idsMotifs[r] == std::string_view ("batterie_patron");
+        if (int rangs[reglagesParRoleMax]; patron)
+            for (int k = 0, n = reglagesDuRole (r, rangs); k < n && k < static_cast<int> (lues.size()); ++k)
+                if (idsRoles[rangs[k]] == std::string_view ("batterie_patron"))
+                    lues[static_cast<size_t> (k)] = remettre (lues[static_cast<size_t> (k)]);
         if (! ok || lues.size() != valeursDuRole (r).size()) // un reglage ajoute depuis : la reference du moment reste
             continue;
         const juce::ScopedLock v (verrouEmplacements);
@@ -340,7 +376,7 @@ void PluginProcessor::lireSousPresets (const juce::ValueTree& state)
         ref.valeurs = lues;
         ref.nom = voix.getProperty ("nom", {}).toString().substring (0, 120);
         const auto m = voix.getProperty ("motif", -1.0);
-        ref.motif = static_cast<double> (m) >= 0.0 && static_cast<double> (m) <= 1.0 ? static_cast<float> (static_cast<double> (m)) : ref.motif;
+        ref.motif = static_cast<double> (m) >= 0.0 && static_cast<double> (m) <= 1.0 ? (patron ? remettre (static_cast<float> (static_cast<double> (m))) : static_cast<float> (static_cast<double> (m))) : ref.motif;
     }
     emplacementReference = -1; // la partie relue sera notee a la premiere minuterie, sans reprise
 }

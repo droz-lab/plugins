@@ -40,4 +40,5 @@ void essaisBend (const std::filesystem::path& exemples, const std::filesystem::p
 void essaisGrille (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // grille texte en degres (etape BB)
 void essaisRetouche (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // retouches faites dans Live (etape BE)
 void essaisFx (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // FX / Transitions (etape CF)
+void essaisPhrases (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // phrases ecrites par genre
 void essaisAccordage (const std::filesystem::path& exemples, const std::filesystem::path& savoir); // micro-tonalite (etape BH)

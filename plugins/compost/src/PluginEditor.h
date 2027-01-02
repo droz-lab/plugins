@@ -208,8 +208,10 @@ class MenuSousPresets final : public juce::ComboBox
 {
 public:
     static constexpr int idExtras = 20000;
+    static constexpr int idVariantes = 30000; // variantes par genre : + le numero de la variante
     std::function<void (juce::PopupMenu&)> completer;
     std::function<void (int)> choisirExtra;
+    std::function<void()> choisi; // un article du reglage choisi a la main, meme celui qui y etait deja
     juce::PopupMenu menuComplet() const; // le menu tel qu'il s'ouvre (tests)
     void showPopup() override;
     // La disquette (une case vide) : un petit dessin, dans la couleur du texte.

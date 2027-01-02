@@ -144,6 +144,10 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     for (const auto& j : jeuxSons)
         jeux.add (juce::String (j.load()));
     state.setProperty ("jeux_sons", jeux.joinIntoString (","), nullptr);
+    juce::StringArray sons; // variantes par genre : celle de chaque role
+    for (const auto& v : variantesSons)
+        sons.add (juce::String (v.load()));
+    state.setProperty ("variantes_sons", sons.joinIntoString (","), nullptr);
     // Par son identifiant de regle (stable), pas par son rang dans le menu (qui peut grandir).
     if (const int f = filtreFamille.load(); f >= 0 && f < compost::nbFamilles)
         state.setProperty ("filtre_famille", juce::String (compost::familles()[static_cast<size_t> (f)].id), nullptr);
@@ -311,6 +315,9 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     else if (principalCourant().isEmpty())
         for (auto& j : jeuxSons)
             j = 0;
+    const auto sons = juce::StringArray::fromTokens (state.getProperty ("variantes_sons", {}).toString(), ",", {}); // absent : d'origine
+    for (int k = 0; k < compost_plugin::nbRoles; ++k)
+        variantesSons[static_cast<size_t> (k)] = sons.size() == compost_plugin::nbRoles ? juce::jlimit (0, 127, sons[k].getIntValue()) : 0;
     // Etape R : la page se met a l'echelle ; l'editeur ramene une taille d'avant 0.1.6 (autre rapport) a 100 %
     // (PluginEditor::tailleDepart). Ici, seulement des bornes de bon sens.
     editorWidth = juce::jlimit (400, 3200, static_cast<int> (state.getProperty ("largeur", 1360)));

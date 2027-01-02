@@ -592,6 +592,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 compostLa = true;
             }
         }
+        else if (message.isController() && message.getControllerNumber() == humus::controleurDeVariante)
+            varianteRecue.store (juce::jmax (1, message.getControllerValue()));
         else if (const int numero = message.isController() ? message.getControllerNumber() : -1; enFx && (numero == 74 || numero == 1 || numero == 71))
             fx.courbe (static_cast<float> (message.getControllerValue()) / 127.0f); // la montee de Compost, pas une macro
         else if (message.isController())
@@ -693,6 +695,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     rangSon = humus::rangDuSon (state.getProperty ("son", "").toString().toRawUTF8());
     dernierCode = static_cast<int> (state.getProperty ("jeu_recu", 0));
     codeRecu = 0;
+    varianteRecue = humus::varianteDe (dernierCode.load());
     sonDemande = aucuneDemande;
     effacer = false;
     oublierAvant = true; // « Avant » ne remonte pas a un autre projet ; la minuterie vide la liste, sur son fil
@@ -907,17 +910,21 @@ void PluginProcessor::roleChoisi()
         if (std::abs (parametre->getValue() - parametre->getDefaultValue()) > 4.0e-4f)
             return;
     // Son preset : celui que Compost a deja annonce, sinon celui de depart.
-    const int annonceParCompost = humus::presetDuCode (dernierCode.load());
-    demanderSon (humus::rangDuSon (annonceParCompost > 0 ? annonceParCompost : humus::presetDeDepart, role()));
+    const int annonceParCompost = humus::presetDuCode (humus::codeSeul (dernierCode.load()));
+    demanderSon (annonceParCompost > 0 ? humus::rangDuSon (annonceParCompost, role(), humus::varianteDe (dernierCode.load()))
+                                       : humus::rangDuSon (humus::presetDeDepart, role()));
 }
 
-void PluginProcessor::suivreCompost (int code)
+void PluginProcessor::suivreCompost (int demande)
 {
-    // Le meme numero revient a chaque depart de lecture : seul un nouveau change le son.
-    const int numero = humus::presetDuCode (code);
-    if (numero == 0 || humus::memeChoix (dernierCode.exchange (code), code))
+    // Le meme numero revient a chaque depart de lecture : seul un nouveau preset ou une nouvelle variante change le son.
+    const int numero = humus::presetDuCode (humus::codeSeul (demande)), variante = humus::varianteDe (demande);
+    if (numero == 0)
         return;
-    const int rang = humus::rangDuSon (numero, role());
+    const int avantElle = dernierCode.exchange (demande);
+    if (humus::memeChoix (humus::codeSeul (avantElle), humus::codeSeul (demande)) && humus::varianteDe (avantElle) == variante)
+        return;
+    const int rang = humus::rangDuSon (numero, role(), variante);
     if (rang < 0 || rang == sonVoulu())
         return; // role Libre, ou ce son est deja la : ses retouches restent
     if (rang == rangSon.load() && ! cadenasFerme())
@@ -941,8 +948,14 @@ void PluginProcessor::timerCallback()
         avant.clear();
         rangAvant = -1;
     }
-    if (const int code = codeRecu.exchange (0); code > 0)
-        suivreCompost (code);
+    if (codeRecu.load() > 0 && ! std::exchange (codeVu, true))
+    {
+    } // un tour de plus : le CC 118 du meme instant peut arriver juste apres
+    else if (const int code = codeRecu.exchange (0); code > 0)
+    {
+        codeVu = false;
+        suivreCompost (humus::codeAvecVariante (code, varianteRecue.load()));
+    }
     if (sonDemande.load() != aucuneDemande && --ticsAvantDePoser <= 0)
     {
         if (const int quoi = sonDemande.load(); quoi == demandeDeRetour)

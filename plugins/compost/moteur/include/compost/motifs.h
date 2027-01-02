@@ -16,7 +16,8 @@
 namespace compost
 {
 // Forces des symboles (SUPPOSE du cadrage, a regler a l'oreille). 85 = la velocite de reference du role.
-constexpr int forceAccent = 110, forceAttaque = 85, forceFantome = 30;
+constexpr int forceAccent = 110, forceAttaque = 85, forceFantome = 30,
+              forceDouce = 65; // la premiere double apres le kick, les notes de passage d'une phrase ecrite
 
 // Une attaque du motif, dates en fraction de sa longueur (0 a 1).
 struct Frappe

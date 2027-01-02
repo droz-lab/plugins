@@ -29,7 +29,7 @@ add_test(NAME humus_frappes COMMAND humus_frappes_tests)
 # Les sons d'usine dans le plugin : pose, retouche, cadenas, message de Compost, etat, ancien projet.
 add_executable(${cible}_sons_tests "${dir}/tests/sons_tests.cpp")
 target_link_libraries(${cible}_sons_tests PRIVATE ${cible} droz::dsp)
-target_compile_definitions(${cible}_sons_tests PRIVATE HUMUS_REPERTOIRE="${CMAKE_SOURCE_DIR}/plugins/compost/recettes/banque/repertoire.json" $<TARGET_PROPERTY:${cible},COMPILE_DEFINITIONS>)
+target_compile_definitions(${cible}_sons_tests PRIVATE HUMUS_REPERTOIRE="${CMAKE_SOURCE_DIR}/plugins/compost/recettes/banque/repertoire.json" HUMUS_VARIANTES="${CMAKE_SOURCE_DIR}/plugins/compost/recettes/banque/variantes.json" $<TARGET_PROPERTY:${cible},COMPILE_DEFINITIONS>)
 target_include_directories(${cible}_sons_tests PRIVATE $<TARGET_PROPERTY:${cible},INCLUDE_DIRECTORIES>)
 set_target_properties(${cible}_sons_tests PROPERTIES FOLDER "plugins/${dossier}")
 add_test(NAME ${dossier}_sons COMMAND ${cible}_sons_tests)

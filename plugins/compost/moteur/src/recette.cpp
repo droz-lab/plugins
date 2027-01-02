@@ -223,6 +223,16 @@ int choix (Lecture& l, const Vue& o, const std::string& ou, const char* nom, std
     return -1;
 }
 
+// "ecrite" : une phrase de la base (regle phrase-lecture) a la place du jeu calcule du role.
+void lirePhraseEcrite (Lecture& l, const Vue& o, const Base& base, const std::string& role, std::string& ecrite)
+{
+    if (l.echoue() || ! o.hasObjectMember ("ecrite"))
+        return;
+    ecrite = o["ecrite"].isString() ? std::string (o["ecrite"].getString()) : std::string();
+    if (const auto* f = base.phrase (ecrite); f == nullptr || f->role != role)
+        l.signaler ("roles." + role + ".ecrite", "attendu une phrase de la base ecrite pour ce role");
+}
+
 // Section "roles" (paliers/PALIER-3.md, 4.2 ; savoir/FORMAT.md, "La recette").
 void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* systeme, Roles& roles, int mesNum, int mesDen)
 {
@@ -232,7 +242,8 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
     {
         roles.basse = true;
         auto& rb = roles.reglagesBasse;
-        l.champsConnus (b, "roles.basse.", { "jeu", "approche", "registre" });
+        lirePhraseEcrite (l, b, base, "basse", rb.ecrite);
+        l.champsConnus (b, "roles.basse.", { "jeu", "approche", "registre", "ecrite" });
         if (const int j = choix (l, b, "roles.basse.", "jeu", { "motif", "tenue", "pulsee", "fondamentale-quinte", "octaves", "marchante", "croches", "contretemps", "pedale",
                                                                          "fondamentale-quinte-octave", "arpege-1-3-5", "poussee", "reggae", "tumbao", "funk", "shuffle",
                                                                          // Etape AG : les jeux ajoutes (meme ordre que compost::JeuBasse).
@@ -264,7 +275,8 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
     {
         roles.arpege = true;
         auto& ra = roles.reglagesArpege;
-        l.champsConnus (a, "roles.arpege.", { "ordre", "vitesse", "octaves", "gate", "redemarrage", "voix" });
+        lirePhraseEcrite (l, a, base, "arpege", ra.ecrite);
+        l.champsConnus (a, "roles.arpege.", { "ordre", "vitesse", "octaves", "gate", "redemarrage", "voix", "ecrite" });
         if (const int o = choix (l, a, "roles.arpege.", "ordre", { "montant", "descendant", "montant-descendant", "montant-descendant-repete",
                                                                   "convergent", "divergent", "pivot-grave", "pivot-aigu", "alberti", "melange" }); o >= 0)
             ra.ordre = static_cast<OrdreArpege> (o);
@@ -307,8 +319,9 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
     {
         roles.melodie = true;
         auto& rm = roles.reglagesMelodie;
+        lirePhraseEcrite (l, me, base, "melodie", rm.ecrite);
         l.champsConnus (me, "roles.melodie.", { "densite", "ambitus", "phrase", "registre", "ornements", "forme", "passage",
-                                                       "silences", "liees", "glide", "accents", "bend" });
+                                                       "silences", "liees", "glide", "accents", "bend", "ecrite" });
         // Etape ZM : "rondes" au bout de la liste (meme rang que compost::DensiteMelodie).
         if (const int d = choix (l, me, "roles.melodie.", "densite", { "blanches", "noires", "croches", "rondes" }); d >= 0)
             rm.densite = static_cast<DensiteMelodie> (d);
@@ -449,7 +462,8 @@ void lireRoles (Lecture& l, const Vue& ro, const Base& base, const Systeme* syst
     {
         roles.contrechant = true;
         auto& rc = roles.reglagesContrechant;
-        l.champsConnus (co, "roles.contrechant.", { "jeu", "place", "contraire" });
+        lirePhraseEcrite (l, co, base, "contrechant", rc.ecrite);
+        l.champsConnus (co, "roles.contrechant.", { "jeu", "place", "contraire", "ecrite" });
         if (const int j = choix (l, co, "roles.contrechant.", "jeu", { "longues", "complementaire", "reponse" }); j >= 0)
             rc.jeu = static_cast<JeuContrechant> (j);
         if (const int p = choix (l, co, "roles.contrechant.", "place", { "dessous", "dessus" }); p >= 0)
@@ -1442,7 +1456,8 @@ Composition composer (const Base& base, const Recette& lue)
             return c;
         }
         // Basse et kick (regles batterie-basse-*) : la basse posee se cale sur le kick, Suit ou Evite.
-        if (rec.roles.batterie)
+        // Une phrase ecrite laisse deja sa place au kick : elle se joue telle quelle.
+        if (rec.roles.batterie && (rec.roles.reglagesBasse.ecrite.empty() || ! phraseJouable (c)))
             c.basse = basseSurKick (c, c.basse, c.batterie, basseKickDe (base, rec.roles));
     }
     if (rec.roles.arpege && retouche ("arpege"))
@@ -1472,7 +1487,7 @@ Composition composer (const Base& base, const Recette& lue)
         // Etape AH (regles accents-grille-commune, melodie-caisse-claire) : la melodie sur les accents de la batterie ou
         // des accords ; en backbeat, elle evite la caisse claire. Libre : comme avant.
         const auto& rm = rec.roles.reglagesMelodie;
-        if (rm.accents != AccentsMelodie::libre)
+        if (rm.accents != AccentsMelodie::libre && (rm.ecrite.empty() || ! phraseJouable (c)))
         {
             const double parCase = static_cast<double> (rec.temps) / rec.accordsParMesure;
             std::vector<double> grille;

@@ -69,7 +69,7 @@ target_link_libraries(${cible} PRIVATE ${cible}_images)
 # Etape CE2 (CHAINE-8.md, R4 ; reponse 5 a de Fx) : le repertoire de la banque principale reste dans recettes/banque/ et
 # s'embarque a part de la base (src/Banque.cpp le lit ; le chargeur de savoir/ n'en sait rien).
 juce_add_binary_data(${cible}_banque NAMESPACE CompostBanque HEADER_NAME CompostBanque.h
-  SOURCES "${dir}/recettes/banque/repertoire.json")
+  SOURCES "${dir}/recettes/banque/repertoire.json" "${dir}/recettes/banque/variantes.json")
 set_target_properties(${cible}_banque PROPERTIES POSITION_INDEPENDENT_CODE ON FOLDER "plugins/${dossier}")
 target_link_libraries(${cible} PRIVATE ${cible}_banque)
 

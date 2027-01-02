@@ -96,8 +96,8 @@ public:
     bool peutRevenir() const noexcept { return ! avant.empty(); }
     /** A appeler quand la personne vient de choisir un role : un son non retouche suit le role, dans son preset. */
     void roleChoisi();
-    /** La valeur du CC 119 que Compost vient d'envoyer (humus::presetDuCode). N'agit que s'il est nouveau et si le cadenas est ouvert. */
-    void suivreCompost (int code);
+    /** Le preset (CC 119, humus::presetDuCode) et la variante (CC 118) que Compost demande, voir humus::codeAvecVariante. N'agit que s'il est nouveau et si le cadenas est ouvert. */
+    void suivreCompost (int demande);
     bool cadenasFerme() const noexcept { return lu.cadenas->load() > 0.5f; }
     humus::Role role() const noexcept { return static_cast<humus::Role> (juce::jlimit (0, humus::nombreDeRoles - 1, juce::roundToInt (lu.role->load()))); }
     /** La derniere chose a dire dans le pied de la fenetre ; `numeroAnnonce` change a chaque nouvelle. */
@@ -154,6 +154,8 @@ private:
     std::atomic<int> rangSon { -1 };     // garde dans l'etat (son identifiant)
     std::atomic<int> dernierCode { 0 };  // la derniere valeur recue de Compost, garde dans l'etat
     std::atomic<int> codeRecu { 0 };     // depose par le fil audio, repris par la minuterie
+    std::atomic<int> varianteRecue { 1 }; // la derniere variante recue (CC 118) : l'hote peut la livrer avant ou apres le CC 119
+    bool codeVu = false;                 // minuterie : le code attend un tour, le temps que sa variante arrive
     std::atomic<int> sonDemande { -1 };  // attend que la sortie soit effacee : un rang, -1 rien, -2 « Avant »
     std::atomic<bool> effacer { false }; // la sortie s'efface tant que c'est vrai
     std::atomic<bool> oublierAvant { false };

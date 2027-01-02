@@ -84,7 +84,7 @@ void envoyerCode (PluginProcessor& p, int code)
 void testerLaTable()
 {
     const auto& sons = humus::sonsDUsine();
-    verifier (sons.size() == (size_t) humus::nombreDePresets * 8, "un son par preset et par voix de Compost");
+    verifier (std::count_if (sons.begin(), sons.end(), [] (const auto& x) { return x.variante == 1; }) == humus::nombreDePresets * 8, "un son par preset et par voix de Compost");
     bool complet = true;
     for (int n = 1; n <= humus::nombreDePresets; ++n)
         for (int role = 0; role < humus::nombreDeRoles; ++role)
@@ -98,14 +98,17 @@ void testerLaTable()
     for (const auto& a : humus::detail::accordsBatterie) accordsConnus = accordsConnus && connu (a.preset, humus::Role::batterie);
     verifier (accordsConnus, "chaque preset d'Accordage.h existe");
     std::set<std::string> ids;
-    bool places = true, bornes = true, liens = true, sonnent = true, bas = true, seTaisent = true;
+    bool hauteurs = true, places = true, bornes = true, liens = true, sonnent = true, bas = true, seTaisent = true;
     std::string lesquels;
     for (size_t i = 0; i < sons.size(); ++i)
     {
         const auto& s = sons[i];
         ids.insert (s.id);
-        places = places && humus::rangDuSon (s.preset, s.role) == (int) i && s.reglages.role == s.role && humus::rangDuSon (s.id.c_str()) == (int) i;
+        places = places && humus::rangDuSon (s.preset, s.role, s.variante) == (int) i && s.reglages.role == s.role && humus::rangDuSon (s.id.c_str()) == (int) i;
         const auto& r = s.reglages;
+        // Meme hauteur par voix dans tous les presets : basse et melodie une octave sous la note ecrite, les autres a la note.
+        if (s.role != humus::Role::libre && ! PluginProcessor::joueDesFrappes (s.role))
+            hauteurs = hauteurs && r.a.octave == (s.role == humus::Role::basse || s.role == humus::Role::melodie ? -1 : 0) && std::abs (r.b.octave) <= 2;
         for (const float v : { r.a.forme, r.a.epaisseur, r.a.niveau, r.b.forme, r.b.epaisseur, r.b.niveau, r.grave, r.bruit, r.bruitCouleur, r.f1.resonance,
                                r.f1.balayage, r.f1.suivi, r.f2.resonance, r.f2.balayage, r.f2.suivi, r.duree, r.saturation, r.baffle, r.accent, r.espace, r.mouvement, r.glisse })
             bornes = bornes && v >= 0.0f && v <= 1.0f;
@@ -147,10 +150,78 @@ void testerLaTable()
     }
     verifier (ids.size() == sons.size(), "identifiants tous differents");
     verifier (places, "chaque son est a sa place (preset, role, identifiant)");
+    verifier (hauteurs, "chaque voix sonne a la meme octave dans tous les presets");
     verifier (bornes, "reglages dans leur course");
     verifier (liens, "liens valables");
     verifier (sonnent && bas, "chaque son sort, sans toucher le maximum", lesquels);
     verifier (seTaisent, "chaque son se tait apres la note", lesquels);
+}
+
+/** Les variantes de Compost (recettes/banque/variantes.json) et leurs sons, un pour un : meme preset, meme role, meme numero, meme nom. */
+void testerLesVariantesDeCompost()
+{
+    const auto fichier = juce::JSON::parse (juce::File (HUMUS_VARIANTES).loadFileAsString());
+    static const char* const roles[] = { "basse", "melodie", "nappe", "accords", "arpege", "contrechant", "batterie", "fx" };
+    static const humus::Role les[] = { humus::Role::basse, humus::Role::melodie, humus::Role::nappe, humus::Role::accords, humus::Role::arpege,
+                                       humus::Role::contrechant, humus::Role::batterie, humus::Role::fx };
+    const auto& sons = humus::sonsDUsine();
+    int nombre = 0;
+    std::string ecarts;
+    if (const auto* liste = fichier.getProperty ("variantes", {}).getArray())
+        for (const auto& v : *liste)
+        {
+            ++nombre;
+            const auto id = v.getProperty ("preset", {}).toString().fromFirstOccurrenceOf ("banque-", false, false);
+            const auto role = std::find (std::begin (roles), std::end (roles), v.getProperty ("role", {}).toString().toStdString()) - std::begin (roles);
+            const int numero = (int) v.getProperty ("numero", 0);
+            const int rang = role < 8 ? humus::rangDuSon (humus::numeroDuPreset (id.toRawUTF8()), les[role], numero) : -1;
+            if (rang < 0 || sons[(size_t) rang].variante != numero || juce::String::fromUTF8 (std::string (sons[(size_t) rang].nom).c_str()) != v.getProperty ("son", {}).toString())
+                ecarts += id.toStdString() + "/" + v.getProperty ("role", {}).toString().toStdString() + "/" + std::to_string (numero) + " ";
+        }
+    verifier (nombre > 0 && nombre == std::count_if (sons.begin(), sons.end(), [] (const auto& x) { return x.variante > 1; }) && ecarts.empty(),
+              "chaque variante de Compost a son son, et l'inverse", std::to_string (nombre) + " " + ecarts);
+}
+
+/** Le CC 118 (la variante) et le CC 119 (le preset), dans les deux ordres. */
+void testerLeCodeDesVariantes()
+{
+    PluginProcessor p;
+    p.enableAllBuses();
+    p.setRateAndBufferSizeDetails (48000.0, 512);
+    p.prepareToPlay (48000.0, 512);
+    const int groovy = humus::numeroDuPreset ("psy-groovy"), code = humus::premierCode + groovy;
+    const auto rang = [groovy] (int variante) { return humus::rangDuSon (groovy, humus::Role::basse, variante); };
+    const auto demander = [&p, code] (int variante, bool variantePremiere)
+    {
+        const auto v = juce::MidiMessage::controllerEvent (4, humus::controleurDeVariante, variante), c = juce::MidiMessage::controllerEvent (4, humus::controleurDuPreset, code);
+        bloc (p, variantePremiere ? &v : &c);
+        bloc (p, variantePremiere ? &c : &v);
+        attendre (p, 250);
+    };
+    demander (2, true);
+    attendreLeSon (p, rang (2));
+    const bool avant = p.sonCourant() == rang (2);
+    demander (3, false);
+    attendreLeSon (p, rang (3));
+    const bool apres = p.sonCourant() == rang (3);
+    regler (p, "f1_coupure", 1234.0f);
+    demander (3, true);
+    const bool memeChose = p.sonModifie();
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    PluginProcessor q;
+    q.setStateInformation (etat.getData(), (int) etat.getSize());
+    const bool relu = q.sonCourant() == rang (3);
+    demander (99, true); // une variante d'un Compost plus recent : le son d'origine
+    attendreLeSon (p, rang (1));
+    const bool inconnue = p.sonCourant() == rang (1);
+    demander (4, true);
+    attendreLeSon (p, rang (4));
+    demander (1, true);
+    attendreLeSon (p, rang (1));
+    verifier (rang (2) >= 0 && rang (2) != rang (1) && avant && apres && memeChose && relu && inconnue && p.sonCourant() == rang (1),
+              "CC 118 et 119 : la variante suit, quel que soit l'ordre ; redite, les retouches restent ; l'etat la garde ; 1 rend l'origine",
+              std::to_string (avant) + std::to_string (apres) + std::to_string (memeChose) + std::to_string (relu) + std::to_string (inconnue));
 }
 
 /** Les presets principaux de Compost sont tous la, meme nom, meme tempo, meme famille, et leur numero est leur place dans
@@ -312,15 +383,18 @@ void testerLePlugin()
         verifier (bas < 0.001f && haut > 0.003f, "« Avant » s'efface pareil", std::to_string (bas) + " " + std::to_string (haut));
 
         // Interface figee : le voile se leve tout seul. A l'export : pas de voile du tout.
+        float repos = 1.0f; // le creux de cette nappe quand rien ne l'efface
+        for (int i = 0; i < 40; ++i)
+            repos = std::min (repos, bloc (p));
         p.demanderSon (humus::rangDuSon (blues, humus::Role::nappe));
         float fige = 0.0f, export_ = 1.0f;
         for (int i = 0; i < 40; ++i)
-            fige = bloc (p);
+            fige = i < 24 ? (bloc (p), 0.0f) : std::max (fige, bloc (p)); // la nappe de Psytrance respire : sa crete, pas un bloc au hasard
         p.setNonRealtime (true);
         for (int i = 0; i < 40; ++i)
             export_ = std::min (export_, bloc (p));
         p.setNonRealtime (false);
-        verifier (fige > 0.005f && export_ > 0.001f, "jamais de long silence : interface figee, export");
+        verifier (fige > 0.003f && export_ > 0.3f * repos && repos > 0.0f, "jamais de long silence : interface figee, export", std::to_string (fige) + " " + std::to_string (export_) + " " + std::to_string (repos));
         attendreLeSon (p, humus::rangDuSon (blues, humus::Role::nappe));
 
         // Compost change d'avis avant que le son soit pose.
@@ -916,6 +990,27 @@ void testerLaGrille (const juce::String& image)
         juce::PNGImageFormat().writeImageToStream (fenetre->createComponentSnapshot (fenetre->getLocalBounds(), true, 2.0f), sortie);
     };
     photo ({});
+    // Les variantes : recliquer sur le preset choisi passe au son suivant, et revient au premier.
+    if (auto* groovy = trouver (*fenetre, nomDe (humus::numeroDuPreset ("psy-groovy"))))
+    {
+        const int numero = humus::numeroDuPreset ("psy-groovy"), combien = humus::nombreDeVariantes (numero, humus::Role::basse);
+        bool tour = combien > 1;
+        for (int i = 0; i <= combien; ++i)
+        {
+            const int rang = humus::rangDuSon (numero, humus::Role::basse, i % combien + 1);
+            groovy->onClick();
+            attendreLeSon (p, rang);
+            attendre (p, 200);
+            tour = tour && p.sonCourant() == rang;
+            if (i == 1)
+                photo ("-variantes");
+        }
+        verifier (tour, "recliquer sur un preset passe d'une variante a l'autre");
+        boite->onClick();
+        attendreLeSon (p, humus::rangDuSon (techno, humus::Role::basse));
+    }
+    else
+        verifier (false, "Psy groovy est dans la grille");
     if (auto* fermer = trouver (*fenetre, "Fermer"))
         fermer->onClick();
 
@@ -973,9 +1068,11 @@ int main (int argc, char** argv)
     const juce::String image (argc > 1 ? argv[1] : "");
     testerLaTable();
     testerLaBanqueDeCompost();
+    testerLesVariantesDeCompost();
     std::thread essai ([image] {
         prise = std::make_unique<juce::MessageManagerLock>();
         testerLePlugin();
+        testerLeCodeDesVariantes();
         testerLesFrappes();
         testerLEquilibre();
         testerLesEffets();

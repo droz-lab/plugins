@@ -3,6 +3,30 @@
 Responsable : fx
 
 
+> 0.17.0 (02/01/2027) : variantes par genre (demande de Fx du 02/01). Pour une voix d'un preset, d'autres motifs, chacun avec son son dans Humus 0.15.0.
+> - Moteur : phrases ecrites (`savoir/motifs/phrases.json`, 24, numeros 1 a 24), lues par `basse`, `arpege`, `melodie` et `contrechant` (champ `ecrite`).
+>   Six patrons de batterie de plus (groovy sans caisse, balancee, tribale ; tekno nue, mentale, tribe).
+> - Plugin : quatre reglages `phrase_*` en fin de liste, CC 118 avec le CC 119, section "Variantes" en tete du menu de la voix.
+> - Retenu : le motif et le son se choisissent ensemble. Ecarte : deux menus separes (un son tres court sur un motif tenu ne marche pas), et une liste de motifs
+>   commune a tous les styles (elle ne dit rien du genre).
+> - Ecarte : s'appuyer sur les jeux calcules. Un jeu calcule donne une densite, pas une figure ; une basse groovy se reconnait a ses trous.
+> - Ajouter un genre : ecrire les phrases, les variantes, puis leurs sons (`SonsVariantes.h`), et calibrer (`outils/calibrer.py --variantes`). `compost_repertoire` et `humus_sons` verifient que tout se repond.
+> - Relecture par un second agent, corrige : en 3/4 ou 2/4 avec des accords longs, et en 5/4 ou 7/8, certaines voix jouaient quand meme leur phrase ; un projet d'avant perdait
+>   le nom de ses voix ; rechoisir le jeu d'origine dans le menu ne quittait pas la phrase.
+> - Basses ecrites : meme hauteur que les autres (fondamentale entre 38 et 49, rien sous 35), teste sur chaque variante.
+> - Laisse : six patrons de plus en fin de liste, une automation deja ecrite de "Batterie : patron" peut tomber a cote (comme a chaque patron ajoute). Le projet, lui, garde son patron.
+> - Pas encore ecoute par Fx.
+>
+> 0.15.2 (02/01/2027), retour de Fx : "c'est rare qu'on ait des basses roulantes ou double basses en tekno", "assure toi que tous les presets jouent à la même hauteur".
+> - Tribe, Acidcore, Mentalcore et Techno : basse en Contretemps, une note entre deux kicks. Son oreille passe devant la mesure : la separation range une
+>   partie de la basse dans la batterie. Techno roulante garde Roulante, c'est son nom.
+> - Psy groovy garde Deux doubles (trois morceaux sur cinq) et perd "(offbeat)" dans son nom, qui disait le contraire de sa basse.
+> - Basse : la fondamentale de depart se pose entre 38 et 49 dans les douze tons, les passages descendent a 35 (`rb.registre`, `rb.centre` dans Chef.cpp).
+>   Avant : 35 a 46, et des notes jusqu'a 29, inaudibles avec un son une octave dessous. Si, do et do diese montent d'une octave, et quelques notes de
+>   passage sous 35. Une fondamentale deja jouee revient a la meme hauteur (`ciblesBasse`). Le moteur seul garde son registre (28 a 55).
+> - Un projet enregistre recalcule ses notes de basse avec ces regles. Recliquer le preset pose aussi le nouveau son de Humus.
+> - Relecture par un second agent : avec un plancher a 38 la tonique changeait d'octave dans une meme boucle (Punk hardcore) ; corrige, et teste sur les 61 presets.
+>
 > 0.15.0 (01/01/2027) : d'apres 278 morceaux de Fx, mesures sur son PC (medianes par style seulement, rien d'autre n'en sort).
 > - Tempos : 18 presets prennent la mediane de leur style (au moins quatre morceaux, tempo sans ambiguite) ; Techno (140) est un compromis entre l'usage et dix morceaux plus rapides. Ecrit par
 >   `outils/donnees/repertoire_top200.py`, sources dans `repertoire.json` (`top200-fx`). Les crans du curseur Morceau suivent ; les numeros MIDI ne bougent pas.

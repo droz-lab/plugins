@@ -3894,7 +3894,7 @@ void etapeN()
         const bool ok = composerTable (base, r, t, err);
         bool registre = t.nbBasse > 0, cibles = true, arp = t.nbArpege > 0;
         for (int i = 0; i < t.nbBasse; ++i)
-            registre = registre && t.basse[i].hauteur >= 28 && t.basse[i].hauteur <= 55;
+            registre = registre && t.basse[i].hauteur >= 35 && t.basse[i].hauteur <= 61;
         for (int c = 0; c < t.cases; ++c)
         {
             bool trouve = false;
@@ -4732,7 +4732,7 @@ void etapeV()
         for (const auto& e : ordreDesPatrons (base))
             dansMenu += e.rang >= 0 ? 1 : 0;
         verifier (connus && dansMenu == nbPatrons && std::string (patronsDuPlugin[patronDefaut]) == "batterie-rock-simple",
-                  "etape V : 20 patrons de la base, tous au menu par style, Rock simple par defaut", juce::String (dansMenu));
+                  "etape V : les patrons de la base, tous au menu par style, Rock simple par defaut", juce::String (dansMenu));
     }
 
     // La table : la batterie est la ; en Libre, la basse ne change pas ; Suit la cale sur le kick ; hors 4/4 elle se tait.
@@ -7220,12 +7220,24 @@ void etapeYB()
             Table t;
             bool bon = composerTable (base, x, t, err) && t.nbBasse > 0 && t.alerte[0] == 0;
             for (int i = 0; bon && i < t.nbBasse; ++i)
-                bon = t.basse[i].fin > t.basse[i].debut && t.basse[i].fin <= t.cases + 1.0e-5f && t.basse[i].hauteur >= 28 && t.basse[i].hauteur <= 55;
+                bon = t.basse[i].fin > t.basse[i].debut && t.basse[i].fin <= t.cases + 1.0e-5f && t.basse[i].hauteur >= 35 && t.basse[i].hauteur <= 61;
             if (! bon && rate.isEmpty())
                 rate << j << " " << err;
             tous = tous && bon;
         }
-        verifier (tous, "etape YB : les dix jeux ajoutes tiennent dans la table, dans le cycle, dans mi1-sol3", rate);
+        verifier (tous, "etape YB : les dix jeux ajoutes tiennent dans la table, dans le cycle, entre 35 et 61", rate);
+        // Fx, 02/01/2027 : tous les presets a la meme hauteur. La tonique se pose entre re (38) et do diese (49) dans les douze tons.
+        bool memeHauteur = true;
+        for (int ton = 0; ton < 12; ++ton)
+        {
+            auto x = r;
+            x.tonique = ton;
+            x.basseJeu = 1;
+            Table t;
+            const bool bon = composerTable (base, x, t, err) && t.nbBasse > 0 && t.basse[0].hauteur >= 38 && t.basse[0].hauteur <= 49;
+            memeHauteur = memeHauteur && bon;
+        }
+        verifier (memeHauteur, "basse : la premiere note entre 38 et 49 dans les douze tons");
         auto tb = r;
         tb.basseJeu = 13;
         Table t;
@@ -7833,7 +7845,7 @@ void etapeAA()
         }
         int rangs[PluginProcessor::reglagesParRoleMax] {};
         const int nMelodie = PluginProcessor::reglagesDuRole (partieMelodie, rangs);
-        ok = ok && nMelodie == 14 && std::string (PluginProcessor::idsRoles[rangs[8]]) == "melodie_glide"
+        ok = ok && nMelodie == 15 && std::string (PluginProcessor::idsRoles[rangs[14]]) == "phrase_melodie" && std::string (PluginProcessor::idsRoles[rangs[8]]) == "melodie_glide"
              && std::string (PluginProcessor::idsRoles[rangs[9]]) == "melodie_accents" // etape AH : + les accents
              && std::string (PluginProcessor::idsRoles[rangs[12]]) == "melodie_ducking" // etape AK : + les messages
              && std::string (PluginProcessor::idsRoles[rangs[13]]) == "melodie_bend"; // etape AM : + la molette
@@ -9699,7 +9711,7 @@ void etapeAL()
 
     // Les patrons : trente-quatre au menu (les vingt d'avant a leur rang), chaque mesure en a.
     {
-        bool connus = nbPatrons == 34 && std::string (patronsDuPlugin[19]) == "batterie-jazz";
+        bool connus = nbPatrons == 40 && std::string (patronsDuPlugin[34]) == "batterie-groovy-claque" && std::string (patronsDuPlugin[19]) == "batterie-jazz";
         for (int k = 0; k < nbPatrons; ++k)
             connus = connus && base.patron (patronsDuPlugin[k]) != nullptr && nomsPatrons[k] != nullptr;
         int dansMenu = 0;
@@ -9709,7 +9721,7 @@ void etapeAL()
         auto* choixPatron = dynamic_cast<juce::AudioParameterChoice*> (p.apvts.getParameter ("batterie_patron"));
         verifier (connus && dansMenu == nbPatrons && choixPatron != nullptr && choixPatron->choices.size() == nbPatrons
                       && choixPatron->choices[20] == "Valse 3/4",
-                  "etape AL : 34 patrons (dix hors 4/4 aux rangs 20 a 29), tous au menu, noms au reglage", juce::String (dansMenu));
+                  "etape AL : 40 patrons (dix hors 4/4 aux rangs 20 a 29), tous au menu, noms au reglage", juce::String (dansMenu));
     }
 
     // La table, pour chaque signature : la batterie joue dans la vraie mesure (kicks aux places du patron joue), le patron
@@ -10421,7 +10433,7 @@ void etapeAO()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 121 /* etape DB : + 4 */ && idDe (99) == "nappe" // etape BH : + accordage et micro_sortie apres && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
+        const bool rangs = params.size() == 125 /* etape DB : + 4 ; les quatre phrases : + 4 */ && idDe (99) == "nappe" // etape BH : + accordage et micro_sortie apres && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
                            && idDe (106) == "muet_contrechant" && idDe (107) == "contrechant_jeu" && idDe (108) == "contrechant_place"
                            && idDe (109) == "contrechant_contraire";
         bool hors = true;
@@ -10429,8 +10441,8 @@ void etapeAO()
             hors = hors && ! juce::String (PluginProcessor::idsEmplacement[k]).startsWith ("contrechant");
         int r[PluginProcessor::reglagesParRoleMax] {};
         const int n = PluginProcessor::reglagesDuRole (partieContrechant, r);
-        bool suivis = n == 3;
-        for (int i = 0; i < n; ++i)
+        bool suivis = n == 4 && std::string (PluginProcessor::idsRoles[r[3]]) == "phrase_contrechant";
+        for (int i = 0; i < 3; ++i)
             suivis = suivis && juce::String (PluginProcessor::idsRoles[r[i]]).startsWith ("contrechant_");
         const auto defauts = p.reglagesParametres();
         const bool neufs = defauts.contrechantJeu == 1 && defauts.contrechantPlace == 0 && defauts.contrechantContraire == 60
@@ -12763,7 +12775,7 @@ void etapeBH()
             sortieInstance = sortieInstance || std::string (PluginProcessor::reglagesInstance[k]) == "micro_sortie";
         }
         // Etape CF : les cinq reglages des FX viennent apres eux.
-        const bool forme = a != nullptr && m != nullptr && params.size() >= 11 && params[params.size() - 11] == a && params[params.size() - 10] == m /* etape DB : quatre reglages apres */
+        const bool forme = a != nullptr && m != nullptr && params.size() >= 15 && params[params.size() - 15] == a && params[params.size() - 14] == m /* etape DB puis les phrases : huit reglages apres */
                            && a->choices.size() == nbAccordages && m->choices.size() == 2 && a->getIndex() == 0 && m->getIndex() == 0;
         if (a != nullptr && m != nullptr)
         {
@@ -14178,7 +14190,7 @@ void etapeCF()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 121 /* etape DB : + 4 */ && idDe (112) == "fx" && idDe (113) == "muet_fx" && idDe (114) == "fx_jeu"
+        const bool rangs = params.size() == 125 /* etape DB : + 4 ; les quatre phrases : + 4 */ && idDe (112) == "fx" && idDe (113) == "muet_fx" && idDe (114) == "fx_jeu"
                            && idDe (115) == "fx_montee" && idDe (116) == "fx_courbe";
         bool hors = true;
         for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
@@ -14455,6 +14467,281 @@ void etapeCF()
                 juce::FileOutputStream out (f);
                 juce::PNGImageFormat().writeImageToStream (img, out);
             }
+    }
+}
+
+/** Variantes par genre : chaque variante de la banque se pose, joue sa phrase et demande son son, sans toucher aux autres voix. */
+void variantesParGenre()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    const auto canalDuRole = [] (int r) { return r == partieNappe ? canalNappe : r == partieContrechant ? canalContrechant
+                                                      : r == partieBatterie ? canalBatterie : r == partieFx ? canalFx : r + 1; };
+    const auto& banque = PluginProcessor::banquePrincipale();
+    int posees = 0, presets = 0, phrases = 0;
+    juce::String ecarts, e;
+    for (int k = 0; k < static_cast<int> (banque.size()); ++k)
+    {
+        bool en = false;
+        for (int r = 0; r < nbRoles; ++r)
+            en = en || ! PluginProcessor::variantes (k, r).empty();
+        if (! en)
+            continue;
+        ++presets;
+        PluginProcessor p;
+        p.poserPrincipal (k, e);
+        const auto lireLesAutres = [&p] (int saufCeRole)
+        {
+            std::vector<float> v;
+            for (int r = 0; r < nbRoles; ++r)
+            {
+                int rangs[PluginProcessor::reglagesParRoleMax] {};
+                const int n = PluginProcessor::reglagesDuRole (r, rangs);
+                for (int i = 0; i < n && r != saufCeRole; ++i)
+                    v.push_back (p.apvts.getParameter (PluginProcessor::idsRoles[rangs[i]])->getValue());
+            }
+            return v;
+        };
+        const auto notesDe = [&p, &base] (int role)
+        {
+            auto t = std::make_unique<Table>();
+            std::string erreur;
+            composerTable (base, p.reglagesAffiches(), *t, erreur);
+            std::vector<std::array<float, 3>> v;
+            const auto prendre = [&v] (const NoteLigne* n, int nb)
+            {
+                for (int i = 0; i < nb; ++i)
+                    v.push_back ({ n[i].debut, n[i].fin, static_cast<float> (n[i].hauteur) });
+            };
+            if (role == partieBasse)
+                prendre (t->basse, t->nbBasse);
+            else if (role == partieArpege)
+                prendre (t->arpege, t->nbArpege);
+            else if (role == partieMelodie)
+                prendre (t->melodie, t->nbMelodie);
+            else if (role == partieContrechant)
+                prendre (t->contrechant, t->nbContrechant);
+            return v;
+        };
+        for (int r = 0; r < nbRoles; ++r)
+        {
+            const auto origine = notesDe (r);
+            const auto autres = lireLesAutres (r);
+            auto precedente = origine;
+            for (const auto& v : PluginProcessor::variantes (k, r))
+            {
+                const auto qui = banque[static_cast<size_t> (k)].id + "/" + juce::String (r) + "/" + juce::String (v.numero) + " ";
+                if (! p.poserVariante (r, v.numero, e) || p.varianteDeVoix (r) != v.numero || p.nomSousPreset (r) != v.nom || p.voixModifiee (r))
+                    ecarts << "pose " << qui;
+                if (lireLesAutres (r) != autres)
+                    ecarts << "autres " << qui;
+                if (p.apvts.getParameter (juce::String ("phrase_") + PluginProcessor::idsPortees[r]) != nullptr)
+                {
+                    const auto notes = notesDe (r);
+                    if (notes.empty() || notes == precedente || notes == origine)
+                        ecarts << "notes " << qui;
+                    precedente = notes;
+                    // La meme hauteur que les autres basses : la fondamentale entre 38 et 49, rien sous 35.
+                    if (r == partieBasse && ! notes.empty()
+                        && (std::min_element (notes.begin(), notes.end(), [] (const auto& x, const auto& y) { return x[2] < y[2]; })->at (2) < 35.0f || notes.front()[2] > 61.0f))
+                        ecarts << "hauteur " << qui;
+                    ++phrases;
+                }
+                ++posees;
+            }
+            if (! PluginProcessor::variantes (k, r).empty())
+            {
+                if (! p.poserVariante (r, 1, e) || p.varianteDeVoix (r) != 1 || notesDe (r) != origine)
+                    ecarts << "retour " << r << " ";
+                if (p.poserVariante (r, 99, e))
+                    ecarts << "inconnue acceptee ";
+            }
+        }
+    }
+    verifier (presets == 4 && posees == 57 && phrases > 20 && ecarts.isEmpty(),
+              "variantes : chacune se pose, change les notes de sa voix et rien d'autre ; la 1 rend le preset",
+              juce::String (presets) + " " + juce::String (posees) + " " + juce::String (phrases) + " " + ecarts);
+
+    // Le CC 118 part avec le CC 119, avant lui ; changer la variante seule renvoie les deux ; gardee dans l'etat.
+    Banc b;
+    auto& p = *b.plugin;
+    b.quatreVoix = false;
+    b.regler ("sortie", 1.0f);
+    p.poserPrincipal (PluginProcessor::indicePrincipal ("banque-psy-groovy"), e);
+    b.departAvecTable();
+    b.secondes (0.5);
+    const auto dernier = [&b, &canalDuRole] (size_t debut, int role, int numero)
+    {
+        int v = -1;
+        for (size_t i = debut; i < b.controles.size(); ++i)
+            if (b.controles[i].canal == canalDuRole (role) && b.controles[i].numero == numero)
+                v = b.controles[i].valeur;
+        return v;
+    };
+    const bool depart = dernier (0, partieBasse, 118) == 1 && dernier (0, partieBasse, 119) == 70;
+    const size_t debut = b.controles.size();
+    p.poserVariante (partieBasse, 3, e);
+    p.chef().attendre (20000);
+    b.secondes (4.0);
+    bool ordre = false;
+    for (size_t i = debut; i + 1 < b.controles.size(); ++i)
+        ordre = ordre || (b.controles[i].numero == 118 && b.controles[i].valeur == 3 && b.controles[i + 1].numero == 119 && b.controles[i + 1].valeur == 70);
+    const bool seule = dernier (debut, partieArpege, 118) == -1;
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    PluginProcessor relu;
+    relu.setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
+    const auto phrase = [] (PluginProcessor& q, const char* role) { return juce::roundToInt (q.apvts.getRawParameterValue (juce::String ("phrase_") + role)->load()); };
+    const bool garde = relu.varianteDeVoix (partieBasse) == 3 && relu.varianteDeVoix (partieArpege) == 1 && phrase (relu, "basse") == 2;
+    // Un autre preset : la variante s'oublie, sauf sous cadenas.
+    p.poserVariante (partieArpege, 2, e);
+    p.verrouillerRole (partieBasse, true);
+    p.poserPrincipal (PluginProcessor::indicePrincipal ("banque-techno"), e);
+    const bool oubli = p.varianteDeVoix (partieArpege) == 1 && phrase (p, "arpege") == 0 && p.varianteDeVoix (partieBasse) == 3 && phrase (p, "basse") == 2;
+    verifier (depart && ordre && seule && garde && oubli, "variantes : CC 118 avant le 119, sur la seule voix changee ; etat ; oubliee au preset suivant, sauf cadenas",
+              juce::String ((int) depart) + juce::String ((int) ordre) + juce::String ((int) seule) + juce::String ((int) garde) + juce::String ((int) oubli));
+
+    // Choisir un autre jeu dans le menu quitte la phrase : sinon il ne s'entendrait pas.
+    {
+        PluginProcessor q;
+        q.poserPrincipal (PluginProcessor::indicePrincipal ("banque-psy-groovy"), e);
+        q.poserVariante (partieBasse, 2, e);
+        q.suivreReferences();
+        const bool reste = phrase (q, "basse") == 1;
+        auto* jeu = q.apvts.getParameter ("basse_jeu");
+        jeu->setValueNotifyingHost (jeu->convertTo0to1 (1.0f));
+        q.suivreReferences();
+        verifier (reste && phrase (q, "basse") == 0 && ! q.voixModifiee (partieBasse), "variantes : un autre jeu choisi quitte la phrase ecrite");
+    }
+
+    // Hors de quatre vrais temps, aucune voix ne joue sa phrase, quelle que soit la duree des accords ; a 4/4, toutes.
+    {
+        struct Mesure { double noires; int num, den, parAccord; bool phrases; };
+        juce::String faux;
+        for (const auto& m : { Mesure { 4.0, 4, 4, 1, true }, Mesure { 4.0, 4, 4, 2, true }, Mesure { 4.0, 2, 2, 1, true }, Mesure { 3.0, 3, 4, 1, false },
+                               Mesure { 3.0, 3, 4, 4, false }, Mesure { 2.0, 2, 4, 2, false }, Mesure { 3.0, 6, 8, 4, false }, Mesure { 5.0, 5, 4, 1, false },
+                               Mesure { 3.5, 7, 8, 1, false }, Mesure { 6.0, 12, 8, 1, false } })
+        {
+            Reglages r;
+            r.basseJeu = 1;
+            r.mesureNoires = m.noires;
+            r.mesureNum = m.num;
+            r.mesureDen = m.den;
+            r.mesuresParAccord = m.parAccord;
+            auto sans = std::make_unique<Table>(), avec = std::make_unique<Table>();
+            std::string erreur;
+            composerTable (base, r, *sans, erreur);
+            r.phraseBasse = 1;
+            r.phraseArpege = 5;
+            r.phraseMelodie = 9;
+            r.phraseContrechant = 12;
+            composerTable (base, r, *avec, erreur);
+            const auto pareil = [] (const NoteLigne* x, int nx, const NoteLigne* y, int ny)
+            {
+                bool p = nx == ny;
+                for (int i = 0; p && i < nx; ++i)
+                    p = x[i].hauteur == y[i].hauteur && std::abs (x[i].debut - y[i].debut) < 1.0e-6f && std::abs (x[i].fin - y[i].fin) < 1.0e-6f;
+                return p;
+            };
+            const bool basse = pareil (sans->basse, sans->nbBasse, avec->basse, avec->nbBasse), arpege = pareil (sans->arpege, sans->nbArpege, avec->arpege, avec->nbArpege);
+            const bool melodie = pareil (sans->melodie, sans->nbMelodie, avec->melodie, avec->nbMelodie);
+            const bool contrechant = pareil (sans->contrechant, sans->nbContrechant, avec->contrechant, avec->nbContrechant);
+            if (sans->nbBasse == 0 || sans->nbMelodie == 0 || basse == m.phrases || arpege == m.phrases || melodie == m.phrases || contrechant == m.phrases)
+                faux << m.num << "/" << m.den << "x" << m.parAccord << ":" << (int) basse << (int) arpege << (int) melodie << (int) contrechant << " ";
+        }
+        verifier (faux.isEmpty(), "variantes : phrases a 4/4 seulement, toutes les voix ensemble, quelle que soit la duree des accords", faux);
+    }
+
+    // Un projet d'avant : ses voix gardent leur nom et ne se disent pas modifiees.
+    {
+        PluginProcessor q;
+        q.poserPrincipal (PluginProcessor::indicePrincipal ("banque-psytrance"), e);
+        for (const int r : { partieBasse, partieArpege, partieMelodie, partieContrechant, partieBatterie })
+            q.poserPrincipalVoix (r, PluginProcessor::indicePrincipal ("banque-psytrance"), e);
+        juce::MemoryBlock m;
+        q.getStateInformation (m);
+        auto arbre = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (m.getData(), static_cast<int> (m.getSize())));
+        auto refs = arbre.getChildWithName ("REFERENCES");
+        refs.removeProperty ("patrons", nullptr);
+        for (auto voix : refs)
+        {
+            auto valeurs = juce::StringArray::fromTokens (voix["valeurs"].toString(), ",", {});
+            const auto role = voix["role"].toString();
+            if (role == "batterie")
+            {
+                const auto avant = [] (double x) { return juce::String (x * (nbPatrons - 1) / 33.0, 6); };
+                voix.setProperty ("motif", avant (voix["motif"]), nullptr);
+                valeurs.set (0, avant (valeurs[0].getDoubleValue()));
+            }
+            else if (role == "basse" || role == "arpege" || role == "melodie" || role == "contrechant")
+                valeurs.remove (valeurs.size() - 1);
+            voix.setProperty ("valeurs", valeurs.joinIntoString (","), nullptr);
+        }
+        juce::MemoryBlock vieux;
+        juce::AudioProcessor::copyXmlToBinary (*arbre.createXml(), vieux);
+        PluginProcessor relu2;
+        relu2.setStateInformation (vieux.getData(), static_cast<int> (vieux.getSize()));
+        relu2.suivreReferences();
+        relu2.suivreReferences();
+        juce::String perdus;
+        for (const int r : { partieBasse, partieArpege, partieMelodie, partieContrechant, partieBatterie })
+            if (relu2.nomSousPreset (r) != q.nomSousPreset (r) || relu2.voixModifiee (r))
+                perdus << r << ":" << relu2.texteMenuVoix (r) << " ";
+        verifier (refs.getNumChildren() > 0 && q.nomSousPreset (partieBasse) == "Psytrance" && perdus.isEmpty(), "variantes : un projet d'avant garde le nom de ses voix", perdus);
+    }
+
+    // Le menu de la voix : la section en tete, la posee cochee ; un clic la pose. Un preset sans variantes n'a pas la section.
+    {
+        PluginProcessor q;
+        q.prepareToPlay (48000.0, 480);
+        q.poserPrincipal (PluginProcessor::indicePrincipal ("banque-psy-groovy"), e);
+        q.synchroniserForme();
+        q.synchroniserPartie();
+        std::unique_ptr<juce::AudioProcessorEditor> ed (q.createEditor());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        const auto compter = [editeur] (int& cochee)
+        {
+            int n = 0;
+            cochee = 0;
+            const auto menu = editeur->menuDuRole (partieBasse).menuComplet();
+            for (juce::PopupMenu::MenuItemIterator it (menu, true); it.next();)
+                if (const int id = it.getItem().itemID - MenuSousPresets::idVariantes; id > 0)
+                {
+                    ++n;
+                    cochee = it.getItem().isTicked ? id : cochee;
+                }
+            return n;
+        };
+        int cochee = 0;
+        bool ok = editeur != nullptr && compter (cochee) == 5 && cochee == 1;
+        editeur->menuDuRole (partieBasse).choisirExtra (MenuSousPresets::idVariantes + 3);
+        ok = ok && compter (cochee) == 5 && cochee == 3 && q.varianteDeVoix (partieBasse) == 3
+             && editeur->menuDuRole (partieBasse).getText() == PluginProcessor::variantes (q.principalDeVoix (partieBasse), partieBasse)[1].nom;
+        if (const auto dossier = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {}); dossier.isNotEmpty())
+        {
+            const auto ecrire = [&dossier] (juce::Component& c, const char* nom)
+            {
+                const auto f = juce::File (dossier).getChildFile (nom);
+                f.deleteFile();
+                juce::FileOutputStream out (f);
+                juce::PNGImageFormat().writeImageToStream (c.createComponentSnapshot (c.getLocalBounds(), true, 2.0f), out);
+            };
+            ecrire (*ed, "compost-variantes.png");
+            editeur->menuDuRole (partieBasse).showPopup();
+            for (int i = 0; i < juce::Desktop::getInstance().getNumComponents(); ++i)
+                if (auto* c = juce::Desktop::getInstance().getComponent (i); c != nullptr && c != ed.get() && c->isShowing())
+                    ecrire (*c, "compost-variantes-menu.png");
+            juce::PopupMenu::dismissAllActiveMenus();
+        }
+        // Le jeu d'origine rechoisi dans la liste : le reglage du jeu ne bouge pas, la phrase s'arrete quand meme.
+        if (editeur->menuDuRole (partieBasse).choisi)
+            editeur->menuDuRole (partieBasse).choisi();
+        ok = ok && phrase (q, "basse") == 0 && ! q.voixModifiee (partieBasse);
+        q.poserPrincipal (PluginProcessor::indicePrincipal ("banque-techno"), e);
+        ok = ok && compter (cochee) == 0;
+        q.editorBeingDeleted (ed.get());
+        ed.reset();
+        verifier (ok, "variantes : en tete du menu de la voix, la posee cochee, un clic la pose ; rien pour un preset sans variantes");
     }
 }
 
@@ -14813,7 +15100,7 @@ void etapeDB()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        bool rangs = params.size() == 121 && idDe (112) == "fx" && idDe (116) == "fx_courbe";
+        bool rangs = params.size() == 125 && idDe (112) == "fx" && idDe (116) == "fx_courbe";
         bool deux = true, hors = true, principaux = true;
         for (int k = 0; k < 4; ++k)
         {
@@ -15342,7 +15629,7 @@ void macroDuree()
 
     const auto& b = PluginProcessor::banquePrincipale();
     int vivants = 0, muets = 0;
-    juce::String fautes;
+    juce::String fautes, hauteurs;
     Banc banc;
     auto& p = *banc.plugin;
     juce::Thread::sleep (static_cast<int> (Macros::tenueHote) + 100); // le banc regle la duree comme un hote : la macro attend
@@ -15354,6 +15641,23 @@ void macroDuree()
         juce::String e;
         p.poserPrincipal (k, e);
         const auto posee = composer (p);
+        // Fx, 02/01/2027 : meme hauteur dans tous les presets. La basse commence entre 38 et 49 ; dans les jeux sur une seule note,
+        // une fondamentale garde son octave d'un bout a l'autre de la boucle.
+        {
+            const auto& t = p.tableAffichee();
+            const auto jeu = p.apvts.getParameter ("basse_jeu")->getCurrentValueAsText();
+            std::array<int, 12> vue {};
+            bool ok = t.nbBasse > 0 && t.basse[0].hauteur >= 38 && t.basse[0].hauteur <= 49;
+            if (juce::StringArray { "Tenue", "Croches", "Contretemps", "Deux doubles", "Psytrance", "Roulante", "Galop" }.contains (jeu))
+                for (int i = 0; i < t.nbBasse; ++i)
+                {
+                    auto& v = vue[static_cast<size_t> (t.basse[i].hauteur % 12)];
+                    ok = ok && (v == 0 || v == t.basse[i].hauteur);
+                    v = t.basse[i].hauteur;
+                }
+            if (! ok)
+                hauteurs << x.id << " ";
+        }
         const int duree = lire (p, "duree_accord");
         juce::StringArray vues;
         for (int d = 0; d < 4; ++d)
@@ -15383,6 +15687,7 @@ void macroDuree()
     }
     std::printf ("  MESURE macro duree : %d presets sur %d suivent les 4 durees, %d ne bougent pas du tout\n", vivants,
                  static_cast<int> (b.size()), muets);
+    verifier (hauteurs.isEmpty(), "basse : meme hauteur dans tous les presets, une fondamentale garde son octave", hauteurs);
     verifier (bonne && fautes.isEmpty(), "macro Duree : sur chaque preset principal, chaque cran change la longueur des accords", fautes);
 
     // Une grille ecrite a la main : la duree la plus courante va au reglage, une case differente garde la sienne.
@@ -16337,6 +16642,7 @@ int main()
     lancer ("etapeEA", etapeEA);
     lancer ("etapeEB", etapeEB);
     lancer ("lienHumus", lienHumus);
+    lancer ("variantesParGenre", variantesParGenre);
     lancer ("macroDuree", macroDuree);
     lancer ("climaxEtElectro", climaxEtElectro);
     lancer ("muetsHuitPistes", muetsHuitPistes);

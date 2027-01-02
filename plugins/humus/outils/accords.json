@@ -1,16 +1,28 @@
 {
  "basse": {
-  "ambient": {
-   "duree": 42.0,
+  "acidcore": {
+   "duree": 41.3,
    "ecart": [
-    14,
-    4.8
+    7.3,
+    2.4
    ],
-   "f1_coupure": 736.0,
-   "f1_env": 41.6,
-   "f1_resonance": 14.8,
-   "grave": 42.7,
-   "saturation": 66.4
+   "f1_coupure": 93.0,
+   "f1_env": 57.6,
+   "f1_resonance": 75.0,
+   "grave": 36.0,
+   "saturation": 75.0
+  },
+  "ambient": {
+   "duree": 61.5,
+   "ecart": [
+    16.7,
+    10.1
+   ],
+   "f1_coupure": 179.0,
+   "f1_env": 41.4,
+   "f1_resonance": 0.1,
+   "grave": 100.0,
+   "saturation": 69.7
   },
   "chillgressive": {
    "duree": 68.8,
@@ -37,16 +49,16 @@
    "saturation": 8.6
   },
   "dark-psy": {
-   "duree": 69.9,
+   "duree": 66.5,
    "ecart": [
-    3.7,
-    1.5
+    2.5,
+    0
    ],
-   "f1_coupure": 886.0,
-   "f1_env": 13.9,
-   "f1_resonance": 17.2,
-   "grave": 6.7,
-   "saturation": 21.2
+   "f1_coupure": 165.0,
+   "f1_env": 24.6,
+   "f1_resonance": 6.6,
+   "grave": 4.3,
+   "saturation": 38.0
   },
   "deep-house": {
    "duree": 65.4,
@@ -63,26 +75,38 @@
   "disco": {
    "duree": 20.5,
    "ecart": [
-    6.9,
-    3.3
+    2.2,
+    1.1
    ],
-   "f1_coupure": 91.0,
-   "f1_env": 26.2,
-   "f1_resonance": 14.5,
-   "grave": 2.1,
-   "saturation": 18.5
+   "f1_coupure": 187.0,
+   "f1_env": 25.1,
+   "f1_resonance": 20.9,
+   "grave": 3.5,
+   "saturation": 13.6
   },
   "drum-and-bass": {
-   "duree": 65.9,
+   "duree": 59.7,
    "ecart": [
-    14.1,
-    3.8
+    5.9,
+    4.7
    ],
    "f1_coupure": 91.0,
-   "f1_env": 1.0,
-   "f1_resonance": 27.6,
-   "grave": 86.8,
-   "saturation": 18.5
+   "f1_env": 0.1,
+   "f1_resonance": 39.7,
+   "grave": 58.0,
+   "saturation": 6.4
+  },
+  "dub-techno": {
+   "duree": 45.3,
+   "ecart": [
+    9.7,
+    4.8
+   ],
+   "f1_coupure": 381.0,
+   "f1_env": 29.1,
+   "f1_resonance": 3.0,
+   "grave": 6.3,
+   "saturation": 69.6
   },
   "forest": {
    "duree": 64.7,
@@ -97,28 +121,40 @@
    "saturation": 42.0
   },
   "full-on": {
-   "duree": 46.6,
+   "duree": 40.1,
    "ecart": [
-    2.7,
-    1.3
+    1.3,
+    0.6
    ],
-   "f1_coupure": 96.0,
-   "f1_env": 55.7,
-   "f1_resonance": 53.4,
-   "grave": 1.5,
-   "saturation": 47.1
+   "f1_coupure": 92.0,
+   "f1_env": 53.0,
+   "f1_resonance": 66.4,
+   "grave": 4.1,
+   "saturation": 55.9
   },
   "goa": {
-   "duree": 43.7,
+   "duree": 40.1,
    "ecart": [
-    2.5,
-    1.4
+    1.4,
+    0.6
    ],
-   "f1_coupure": 93.0,
-   "f1_env": 67.0,
-   "f1_resonance": 46.6,
-   "grave": 7.6,
-   "saturation": 18.6
+   "f1_coupure": 91.0,
+   "f1_env": 65.3,
+   "f1_resonance": 75.0,
+   "grave": 8.5,
+   "saturation": 28.5
+  },
+  "hip-hop": {
+   "duree": 24.1,
+   "ecart": [
+    5.3,
+    3.4
+   ],
+   "f1_coupure": 414.0,
+   "f1_env": 33.5,
+   "f1_resonance": 32.8,
+   "grave": 9.3,
+   "saturation": 6.2
   },
   "hitech": {
    "duree": 67.3,
@@ -144,17 +180,41 @@
    "grave": 63.8,
    "saturation": 6.1
   },
-  "post-rock": {
-   "duree": 56.8,
+  "lofi": {
+   "duree": 20.1,
    "ecart": [
-    9.9,
-    0.8
+    15.8,
+    10.9
    ],
-   "f1_coupure": 92.0,
-   "f1_env": 31.7,
-   "f1_resonance": 3.9,
-   "grave": 60.0,
-   "saturation": 38.3
+   "f1_coupure": 697.0,
+   "f1_env": 14.5,
+   "f1_resonance": 0.4,
+   "grave": 65.7,
+   "saturation": 70.0
+  },
+  "mentalcore": {
+   "duree": 46.1,
+   "ecart": [
+    4.1,
+    0.9
+   ],
+   "f1_coupure": 91.0,
+   "f1_env": 48.3,
+   "f1_resonance": 61.6,
+   "grave": 4.1,
+   "saturation": 78.0
+  },
+  "post-rock": {
+   "duree": 69.7,
+   "ecart": [
+    5.9,
+    4.1
+   ],
+   "f1_coupure": 114.0,
+   "f1_env": 39.2,
+   "f1_resonance": 19.3,
+   "grave": 25.0,
+   "saturation": 7.8
   },
   "psy-groovy": {
    "duree": 57.0,
@@ -169,40 +229,40 @@
    "saturation": 43.7
   },
   "psy-progressive": {
-   "duree": 50.3,
+   "duree": 51.8,
    "ecart": [
-    2.6,
-    0.4
+    0.4,
+    0
    ],
-   "f1_coupure": 119.0,
-   "f1_env": 47.5,
-   "f1_resonance": 40.4,
-   "grave": 3.3,
-   "saturation": 21.8
+   "f1_coupure": 102.0,
+   "f1_env": 53.3,
+   "f1_resonance": 47.6,
+   "grave": 3.6,
+   "saturation": 20.6
   },
   "psybient": {
-   "duree": 49.1,
+   "duree": 48.0,
    "ecart": [
-    6,
-    0
+    5.6,
+    4.5
    ],
-   "f1_coupure": 494.0,
-   "f1_env": 5.4,
-   "f1_resonance": 6.4,
-   "grave": 93.5,
-   "saturation": 62.5
+   "f1_coupure": 588.0,
+   "f1_env": 6.6,
+   "f1_resonance": 5.0,
+   "grave": 99.0,
+   "saturation": 70.0
   },
   "psychill": {
-   "duree": 44.6,
+   "duree": 58.7,
    "ecart": [
-    2.5,
-    0
+    2.6,
+    0.9
    ],
-   "f1_coupure": 318.0,
-   "f1_env": 35.3,
-   "f1_resonance": 20.2,
-   "grave": 72.8,
-   "saturation": 37.6
+   "f1_coupure": 275.0,
+   "f1_env": 44.4,
+   "f1_resonance": 23.7,
+   "grave": 27.0,
+   "saturation": 27.0
   },
   "psytrance": {
    "duree": 40.9,
@@ -217,16 +277,16 @@
    "saturation": 38.7
   },
   "reggae": {
-   "duree": 20.0,
+   "duree": 22.6,
    "ecart": [
-    4.3,
-    0.5
+    9.4,
+    6.6
    ],
-   "f1_coupure": 152.0,
-   "f1_env": 43.5,
+   "f1_coupure": 138.0,
+   "f1_env": 43.2,
    "f1_resonance": 75.0,
-   "grave": 42.9,
-   "saturation": 12.6
+   "grave": 9.5,
+   "saturation": 48.3
   },
   "rock-psyche": {
    "duree": 41.5,
@@ -241,28 +301,28 @@
    "saturation": 72.0
   },
   "ska": {
-   "duree": 20.0,
+   "duree": 27.7,
    "ecart": [
-    4.6,
-    0.1
+    4.4,
+    3.1
    ],
-   "f1_coupure": 192.0,
-   "f1_env": 2.8,
-   "f1_resonance": 52.5,
-   "grave": 51.3,
-   "saturation": 2.6
+   "f1_coupure": 169.0,
+   "f1_env": 1.9,
+   "f1_resonance": 74.5,
+   "grave": 22.9,
+   "saturation": 4.5
   },
   "soul-funk": {
-   "duree": 47.6,
+   "duree": 51.3,
    "ecart": [
-    0.3,
-    0
+    5.4,
+    4.4
    ],
-   "f1_coupure": 186.0,
-   "f1_env": 57.5,
-   "f1_resonance": 56.3,
-   "grave": 1.0,
-   "saturation": 28.8
+   "f1_coupure": 95.0,
+   "f1_env": 50.5,
+   "f1_resonance": 75.0,
+   "grave": 6.9,
+   "saturation": 23.8
   },
   "techno": {
    "duree": 48.4,
@@ -275,6 +335,30 @@
    "f1_resonance": 37.2,
    "grave": 10.0,
    "saturation": 68.8
+  },
+  "tribe": {
+   "duree": 22.1,
+   "ecart": [
+    5.7,
+    4.3
+   ],
+   "f1_coupure": 498.0,
+   "f1_env": 56.5,
+   "f1_resonance": 42.8,
+   "grave": 8.7,
+   "saturation": 66.2
+  },
+  "trip-hop": {
+   "duree": 47.5,
+   "ecart": [
+    4.8,
+    4.2
+   ],
+   "f1_coupure": 408.0,
+   "f1_env": 21.9,
+   "f1_resonance": 20.2,
+   "grave": 8.9,
+   "saturation": 58.4
   }
  },
  "batterie": {

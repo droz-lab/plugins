@@ -161,6 +161,17 @@ apres la 0.1.56. Ensuite : une nouveaute fait monter le deuxieme chiffre (0.10.0
   il part au canal 1 comme les autres CC (numeros differents selon les voix : le dernier recu gagne). Un role a cadenas
   garde le numero qu'il avait. CC et pas Program Change : un VST3 ne recoit pas les Program Change. Pas de reglage pour le
   couper (SUPPOSE : un synthe qui n'est pas Humus ignore le CC 119).
+- Variantes par genre (demande de Fx du 02/01/2027 : "chaque voix aura plusieurs choix de sound design et de patterns
+  associes aux caracteristiques de chaque genre"). Une variante = un motif et le son de Humus taille pour lui, choisis
+  ensemble pour une voix d'un preset. La 1 est le preset tel quel. Liste : `recettes/banque/variantes.json`, 57 variantes
+  pour Psy groovy, Mentalcore, Acidcore et Tribe, sur les huit voix. Basse, arpege, melodie et contrechant jouent une
+  phrase ecrite (`savoir/motifs/phrases.json`, regle `phrase-lecture`) ; accords et nappe changent de motif, la batterie
+  de patron, les FX de jeu. Elles sont en tete du menu de la voix, section "Variantes", sur le chef. Une variante ne
+  touche que sa voix, dans toutes les parties. Un autre preset du morceau l'oublie, sauf sous cadenas ; un autre jeu
+  choisi dans le menu quitte la phrase et garde le son. Hors d'une mesure a 4 temps, la voix joue son jeu calcule. Une
+  phrase de basse garde son rythme : "Basse et kick" ne la recale pas.
+  Vers Humus : CC 118 = le numero de la variante (1 : d'origine), juste avant le CC 119, toujours les deux ensemble. Un
+  Humus d'avant la 0.15.0 ignore le CC 118 et garde le son du preset.
 - Preset pour une seule voix (0.1.54, demande de Fx du 30/12) : dans le menu de chaque voix, "Preset pour cette voix"
   ouvre la banque principale. La voix prend les reglages qu'un preset du morceau lui donnerait (motif et reglages de jeu), dans toutes
   les parties, n'est plus muette, et envoie le numero de ce preset a Humus. La grille, la tonalite, la forme, le style, le
@@ -335,7 +346,7 @@ apres la 0.1.56. Ensuite : une nouveaute fait monter le deuxieme chiffre (0.10.0
 | poids_punk | Poids punk | 0 a 100 % | 0 % | Part du punk (Chordonomicon : 7 587 grilles), comme poids_electro |
 | texture | Conduite des voix (Texture avant 0.1.6) | Classique, En bloc | Classique | Curseur a crans. Classique (ex-"voix independantes") : les voix s'entendent separees, quintes et octaves paralleles, unissons et directes evites, au moins 4 voix en automatique. En bloc (ex-"voix en fusion") : elles peuvent bouger ensemble (paralleles, unissons et directes permis), pads et power chords, une voix par son de l'accord. Identifiant et valeurs inchanges |
 | sortie | "Tous les roles" dans le menu Joue (0.1.34 ; "Sortie" avant) | Son role, Tous les roles | Son role | Tous les roles (0.1.19, etape AA, question 9 du 05/12 : a, Fx ; "Les quatre voix" avant) : chaque role pose et non muet sur son canal, ensemble (basse 1, accords 2, arpege 3, melodie 4, batterie 10), pour une seule piste qui joue tout. Avant la 0.1.19 : seulement basse et accords. Une piste Batterie joue seule |
-| basse_jeu | Basse : jeu | Suivre le motif, Tenue, Pulsee, Fondamentale-quinte, Octaves, Marchante, puis (0.1.16) Croches, Contretemps, Pedale, Fondamentale-quinte-octave, Arpege 1-3-5, Poussee, Reggae, Tumbao, Funk, Shuffle, puis (0.1.25) Roulante, Psytrance, Pointee, Galop, Slap, Dub, Drum and bass, Hip-hop, Bossa, Afrobeat, puis (0.15.0) Deux doubles | Suivre le motif | Suivre le motif : la basse du 0.1 (voix grave realisee, jouee avec le motif d'accords, a son octave). Les autres : une ligne du moteur (regles `basse-jeu`, `basse-jeu-dessins`), dans le registre mi1 a sol3, cible sur la voix grave de l'accord au premier temps (regle `basse-cible`) : tenue, la note a chaque temps, basse alternee, octaves en croches, walking bass (chemin et approche) ; depuis 0.1.16, dix jeux de plus au bout de la liste (les valeurs d'avant ne changent pas) : un dessin d'une mesure de 4 temps repete sur la case ; depuis 0.1.25 (etape AG, question 7 de Fx), dix de plus au bout (roulante et psytrance en doubles croches autour du kick, croches pointees, galop metal, slap, dub, drum and bass, hip-hop, bossa, afrobeat ; sources et choix faits dans la regle `basse-jeu-dessins`). Menu par familles, curseur du plus simple au plus dense. Range dans les emplacements |
+| basse_jeu | Basse : jeu | Suivre le motif, Tenue, Pulsee, Fondamentale-quinte, Octaves, Marchante, puis (0.1.16) Croches, Contretemps, Pedale, Fondamentale-quinte-octave, Arpege 1-3-5, Poussee, Reggae, Tumbao, Funk, Shuffle, puis (0.1.25) Roulante, Psytrance, Pointee, Galop, Slap, Dub, Drum and bass, Hip-hop, Bossa, Afrobeat, puis (0.15.0) Deux doubles | Suivre le motif | Suivre le motif : la basse du 0.1 (voix grave realisee, jouee avec le motif d'accords, a son octave). Les autres : une ligne du moteur (regles `basse-jeu`, `basse-jeu-dessins`), dans le registre 35 a 61 (0.15.2 : tonique entre 38 et 49 dans tous les tons, la meme hauteur partout ; mi1 a sol3 avant), cible sur la voix grave de l'accord au premier temps (regle `basse-cible`) : tenue, la note a chaque temps, basse alternee, octaves en croches, walking bass (chemin et approche) ; depuis 0.1.16, dix jeux de plus au bout de la liste (les valeurs d'avant ne changent pas) : un dessin d'une mesure de 4 temps repete sur la case ; depuis 0.1.25 (etape AG, question 7 de Fx), dix de plus au bout (roulante et psytrance en doubles croches autour du kick, croches pointees, galop metal, slap, dub, drum and bass, hip-hop, bossa, afrobeat ; sources et choix faits dans la regle `basse-jeu-dessins`). Menu par familles, curseur du plus simple au plus dense. Range dans les emplacements |
 | basse_approche | Basse : approche | Selon le jeu, Aucune, Diatonique, Par la quinte, Chromatique, Corpus jazz | Selon le jeu | La note juste avant l'accord suivant (regle `basse-approche`) ; selon le jeu : diatonique en marchante, aucune sinon ; corpus jazz : poids de FiloBass (`basse-approche-corpus`). Range dans les emplacements |
 | arpege_ordre | Arpege : ordre | Montant, Descendant, Montant-descendant, Montant-descendant repete, Convergent, Divergent, Pivot grave, Pivot aigu, Alberti, Melange | Montant | L'ordre des notes de l'accord (sans la voix grave), par indices du grave a l'aigu (regles `arpege-ordre`, `arpege-alberti`) ; melange seme par la graine. Range dans les emplacements |
 | arpege_vitesse | Vitesse | 1/4 a 1/32, pointees et triolets (pas de 1/32 pointee) | 1/4 (1/16 avant 0.1.12) | Duree d'un pas (regle `arpege-parametres`). Range dans les emplacements |
@@ -379,6 +390,10 @@ apres la 0.1.56. Ensuite : une nouveaute fait monter le deuxieme chiffre (0.10.0
 | macro_6 | Macro 6 | 0 a 100 % | 0 % | Comme macro_1 (63e) |
 | macro_7 | Macro 7 | 0 a 100 % | 0 % | Comme macro_1 (64e) |
 | macro_8 | Macro 8 | 0 a 100 % | 0 % | Comme macro_1 (65e) |
+| phrase_basse | Basse : phrase | 0 a 255 | 0 (le jeu) | Numero stable de la phrase ecrite qui remplace le jeu ; un numero inconnu joue le jeu |
+| phrase_arpege | Arpège : phrase | 0 a 255 | 0 (le jeu) | Pareil pour l'arpege |
+| phrase_melodie | Mélodie : phrase | 0 a 255 | 0 (le jeu) | Pareil pour la melodie |
+| phrase_contrechant | Contrechant : phrase | 0 a 255 | 0 (le jeu) | Pareil pour le contrechant |
 
 Les defauts de l'arpege, de la melodie et de `communes_basse` sont ceux d'une instance neuve depuis la 0.1.12 (retours
 12, 13 et 15 de Fx du 04/12) ; le moteur, la recette et la ligne de commande gardent les leurs (1/16, gate 80 %,
@@ -1080,6 +1095,11 @@ Set, repli par memoire partagee entre processus.
 
 ## Questions ouvertes
 
+Variantes par genre (02/01/2027), a juger par Fx dans Live :
+- SUPPOSE : un motif et son son se choisissent ensemble, pas dans deux menus.
+- SUPPOSE : trois a cinq choix par voix et par genre suffisent avant de passer au genre suivant.
+- SUPPOSE : les phrases ecrites sont des figures typiques tirees de sources sur le genre, pas des morceaux releves.
+
 Tri du 08/12/2026 (`paliers/CHAINE-7.md`, reponse a de Fx) : les SUPPOSE notes etape apres etape depuis la 0.0.3 (une
 soixantaine, jamais relus) sont ranges en trois. Restent ici les vrais choix (son, usage), chacun pose a Fx dans sa
 boucle, option actuelle en premier ; les reglages fins sans enjeu passent dans "Choix faits" (section suivante) ; ceux que
@@ -1225,7 +1245,7 @@ aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" 
 - Navigateur et formes (U) : trois etiquettes de style par ligne au plus ; ordre et parties de certaines formes deduits.
 - Voix et critique (S) : trois voix d'accord sous la melodie toujours ; plafond au bas de l'ambitus de la melodie ; seuils
   de densite sans source mesuree.
-- Basse et arpege (M) : registre mi1 a sol3 ; arpege sans la voix grave quand une basse est posee ; redemarrage "au plus
+- Basse et arpege (M) : registre mi1 a sol3 (35 a 61 dans le plugin depuis 0.15.2) ; arpege sans la voix grave quand une basse est posee ; redemarrage "au plus
   proche" sans source ouverte.
 - Catalogue et styles (0.0.10 a 0.1.1) : fenetre de Nouvelle a 5 % de masse ; "un peu de" = 35 % ; seuil de 1 000 grilles
   par style ; punk ajoute ; familles : marche harmonique a partir de trois enonces, boucle comprise.

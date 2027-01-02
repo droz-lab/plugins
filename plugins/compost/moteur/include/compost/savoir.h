@@ -183,6 +183,29 @@ struct PatronBatterie
     std::vector<LigneBatterie> lignes;
 };
 
+// Une phrase ecrite (FORMAT.md, "Phrases" ; regle phrase-lecture) : une ligne composee pour un role et un genre, en degres,
+// durees, accents et glisses, sur 1 a 4 mesures de 4/4. Elle remplace le jeu calcule du role. "numero" est l'identifiant
+// stable du reglage du plugin (jamais reutilise, 0 = pas de phrase).
+struct NotePhrase
+{
+    double debut = 0.0, duree = 0.0; // en noires depuis le debut de la phrase
+    int degre = 0;                   // 0 a 6 : rang au-dessus de la fondamentale de l'accord, dans le mode
+    int octave = 0;
+    int force = 85;
+    bool glisse = false;             // chevauche la suivante : le portamento d'un synthe mono
+};
+struct PhraseEcrite
+{
+    std::string id;
+    int numero = 0;
+    std::string nom;                 // nom affiche
+    std::string role;                // basse, arpege, melodie ou contrechant
+    std::vector<std::string> genres;
+    int pas = 16;                    // pas par mesure : 16, 12 (triolets de croches) ou 24 (triolets de doubles)
+    int mesures = 1;
+    std::vector<NotePhrase> notes;
+};
+
 // Une forme de morceau (paliers/PALIER-4.md 6 ; FORMAT.md, "Formes" ; regles forme-*) : la suite de ses parties
 // (intro, couplet, refrain...), dans l'ordre joue. Le fichier les range de la plus courante a la plus rare ; "numero" est
 // l'identifiant stable du reglage "forme" du plugin (jamais reutilise). Deux parties de meme nom partagent leur
@@ -210,6 +233,7 @@ struct Base
     std::vector<ProfilEcriture> ecritures;
     std::vector<Motif> motifs;
     std::vector<PatronBatterie> patrons; // patrons et remplissages de batterie
+    std::vector<PhraseEcrite> phrases;         // phrases ecrites par role et par genre
     std::vector<Forme> formes;           // de la plus courante a la plus rare (ordre du fichier)
     std::vector<std::string> erreurs; // chaque message nomme le fichier et le champ
 
@@ -223,6 +247,8 @@ struct Base
     const ProfilEcriture* ecriture (const std::string& id) const;
     const Motif* motif (const std::string& id) const;
     const PatronBatterie* patron (const std::string& id) const;
+    const PhraseEcrite* phrase (const std::string& id) const;
+    const PhraseEcrite* phraseDeNumero (int numero) const;
     const Forme* forme (const std::string& id) const;
 };
 
