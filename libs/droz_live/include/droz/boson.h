@@ -80,11 +80,11 @@ struct Etat
 static_assert (std::is_trivially_copyable_v<Etat>);
 
 /** Qui parle. */
-enum class Source : uint8_t { inconnue = 0, cosmogony, drumSequencer, biocycles, compost, touchosc, orbiter, oreille, drumMachine };
+enum class Source : uint8_t { inconnue = 0, cosmogony, drumSequencer, biocycles, compost, touchosc, orbiter, oreille, drumMachine, riff };
 
 /** Ce qui arrive a une date precise (une frappe de kick pour la basse, un fill pour les transitions...). */
 /** geste : un reglage touche a la main dans un plugin Droz (pour le looper de Cosmogony, voir mappage.h). */
-enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande, presence, geste, note, modulation, annonce };
+enum class TypeEvenement : uint8_t { aucun = 0, frappe, fill, impact, commande, presence, geste, note, modulation, annonce, lien };
 
 struct Evenement
 {
@@ -168,6 +168,54 @@ inline bool finAnnonce (const Evenement& e) noexcept { return (e.valeur & 128) !
 
 /** L'instance d'une note (24 bits bas) : la comparer a (instance de presence & 0xffffff). */
 inline uint32_t instanceNote (const Evenement& e) noexcept { return (uint32_t) e.extra; }
+
+/** Lien miroir entre deux plugins (Riff et la Drum Machine, 02/01) : « cette partie joue avec celle-la ». Regle d'un cote, il
+    se regle aussi de l'autre. Envoye une fois, quand la personne change le lien ; chacun le garde ensuite dans son projet.
+    - Les parties ont un vocabulaire commun ; chaque plugin range les siennes dedans. Le nom de la piste se lit dans `Pistes`.
+    - Un seul des deux s'adapte, sinon deux « Evite » se vident l'un l'autre. `destAdapte` : celui qui recoit.
+    - `numero` avance de un a chaque changement. On prend un lien recu si `plusRecent (recu, le mien)`, et on ne le renvoie pas.
+      Meme numero des deux cotes en meme temps : l'instance la plus grande l'emporte.
+    - relation ignore : le lien est retire. */
+enum class Relation : uint8_t { ignore = 0, suit, evite, unisson, reponse };
+enum class Partie : uint8_t { tout = 0, kick, snare, hats, percs, voix1, voix2 };
+struct LienMiroir
+{
+    uint32_t source = 0, dest = 0; // 24 bits bas de l'instance, comme instanceNote
+    Partie partSource = Partie::tout, partDest = Partie::tout;
+    Relation relation = Relation::ignore;
+    bool destAdapte = false;
+    uint8_t numero = 0;
+};
+inline Evenement lienMiroir (Source source, const LienMiroir& l) noexcept
+{
+    Evenement e;
+    e.type = TypeEvenement::lien;
+    e.source = source;
+    e.note = (uint8_t) l.partSource;
+    e.valeur = l.numero;
+    e.extra = (float) (l.source & 0xffffffu);
+    e.positionNoires = (double) ((uint64_t) (l.dest & 0xffffffu) | (uint64_t) l.partDest << 24 | (uint64_t) l.relation << 32 | (uint64_t) (l.destAdapte ? 1 : 0) << 40);
+    return e;
+}
+/** Faux si l'evenement n'est pas un lien, ou vient d'une version qui parle autrement. */
+inline bool lireLien (const Evenement& e, LienMiroir& l) noexcept
+{
+    if (e.type != TypeEvenement::lien || ! (e.positionNoires >= 0 && e.positionNoires < 9.0e15) || ! (e.extra >= 0 && e.extra < 16777216.0f))
+        return false;
+    const auto x = (uint64_t) e.positionNoires;
+    const auto pd = (uint8_t) (x >> 24 & 0xff), re = (uint8_t) (x >> 32 & 0xff);
+    if (e.note > (uint8_t) Partie::voix2 || pd > (uint8_t) Partie::voix2 || re > (uint8_t) Relation::reponse)
+        return false;
+    l.source = (uint32_t) e.extra;
+    l.dest = (uint32_t) (x & 0xffffffu);
+    l.partSource = (Partie) e.note;
+    l.partDest = (Partie) pd;
+    l.relation = (Relation) re;
+    l.destAdapte = (x >> 40 & 1) != 0;
+    l.numero = e.valeur;
+    return true;
+}
+inline bool plusRecent (uint8_t recu, uint8_t mien) noexcept { return (uint8_t) (recu - mien - 1) < 127; }
 
 /** Commandes de Cosmogony aux autres plugins (evenement `commande`, numero dans `note`). */
 enum class Commande : uint8_t { aucune = 0, snapshotArme, snapshotTombe, snapshotGarde };
@@ -261,6 +309,7 @@ inline const char* nomSource (Source s) noexcept
         case Source::orbiter: return "Orbiter";
         case Source::oreille: return "Oreille";
         case Source::drumMachine: return "Drum Machine";
+        case Source::riff: return "Riff";
         case Source::inconnue: break;
     }
     return "Plugin Droz";

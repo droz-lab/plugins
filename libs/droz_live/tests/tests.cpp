@@ -70,6 +70,13 @@ int main()
         VERIFIE (an.type == b::TypeEvenement::annonce && an.note == 38 && b::forceAnnonce (an) == 127 && b::finAnnonce (an) && an.extra == 0.5f && an.positionNoires == 7.0);
         VERIFIE (b::forceAnnonce (non) == 0 && ! b::finAnnonce (non));
 
+        b::LienMiroir l { b::instanceNote (n), 0xfffffeu, b::Partie::voix2, b::Partie::snare, b::Relation::reponse, true, 255 }, recu;
+        const auto el = b::lienMiroir (b::Source::riff, l);
+        VERIFIE (el.source == b::Source::riff && b::lireLien (el, recu) && recu.source == l.source && recu.dest == l.dest && recu.partSource == l.partSource);
+        VERIFIE (recu.partDest == l.partDest && recu.relation == l.relation && recu.destAdapte && recu.numero == 255);
+        VERIFIE (! b::lireLien (n, recu));
+        VERIFIE (b::plusRecent (1, 0) && b::plusRecent (0, 255) && ! b::plusRecent (4, 4) && ! b::plusRecent (3, 4));
+
         auto pi = std::make_unique<b::Pistes>();
         char nom[b::tailleNomPiste];
         VERIFIE (! pi->lire (inst, nom));
