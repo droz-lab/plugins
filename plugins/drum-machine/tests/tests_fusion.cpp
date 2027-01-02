@@ -1643,9 +1643,36 @@ void testDroits()
                 seul += quatre (m[0]) ? 1 : 0;
             }
         const double part = static_cast<double> (droits) / nb;
-        verifier (std::abs (part - st.partDroits) < 0.2 && casses * 20 <= nb && seul * 10 <= nb,
+        verifier (std::abs (part - st.partDroits) < 0.2 && casses * 20 <= nb && (st.quatre || seul * 10 <= nb),
                   "droits : " + juce::String::fromUTF8 (st.nom) + ", kick sur chaque temps " + juce::String (100.0 * part, 0) + " % (vise " + juce::String (100.0 * st.partDroits, 0)
                       + "), A et B differents " + juce::String (casses) + ", Drum Sequencer seul " + juce::String (seul));
+    }
+
+    // Le kick d'un style droit varie d'un pattern a l'autre, sans quitter les temps (le Psytrance reste nu).
+    for (int i = 0; i < dds::catalogue().nb; ++i)
+    {
+        const auto& st = dds::styleDuRang (i);
+        if (! st.quatre || st.kickFixe || std::strcmp (st.nom, "Psytrance") == 0)
+            continue;
+        std::set<uint32_t> dessins;
+        bool temps = true;
+        for (int g = 1; g <= 24; ++g)
+        {
+            auto r = base;
+            r.style = i;
+            r.graine = static_cast<decltype (r.graine)> (g * 7919);
+            r.intensite = 1 + g % 5;
+            dds::generer (r, m[0], m[1]);
+            for (const auto& x : m)
+            {
+                uint32_t k = 0;
+                for (int s = 0; s < 16; ++s)
+                    k |= x.pistes[0].pas[s].on ? 1u << s : 0u;
+                dessins.insert (k);
+                temps = temps && quatre (x);
+            }
+        }
+        verifier (temps && dessins.size() >= (std::strcmp (st.famille, "Trance / Psy") == 0 ? 2u : 4u), "droits : " + juce::String::fromUTF8 (st.nom) + ", " + juce::String ((int) dessins.size()) + " dessins de kick, toujours sur les temps");
     }
 }
 
