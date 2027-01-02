@@ -1279,6 +1279,88 @@ void testRetouches()
 
 /** L'evolution : chaque cycle change ce qu'on entend, meme quand le DAW boucle sur 4 mesures ; tourner le reglage ne touche pas
     au cycle qui joue ; un retour rend le pattern de depart. Et la grille montre ce qui sonne. */
+/** Le DAW boucle sur une ou deux mesures, a n'importe quel endroit d'un bloc : chaque kick part une fois, ni zero ni deux. */
+void testBoucle()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    auto& a = p.seq->apvts;
+    const double sr = 44100.0;
+    const int bloc = 512;
+    p.setRateAndBufferSizeDetails (sr, bloc);
+    p.prepareToPlay (sr, bloc);
+    Tete t;
+    p.setPlayHead (&t);
+    juce::AudioBuffer<float> b (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), bloc);
+    juce::MidiBuffer midi;
+    int perdus = 0, doubles = 0, tours = 0;
+    for (int st = 0; st < dds::donnees::nbStyles; st += 3)
+    {
+        p.seq->choisirGroove (st, 100u + (uint32_t) st, 3);
+        for (auto* id : { "fills", "var_1", "var_2", "var_3", "var_4", "arc" })
+            regler (a, id, 0.0f);
+        regler (a, "forme", 4.0f);
+        regler (a, "humain", 12.0f);
+        for (int mode = 0; mode < 4; ++mode) // 0, 1 : la boucle tombe dans un bloc ; 2 : l'hote coupe le bloc ; 3 : et arrondit sa position
+        {
+            const double debut = mode == 0 ? 0.0 : 4.0 * ((st / 3 * 5 + mode) % 13), tour = 4.0;
+            t.bpm = 117.0 + st;
+            const double parEch = t.bpm / 60.0 / sr;
+            double pos = debut;
+            const auto un = [&] (int m, double ppq) {
+                b.setSize (b.getNumChannels(), m, false, false, true);
+                b.clear();
+                midi.clear();
+                t.ppq = ppq;
+                p.processBlock (b, midi);
+                p.seq->synchroniser();
+                p.accorder();
+            };
+            t.joue = false;
+            un (bloc, pos);
+            t.joue = true;
+            // combien il en faut : ce que dit la carte de ce qui sonne
+            auto carte = std::make_unique<SeqProcessor::CarteJouee>();
+            p.seq->carteJouee (*carte, (int) (debut / 4.0));
+            int n = 0;
+            for (const auto& x : carte->pas[(int) (debut / 4.0) % 4][0])
+                n += x.on ? std::max (1, (int) x.roll) : 0;
+            uint32_t vu = p.seq->coups[0].load();
+            for (int k = 0; k < 8;)
+            {
+                int m = bloc;
+                if (mode >= 2)
+                    m = std::min (m, std::max (1, (int) std::ceil ((debut + tour - pos) / parEch - 1.0e-6)));
+                un (m, mode == 3 ? std::max (0.0, pos + ((k * 7919 + (int) (pos * 1000.0)) % 3 - 1) * 2.0e-4) : pos);
+                pos += m * parEch;
+                if (pos < debut + tour - 1.0e-9)
+                    continue;
+                pos -= tour;
+                if (mode >= 2)
+                    pos = debut;
+                // on compte au milieu du tour suivant : loin de la couture
+                ++k;
+                const double milieu = debut + 1.9;
+                while (pos < milieu)
+                {
+                    un (bloc, pos);
+                    pos += bloc * parEch;
+                }
+                const uint32_t ici = p.seq->coups[0].load();
+                if (k >= 2)
+                {
+                    ++tours;
+                    perdus += std::max (0, n - (int) (ici - vu));
+                    doubles += std::max (0, (int) (ici - vu) - n);
+                }
+                vu = ici;
+            }
+        }
+    }
+    p.setPlayHead (nullptr);
+    verifier (perdus == 0 && doubles == 0, "boucle du DAW : aucun kick perdu (" + juce::String (perdus) + ") ni double (" + juce::String (doubles) + ") sur " + juce::String (tours) + " tours");
+}
+
 void testEvolution()
 {
     const auto tas_p = std::make_unique<PluginProcessor>();
@@ -2369,7 +2451,7 @@ int testsFusion (const juce::String& seul)
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
-                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "evolution", testEvolution }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "miroir", testMiroir }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
+                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "boucle", testBoucle }, { "evolution", testEvolution }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "miroir", testMiroir }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

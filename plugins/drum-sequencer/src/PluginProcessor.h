@@ -84,6 +84,8 @@ struct Integration
     /** Ce que les macros ajoutent a un reglage du jeu (Valeur, ou nbValeurs pour la Vie), en unites du parametre. */
     virtual float decalage (int valeur) const noexcept = 0;
     // Fil de l'interface
+    /** Les noms des macros qui poussent quelque chose, separes par des virgules ; celles qui poussent le jeu seulement, ou toutes. */
+    virtual juce::String macrosPoussees (bool jeuSeul = false) const = 0;
     virtual void memoireRangee (int i, bool avecSons) = 0;
     virtual void memoireVidee (int i) = 0;
     virtual void banqueRetiree (int banque, int nbBanques) = 0;
@@ -569,8 +571,24 @@ public:
     std::atomic<uint32_t> versionEvo { 0 };
     /** Drum Machine : ce qui sonne vraiment pendant le cycle de 4 mesures de cette mesure (tirages, liens, regles, fills compris ;
         ni muets, ni Build, ni pads tenus). Velocite, 0 = rien. */
-    struct CarteJouee { uint8_t vel[4][dds::maxPistes][dds::maxPas] {}; };
-    void carteJouee (CarteJouee& c, int barre) const;
+    struct CarteJouee
+    {
+        uint8_t vel[4][dds::maxPistes][dds::maxPas] {};
+        dds::Pas pas[4][dds::maxPistes][dds::maxPas] {}; // le coup qui part, avec ce qui l'a change
+    };
+    void carteJouee (CarteJouee& c, int barre, uint32_t sansEnPlus = 0) const;
+
+    /** Drum Machine (02/01/2027, Zomban : « entre tous les modificateurs on peut se perdre ») : tout ce qui change ce que dit
+        la grille. Un bit chacun : suspendu, il n'agit plus, sans que son reglage bouge. Rien n'est garde dans le projet. */
+    enum Effet : uint32_t
+    {
+        eVariations = 1, eFills = 2, eArc = 4, eEvolution = 8, eCourbes = 16, eMacros = 32, eTirage = 64, eLiens = 128, ePads = 256, eBuild = 512,
+        eRegles = 1024, // seulement pour comparer (fiche d'une case)
+        telQuel = 1023
+    };
+    std::atomic<uint32_t> suspendus { 0 };
+    /** Ceux qui agissent en ce moment (suspendus ou non). */
+    uint32_t effetsActifs() const;
     /** L'evolution repart du pattern de depart, maintenant. */
     void oublierEvolution() noexcept { retourDemande = true; }
     // 0.12 : Drop (progression de la montee 0..1, -1 = aucun ; 2 = armee, pas encore partie) et Freeze
@@ -692,6 +710,8 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         uint32_t rollPistes = 1u << 4;
         bool rollTourne = false, fillTenu = false;
         bool leger = false;  // dans la Drum Machine : crashs rares, drops plus legers
+        uint32_t sans = 0; // Effet suspendus
+        CarteJouee* noter = nullptr; // hors lecture : ou ranger les coups
         uint32_t base = 0; // « Build » : les pistes gardees (0 : tout joue)
         int arcCycle = -1;  // cycle d'evolution des motifs du cache de l'arc
         int N = 16;        // pas par mesure
@@ -853,6 +873,11 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
         int cc = -1, ccv = 0, pt = 0;
         ModFill mf {};
     };
+    // Raccord d'un saut (boucle du DAW) : coups dont la place est passee mais pas le son, et pistes parties en avance
+    std::array<Ev, 64> enRetard {}, reste {};
+    int enRetardNb = 0, resteNb = 0;
+    uint32_t enAvance = 0, avanceSaut = 0;
+    double sautA = -1.0e18;
     bool ccFillsPoses = false; // 0.16 : decay / Haas d'un fill partis en CC, a remettre au centre apres le fill
     // 0.38 (fil Drum Machine) : annonces Boson des coups de fond, avanceAnnonce noires avant (presnare devant une vraie snare)
     struct Annonce
@@ -885,7 +910,7 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
             boson.envoyer (e);
     }
     /** Un reglage du jeu tel qu'il joue : le parametre, plus ce que les macros y ajoutent. */
-    float valeurJouee (int i) const noexcept;
+    float valeurJouee (int i, uint32_t sansEnPlus = 0) const noexcept;
     float vieJouee() const noexcept;
     void ajouterMacros (float* val) const noexcept;
     bool dernierDeLaPhrase (Jeu& J, int64_t m, int v) const noexcept;
