@@ -3239,7 +3239,9 @@ void PluginProcessor::coupsDuPas (Jeu& J, int64_t n, double secParPpq, int parti
             if (! ok)
                 joue = false;
         }
-        if (joue && x.prob < 100 && dds::hash (static_cast<int64_t> (R.graine), cle, v * 64 + s, 31) >= x.prob / 100.0 * (x.ajout ? 1.0 : va))
+        if (joue && x.prob < 100
+            && ! (J.leger ? dds::pasTire (R, J.cq, variations, partieForcee >= 0 ? J.a : *motifA, partieForcee >= 0 ? J.b : *motifB, bar, s, v, x, partieForcee)
+                                              : dds::hash (static_cast<int64_t> (R.graine), cle, v * 64 + s, 31) < x.prob / 100.0 * (x.ajout ? 1.0 : va)))
             joue = false;
         if (T != nullptr)
         {

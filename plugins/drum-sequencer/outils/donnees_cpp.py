@@ -42,6 +42,7 @@ w("")
 
 styles = D["ST"]
 grv = D["GRV"]
+grv4 = D.get("GRV4", {})  # grooves a kick sur chaque temps, en plus : la Drum Machine seule les tire
 cel = D["CEL"]
 perc = D["PERC"]
 hid = set(D["HID"])
@@ -54,7 +55,7 @@ tch = D["TCH"]
 for i, st in enumerate(styles):
     n = st["n"]
     sid = ident(n, i)
-    G = grv.get(n, [])
+    G = grv.get(n, []) + grv4.get(n, {}).get("g", [])
     if G:
         w(f"inline constexpr Groove {sid}_grooves[] = {{")
         for g in G:
@@ -97,7 +98,7 @@ for i, st in enumerate(styles):
     w(f"        {'true' if n in hid else 'false'}, {'true' if n in four else 'false'}, {'true' if n in bbf else 'false'}, {'true' if st['f'] in rollf else 'false'}, {'true' if C.get('fixk') else 'false'},")
     w(f"        {float(humf.get(st['f'], 1))}f,")
     w(f"        {{ {tchs} }},")
-    w(f"        {sid + '_grooves' if G else 'nullptr'}, {len(G)},")
+    w(f"        {sid + '_grooves' if G else 'nullptr'}, {len(G)}, {len(grv4.get(n, {}).get('g', []))}, {grv4.get(n, {}).get('part', 0.0)},")
     w(f"        {sid}_ks, {len(ks)},")
     w(f"        {{ {', '.join(cells)} }},")
     w(f"        {{ {orns} }},")
