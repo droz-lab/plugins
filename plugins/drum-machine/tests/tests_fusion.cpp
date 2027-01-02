@@ -526,7 +526,7 @@ void testLive()
     verifier (haut > 0.6f && p.valeursLive[k].load() < 0.01f, "live : le drop pousse sa macro a " + juce::String (haut, 2) + " puis la lache");
 }
 
-/** TouchOSC : la page Live depuis la tablette (commandes 200 a 245). */
+/** TouchOSC : la page Live depuis la tablette (commandes 200 a 255, 300 a 404). */
 void testTablette()
 {
     const auto tas_p = std::make_unique<PluginProcessor>();
@@ -545,7 +545,18 @@ void testTablette()
         for (const auto x : { p.montre().p[0], p.montre().p[1] })
             rolls = rolls || x == live::padRolls;
     }
-    verifier (! rolls, "tablette : le pad Rolls a son bouton, il n'est pas propose");
+    verifier (rolls, "tablette : le pad Rolls est propose comme les autres");
+    for (const auto& [note, x, y] : { std::tuple { 300, 0.0f, 0.0f }, { 352, 0.5f, 0.5f }, { 404, 1.0f, 1.0f } })
+    {
+        p.commanderTablette (note);
+        verifier (juce::exactlyEqual (p.seq->padRollX.load(), x) && std::abs (p.seq->padRollY.load() - y) < 0.001f, "tablette : pad Rolls tenu (" + juce::String (note) + ")");
+    }
+    p.commanderTablette (233);
+    verifier (p.seq->padRollX.load() < 0.0f, "tablette : pad Rolls lache");
+    p.commanderTablette (352);
+    juce::Thread::sleep (2600);
+    p.etiqueterTablette();
+    verifier (p.seq->padRollX.load() < 0.0f, "tablette : pad Rolls sans nouvelle depuis 2,5 s, lache");
     p.commanderTablette (230);
     p.commanderTablette (232);
     verifier (p.seq->fillTenu.load() && p.seq->padRollX.load() >= 0.0f, "tablette : fill et roll tenus");

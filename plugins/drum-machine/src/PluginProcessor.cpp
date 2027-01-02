@@ -747,7 +747,8 @@ void PluginProcessor::traiterCommandes()
     230 / 231 fill tenu / lache, 232 / 233 roll tenu / lache, 234 sans kick, 235 sans hats, 236 varier (selon sa portee),
     237 avant, 238 macros au neutre, 239 pads a ressort, 240 a 242 « Agit sur » (tout, pattern, sons),
     246 developper, 247 contraster, 248 depouiller, 249 Build, 250 / 251 son etape
-    precedente / suivante, 252 sans snares, 253 sans percus, 254 / 255 son chemin precedent / suivant. */
+    precedente / suivante, 252 sans snares, 253 sans percus, 254 / 255 son chemin precedent / suivant,
+    300 a 404 pad Rolls tenu : 300 + 21 * (coups - 2) + montee (0 a 20) ; 233 le lache. */
 void PluginProcessor::commanderTablette (int note)
 {
     using C = droz::gestes::Commande;
@@ -765,14 +766,11 @@ void PluginProcessor::commanderTablette (int note)
         const int place = (note - 200) % live::Montre::nbM, sens = note >= 208 ? 1 : -1;
         montrerMacro (place, live::macroVoisine (montre().m[(size_t) place], sens));
     }
-    else if (note >= 216 && note < 224) // les rolls ont leur bouton : pas de pad Rolls sur la tablette
+    else if (note >= 216 && note < 224)
     {
         const auto place = (size_t) (note - 216) % live::Montre::nbP;
         const int sens = note >= 220 ? 1 : -1;
-        int q = montre().p[place];
-        do
-            q = live::padVoisin (q, sens);
-        while (q == live::padRolls);
+        const int q = live::padVoisin (montre().p[place], sens);
         changerMontre ([=] (live::Montre& v) { v.p[place] = (int8_t) q; });
     }
     else if (note >= 230 && note <= 233)
@@ -789,6 +787,12 @@ void PluginProcessor::commanderTablette (int note)
             tenueTabletteMs = juce::Time::getMillisecondCounter() | 1u;
         else if (! seq->fillTenu.load() && seq->padRollX.load() < 0.0f)
             tenueTabletteMs = 0;
+    }
+    else if (note >= 300 && note <= 404) // le pad Rolls sous le doigt
+    {
+        seq->padRollY = (float) ((note - 300) % 21) / 20.0f;
+        seq->padRollX = (float) ((note - 300) / 21) * 0.25f;
+        tenueTabletteMs = juce::Time::getMillisecondCounter() | 1u;
     }
     else if (note == 234) couperGroupes (1u << droz::kit::gKick);
     else if (note == 235) couperGroupes (1u << droz::kit::gHats | 1u << droz::kit::gCymbales);

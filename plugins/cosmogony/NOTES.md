@@ -249,3 +249,6 @@
 - `Droz Drum Machine.tosc` suit la 0.9 : Build a la place de Base, son chemin (254, 255) et son etape (250, 251), les macros et les
   pads de la 0.9. Les noms des chemins et des etapes sont lus dans `drum-machine/src/Fusion.cpp` par `generer.py`, comme ceux des macros.
 - Pas sur la tablette : la piste que Roll fait rouler (aucune commande pour elle dans la Drum Machine).
+
+## 2027-01-02 : 0.13.2, le pad Rolls de la tablette
+- Les notes 300 a 404 (pad Rolls de la Drum Machine, tenu et repete) ne coupent pas l'enregistrement du looper, comme 230 a 233. Sans cela, un roll tenu empechait une macro bougee en meme temps de devenir une boucle.
