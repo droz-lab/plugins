@@ -96,6 +96,7 @@ float valeurDuPreset (const PluginProcessor::Principal& x, juce::RangedAudioPara
             float lu = v;
             if (valeurReglageTexte (p, r.first.toRawUTF8(), r.second.toRawUTF8(), lu))
                 v = lu;
+            break;
         }
     return v;
 }
@@ -115,6 +116,7 @@ const char* const PluginProcessor::reglagesPrincipaux[] = { "tonique", "gamme", 
                                                             "melodie_densite", "contrechant_jeu", "nappe_motif",
                                                             "batterie_patron", "ternaire", "groove", "fx_jeu",
                                                             "fx_echo", "fx_coupure", "fx_descente", "fx_balayage", // etape DB
+                                                            "phrase_basse", "phrase_arpege", "phrase_melodie", "phrase_contrechant", // variantes par genre : le preset pose le jeu (0)
                                                             nullptr }; // etape CF : + fx_jeu
 
 const std::vector<PluginProcessor::Principal>& PluginProcessor::banquePrincipale() { return repertoire().presets; }
@@ -163,7 +165,10 @@ void PluginProcessor::nommerPrincipal (const juce::String& id)
     const int jeu = jeuDuPreset (k);
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
         if (k >= 0 || ! roleVerrouille (r)) // plus de preset nomme : un role a cadenas garde son jeu de sons
+        {
             jeuxSons[static_cast<size_t> (r)] = jeu;
+            variantesSons[static_cast<size_t> (r)] = 0;
+        }
 }
 
 bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
@@ -273,6 +278,7 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
             if (! roleVerrouille (r))
             {
                 jeuxSons[static_cast<size_t> (r)] = jeu;
+                variantesSons[static_cast<size_t> (r)] = 0;
                 for (int e = 0; e < nbEmplacements; ++e) // les parties videes : leurs anciens noms de voix ne valent plus
                     if (e != courant)
                         references[static_cast<size_t> (e)][static_cast<size_t> (r)] = {};
@@ -283,7 +289,52 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
     return true;
 }
 
-bool PluginProcessor::poserPrincipalVoix (int role, int indice, juce::String& erreur)
+const std::vector<PluginProcessor::Variante>& PluginProcessor::variantes (int indice, int role)
+{
+    // Lues une fois, rangees par preset et par role. Lecture tolerante ; le test compost_repertoire verifie le fichier.
+    using DuPreset = std::array<std::vector<Variante>, compost_plugin::nbRoles>;
+    static const std::vector<DuPreset> toutes = []
+    {
+        std::vector<DuPreset> v (banquePrincipale().size());
+        const auto json = juce::JSON::parse (juce::String::fromUTF8 (CompostBanque::variantes_json, CompostBanque::variantes_jsonSize));
+        if (const auto* liste = json.getProperty ("variantes", {}).getArray())
+            for (const auto& x : *liste)
+            {
+                const int k = indicePrincipal (x.getProperty ("preset", {}).toString());
+                int r = -1;
+                for (int i = 0; i < compost_plugin::nbRoles; ++i)
+                    if (x.getProperty ("role", {}).toString() == idsPortees[i])
+                        r = i;
+                Variante une;
+                une.numero = static_cast<int> (x.getProperty ("numero", 0));
+                une.nom = x.getProperty ("nom", {}).toString();
+                une.son = x.getProperty ("son", {}).toString();
+                if (k < 0 || r < 0 || une.numero < 2 || une.numero > 127 || une.nom.isEmpty())
+                    continue;
+                if (const auto* o = x.getProperty ("reglages", {}).getDynamicObject())
+                    for (const auto& e : o->getProperties())
+                        une.reglages.push_back ({ e.name.toString(), e.value.toString() });
+                v[static_cast<size_t> (k)][static_cast<size_t> (r)].push_back (std::move (une));
+            }
+        return v;
+    }();
+    static const std::vector<Variante> aucune;
+    return indice >= 0 && indice < static_cast<int> (toutes.size()) && role >= 0 && role < compost_plugin::nbRoles
+               ? toutes[static_cast<size_t> (indice)][static_cast<size_t> (role)]
+               : aucune;
+}
+
+int PluginProcessor::varianteDeVoix (int role) const noexcept
+{
+    return role >= 0 && role < compost_plugin::nbRoles ? juce::jmax (1, variantesSons[static_cast<size_t> (role)].load()) : 1;
+}
+
+bool PluginProcessor::poserVariante (int role, int numero, juce::String& erreur)
+{
+    return poserPrincipalVoix (role, principalDeVoix (role), erreur, numero);
+}
+
+bool PluginProcessor::poserPrincipalVoix (int role, int indice, juce::String& erreur, int numeroVariante)
 {
     const auto& b = banquePrincipale();
     if (role < 0 || role >= compost_plugin::nbRoles || indice < 0 || indice >= static_cast<int> (b.size()))
@@ -296,7 +347,21 @@ bool PluginProcessor::poserPrincipalVoix (int role, int indice, juce::String& er
         erreur = utf8 ("la banque principale se pose sur le chef");
         return false;
     }
-    const auto& x = b[static_cast<size_t> (indice)];
+    auto x = b[static_cast<size_t> (indice)];
+    auto nom = x.nom;
+    if (numeroVariante > 1)
+    {
+        const auto& liste = variantes (indice, role);
+        const auto une = std::find_if (liste.begin(), liste.end(), [numeroVariante] (const Variante& v) { return v.numero == numeroVariante; });
+        if (une == liste.end())
+        {
+            erreur = utf8 ("variante inconnue");
+            return false;
+        }
+        nom = une->nom;
+        // Devant : valeurDuPreset prend le premier reglage de ce nom.
+        x.reglages.insert (x.reglages.begin(), une->reglages.begin(), une->reglages.end());
+    }
     synchroniserEmplacement(); // une partie choisie a l'instant est rappelee avant qu'on ecrive dessus
     // Les reglages de la voix que poserPrincipal pose aussi ; les autres (messages CC, ducking, molette, voix de la
     // nappe...) tiennent au synthe de la piste et restent.
@@ -317,7 +382,7 @@ bool PluginProcessor::poserPrincipalVoix (int role, int indice, juce::String& er
     if (auto* p = apvts.getParameter (juce::String ("muet_") + idsPortees[role]))
         geste (*p, 0.0f);
     synchroniserEmplacement();
-    prendreReference (role, x.nom);
+    prendreReference (role, nom);
     {
         // Le son est le meme dans tout le morceau : le jeu de la voix aussi, dans les autres parties deja reglees.
         const juce::ScopedLock v (verrouEmplacements);
@@ -335,6 +400,7 @@ bool PluginProcessor::poserPrincipalVoix (int role, int indice, juce::String& er
                         emplacements[e].valeurs[k] = r.second;
         }
         jeuxSons[static_cast<size_t> (role)] = jeuDuPreset (indice);
+        variantesSons[static_cast<size_t> (role)] = numeroVariante > 1 ? numeroVariante : 0;
     }
     erreur.clear();
     return true;

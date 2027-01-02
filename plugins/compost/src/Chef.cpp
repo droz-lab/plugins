@@ -165,7 +165,10 @@ const char* const patronsDuPlugin[] = {
     "batterie-valse", "batterie-rock-trois-temps", "batterie-six-huit", "batterie-six-huit-roulee", "batterie-blues-douze-huit",
     "batterie-douze-huit-triolets", "batterie-rock-cinq-temps", "batterie-cinq-temps-3-2", "batterie-sept-huit", "batterie-sept-huit-3-2-2",
     // Styles prioritaires de Fx (30/12).
-    "batterie-psytrance", "batterie-disco", "batterie-synthwave", "batterie-cloud"
+    "batterie-psytrance", "batterie-disco", "batterie-synthwave", "batterie-cloud",
+    // Variantes par genre (02/01/2027).
+    "batterie-groovy-claque", "batterie-groovy-balancee", "batterie-groovy-tribale",
+    "batterie-tekno-nue", "batterie-tekno-mentale", "batterie-tekno-tribe"
 };
 const int nbPatrons = static_cast<int> (std::size (patronsDuPlugin));
 // Noms courts (les titres de la base sont des phrases ; deux commencent par "Rock"). Le simple d'un style d'abord, puis
@@ -176,10 +179,17 @@ const char* const nomsPatrons[] = {
     "Reggae one drop", "Reggae steppers simple", "Reggae steppers", "Dembow", "Bossa nova", "Blues shuffle", "Jazz swing",
     "Valse 3/4", "Rock 3/4", "Ballade 6/8", "Ballade 6/8 balancée", "Slow blues 12/8", "Triolets 12/8", "Rock 5/4",
     "Jazz 5/4 (3 + 2)", "Rock 7/8", "Rock 7/8 (3 + 2 + 2)",
-    "Psytrance", "Disco", "Synthwave", "Cloud rap"
+    "Psytrance", "Disco", "Synthwave", "Cloud rap",
+    "Groovy sans caisse", "Groovy balancée", "Groovy tribale", "Tekno nue", "Tekno mentale", "Tribe roulante"
 };
 static_assert (std::size (nomsPatrons) == std::size (patronsDuPlugin));
 static_assert (std::size (patronsDuPlugin) > static_cast<size_t> (patronDefaut));
+
+std::string phraseDuRole (const compost::Base& base, int numero, const char* role)
+{
+    const auto* p = numero > 0 ? base.phraseDeNumero (numero) : nullptr;
+    return p != nullptr && p->role == role ? p->id : std::string {};
+}
 
 std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base& base)
 {
@@ -199,7 +209,8 @@ std::vector<EntreeMotifs> ordreDesPatrons (const compost::Base& base)
         { "trap", "Trap" }, { "drum-and-bass", "Drum and bass" }, { "reggae", "Reggae" }, { "dembow", "Dembow" },
         { "bossa", "Bossa nova" }, { "shuffle", "Shuffle" }, { "jazz", "Jazz" },
         { "valse", "Valse" }, { "ballade", "Ballade" }, { "blues", "Blues" }, // etape AL
-        { "psytrance", "Psytrance" }, { "disco", "Disco" }, { "synthwave", "Synthwave" }
+        { "psytrance", "Psytrance" }, { "disco", "Disco" }, { "synthwave", "Synthwave" },
+        { "psy-groovy", "Psy groovy" }, { "tekno", "Tekno" }
     };
     for (const auto& style : compost::stylesBatterie (base))
     {
@@ -1199,6 +1210,8 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
     rm.silences = std::clamp (r.melodieSilences, 0, 100) / 100.0;
     rm.liees = r.melodieLiees;
     rm.glide = r.melodieGlide;
+    rm.ecrite = phraseDuRole (base, r.phraseMelodie, "melodie");
+    const bool melodieEcrite = ! rm.ecrite.empty() && compost::phraseJouable (c); // jouee telle quelle : ni calee ni deplacee
     if (const auto profil = profilDe (composition)) // etape AE : registre et densite de la partie
     {
         rm.registre = compost::registreSelon (rm.registre, profil->registre);
@@ -1213,7 +1226,7 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
         ligne = compost::composerMelodie (base, c, rm);
     // Etape AH (regles accents-grille-commune, melodie-caisse-claire) : la melodie sur les accents de la batterie ou les
     // attaques des accords (frappes de la table), en evitant la caisse claire en backbeat. Libre : comme avant.
-    if (ligne && ! melodieRetouchee && r.melodieAccents > 0 && r.melodieAccents < nbAccentsMelodie)
+    if (ligne && ! melodieRetouchee && ! melodieEcrite && r.melodieAccents > 0 && r.melodieAccents < nbAccentsMelodie)
     {
         // La batterie et la basse ont une case de "noiresCaseBasse" noires ; la melodie, de "noiresCase".
         const double echelle = noiresCaseBasse > 0.0 ? noiresCase / noiresCaseBasse : 1.0;
@@ -1261,6 +1274,7 @@ bool ecrireMelodie (const compost::Base& base, const compost::Composition& compo
         rc.jeu = static_cast<compost::JeuContrechant> (std::clamp (r.contrechantJeu, 0, nbJeuxContrechant - 1));
         rc.place = static_cast<compost::PlaceContrechant> (std::clamp (r.contrechantPlace, 0, nbPlacesContrechant - 1));
         rc.contraire = std::clamp (r.contrechantContraire, 0, 100) / 100.0;
+        rc.ecrite = phraseDuRole (base, r.phraseContrechant, "contrechant");
         contrechant = compost::composerContrechant (base, c, rc);
         if (contrechant)
         {
@@ -1485,9 +1499,11 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
             basse = {};
         }
     }
-    else if (r.basseJeu > 0 && r.basseJeu < nbJeuxBasse)
+    else if (const auto ecrite = phraseDuRole (base, r.phraseBasse, "basse"); (r.basseJeu > 0 && r.basseJeu < nbJeuxBasse) || (! ecrite.empty() && compost::phraseJouable (c)))
     {
         compost::ReglagesBasse rb;
+        rb.ecrite = ecrite;
+        const bool basseEcrite = ! ecrite.empty() && compost::phraseJouable (c); // son rythme est le sien : le kick ne la cale pas
         rb.jeu = static_cast<compost::JeuBasse> (r.basseJeu); // 1 a 15 : tenue a shuffle (le 0 du moteur, "motif", n'est pas propose)
         if (r.basseApproche > 0 && r.basseApproche < nbApproches)
         {
@@ -1497,7 +1513,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
         basse = compost::ligneDeBasse (base, c, rb);
         // Basse et kick (etape V, regles batterie-basse-*) : en Suit ou Evite, la basse posee prend le rythme du kick du
         // patron choisi ; Libre (defaut) : elle garde son jeu, le son d'avant la batterie.
-        if (basse && batterieOk && r.batterieBasseKick != basseKickLibre)
+        if (basse && ! basseEcrite && batterieOk && r.batterieBasseKick != basseKickLibre)
         {
             c.recette.roles.reglagesBasse = rb;
             basse = compost::basseSurKick (c, basse, batterie,
@@ -1524,6 +1540,7 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     ra.octaves = std::clamp (r.arpegeOctaves, 1, 4);
     ra.gate = std::clamp (r.arpegeGate, 10, 200) / 100.0;
     ra.redemarrage = static_cast<compost::Redemarrage> (std::clamp (r.arpegeRedemarrage, 0, nbRedemarrages - 1));
+    ra.ecrite = phraseDuRole (base, r.phraseArpege, "arpege");
     ra.voix = 1; // sans la voix grave : dans le plugin, la basse est toujours un role (le sien ou celui du 0.1)
     if (profil)
         ra.octaves = compost::octavesSelon (ra.octaves, profil->energie); // etape AE : l'arpege s'ouvre
@@ -1911,7 +1928,7 @@ void appliquerTernaire (Table& t, const Reglages& r) noexcept
 {
     const double ternaire = r.ternaire ? 1.0 : 0.0;
     const double batterie = std::max (ternaire, std::clamp (r.batterieSwing, 0, 100) / 100.0);
-    const bool basseSurKick = r.batterieBasseKick != basseKickLibre && r.basseJeu > 0 && t.nbBatterie > 0;
+    const bool basseSurKick = r.batterieBasseKick != basseKickLibre && r.basseJeu > 0 && r.phraseBasse == 0 && t.nbBatterie > 0;
     const double basse = basseSurKick ? batterie : ternaire;
     if (! (batterie > 0.0))
         return; // ni ternaire ni swing : la table d'avant
@@ -2148,6 +2165,7 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     if (! tableDe (composition, t, erreur))
         return false;
     t.jeuxSons = r.jeuxSons;
+    t.variantesSons = r.variantesSons;
     ecrireOrthographe (base, composition, t);
     if (! ecrireMotif (base, r.motif, t, erreur))
         return false;
@@ -2214,7 +2232,7 @@ bool composerTable (const compost::Base& base, const Reglages& r, Table& t, std:
     if (aCoupure (t))
         couperTable (t, t.coupureDebut, t.coupureFin);
     // Etape Y : une basse tenue sur un accord de plusieurs cases tient tout l'accord (pas une note par case).
-    if (d.decoupee && r.basseJeu == 1 && t.nbBasse > 1)
+    if (d.decoupee && r.basseJeu == 1 && r.phraseBasse == 0 && t.nbBasse > 1)
     {
         int n = 0;
         for (int i = 0; i < t.nbBasse; ++i)

@@ -7,11 +7,14 @@
 # patrons, des modes, des formes et des poids de style qui existent dans le plugin (lus dans src/ et savoir/, pas
 # recopies ici : une liste du plugin qui change fait echouer le test) ; chaque lien a un niveau (P, C, I) et une source
 # declaree ; les crans du curseur Morceau vont de 1 a N sans trou ; les esthetiques demandees par CHAINE-8.md sont la.
+# Les variantes par genre (recettes/banque/variantes.json) : preset et role connus, numeros de 2 a N sans trou, reglages du
+# plugin et du role, phrase ecrite du bon role. Leurs sons sont verifies par humus_sons.
 # Bibliotheque standard seulement.
 import json, os, re, sys, unicodedata
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 COMPOST = os.path.normpath(os.path.join(ICI, "..", ".."))
+VARIANTES = os.path.join(COMPOST, "recettes", "banque", "variantes.json")
 REPERTOIRE = os.path.join(COMPOST, "recettes", "banque", "repertoire.json")
 
 ESTHETIQUES = ["Pop rock", "Jazz", "Blues", "Latin et Bresil", "Folk et country", "Soul et funk", "Classique", "Electro",
@@ -163,13 +166,39 @@ def verifier():
     # Le numero que Compost envoie a Humus (CC 119 = 20 + numero) : fige par identifiant, un preset ajoute prend le suivant.
     if len(set(numeros)) != len(numeros) or not all(isinstance(k, int) and 1 <= k <= 107 for k in numeros):
         erreurs.append("numero : un par preset, tous differents, de 1 a 107")
+    # Ce qu'une variante peut poser, par role : rien qui touche une autre voix.
+    poses = {"basse": {"phrase_basse"}, "accords": {"motif"}, "arpege": {"phrase_arpege"}, "melodie": {"phrase_melodie"},
+             "batterie": {"batterie_patron"}, "nappe": {"nappe_motif"}, "contrechant": {"phrase_contrechant"},
+             "fx": {"fx_jeu", "fx_echo", "fx_coupure", "fx_descente", "fx_balayage"}}
+    phrases = {str(f["numero"]): f["role"] for f in json.loads(lire(os.path.join(COMPOST, "savoir", "motifs", "phrases.json")))["phrases"]}
+    places, noms = {}, set()
+    for v in json.loads(lire(VARIANTES))["variantes"]:
+        n = "%s/%s/%s" % (v["preset"], v["role"], v["numero"])
+        if v["preset"] not in vus or v["role"] not in ROLES:
+            erreurs.append(n + " : variante d'un preset ou d'un role inconnu")
+            continue
+        places.setdefault((v["preset"], v["role"]), []).append(v["numero"])
+        if not v["nom"] or not v["son"] or (v["preset"], v["role"], v["nom"]) in noms:
+            erreurs.append(n + " : variante sans nom, sans son, ou nom en double")
+        noms.add((v["preset"], v["role"], v["nom"]))
+        for cle, val in v["reglages"].items():
+            if cle not in poses[v["role"]]:
+                erreurs.append(n + " : " + cle + " n'est pas un reglage de cette voix")
+            elif cle.startswith("phrase_"):
+                if phrases.get(val) != v["role"]:
+                    erreurs.append(n + " : phrase " + val + " absente ou d'un autre role")
+            elif val not in p[cle]:
+                erreurs.append(n + " : " + cle + " = " + val + " n'existe pas dans le plugin")
+    for (preset, role), nn in places.items():
+        if sorted(nn) != list(range(2, len(nn) + 2)):
+            erreurs.append("%s/%s : numeros de variantes pas de 2 a N" % (preset, role))
     for e in ESTHETIQUES:
         if e not in esth:
             erreurs.append("esthetique absente : " + e)
     for e in erreurs:
         print("ERREUR " + e)
-    print("repertoire : %d presets, %d esthetiques, %d liens (%d P, %d C, %d I), %d erreurs" % (
-        len(r["presets"]), len(esth), sum(len(x["liens"]) for x in r["presets"]), comptes["P"], comptes["C"], comptes["I"],
+    print("repertoire : %d presets, %d variantes, %d esthetiques, %d liens (%d P, %d C, %d I), %d erreurs" % (
+        len(r["presets"]), sum(map(len, places.values())), len(esth), sum(len(x["liens"]) for x in r["presets"]), comptes["P"], comptes["C"], comptes["I"],
         len(erreurs)))
     return 1 if erreurs else 0
 

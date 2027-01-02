@@ -76,6 +76,7 @@ struct ReglagesBasse
     bool approcheDonnee = false;          // faux : la valeur par defaut du jeu (diatonique en marchante, sinon aucune)
     bool jeuDonne = false;                // le jeu est ecrit dans la recette (regle batterie-basse-defaut)
     Tessiture registre { 28, 55 };        // mi1 a sol3 (regle basse-registre ; borne haute en SUPPOSE)
+    std::string ecrite;                   // identifiant d'une phrase ecrite (regle phrase-lecture) : elle remplace le jeu calcule
 };
 
 // Ordres d'arpege, chacun defini par une suite d'indices sur les notes triees du grave a l'aigu (regle arpege-ordre).
@@ -109,6 +110,7 @@ struct ReglagesArpege
     int octaves = 1;            // 1 a 4 : au tour k, le motif est transpose de k octaves (vers le bas en descendant)
     double gate = 0.8;          // part du pas que dure la note : moins de 1 detache, plus de 1 legato
     Redemarrage redemarrage = Redemarrage::accord;
+    std::string ecrite;                   // identifiant d'une phrase ecrite (regle phrase-lecture) : elle remplace le jeu calcule
     int voix = -1;              // -1 : "haut" s'il y a une basse posee, sinon "toutes" ; 0 = toutes, 1 = sans la basse
 };
 
@@ -164,6 +166,7 @@ struct ReglagesMelodie
     int elevation = 0;
     // Etape AH : libre = comme avant, a la note pres.
     AccentsMelodie accents = AccentsMelodie::libre;
+    std::string ecrite;                   // identifiant d'une phrase ecrite (regle phrase-lecture) : elle remplace le jeu calcule
     // Etape AM (regle melodie-bend) : la molette glisse d'une note a la suivante quand elles se touchent. Ne change pas
     // les notes : seulement les messages de molette de l'export (et du plugin).
     ReglagesBend bend;
@@ -270,6 +273,7 @@ struct ReglagesContrechant
 {
     JeuContrechant jeu = JeuContrechant::complementaire;
     PlaceContrechant place = PlaceContrechant::dessous;
+    std::string ecrite;                   // identifiant d'une phrase ecrite (regle phrase-lecture) : elle remplace le jeu calcule
     double contraire = 0.6; // poids du mouvement contraire face a la melodie (0 : indifferent, 1 : le plus fort)
 };
 inline constexpr int forceContrechant = 74;      // sous la melodie (85) et au-dessus de la nappe (72) : SUPPOSE, a l'oreille
@@ -350,6 +354,15 @@ std::vector<int> ciblesBasse (const Composition&, const ReglagesBasse&);
 // La ligne de basse des cases [debut, fin) (fin = -1 : jusqu'au bout). Une case ne depend que de sa cible, de la
 // suivante et de ses tirages : un decoupage different donne les memes notes.
 LigneRole ligneDeBasse (const Base&, const Composition&, const ReglagesBasse&, int debut = 0, int fin = -1);
+
+// Registres des phrases ecrites qui n'en ont pas dans leurs reglages (SUPPOSE) : la fondamentale part une quinte au-dessus du bas.
+inline constexpr Tessiture registreArpegeEcrit { 41, 77 }, registreContrechantEcrit { 48, 79 };
+
+// Une phrase ecrite (regle phrase-lecture), rejouee en boucle sur toute la piece et calee sur la mesure : chaque degre est
+// compte dans le mode depuis la fondamentale de l'accord en cours, posee dans l'octave qui part de "depart" (-1 : la plus
+// proche de la cible de la basse). Ce qui sort de "registre" se replie d'une octave. En 4/4 seulement : "jouable" le dit.
+bool phraseJouable (const Composition&);
+LigneRole jouerPhrase (const Base&, const Composition&, const std::string& id, const std::string& role, const Tessiture& registre, int depart);
 
 // La suite d'indices d'un tour d'arpege sur n notes (regle arpege-ordre ; melange : tirage du tour "tour").
 std::vector<int> ordreArpege (OrdreArpege, int n, std::uint64_t graine = 0, std::uint32_t section = 0, std::uint32_t case_ = 0,

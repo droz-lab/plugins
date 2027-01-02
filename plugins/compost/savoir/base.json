@@ -53,6 +53,9 @@
   "batterie": [
     "batterie/patrons.json"
   ],
+  "phrases": [
+    "motifs/phrases.json"
+  ],
   "formes": [
     "formes/formes.json"
   ]

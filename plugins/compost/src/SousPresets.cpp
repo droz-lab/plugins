@@ -130,13 +130,26 @@ void PluginProcessor::suivreReferences()
     for (int r = 0; r < compost_plugin::nbRoles; ++r)
         if (auto* p = apvts.getParameter (idsMotifs[r]))
         {
-            float vu;
+            float vu, phraseVue = -1.0f;
+            auto* phrase = apvts.getParameter (juce::String ("phrase_") + idsPortees[r]); // nul : une voix sans phrases ecrites
             {
                 const juce::ScopedLock v (verrouEmplacements);
                 vu = referenceDe (r).motif;
+                if (phrase != nullptr && ! referenceDe (r).valeurs.empty())
+                    phraseVue = referenceDe (r).valeurs.back(); // la phrase est le dernier reglage de sa voix (reglagesDuRole)
             }
             if (std::abs (p->getValue() - vu) > 1.0e-6f)
+            {
+                // Une phrase ecrite jouait : choisir un autre jeu la quitte, sinon le choix ne s'entendrait pas. Sur le chef
+                // seulement (un pupitre recopie les deux), et pas si la phrase vient de changer avec le jeu (un preset).
+                if (phrase != nullptr && choix (pMode, 1) == 0 && phrase->getValue() > 0.0f && std::abs (phrase->getValue() - phraseVue) < 1.0e-6f)
+                {
+                    phrase->beginChangeGesture();
+                    phrase->setValueNotifyingHost (0.0f);
+                    phrase->endChangeGesture();
+                }
                 prendreReference (r);
+            }
         }
     // Une autre forme (menu, automation) : la suite changee et la reference de l'ancienne ne valent plus.
     const int numero = juce::jlimit (0, formeMax, juce::roundToInt (pForme->load()));

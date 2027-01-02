@@ -198,6 +198,10 @@ PluginProcessor::PluginProcessor()
     pNappePlace = apvts.getRawParameterValue ("nappe_place");
     pContrechant = apvts.getRawParameterValue ("contrechant"); // etape AO
     pContrechantJeu = apvts.getRawParameterValue ("contrechant_jeu");
+    pPhraseBasse = apvts.getRawParameterValue ("phrase_basse"); // variantes par genre
+    pPhraseArpege = apvts.getRawParameterValue ("phrase_arpege");
+    pPhraseMelodie = apvts.getRawParameterValue ("phrase_melodie");
+    pPhraseContrechant = apvts.getRawParameterValue ("phrase_contrechant");
     pContrechantPlace = apvts.getRawParameterValue ("contrechant_place");
     pContrechantContraire = apvts.getRawParameterValue ("contrechant_contraire");
     pFx = apvts.getRawParameterValue ("fx"); // etape CF
@@ -728,6 +732,17 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { "fx_balayage", 1 }, "FX : balayage", // 0.10.0 : la valeur 1 (Allume) devient 8 mesures, 16 mesures s'ajoute
         juce::StringArray { juce::String::fromUTF8 ("Coupé"), "8 mesures", "16 mesures" }, 0));
+    // Variantes par genre, en fin de liste (regle phrase-lecture) : le numero stable de la phrase ecrite que joue une voix,
+    // a la place de son jeu. 0 : le jeu. Un numero sans phrase pour ce role joue le jeu aussi.
+    for (const auto& [id, nom] : { std::pair { "phrase_basse", "Basse : phrase" }, std::pair { "phrase_arpege", "Arpège : phrase" },
+                                   std::pair { "phrase_melodie", "Mélodie : phrase" }, std::pair { "phrase_contrechant", "Contrechant : phrase" } })
+        layout.add (std::make_unique<juce::AudioParameterInt> (
+            juce::ParameterID { id, 1 }, juce::String::fromUTF8 (nom), 0, compost_plugin::numeroPhraseMax, 0,
+            juce::AudioParameterIntAttributes().withStringFromValueFunction ([role = std::string (id).substr (7)] (int v, int) {
+                const auto& base = compost_plugin::baseEmbarquee();
+                const auto* p = compost_plugin::phraseDuRole (base, v, role.c_str()).empty() ? nullptr : base.phraseDeNumero (v);
+                return p != nullptr ? juce::String::fromUTF8 (p->nom.c_str()) : juce::String::fromUTF8 ("Le jeu");
+            })));
 
     return layout;
 }
@@ -867,6 +882,10 @@ compost_plugin::Reglages PluginProcessor::reglagesParametres() const noexcept
     r.nappePlace = choix (pNappePlace, compost_plugin::nbPlacesNappe - 1);
     // Etape AO : le contrechant.
     r.contrechantJeu = choix (pContrechantJeu, compost_plugin::nbJeuxContrechant - 1);
+    r.phraseBasse = choix (pPhraseBasse, compost_plugin::numeroPhraseMax); // variantes par genre
+    r.phraseArpege = choix (pPhraseArpege, compost_plugin::numeroPhraseMax);
+    r.phraseMelodie = choix (pPhraseMelodie, compost_plugin::numeroPhraseMax);
+    r.phraseContrechant = choix (pPhraseContrechant, compost_plugin::numeroPhraseMax);
     r.contrechantPlace = choix (pContrechantPlace, compost_plugin::nbPlacesContrechant - 1);
     r.contrechantContraire = juce::jlimit (0, 100, juce::roundToInt (pContrechantContraire->load()));
     // Etape CF : les FX.
@@ -914,7 +933,10 @@ bool PluginProcessor::reglagesDuChef (compost_plugin::Reglages& r) const noexcep
         r.choix = choisie;
     }
     for (size_t k = 0; k < r.jeuxSons.size(); ++k)
+    {
         r.jeuxSons[k] = static_cast<std::uint8_t> (juce::jlimit (0, 127, jeuxSons[k].load()));
+        r.variantesSons[k] = static_cast<std::uint8_t> (juce::jlimit (0, 127, variantesSons[k].load()));
+    }
     return true;
 }
 
@@ -997,6 +1019,8 @@ const char* const PluginProcessor::idsEmplacement[] = { "tonique", "gamme", "sty
                                                         // Etape ZM : la melodie (absents : ceux de l'etat, ou leur defaut).
                                                         "melodie_forme", "melodie_passage", "melodie_silences", "melodie_liees",
                                                         "melodie_glide",
+                                                        // Variantes par genre : les phrases ecrites (absentes : le jeu).
+                                                        "phrase_basse", "phrase_arpege", "phrase_melodie", "phrase_contrechant",
                                                         // Etape AD : le rythme harmonique (absent : celui de l'etat, ou Comme le style).
                                                         "rythme_harmonique",
                                                         // Etape AE : l'energie de la partie (absente : celle de l'etat ;
@@ -1673,7 +1697,9 @@ const char* const PluginProcessor::idsRoles[Partage::nbReglagesRoles] = {
     // Etape CF : le muet et les reglages des FX, rangs 58 a 61.
     "muet_fx", "fx_jeu", "fx_montee", "fx_courbe",
     // Etape DB : les quatre options des FX, rangs 62 a 65.
-    "fx_echo", "fx_coupure", "fx_descente", "fx_balayage"
+    "fx_echo", "fx_coupure", "fx_descente", "fx_balayage",
+    // Variantes par genre : les phrases ecrites, rangs 66 a 69.
+    "phrase_basse", "phrase_arpege", "phrase_melodie", "phrase_contrechant"
 };
 
 const char* const PluginProcessor::idsMuets[compost_plugin::nbRoles] = { "muet_basse", "muet_accords", "muet_arpege", "muet_melodie",
@@ -1716,13 +1742,13 @@ void PluginProcessor::poserPortee (int role, bool posee)
 int PluginProcessor::reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax]) noexcept
 {
     // Etape AK : + les trois messages de controle de chaque role ton. Etape AM : + la molette de la melodie.
-    static constexpr int basse[] = { 2, 3, 36, 37, 38 };
-    static constexpr int arpege[] = { 4, 5, 6, 7, 8, 42, 43, 44 };
-    static constexpr int melodie[] = { 9, 10, 11, 12, 24, 25, 26, 27, 28, 35, 45, 46, 47, 48 }; // etape AH : accents ; AM : molette
+    static constexpr int basse[] = { 2, 3, 36, 37, 38, 66 };
+    static constexpr int arpege[] = { 4, 5, 6, 7, 8, 42, 43, 44, 67 };
+    static constexpr int melodie[] = { 9, 10, 11, 12, 24, 25, 26, 27, 28, 35, 45, 46, 47, 48, 68 }; // etape AH : accents ; AM : molette
     static constexpr int batterie[] = { 13, 14, 15, 23, 31, 32, 33 }; // etape AG : swing, fantomes, ouverture
     static constexpr int accords[] = { 0, 1, 22, 29, 30, 34, 39, 40, 41 }; // etape AF : type et quantite des ornements ; AH : accents
     static constexpr int nappe[] = { 50, 51, 52, 53 }; // etape AN
-    static constexpr int contrechant[] = { 55, 56, 57 }; // etape AO
+    static constexpr int contrechant[] = { 55, 56, 57, 69 }; // etape AO
     static constexpr int fx[] = { 59, 60, 61, 62, 63, 64, 65 }; // etape CF ; etape DB : les quatre options
     const auto copier = [&rangs] (const auto& liste)
     {
@@ -2197,10 +2223,14 @@ void PluginProcessor::envoyerJeuxSons (const compost_plugin::Table& t, int echan
         if (! joueTout && role != roleJoue)
             continue;
         const int jeu = juce::jmin (127, static_cast<int> (t.jeuxSons[static_cast<size_t> (role)]));
-        if (jeu == 0 || jeu == jeuxEnvoyes[role])
+        const int variante = juce::jlimit (1, 127, static_cast<int> (t.variantesSons[static_cast<size_t> (role)]));
+        const int envoi = jeu + 128 * variante;
+        if (jeu == 0 || envoi == jeuxEnvoyes[role])
             continue;
+        // La variante du son d'abord, puis le preset : toujours les deux, un Humus d'avant ignore la premiere.
+        sortieMidi.addEvent (juce::MidiMessage::controllerEvent (canalDeLigne (role), ccVariante, variante), echantillon);
         sortieMidi.addEvent (juce::MidiMessage::controllerEvent (canalDeLigne (role), ccJeuDeSons, jeu), echantillon);
-        jeuxEnvoyes[role] = jeu;
+        jeuxEnvoyes[role] = envoi;
     }
 }
 

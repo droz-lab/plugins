@@ -33,7 +33,7 @@ struct Partage
     // chef). Fil de message seulement (minuteries des instances), valeurs simples : std::atomic. Le meneur publie ses
     // valeurs (pas normalisees, dans l'ordre de PluginProcessor::idsRoles) ; un pupitre depose une demande (valeur et
     // numero qui monte), le meneur l'applique comme un geste et note le dernier numero applique.
-    static constexpr int nbReglagesRoles = 66; // etape DB : + quatre options des FX ; etape CF : + muet et trois reglages des FX ; etape AO : + muet et trois reglages du contrechant ; etape AN : + muet et quatre reglages de la nappe ; etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
+    static constexpr int nbReglagesRoles = 70; // variantes par genre : + les quatre phrases ecrites ; etape DB : + quatre options des FX ; etape CF : + muet et trois reglages des FX ; etape AO : + muet et trois reglages du contrechant ; etape AN : + muet et quatre reglages de la nappe ; etape AM : + molette de la melodie ; etape AK : + courbe, numero et ducking des quatre roles tons ; etape AH : + accents des accords et de la melodie ; etape AG : + swing, fantomes, ouverture de la batterie ; etape AF : + les deux ornements d'accords ; etape V : + les trois de la batterie ; etape W : + cinq muets, redemarrage ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : cinq de la melodie
     std::atomic<float> roles[nbReglagesRoles] {};
     std::atomic<bool> rolesPublies { false };
     std::atomic<float> demandes[nbReglagesRoles] {};
@@ -219,7 +219,20 @@ public:
     /** Un preset principal pour une seule voix : son motif, ses reglages propres et son son dans Humus, dans toutes les
         parties ; la voix n'est plus muette. Rien d'autre ne change (grille, tonalite, forme, style, autres voix). Un
         cadenas ne protege que du preset du morceau : ce choix-ci est explicite. */
-    bool poserPrincipalVoix (int role, int indice, juce::String& erreur);
+    bool poserPrincipalVoix (int role, int indice, juce::String& erreur, int variante = 1);
+    /** Les variantes par genre (recettes/banque/variantes.json) : pour une voix d'un preset, d'autres motifs, chacun avec
+        le son de Humus taille pour lui (CC 118 = le numero de la variante, avant le CC 119). La variante 1 est le preset
+        tel quel ; les numeros sont stables. Une variante ne change que sa voix. */
+    struct Variante
+    {
+        juce::String nom, son;
+        int numero = 1;
+        std::vector<std::pair<juce::String, juce::String>> reglages; // comme Principal::reglages, par-dessus ceux du preset
+    };
+    static const std::vector<Variante>& variantes (int indice, int role); // sans la 1 ; vide : le preset n'en a pas pour ce role
+    int varianteDeVoix (int role) const noexcept;                          // 1 : d'origine
+    bool poserVariante (int role, int numero, juce::String& erreur);      // dans le preset dont la voix a le son
+    static constexpr int ccVariante = 118;
     int principalDeVoix (int role) const; // le preset dont la voix a le son (indice ; -1 : aucun)
     /** Lien avec Humus : ce que Compost envoie en CC 119 (ccJeuDeSons) sur le canal de chaque role joue
         (batterie et FX aussi depuis la 0.1.54) : 20 + numero du preset principal (21 a 127 ; 0 : rien). La 0.1.52 envoyait l'esthetique, de 1 a 15 : un Set
@@ -302,6 +315,7 @@ private:
     juce::String idPrincipal; // sous verrouEmplacements
     // Le jeu de sons pose sur chaque role : un role a cadenas garde le sien quand un autre preset principal se pose.
     std::array<std::atomic<int>, compost_plugin::nbRoles> jeuxSons {};
+    std::array<std::atomic<int>, compost_plugin::nbRoles> variantesSons {}; // 0 ou 1 : le son d'origine du preset
     juce::String nomPresetCourant, idPresetCourant; // sous verrouEmplacements (l'etat se sauve depuis un autre fil)
     juce::File dossierPresetsChoisi;
     // Les proprietes et reglages de l'etat qui tiennent a l'instance, pas au morceau : jamais dans un preset "tous".
@@ -365,7 +379,7 @@ public:
     void synchroniserEmplacement();
     static constexpr int nbEmplacements = 8;
     static const char* const idsEmplacement[]; // les reglages du chef ranges par emplacement
-    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1 + 1 + 5 + 1 + 1 + 2 + 4 + 3 + 2; // AI : tonalite et passage de la partie ; AH : groove, accents des accords et de la melodie ; AG : ternaire, swing, fantomes, ouverture ; AF : ornements d'accords (type, quantite) ; AE : energie de la partie ; AD : rythme harmonique ; 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : melodie
+    static constexpr int nbReglagesEmplacement = 11 + compost_plugin::nbStylesPeses + 7 + 4 + 3 + 1 + 1 + 5 + 4 + 1 + 1 + 2 + 4 + 3 + 2; // variantes par genre : les quatre phrases, avant le rythme harmonique ; AI : tonalite et passage de la partie ; AH : groove, accents des accords et de la melodie ; AG : ternaire, swing, fantomes, ouverture ; AF : ornements d'accords (type, quantite) ; AE : energie de la partie ; AD : rythme harmonique ; 0.0.11 : les poids ; etape N : les roles ; P : la melodie ; W : la batterie ; Y : gate des accords ; YB : vitesse de la batterie ; ZM : melodie
     int emplacementCourant() const; // 0 a 7, -1 avant la premiere synchronisation
 
     // Forme du morceau (etape X, retour 6 de Fx sur la 0.1.5 ; PALIER-4.md 6 ; decision du 04/12, question 5 : les
@@ -394,7 +408,7 @@ public:
     // Les reglages du role "partie" : leurs rangs dans idsRoles, ecrits dans "rangs" ; rend leur nombre. Ce que montre
     // un pupitre de ce role. Etape AA : complete avec les reglages ajoutes par Y, YB et ZM (rangs 22 a 28) ; les muets
     // et le redemarrage (16 a 21) ne sont a aucun role.
-    static constexpr int reglagesParRoleMax = 14; // etape AM : la melodie en a 14
+    static constexpr int reglagesParRoleMax = 15; // la melodie en a 15 (variantes par genre : + sa phrase)
     static int reglagesDuRole (int partie, int (&rangs)[reglagesParRoleMax]) noexcept;
 
     // Notes MIDI qui entrent dans le plugin (etape R, retour 11 volet 2) : bit n = la note n sonne. Ecrit par le fil audio,
@@ -884,6 +898,7 @@ private:
     std::atomic<float>* pNappePlace = nullptr;
     std::atomic<float>* pContrechant = nullptr; // etape AO
     std::atomic<float>* pContrechantJeu = nullptr;
+    std::atomic<float>*pPhraseBasse = nullptr, *pPhraseArpege = nullptr, *pPhraseMelodie = nullptr, *pPhraseContrechant = nullptr; // variantes par genre
     std::atomic<float>* pContrechantPlace = nullptr;
     std::atomic<float>* pContrechantContraire = nullptr;
     std::atomic<float>* pFx = nullptr; // etape CF

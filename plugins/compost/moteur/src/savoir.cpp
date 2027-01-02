@@ -1,4 +1,5 @@
 #include "compost/savoir.h"
+#include "compost/motifs.h"
 #include "compost/accordage.h"
 #include "compost/calcul.h"
 #include "compost/accords.h"
@@ -1682,6 +1683,86 @@ void lirePatron (const Vue& o, const std::string& ou, const Lecteur& l, Base& ba
         base.patrons.push_back (std::move (b));
 }
 
+// Une phrase ecrite (FORMAT.md, "Phrases" ; regle phrase-lecture).
+void lirePhrase (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
+{
+    const auto erreursAvant = base.erreurs.size();
+    if (! lireRegle (o, ou, l, base.regles, { "numero", "nom", "role", "genres", "pas", "notes" }))
+        return;
+    const std::string p = ou + ".";
+    PhraseEcrite f;
+    f.id = base.regles.back().id;
+    l.entier (o, p, "numero", 1, 999, f.numero);
+    if (base.phraseDeNumero (f.numero) != nullptr)
+        l.erreur (p + "numero", std::to_string (f.numero) + " existe deja (un numero ne se reutilise jamais)");
+    f.nom = l.texte (o, p, "nom", true);
+    f.role = l.texte (o, p, "role", true);
+    if (f.role != "basse" && f.role != "arpege" && f.role != "melodie" && f.role != "contrechant")
+        l.erreur (p + "role", "\"" + f.role + "\" : attendu basse, arpege, melodie ou contrechant");
+    l.textes (o, p, "genres", true, f.genres);
+    if (o.hasObjectMember ("pas"))
+        l.entier (o, p, "pas", 12, 24, f.pas);
+    if (f.pas != 12 && f.pas != 16 && f.pas != 24)
+        l.erreur (p + "pas", "attendu 16, 12 (triolets de croches) ou 24 (triolets de doubles)");
+    std::vector<std::string> mesures;
+    l.textes (o, p, "notes", true, mesures);
+    f.mesures = static_cast<int> (mesures.size());
+    if (f.mesures != 1 && f.mesures != 2 && f.mesures != 4)
+        l.erreur (p + "notes", "attendu 1, 2 ou 4 mesures");
+    const double pas = 4.0 / std::max (1, f.pas);
+    bool sonne = false; // la tenue "-" prolonge une note, pas un silence
+    for (size_t m = 0; m < mesures.size(); ++m)
+    {
+        const std::string pn = p + "notes[" + std::to_string (m) + "]";
+        int rang = 0;
+        for (size_t i = 0; i < mesures[m].size();)
+        {
+            const char c = mesures[m][i++];
+            if (c == ' ' || c == '|')
+                continue;
+            if (c == '.')
+                sonne = false;
+            else if (c == '-' && sonne)
+                f.notes.back().duree += pas;
+            else if (c >= '1' && c <= '7')
+            {
+                NotePhrase n;
+                n.debut = 4.0 * static_cast<double> (m) + rang * pas;
+                n.duree = pas;
+                n.degre = c - '1';
+                for (; i < mesures[m].size() && mesures[m][i] != ' '; ++i)
+                {
+                    const char s = mesures[m][i];
+                    if (s == '\'')     ++n.octave;
+                    else if (s == ',') --n.octave;
+                    else if (s == '!') n.force = forceAccent;
+                    else if (s == '?') n.force = forceDouce;
+                    else if (s == '~') n.glisse = true;
+                    else
+                    {
+                        l.erreur (pn, std::string ("signe inconnu : \"") + s + "\"");
+                        return;
+                    }
+                }
+                f.notes.push_back (n);
+                sonne = true;
+            }
+            else
+            {
+                l.erreur (pn, std::string (c == '-' ? "une tenue apres un silence" : "symbole inconnu") + " au pas " + std::to_string (rang + 1));
+                return;
+            }
+            ++rang;
+        }
+        if (rang != f.pas)
+            l.erreur (pn, std::to_string (rang) + " pas, attendu " + std::to_string (f.pas));
+    }
+    if (f.notes.empty())
+        l.erreur (p + "notes", "aucune note");
+    if (base.erreurs.size() == erreursAvant)
+        base.phrases.push_back (std::move (f));
+}
+
 // Une forme de morceau (FORMAT.md, "Formes" ; regles forme-parties et forme-classement).
 void lireForme (const Vue& o, const std::string& ou, const Lecteur& l, Base& base)
 {
@@ -1823,6 +1904,22 @@ const PatronBatterie* Base::patron (const std::string& id) const
     return nullptr;
 }
 
+const PhraseEcrite* Base::phrase (const std::string& id) const
+{
+    for (const auto& f : phrases)
+        if (f.id == id)
+            return &f;
+    return nullptr;
+}
+
+const PhraseEcrite* Base::phraseDeNumero (int numero) const
+{
+    for (const auto& f : phrases)
+        if (f.numero == numero)
+            return &f;
+    return nullptr;
+}
+
 const Profil* Base::profil (const std::string& id) const
 {
     for (const auto& p : profils)
@@ -1938,7 +2035,7 @@ void charger (const LireFichier& lire, Base& base)
 
     if (! ouvrir (lire, "base.json", manifeste, racine))
         return;
-    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables", "fonctions", "profils", "ecritures", "motifs", "batterie", "formes" });
+    manifeste.champsConnus (racine, "", { "format", "systemes", "modes", "regles", "tables", "fonctions", "profils", "ecritures", "motifs", "batterie", "phrases", "formes" });
     if (! manifeste.format (racine))
         return;
 
@@ -1952,6 +2049,7 @@ void charger (const LireFichier& lire, Base& base)
     lireSection (lire, racine, manifeste, base, "ecritures", "ecritures", false, lireEcriture);
     lireSection (lire, racine, manifeste, base, "motifs", "motifs", false, lireMotif);
     lireSection (lire, racine, manifeste, base, "batterie", "patrons", false, lirePatron);
+    lireSection (lire, racine, manifeste, base, "phrases", "phrases", false, lirePhrase);
     lireSection (lire, racine, manifeste, base, "formes", "formes", false, lireForme); // nomme des profils
     if (! base.formes.empty() && std::none_of (base.formes.begin(), base.formes.end(), [] (const Forme& f) { return f.numero == 0; }))
         manifeste.erreur ("formes", "aucune forme de numero 0 (la boucle, forme par defaut)");
@@ -2007,6 +2105,7 @@ Base chargerAvec (const LireFichier& lire, std::vector<std::string> erreurs)
         base.ecritures.clear();
         base.motifs.clear();
         base.patrons.clear();
+        base.phrases.clear();
         base.formes.clear();
     }
     return base;

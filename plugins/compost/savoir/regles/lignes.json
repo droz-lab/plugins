@@ -726,6 +726,17 @@
         "url": "https://beatkitchen.io/guides/electronic-music/08-automation-and-movement/",
         "licence": "a nous"
       }
+    },
+    {
+      "id": "phrase-lecture",
+      "titre": "Une phrase ecrite remplace le jeu calcule d'un role (basse, arpege, melodie, contrechant) : 1, 2 ou 4 mesures de 4/4 en boucle, calees sur la mesure ; chiffre = degre du mode compte depuis la fondamentale de l'accord (tierce, quinte et septieme de l'accord quand il les a), ' et , = octave, ! accent, ? note douce, ~ glisse vers la suivante, - tenue, . silence. Hors 4 temps, le role reprend son jeu calcule",
+      "niveau": "I",
+      "signe": "claude",
+      "source": {
+        "ref": "Demande de Fx du 2027-01-02 : plusieurs patterns par voix, propres a chaque genre",
+        "licence": "aucune donnee reprise"
+      },
+      "test": "phrases"
     }
   ]
 }

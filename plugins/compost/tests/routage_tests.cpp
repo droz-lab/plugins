@@ -4732,7 +4732,7 @@ void etapeV()
         for (const auto& e : ordreDesPatrons (base))
             dansMenu += e.rang >= 0 ? 1 : 0;
         verifier (connus && dansMenu == nbPatrons && std::string (patronsDuPlugin[patronDefaut]) == "batterie-rock-simple",
-                  "etape V : 20 patrons de la base, tous au menu par style, Rock simple par defaut", juce::String (dansMenu));
+                  "etape V : les patrons de la base, tous au menu par style, Rock simple par defaut", juce::String (dansMenu));
     }
 
     // La table : la batterie est la ; en Libre, la basse ne change pas ; Suit la cale sur le kick ; hors 4/4 elle se tait.
@@ -7833,7 +7833,7 @@ void etapeAA()
         }
         int rangs[PluginProcessor::reglagesParRoleMax] {};
         const int nMelodie = PluginProcessor::reglagesDuRole (partieMelodie, rangs);
-        ok = ok && nMelodie == 14 && std::string (PluginProcessor::idsRoles[rangs[8]]) == "melodie_glide"
+        ok = ok && nMelodie == 15 && std::string (PluginProcessor::idsRoles[rangs[14]]) == "phrase_melodie" && std::string (PluginProcessor::idsRoles[rangs[8]]) == "melodie_glide"
              && std::string (PluginProcessor::idsRoles[rangs[9]]) == "melodie_accents" // etape AH : + les accents
              && std::string (PluginProcessor::idsRoles[rangs[12]]) == "melodie_ducking" // etape AK : + les messages
              && std::string (PluginProcessor::idsRoles[rangs[13]]) == "melodie_bend"; // etape AM : + la molette
@@ -14458,6 +14458,147 @@ void etapeCF()
     }
 }
 
+/** Variantes par genre : chaque variante de la banque se pose, joue sa phrase et demande son son, sans toucher aux autres voix. */
+void variantesParGenre()
+{
+    using namespace compost_plugin;
+    const auto& base = compost_plugin::baseEmbarquee();
+    const auto canalDuRole = [] (int r) { return r == partieNappe ? canalNappe : r == partieContrechant ? canalContrechant
+                                                      : r == partieBatterie ? canalBatterie : r == partieFx ? canalFx : r + 1; };
+    const auto& banque = PluginProcessor::banquePrincipale();
+    int posees = 0, presets = 0, phrases = 0;
+    juce::String ecarts, e;
+    for (int k = 0; k < static_cast<int> (banque.size()); ++k)
+    {
+        bool en = false;
+        for (int r = 0; r < nbRoles; ++r)
+            en = en || ! PluginProcessor::variantes (k, r).empty();
+        if (! en)
+            continue;
+        ++presets;
+        PluginProcessor p;
+        p.poserPrincipal (k, e);
+        const auto lireLesAutres = [&p] (int saufCeRole)
+        {
+            std::vector<float> v;
+            for (int r = 0; r < nbRoles; ++r)
+            {
+                int rangs[PluginProcessor::reglagesParRoleMax] {};
+                const int n = PluginProcessor::reglagesDuRole (r, rangs);
+                for (int i = 0; i < n && r != saufCeRole; ++i)
+                    v.push_back (p.apvts.getParameter (PluginProcessor::idsRoles[rangs[i]])->getValue());
+            }
+            return v;
+        };
+        const auto notesDe = [&p, &base] (int role)
+        {
+            auto t = std::make_unique<Table>();
+            std::string erreur;
+            composerTable (base, p.reglagesAffiches(), *t, erreur);
+            std::vector<std::array<float, 3>> v;
+            const auto prendre = [&v] (const NoteLigne* n, int nb)
+            {
+                for (int i = 0; i < nb; ++i)
+                    v.push_back ({ n[i].debut, n[i].fin, static_cast<float> (n[i].hauteur) });
+            };
+            if (role == partieBasse)
+                prendre (t->basse, t->nbBasse);
+            else if (role == partieArpege)
+                prendre (t->arpege, t->nbArpege);
+            else if (role == partieMelodie)
+                prendre (t->melodie, t->nbMelodie);
+            else if (role == partieContrechant)
+                prendre (t->contrechant, t->nbContrechant);
+            return v;
+        };
+        for (int r = 0; r < nbRoles; ++r)
+        {
+            const auto origine = notesDe (r);
+            const auto autres = lireLesAutres (r);
+            auto precedente = origine;
+            for (const auto& v : PluginProcessor::variantes (k, r))
+            {
+                const auto qui = banque[static_cast<size_t> (k)].id + "/" + juce::String (r) + "/" + juce::String (v.numero) + " ";
+                if (! p.poserVariante (r, v.numero, e) || p.varianteDeVoix (r) != v.numero || p.nomSousPreset (r) != v.nom || p.voixModifiee (r))
+                    ecarts << "pose " << qui;
+                if (lireLesAutres (r) != autres)
+                    ecarts << "autres " << qui;
+                if (p.apvts.getParameter (juce::String ("phrase_") + PluginProcessor::idsPortees[r]) != nullptr)
+                {
+                    const auto notes = notesDe (r);
+                    if (notes.empty() || notes == precedente || notes == origine)
+                        ecarts << "notes " << qui;
+                    precedente = notes;
+                    ++phrases;
+                }
+                ++posees;
+            }
+            if (! PluginProcessor::variantes (k, r).empty())
+            {
+                if (! p.poserVariante (r, 1, e) || p.varianteDeVoix (r) != 1 || notesDe (r) != origine)
+                    ecarts << "retour " << r << " ";
+                if (p.poserVariante (r, 99, e))
+                    ecarts << "inconnue acceptee ";
+            }
+        }
+    }
+    verifier (presets == 4 && posees == 57 && phrases > 20 && ecarts.isEmpty(),
+              "variantes : chacune se pose, change les notes de sa voix et rien d'autre ; la 1 rend le preset",
+              juce::String (presets) + " " + juce::String (posees) + " " + juce::String (phrases) + " " + ecarts);
+
+    // Le CC 118 part avec le CC 119, avant lui ; changer la variante seule renvoie les deux ; gardee dans l'etat.
+    Banc b;
+    auto& p = *b.plugin;
+    b.quatreVoix = false;
+    b.regler ("sortie", 1.0f);
+    p.poserPrincipal (PluginProcessor::indicePrincipal ("banque-psy-groovy"), e);
+    b.departAvecTable();
+    b.secondes (0.5);
+    const auto dernier = [&b, &canalDuRole] (size_t debut, int role, int numero)
+    {
+        int v = -1;
+        for (size_t i = debut; i < b.controles.size(); ++i)
+            if (b.controles[i].canal == canalDuRole (role) && b.controles[i].numero == numero)
+                v = b.controles[i].valeur;
+        return v;
+    };
+    const bool depart = dernier (0, partieBasse, 118) == 1 && dernier (0, partieBasse, 119) == 70;
+    const size_t debut = b.controles.size();
+    p.poserVariante (partieBasse, 3, e);
+    p.chef().attendre (20000);
+    b.secondes (4.0);
+    bool ordre = false;
+    for (size_t i = debut; i + 1 < b.controles.size(); ++i)
+        ordre = ordre || (b.controles[i].numero == 118 && b.controles[i].valeur == 3 && b.controles[i + 1].numero == 119 && b.controles[i + 1].valeur == 70);
+    const bool seule = dernier (debut, partieArpege, 118) == -1;
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    PluginProcessor relu;
+    relu.setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
+    const auto phrase = [] (PluginProcessor& q, const char* role) { return juce::roundToInt (q.apvts.getRawParameterValue (juce::String ("phrase_") + role)->load()); };
+    const bool garde = relu.varianteDeVoix (partieBasse) == 3 && relu.varianteDeVoix (partieArpege) == 1 && phrase (relu, "basse") == 2;
+    // Un autre preset : la variante s'oublie, sauf sous cadenas.
+    p.poserVariante (partieArpege, 2, e);
+    p.verrouillerRole (partieBasse, true);
+    p.poserPrincipal (PluginProcessor::indicePrincipal ("banque-techno"), e);
+    const bool oubli = p.varianteDeVoix (partieArpege) == 1 && phrase (p, "arpege") == 0 && p.varianteDeVoix (partieBasse) == 3 && phrase (p, "basse") == 2;
+    verifier (depart && ordre && seule && garde && oubli, "variantes : CC 118 avant le 119, sur la seule voix changee ; etat ; oubliee au preset suivant, sauf cadenas",
+              juce::String ((int) depart) + juce::String ((int) ordre) + juce::String ((int) seule) + juce::String ((int) garde) + juce::String ((int) oubli));
+
+    // Choisir un autre jeu dans le menu quitte la phrase : sinon il ne s'entendrait pas.
+    {
+        PluginProcessor q;
+        q.poserPrincipal (PluginProcessor::indicePrincipal ("banque-psy-groovy"), e);
+        q.poserVariante (partieBasse, 2, e);
+        q.suivreReferences();
+        const bool reste = phrase (q, "basse") == 1;
+        auto* jeu = q.apvts.getParameter ("basse_jeu");
+        jeu->setValueNotifyingHost (jeu->convertTo0to1 (1.0f));
+        q.suivreReferences();
+        verifier (reste && phrase (q, "basse") == 0 && ! q.voixModifiee (partieBasse), "variantes : un autre jeu choisi quitte la phrase ecrite");
+    }
+}
+
 /** Lien avec Humus : le numero du preset principal (CC 119 = 20 + numero fige), par role joue ; preset pour une voix. */
 void lienHumus()
 {
@@ -16337,6 +16478,7 @@ int main()
     lancer ("etapeEA", etapeEA);
     lancer ("etapeEB", etapeEB);
     lancer ("lienHumus", lienHumus);
+    lancer ("variantesParGenre", variantesParGenre);
     lancer ("macroDuree", macroDuree);
     lancer ("climaxEtElectro", climaxEtElectro);
     lancer ("muetsHuitPistes", muetsHuitPistes);

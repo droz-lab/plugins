@@ -580,7 +580,16 @@ GrilleSons::GrilleSons (PluginProcessor& p)
         c->preset = texte (humus::preset (numero).nom);
         c->tempo = humus::preset (numero).tempo;
         c->setButtonText (c->preset);
-        c->onClick = [this, numero] { processor.demanderSon (rangPourLeRole (processor, numero)); };
+        // Un clic pose le son du preset ; encore un clic sur le preset deja la : sa variante suivante.
+        c->onClick = [this, numero]
+        {
+            const int voulu = processor.sonVoulu(), depart = rangPourLeRole (processor, numero);
+            const auto& tous = humus::sonsDUsine();
+            const auto role = tous[(size_t) depart].role;
+            const bool deja = voulu >= 0 && tous[(size_t) voulu].preset == numero && tous[(size_t) voulu].role == role;
+            const int n = humus::nombreDeVariantes (numero, role);
+            processor.demanderSon (deja && n > 1 ? humus::rangDuSon (numero, role, tous[(size_t) voulu].variante % n + 1) : depart);
+        };
         addAndMakeVisible (c);
     }
     fermer.setTooltip ("Fermer la grille des sons.");
@@ -597,11 +606,18 @@ void GrilleSons::rafraichir()
     montre = courant;
     for (int i = 0; i < cases.size(); ++i)
     {
-        const int rang = rangPourLeRole (processor, i + 1);
-        const auto nom = texte (humus::sonsDUsine()[(size_t) rang].nom);
-        cases[i]->son = nom;
-        cases[i]->setTooltip (cases[i]->preset + " : " + nom + texte (". Un clic le pose ; « Avant » rend le son précédent."));
-        cases[i]->setToggleState (rang == courant, juce::dontSendNotification);
+        int rang = rangPourLeRole (processor, i + 1);
+        const auto& tous = humus::sonsDUsine();
+        const auto leRole = tous[(size_t) rang].role;
+        const bool ici = courant >= 0 && tous[(size_t) courant].preset == i + 1 && tous[(size_t) courant].role == leRole;
+        if (ici)
+            rang = courant;
+        const auto nom = texte (tous[(size_t) rang].nom);
+        const int variantes = humus::nombreDeVariantes (i + 1, leRole);
+        cases[i]->son = variantes > 1 ? nom + "  " + juce::String (tous[(size_t) rang].variante) + "/" + juce::String (variantes) : nom;
+        cases[i]->setTooltip (cases[i]->preset + " : " + nom + texte (". Un clic le pose ; « Avant » rend le son précédent.")
+                              + (variantes > 1 ? " " + juce::String (variantes) + texte (" sons pour cette voix : clique encore pour le suivant.") : juce::String()));
+        cases[i]->setToggleState (ici, juce::dontSendNotification);
     }
     repaint();
 }
@@ -1289,7 +1305,12 @@ void PluginEditor::rafraichirSon()
     const int courant = processor.sonCourant();
     juce::String nom ("Choisir un preset");
     if (courant >= 0)
-        nom = texte (humus::preset (humus::sonsDUsine()[(size_t) courant].preset).nom); // le nom du son se lit dans la grille
+    {
+        const auto& son = humus::sonsDUsine()[(size_t) courant];
+        nom = texte (humus::preset (son.preset).nom); // le nom du son se lit dans la grille
+        if (son.variante > 1)
+            nom << " " << son.variante << "/" << humus::nombreDeVariantes (son.preset, son.role);
+    }
     if (processor.sonModifie())
         nom << texte (" (modifié)");
     sonNom.setButtonText (nom);

@@ -9,6 +9,7 @@
 #include "compost/voix.h"
 
 #include <algorithm>
+#include <array>
 #include <cstring>
 #include <cmath>
 #include <cstdlib>
@@ -602,6 +603,8 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
         l.erreur = c.erreur;
         return l;
     }
+    if (! r.ecrite.empty() && phraseJouable (c))
+        return jouerPhrase (base, c, r.ecrite, "basse", r.registre, -1);
     const auto x = contexteDe (base, c);
     if (! x.erreur.empty())
     {
@@ -926,6 +929,105 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
     return l;
 }
 
+bool phraseJouable (const Composition& c) { return c.recette.temps % 4 == 0; }
+
+LigneRole jouerPhrase (const Base& base, const Composition& c, const std::string& id, const std::string& role, const Tessiture& registre, int depart)
+{
+    LigneRole l;
+    const auto* f = base.phrase (id);
+    if (f == nullptr || f->role != role)
+    {
+        l.erreur = "champ \"roles." + role + ".ecrite\" : \"" + id + "\" : phrase inconnue pour ce role";
+        return l;
+    }
+    const auto x = contexteDe (base, c);
+    if (! x.erreur.empty())
+    {
+        l.erreur = x.erreur;
+        return l;
+    }
+    const auto* mode = base.mode (c.recette.mode);
+    const int n = static_cast<int> (c.accords.size());
+    const double npc = noiresParCaseDe (c.recette), fin = n * npc, longueur = 4.0 * f->mesures;
+    std::vector<int> cibles;
+    if (role == "basse")
+    {
+        ReglagesBasse rb;
+        rb.registre = registre;
+        cibles = ciblesBasse (c, rb);
+        if (static_cast<int> (cibles.size()) != n)
+        {
+            l.erreur = "champ \"roles.basse.registre\" : il faut au moins une octave entiere";
+            return l;
+        }
+    }
+    // Les sept degres au-dessus de la fondamentale de la case, en demi-tons : ceux du mode (un mode a deux septiemes donne
+    // la premiere ecrite, la mineure de fx-mineur-plus), la tierce, la quinte et la septieme de l'accord quand il les a.
+    // Un mode sans ce degre (pentatonique) prend sa note juste au-dessous.
+    const auto degres = [&] (size_t k)
+    {
+        const int racine = x.fondamentale[k];
+        int nominalRacine = 0, ecart = 99;
+        for (size_t i = 0; i < x.gamme.size(); ++i)
+            if (const int e = std::min (classe12 (x.gamme[i] - racine), classe12 (racine - x.gamme[i])); e < ecart)
+            {
+                ecart = e;
+                nominalRacine = mode->degres[i].nominal;
+            }
+        std::array<int, 7> d {};
+        for (int j = 1; j < 7; ++j)
+        {
+            d[static_cast<size_t> (j)] = d[static_cast<size_t> (j - 1)];
+            for (size_t i = 0; i < x.gamme.size(); ++i)
+                if ((mode->degres[i].nominal - nominalRacine + 14) % 7 == j)
+                {
+                    d[static_cast<size_t> (j)] = classe12 (x.gamme[i] - racine);
+                    break;
+                }
+        }
+        if (x.tierce[k] != x.quinte[k])
+            d[2] = classe12 (x.tierce[k] - racine);
+        d[4] = classe12 (x.quinte[k] - racine);
+        if (x.septieme[k] >= 0)
+            d[6] = classe12 (x.septieme[k] - racine);
+        return d;
+    };
+    std::vector<std::array<int, 7>> tables;
+    std::vector<int> racines;
+    for (size_t k = 0; k < static_cast<size_t> (n); ++k)
+    {
+        tables.push_back (degres (k));
+        racines.push_back (cibles.empty() ? depart + classe12 (x.fondamentale[k] - depart)
+                                          : auPlusPres (x.fondamentale[k], cibles[k], registre.bas, registre.haut));
+    }
+    for (double t0 = 0.0; t0 < fin - epsilon; t0 += longueur)
+        for (size_t i = 0; i < f->notes.size(); ++i)
+        {
+            const auto& np = f->notes[i];
+            const double d = t0 + np.debut;
+            if (d >= fin - epsilon)
+                break;
+            const auto k = static_cast<size_t> (std::min (n - 1, static_cast<int> (std::floor (d / npc + epsilon))));
+            int h = racines[k] + tables[k][static_cast<size_t> (np.degre)] + 12 * np.octave;
+            while (h > registre.haut && h - 12 >= registre.bas)
+                h -= 12;
+            while (h < registre.bas && h + 12 <= registre.haut)
+                h += 12;
+            double f1 = d + np.duree;
+            // Le glisse : la note chevauche la suivante si elles se touchent (comme melodie-glide), jamais par-dessus la fin.
+            if (np.glisse && i + 1 < f->notes.size() && std::abs (f->notes[i + 1].debut - np.debut - np.duree) < epsilon
+                && (f->notes[i + 1].degre != np.degre || f->notes[i + 1].octave != np.octave))
+                f1 += std::min (0.125, f->notes[i + 1].duree / 2.0);
+            poser (l, d, std::min (f1, fin), h, np.force,
+                   "phrase-lecture : " + f->nom + ", " + nomHauteur (x, h, k) + ", degre " + std::to_string (np.degre + 1));
+        }
+    // Une hauteur sonne une fois a la fois (deux degres voisins replies sur la meme note, un changement d'accord).
+    for (size_t i = 1; i < l.notes.size(); ++i)
+        if (l.notes[i - 1].hauteur == l.notes[i].hauteur && l.notes[i - 1].fin > l.notes[i].debut + epsilon)
+            l.notes[i - 1].fin = l.notes[i].debut;
+    return l;
+}
+
 std::vector<int> ordreArpege (OrdreArpege o, int n, std::uint64_t graine, std::uint32_t section, std::uint32_t case_, std::uint32_t tour)
 {
     std::vector<int> s;
@@ -1001,6 +1103,8 @@ LigneRole arpeger (const Base& base, const Composition& c, const ReglagesArpege&
         l.erreur = c.erreur;
         return l;
     }
+    if (! r.ecrite.empty() && phraseJouable (c))
+        return jouerPhrase (base, c, r.ecrite, "arpege", registreArpegeEcrit, registreArpegeEcrit.bas + 7);
     const auto x = contexteDe (base, c);
     if (! x.erreur.empty())
     {
@@ -1386,6 +1490,8 @@ LigneRole composerMelodie (const Base& base, const Composition& c, const Reglage
         l.erreur = c.erreur;
         return l;
     }
+    if (! r.ecrite.empty() && phraseJouable (c))
+        return jouerPhrase (base, c, r.ecrite, "melodie", r.registre, r.registre.bas);
     const auto x = contexteDe (base, c);
     if (! x.erreur.empty())
     {
@@ -2857,6 +2963,8 @@ std::vector<AttaqueC> attaquesContrechant (const Composition& c, const ReglagesC
 LigneRole composerContrechant (const Base& base, const Composition& c, const ReglagesContrechant& r)
 {
     LigneRole l;
+    if (! r.ecrite.empty() && phraseJouable (c))
+        return jouerPhrase (base, c, r.ecrite, "contrechant", registreContrechantEcrit, registreContrechantEcrit.bas + 7);
     const Contexte x = contexteDe (base, c);
     if (! x.erreur.empty())
     {

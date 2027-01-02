@@ -164,6 +164,19 @@ void PluginEditor::choisirDansMenuParties (int id)
 
 void PluginEditor::completerMenuVoix (int role, juce::PopupMenu& menu)
 {
+    // Variantes par genre, en tete : d'autres motifs pour cette voix dans son preset, chacun avec son son dans Humus.
+    if (const int preset = processor.principalDeVoix (role); ! PluginProcessor::variantes (preset, role).empty() && valeur (processor, "mode") == 0)
+    {
+        const auto jeux = menu;
+        menu.clear();
+        menu.addSectionHeader (utf8 ("Variantes · ") + PluginProcessor::banquePrincipale()[static_cast<size_t> (preset)].nom);
+        const int posee = processor.voixModifiee (role) ? 0 : processor.varianteDeVoix (role);
+        menu.addItem (MenuSousPresets::idVariantes + 1, utf8 ("1. D'origine"), true, posee == 1);
+        for (const auto& v : PluginProcessor::variantes (preset, role))
+            menu.addItem (MenuSousPresets::idVariantes + v.numero, juce::String (v.numero) + ". " + v.nom, true, posee == v.numero && processor.nomSousPreset (role) == v.nom);
+        for (juce::PopupMenu::MenuItemIterator it (jeux, false); it.next();)
+            menu.addItem (it.getItem());
+    }
     sousPresetsVus = processor.sousPresets (role);
     menu.addSectionHeader (utf8 ("Mes réglages de ") + utf8 (nomDePortee (role)).toLowerCase());
     for (size_t k = 0; k < sousPresetsVus.size(); ++k)
@@ -198,7 +211,9 @@ void PluginEditor::choisirExtraVoix (int role, int id)
 {
     juce::String erreur, nom;
     bool ok = false;
-    if (id == MenuSousPresets::idExtras)
+    if (id > MenuSousPresets::idVariantes)
+        ok = processor.poserVariante (role, id - MenuSousPresets::idVariantes, erreur);
+    else if (id == MenuSousPresets::idExtras)
         ok = processor.sauverSousPreset (role, nom, erreur);
     else if (const int k = id - MenuSousPresets::idExtras - 1; k >= 0 && k < static_cast<int> (sousPresetsVus.size()))
         ok = processor.rappelerSousPreset (sousPresetsVus[static_cast<size_t> (k)], erreur);
