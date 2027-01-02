@@ -9,6 +9,7 @@ le kick du live. Fiche : `FICHE.md`.
 
 ## Etat
 
+- v0.3.2 (02/01/2027) : le style « Psy groovy (offbeat) » s'appelle « Psy groovy », comme dans Compost et Humus. Aucun son changé.
 - v0.3.0 (01/01/2027) : doses par preset recalées sur 278 morceaux de Fx : queues plus courtes en Psychill, Chillgressive, Psybient, Ambient,
   Post-rock et Dub techno (Chillout suit ses voisins, sans morceau mesuré), un peu plus de séquoia sur les solos en Forest et Dark psy, échos à la noire en Acidcore et à la croche en Deep house. Mêmes réglages, même fenêtre.
   Doses partagées avec Humus 0.14.0 (`plugins/humus/src/canopee/Dosages.h`). Pas encore écouté par Fx.

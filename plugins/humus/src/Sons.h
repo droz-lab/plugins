@@ -15,6 +15,7 @@
 #include "frappes/Frappes.h"
 #include "moteur/Moteur.h"
 
+#include <algorithm>
 #include <cstring>
 #include <iterator>
 #include <string>
@@ -241,6 +242,9 @@ namespace humus
 {
 namespace detail
 {
+/** L'octave de la premiere couche, par voix, comptee depuis la note ecrite par Compost : basse et melodie sonnent une octave dessous. */
+constexpr int octaveDeVoix (Role r) noexcept { return r == Role::basse || r == Role::melodie ? -1 : 0; }
+
 inline std::vector<SonUsine> fabriquer()
 {
     std::vector<SonUsine> s;
@@ -1415,8 +1419,8 @@ inline std::vector<SonUsine> fabriquer()
         lier (r, sOnde1, cCoupure1, 0.18f);
         lier (r, sOnde1, cFormeB, 0.2f);
     });
-    // --- 50. Psy groovy (offbeat)
-    ajouter (50, B, "Basse à contretemps", [] (Reglages& r) {
+    // --- 50. Psy groovy
+    ajouter (50, B, "Basse qui rebondit", [] (Reglages& r) {
         // D'apres deux morceaux de reference (NOTES.md, « References de Fx »)
         r.a = { analogique, 0.0f, 0.0f, 1.0f, -1, 0.0f, 0.0f };
         r.b = { analogique, 0.6f, 0.0f, 0.38f, -1, 0.0f, 0.0f };
@@ -1535,7 +1539,7 @@ inline std::vector<SonUsine> fabriquer()
         lier (r, sOnde1, cFormeB, 0.3f);
         lier (r, sOnde2, cSouffle, -0.28f);
     });
-    // En 54, 55 et 56, la grosse caisse porte deja le grave (frappes/SaveursKick.h) : la basse joue une octave au-dessus.
+    // En 54, 55 et 56, la grosse caisse porte deja le grave (frappes/SaveursKick.h) ; la basse joue entre ses coups.
     // --- 54. Mentalcore
     ajouter (54, B, "Basse mentale", [] (Reglages& r) {
         r.a = { analogique, 0.0f, 0.0f, 1.0f, 0, 0.0f, 0.0f };
@@ -1787,7 +1791,15 @@ inline std::vector<SonUsine> fabriquer()
         x.pieces[2].niveau = a.clap;
         x.pieces[4].couleur = a.charleysCouleur; x.pieces[4].niveau = a.charleys;
     }
-    ajouterLesVariantes (s); // en dernier : une batterie part du son d'origine, accorde
+    ajouterLesVariantes (s); // une batterie part du son d'origine, accorde
+    // Une meme hauteur par voix, quel que soit le preset : la premiere couche se cale sur l'octave de sa voix, la seconde la suit.
+    for (auto& x : s)
+        if (x.role == B || x.role == M || x.role == N || x.role == Role::accords || x.role == Role::arpege || x.role == Role::contrechant)
+        {
+            const int ecart = octaveDeVoix (x.role) - x.reglages.a.octave;
+            x.reglages.a.octave += ecart;
+            x.reglages.b.octave = std::clamp (x.reglages.b.octave + ecart, -2, 2);
+        }
     return s;
 }
 } // namespace detail

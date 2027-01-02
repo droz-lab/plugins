@@ -369,7 +369,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         }
         basseJeu.setTooltip (utf8 ("Jeu de basse : comment la basse joue chaque accord. Suivre le motif : la voix grave, avec le motif "
                                    "d'accords. Tenue : une note par accord. Pédale : la tonique tenue sous tous les accords. Pulsée : "
-                                   "la note à chaque temps. Contretemps : entre les temps (house). "
+                                   "la note à chaque temps. Contretemps : entre les temps (house, tekno). "
                                    "Deux doubles : juste avant le temps (psy groovy). Croches, Octaves : en croches. "
                                    "Fondamentale-quinte, 1-5-8, Arpège 1-3-5 : une note par temps. Poussée : 1, 3 et le « et » du 4 "
                                    "(pop). Reggae : rien sur le 1. Tumbao : les contretemps du tresillo, l'accord suivant anticipé "

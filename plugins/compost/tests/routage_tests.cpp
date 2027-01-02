@@ -3894,7 +3894,7 @@ void etapeN()
         const bool ok = composerTable (base, r, t, err);
         bool registre = t.nbBasse > 0, cibles = true, arp = t.nbArpege > 0;
         for (int i = 0; i < t.nbBasse; ++i)
-            registre = registre && t.basse[i].hauteur >= 28 && t.basse[i].hauteur <= 55;
+            registre = registre && t.basse[i].hauteur >= 35 && t.basse[i].hauteur <= 61;
         for (int c = 0; c < t.cases; ++c)
         {
             bool trouve = false;
@@ -7220,12 +7220,24 @@ void etapeYB()
             Table t;
             bool bon = composerTable (base, x, t, err) && t.nbBasse > 0 && t.alerte[0] == 0;
             for (int i = 0; bon && i < t.nbBasse; ++i)
-                bon = t.basse[i].fin > t.basse[i].debut && t.basse[i].fin <= t.cases + 1.0e-5f && t.basse[i].hauteur >= 28 && t.basse[i].hauteur <= 55;
+                bon = t.basse[i].fin > t.basse[i].debut && t.basse[i].fin <= t.cases + 1.0e-5f && t.basse[i].hauteur >= 35 && t.basse[i].hauteur <= 61;
             if (! bon && rate.isEmpty())
                 rate << j << " " << err;
             tous = tous && bon;
         }
-        verifier (tous, "etape YB : les dix jeux ajoutes tiennent dans la table, dans le cycle, dans mi1-sol3", rate);
+        verifier (tous, "etape YB : les dix jeux ajoutes tiennent dans la table, dans le cycle, entre 35 et 61", rate);
+        // Fx, 02/01/2027 : tous les presets a la meme hauteur. La tonique se pose entre re (38) et do diese (49) dans les douze tons.
+        bool memeHauteur = true;
+        for (int ton = 0; ton < 12; ++ton)
+        {
+            auto x = r;
+            x.tonique = ton;
+            x.basseJeu = 1;
+            Table t;
+            const bool bon = composerTable (base, x, t, err) && t.nbBasse > 0 && t.basse[0].hauteur >= 38 && t.basse[0].hauteur <= 49;
+            memeHauteur = memeHauteur && bon;
+        }
+        verifier (memeHauteur, "basse : la premiere note entre 38 et 49 dans les douze tons");
         auto tb = r;
         tb.basseJeu = 13;
         Table t;
@@ -14529,6 +14541,10 @@ void variantesParGenre()
                     if (notes.empty() || notes == precedente || notes == origine)
                         ecarts << "notes " << qui;
                     precedente = notes;
+                    // La meme hauteur que les autres basses : la fondamentale entre 38 et 49, rien sous 35.
+                    if (r == partieBasse && ! notes.empty()
+                        && (std::min_element (notes.begin(), notes.end(), [] (const auto& x, const auto& y) { return x[2] < y[2]; })->at (2) < 35.0f || notes.front()[2] > 61.0f))
+                        ecarts << "hauteur " << qui;
                     ++phrases;
                 }
                 ++posees;
@@ -15613,7 +15629,7 @@ void macroDuree()
 
     const auto& b = PluginProcessor::banquePrincipale();
     int vivants = 0, muets = 0;
-    juce::String fautes;
+    juce::String fautes, hauteurs;
     Banc banc;
     auto& p = *banc.plugin;
     juce::Thread::sleep (static_cast<int> (Macros::tenueHote) + 100); // le banc regle la duree comme un hote : la macro attend
@@ -15625,6 +15641,23 @@ void macroDuree()
         juce::String e;
         p.poserPrincipal (k, e);
         const auto posee = composer (p);
+        // Fx, 02/01/2027 : meme hauteur dans tous les presets. La basse commence entre 38 et 49 ; dans les jeux sur une seule note,
+        // une fondamentale garde son octave d'un bout a l'autre de la boucle.
+        {
+            const auto& t = p.tableAffichee();
+            const auto jeu = p.apvts.getParameter ("basse_jeu")->getCurrentValueAsText();
+            std::array<int, 12> vue {};
+            bool ok = t.nbBasse > 0 && t.basse[0].hauteur >= 38 && t.basse[0].hauteur <= 49;
+            if (juce::StringArray { "Tenue", "Croches", "Contretemps", "Deux doubles", "Psytrance", "Roulante", "Galop" }.contains (jeu))
+                for (int i = 0; i < t.nbBasse; ++i)
+                {
+                    auto& v = vue[static_cast<size_t> (t.basse[i].hauteur % 12)];
+                    ok = ok && (v == 0 || v == t.basse[i].hauteur);
+                    v = t.basse[i].hauteur;
+                }
+            if (! ok)
+                hauteurs << x.id << " ";
+        }
         const int duree = lire (p, "duree_accord");
         juce::StringArray vues;
         for (int d = 0; d < 4; ++d)
@@ -15654,6 +15687,7 @@ void macroDuree()
     }
     std::printf ("  MESURE macro duree : %d presets sur %d suivent les 4 durees, %d ne bougent pas du tout\n", vivants,
                  static_cast<int> (b.size()), muets);
+    verifier (hauteurs.isEmpty(), "basse : meme hauteur dans tous les presets, une fondamentale garde son octave", hauteurs);
     verifier (bonne && fautes.isEmpty(), "macro Duree : sur chaque preset principal, chaque cran change la longueur des accords", fautes);
 
     // Une grille ecrite a la main : la duree la plus courante va au reglage, une case differente garde la sienne.

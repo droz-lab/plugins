@@ -5,27 +5,27 @@
 namespace humus::detail
 {
 constexpr float niveauxDesVariantes[] = {
-    0.5f, // Psy groovy (offbeat), Basse qui claque
-    -4.0f, // Psy groovy (offbeat), Basse caoutchouc
-    -0.5f, // Psy groovy (offbeat), Basse râpeuse
-    -6.8f, // Psy groovy (offbeat), Basse qui glisse
-    3.4f, // Psy groovy (offbeat), Stab acide
-    3.8f, // Psy groovy (offbeat), Bois qui cogne
-    1.1f, // Psy groovy (offbeat), Séquence FM
-    0.7f, // Psy groovy (offbeat), Élastique sec
-    -0.2f, // Psy groovy (offbeat), Porte creuse
-    1.2f, // Psy groovy (offbeat), Billes
-    -7.6f, // Psy groovy (offbeat), Lead qui parle
-    3.4f, // Psy groovy (offbeat), Lead haché
-    -9.1f, // Psy groovy (offbeat), Lead en glissade
-    3.9f, // Psy groovy (offbeat), Zap court
-    4.6f, // Psy groovy (offbeat), Goutte d'eau
-    -6.2f, // Psy groovy (offbeat), Nappe en porte
-    -6.3f, // Psy groovy (offbeat), Bourdon qui parle
-    0.2f, // Psy groovy (offbeat), Médina sèche
-    0.0f, // Psy groovy (offbeat), Orbite balancée
-    0.0f, // Psy groovy (offbeat), Terre qui roule
-    -5.9f, // Psy groovy (offbeat), Échos de grotte
+    0.5f, // Psy groovy, Basse qui claque
+    -4.0f, // Psy groovy, Basse caoutchouc
+    -0.5f, // Psy groovy, Basse râpeuse
+    -6.8f, // Psy groovy, Basse qui glisse
+    3.4f, // Psy groovy, Stab acide
+    3.8f, // Psy groovy, Bois qui cogne
+    1.1f, // Psy groovy, Séquence FM
+    0.7f, // Psy groovy, Élastique sec
+    -0.2f, // Psy groovy, Porte creuse
+    1.2f, // Psy groovy, Billes
+    -7.6f, // Psy groovy, Lead qui parle
+    3.4f, // Psy groovy, Lead haché
+    -9.1f, // Psy groovy, Lead en glissade
+    3.9f, // Psy groovy, Zap court
+    4.6f, // Psy groovy, Goutte d'eau
+    -6.2f, // Psy groovy, Nappe en porte
+    -7.5f, // Psy groovy, Bourdon qui parle
+    0.2f, // Psy groovy, Médina sèche
+    0.0f, // Psy groovy, Orbite balancée
+    0.0f, // Psy groovy, Terre qui roule
+    -5.9f, // Psy groovy, Échos de grotte
     2.7f, // Mentalcore, Basse de hangar
     -2.2f, // Mentalcore, Basse qui gronde
     3.8f, // Mentalcore, Coup d'entrepôt
@@ -59,7 +59,7 @@ constexpr float niveauxDesVariantes[] = {
     1.8f, // Tribe, Coups de sifflet
     -3.0f, // Tribe, Relance de cuivre
     -6.3f, // Tribe, Nappe qui respire
-    -0.6f, // Tribe, Hangar qui roule
+    -0.9f, // Tribe, Hangar qui roule
     -0.6f, // Tribe, Racines de teuf
     -7.7f, // Tribe, Montée large
 };

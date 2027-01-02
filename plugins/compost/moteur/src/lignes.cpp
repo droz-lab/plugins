@@ -567,7 +567,7 @@ std::vector<int> ciblesBasse (const Composition& c, const ReglagesBasse& r)
     std::vector<int> cibles;
     if (r.registre.haut - r.registre.bas < 11)
         return cibles;
-    const int milieu = (r.registre.bas + r.registre.haut) / 2;
+    const int milieu = r.centre >= 0 ? r.centre : (r.registre.bas + r.registre.haut) / 2;
     for (size_t k = 0; k < c.realisation.hauteurs.size(); ++k)
     {
         const auto& h = c.realisation.hauteurs[k];
@@ -584,6 +584,14 @@ std::vector<int> ciblesBasse (const Composition& c, const ReglagesBasse& r)
         // descendante, triton), celle du cote du milieu du registre : sans cela un cycle de quintes monte jusqu'au
         // plafond (retour vers le milieu de la tessiture, von Hippel et Huron 2000, recherche/passe2-D).
         const int avant = cibles.back();
+        // Centre choisi : une fondamentale deja jouee revient a la meme hauteur, la tonique ne change pas d'octave en route.
+        if (r.centre >= 0)
+            if (const auto deja = std::find_if (cibles.begin(), cibles.end(), [cl] (int p) { return classe12 (p) == cl; }); deja != cibles.end())
+            {
+                const int h = *deja; // copie : l'ajout peut deplacer la liste
+                cibles.push_back (h);
+                continue;
+            }
         int mieux = -1;
         for (int p = r.registre.bas; p <= r.registre.haut; ++p)
             if (classe12 (p) == cl && std::abs (p - avant) <= 7
@@ -604,7 +612,7 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
         return l;
     }
     if (! r.ecrite.empty() && phraseJouable (c))
-        return jouerPhrase (base, c, r.ecrite, "basse", r.registre, -1);
+        return jouerPhrase (base, c, r.ecrite, "basse", r.registre, -1, r.centre);
     const auto x = contexteDe (base, c);
     if (! x.erreur.empty())
     {
@@ -702,7 +710,7 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
             {
                 // La tonique du ton, a l'octave la plus proche du milieu du registre : la meme hauteur sous tous les
                 // accords (une note tenue a travers les harmonies). Les cases se lient plus bas.
-                const int ped = auPlusPres (x.tonique, (r.registre.bas + r.registre.haut) / 2, r.registre.bas, r.registre.haut);
+                const int ped = auPlusPres (x.tonique, r.centre >= 0 ? r.centre : (r.registre.bas + r.registre.haut) / 2, r.registre.bas, r.registre.haut);
                 a.push_back ({ t0, t1, ped >= 0 ? ped : cible, forceAttaque,
                                "basse-jeu : pedale, " + nomHauteur (x, ped >= 0 ? ped : cible, ks) + ", la tonique tenue sous l'accord" });
                 break;
@@ -931,7 +939,7 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
 
 bool phraseJouable (const Composition& c) { return c.recette.temps % 4 == 0; }
 
-LigneRole jouerPhrase (const Base& base, const Composition& c, const std::string& id, const std::string& role, const Tessiture& registre, int depart)
+LigneRole jouerPhrase (const Base& base, const Composition& c, const std::string& id, const std::string& role, const Tessiture& registre, int depart, int centre)
 {
     LigneRole l;
     const auto* f = base.phrase (id);
@@ -954,6 +962,7 @@ LigneRole jouerPhrase (const Base& base, const Composition& c, const std::string
     {
         ReglagesBasse rb;
         rb.registre = registre;
+        rb.centre = centre;
         cibles = ciblesBasse (c, rb);
         if (static_cast<int> (cibles.size()) != n)
         {

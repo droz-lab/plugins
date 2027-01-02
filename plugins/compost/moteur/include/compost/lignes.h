@@ -77,6 +77,7 @@ struct ReglagesBasse
     bool jeuDonne = false;                // le jeu est ecrit dans la recette (regle batterie-basse-defaut)
     Tessiture registre { 28, 55 };        // mi1 a sol3 (regle basse-registre ; borne haute en SUPPOSE)
     std::string ecrite;                   // identifiant d'une phrase ecrite (regle phrase-lecture) : elle remplace le jeu calcule
+    int centre = -1;                      // la premiere cible se pose au plus pres de cette hauteur ; -1 : le milieu du registre
 };
 
 // Ordres d'arpege, chacun defini par une suite d'indices sur les notes triees du grave a l'aigu (regle arpege-ordre).
@@ -362,7 +363,7 @@ inline constexpr Tessiture registreArpegeEcrit { 41, 77 }, registreContrechantEc
 // compte dans le mode depuis la fondamentale de l'accord en cours, posee dans l'octave qui part de "depart" (-1 : la plus
 // proche de la cible de la basse). Ce qui sort de "registre" se replie d'une octave. En 4/4 seulement : "jouable" le dit.
 bool phraseJouable (const Composition&);
-LigneRole jouerPhrase (const Base&, const Composition&, const std::string& id, const std::string& role, const Tessiture& registre, int depart);
+LigneRole jouerPhrase (const Base&, const Composition&, const std::string& id, const std::string& role, const Tessiture& registre, int depart, int centre = -1); // centre : voir ReglagesBasse
 
 // La suite d'indices d'un tour d'arpege sur n notes (regle arpege-ordre ; melange : tirage du tour "tour").
 std::vector<int> ordreArpege (OrdreArpege, int n, std::uint64_t graine = 0, std::uint32_t section = 0, std::uint32_t case_ = 0,

@@ -68,7 +68,7 @@ function pasHauts(x, tempo) {
   return e.map(v => { const l = Array.from(v, (y, i) => y / (c[i] || 1)), m = Math.max(...l) + 1e-20; return l.map(y => y / m); });
 }
 const db = v => Math.round(100 * Math.log10(v + 1e-14)) / 10;
-module.exports = { Banc, bandes, pasHauts, db, LIM, FS };
+module.exports = { Banc, fft, bandes, pasHauts, db, LIM, FS };
 
 if (require.main === module) (async () => {
   const b = await Banc.ouvrir(process.argv[2]), R = [];

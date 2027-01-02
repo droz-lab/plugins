@@ -78,7 +78,7 @@ inline const Preset& preset (int numero) noexcept
         { "psybient", "Psybient", 4, 102, 12 },
         { "chillgressive", "Chillgressive", 4, 115, 12 },
         { "psy-progressive", "Psy progressive", 4, 140, 15 },
-        { "psy-groovy", "Psy groovy (offbeat)", 4, 138, 15 },
+        { "psy-groovy", "Psy groovy", 4, 138, 15 },
         { "full-on", "Full-on", 4, 145, 15 },
         { "forest", "Forest", 4, 160, 15 },
         { "hitech", "Hitech", 4, 183, 15 },
