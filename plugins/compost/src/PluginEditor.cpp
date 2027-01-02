@@ -147,13 +147,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         // Une vue, pas un reglage de l'hote : la taille est gardee dans l'etat (editorWidth, editorHeight).
         for (int k = 0; k < nbPaliers; ++k)
             taille.addItem (juce::String (juce::roundToInt (paliers[k] * 100.0f)) + " %", k + 1);
-        taille.setTooltip (utf8 ("Taille de la fenêtre : 50 à 200 %. Le coin en bas à droite règle entre les paliers ; la taille "
+        taille.setTooltip (utf8 ("Taille de la fenêtre : 50 à 200 %. 100 % : la plus grande qui tient dans l'écran, au plus 1600 x 820. Le coin en bas à droite règle entre les paliers ; la taille "
                                  "est gardée avec le morceau. Le zoom du temps : - / + / Ajuster en haut à gauche "
                                  "de la partition, ou Ctrl + molette."));
         taille.onChange = [this]
         {
             if (const int id = taille.getSelectedId(); id >= 1 && id <= nbPaliers)
-                choisirEchelle (paliers[id - 1]);
+                choisirPalier (paliers[id - 1]);
         };
         ici.addAndMakeVisible (taille);
         libelles.push_back ({ utf8 ("Taille %"), &taille, {} });
@@ -1440,6 +1440,8 @@ void PluginEditor::timerCallback()
     macros.actualiser();
     if (cotesDuBandeau())
         (cycle.sansPortees ? static_cast<juce::Component&> (tableReglages) : bandeau).repaint();
+    if (const auto ecran = droz::ui::ecranDe (*this); ecran != ecranVu)
+        mesurerEcran (ecran);
     releverTaille();
     cycle.actualiser(); // portees posees, table : les boutons des portees suivent
     if (cycle.sansPortees && rangsDeLaTable() != rangsVus)
@@ -1510,14 +1512,23 @@ void PluginEditor::paint (juce::Graphics& g)
     g.fillAll (c::background); // le contenu se dessine a l'echelle par-dessus (peindre)
 }
 
+void PluginEditor::mesurerEcran (juce::Rectangle<int> ecran)
+{
+    ecranVu = ecran;
+    const float tient = ecran.isEmpty() ? echelleMax : droz::ui::echelleQuiTient (ecran, largeurBase, juce::roundToInt (static_cast<float> (hauteurBase) * (1.0f + hote.enPlus)));
+    cent = juce::jlimit (echelleMin, 1.0f, tient);
+    for (int k = 0; k < nbPaliers; ++k)
+        taille.setItemEnabled (k + 1, k == palierCent || (paliers[k] * cent <= tient && paliers[k] * cent >= echelleMin - 0.001f));
+}
+
 void PluginEditor::releverTaille()
 {
     // Le menu Taille montre le palier courant ; une taille reglee au coin entre deux paliers : son pourcentage, sans choix.
     int palier = -1;
     for (int k = 0; k < nbPaliers; ++k)
-        if (std::abs (echelle() - paliers[k]) < 0.006f)
+        if (std::abs (echelle() / cent - paliers[k]) < 0.006f)
             palier = k;
-    const int pourcent = juce::roundToInt (echelle() * 100.0f);
+    const int pourcent = juce::roundToInt (echelle() / cent * 100.0f);
     const int vu = palier >= 0 ? palier : 1000 + pourcent;
     if (vu != tailleVue)
     {
