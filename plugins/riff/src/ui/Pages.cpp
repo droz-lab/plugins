@@ -156,24 +156,51 @@ PageMotifs::PageMotifs (Partage& c) : Page (c)
     mes->onClick = [this, mm, mes] { montrerPresets (*mes, *this, mm, {}); };
     clavier = &bouton ("Écrire au clavier", "Les notes que tu joues entrent dans le noyau, au pas entendu. À l'arrêt, elles se suivent toutes les croches. Clavier, plus bas, choisit la séquence.", place (160), [this] { proc.ecritClavier = ! proc.ecritClavier.load(); });
 
+    // Les outils de la grille, comme Orbiter
+    static constexpr Ic ic[] = { Ic::selection, Ic::crayon, Ic::gomme, Ic::velocite };
+    static const char* bo[] = { "Sélection (1 ou V) : un cadre choisit des notes, glisser les déplace ensemble. Ctrl + clic en ajoute une.", "Crayon (2 ou B) : un clic pose une note, glisser l'allonge. Sur un pas déjà pris, elle entre dans l'accord.",
+                                "Gomme (3 ou E) : un clic ou un passage enlève.", "Accent (4) : un clic ou un passage accentue, ou retire l'accent." };
+    for (int i = 0; i < EditionGrille::nbOutils; ++i)
+    {
+        outils[(size_t) i] = &icone (ic[i], "", bo[i], { 150 + i * 38, 136, 34, 26 }, [this, i] { outil ((EditionGrille::Outil) i); });
+        outils[(size_t) i]->touche = juce::String (i + 1);
+    }
+    const auto sur = [this] { return grilles[(size_t) edition.active].get(); };
+    icone (Ic::annuler, "", "Annuler (Ctrl Z).", { 314, 136, 34, 26 }, [this] { proc.annuler(); });
+    icone (Ic::retablir, "", "Rétablir (Ctrl Y).", { 352, 136, 34, 26 }, [this] { proc.retablir(); });
+    icone (Ic::copier, "", "Copier (Ctrl C) : les notes choisies, ou toute la boucle.", { 398, 136, 34, 26 }, [sur] { sur()->copier(); });
+    icone (Ic::coller, "", "Coller (Ctrl V) : sous la souris avec le raccourci, sinon à la même place. Marche d'une séquence à l'autre.", { 436, 136, 34, 26 }, [sur] { sur()->coller(); });
+    icone (Ic::effacer, "", "Effacer les notes choisies (Suppr).", { 474, 136, 34, 26 }, [sur] { sur()->effacer(); });
+
     for (int s = 0; s < 2; ++s)
     {
-        const int y = 142 + s * 216;
-        auto& on = garder (new Bascule<juce::TextButton> (proc, parSon (s, sOn), u ("Séq. ") + juce::String (s + 1)), { 18, y, 122, 28 });
-        on.setTooltip (u ("Allume ou éteint cette séquence. Éteinte, elle ne coûte rien au processeur."));
-        const auto len = [this, s] (int d) {
+        const int y = yGrille (s);
+        garder (new BoutonSequence (proc, s), { 18, y, 122, 26 });
+        const auto plus = [this, s] (int d) {
             const auto r = proc.motif();
             if (s < r.nb)
                 proc.longueur (s, r.v[(size_t) s].len + d);
         };
-        bouton ("-", "Un pas de moins dans la boucle.", { 18, y + 36, 26, 26 }, [len] { len (-1); });
-        bouton ("+", "Un pas de plus dans la boucle.", { 114, y + 36, 26, 26 }, [len] { len (1); });
-        sons[(size_t) s] = &garder (new Selecteur (presetsSon (proc, s), [this, s] { return proc.affiches.son[(size_t) s]; }, u ("Son retouché")), { 18, y + 70, 122, 56 });
-        icone (Ic::de, "Son", "Tire un autre son. Le motif ne change pas.", { 18, y + 132, 122, 28 }, [this, s] { proc.varierSon (s); });
-        grilles[(size_t) s] = std::make_unique<Grille> (proc, s);
+        bouton ("-", "Un pas de moins dans la boucle.", { 18, y + 32, 26, 24 }, [plus] { plus (-1); });
+        compte[(size_t) s] = &bouton ("", "La longueur de la boucle : toutes les valeurs.", { 46, y + 32, 66, 24 }, [this, s] { menuLongueur (s); });
+        bouton ("+", "Un pas de plus dans la boucle.", { 114, y + 32, 26, 24 }, [plus] { plus (1); });
+        for (int i = 0; i < 6; ++i)
+            pas[(size_t) s][(size_t) i] = &bouton (juce::String (longueurs[(size_t) i]).toRawUTF8(), "La longueur de la boucle, en doubles croches.", { 18 + (i % 3) * 42, y + 60 + (i / 3) * 24, 38, 22 }, [this, s, i] {
+                if (s < proc.motif().nb)
+                    proc.longueur (s, longueurs[(size_t) i]);
+            });
+        sons[(size_t) s] = &garder (new Selecteur (presetsSon (proc, s), [this, s] { return proc.affiches.son[(size_t) s]; }, u ("Son retouché")), { 18, y + 112, 122, 54 });
+        icone (Ic::de, "Son", "Tire un autre son. Le motif ne change pas.", { 18, y + 170, 122, 26 }, [this, s] { proc.varierSon (s); });
+        grilles[(size_t) s] = std::make_unique<Grille> (proc, edition, s);
         addAndMakeVisible (*grilles[(size_t) s]);
-        grilles[(size_t) s]->setBounds (150, y, 1112, 206);
+        grilles[(size_t) s]->setBounds (150, y, 1112, hGrille);
+        grilles[(size_t) s]->touchee = [this, s] {
+            grilles[(size_t) (1 - s)]->toutChoisir (false);
+            if (auto* p = getParentComponent())
+                p->grabKeyboardFocus();
+        };
     }
+    outil (edition.outil);
     // Les reglages du motif
     constexpr int y = 604;
     choix (gOrnements, "Ornements", { 34, y, 130, 38 });
@@ -188,6 +215,95 @@ PageMotifs::PageMotifs (Partage& c) : Page (c)
     garder (new Bascule<juce::ToggleButton> (proc, gSuivre, "Suivre Cosmogony"), { 464, y + 50, 180, 24 });
     choix (gClavier, "Clavier", { 464, y + 92, 168, 38 });
     pot (gTransposition, "Transposer", { 644, y + 44, 80, Pot::h });
+    // Joue avec : la batterie, ou un autre synthe
+    for (int s = 0; s < 2; ++s)
+    {
+        const int x0 = 232 + s * 516;
+        avec[(size_t) s] = &bouton ("", "Cette séquence écoute une partie de la Drum Machine, ou un autre synthé Droz, et joue avec elle. Le lien se règle des deux côtés.", { x0, 756, 190, 24 }, [this, s] { menuAvec (s); });
+        lien[(size_t) s] = { &choix (iRelation + s, "Relation", { x0 + 194, 742, 120, 38 }), &choix (iAdapte + s, "Qui s'adapte", { x0 + 318, 742, 150, 38 }) };
+    }
+}
+
+void PageMotifs::menuAvec (int s)
+{
+    juce::Component::SafePointer<PageMotifs> moi (this);
+    const auto poser = [moi, s] (Avec a, const juce::String& piste = {}) { return [moi, s, a, piste] { if (moi != nullptr) moi->proc.jouerAvec (s, a, piste); }; };
+    const int ici = juce::roundToInt (proc.valeur (iAvec + s));
+    juce::PopupMenu m;
+    m.addItem ("Personne", true, ici == 0, poser (Avec::personne));
+    m.addSectionHeader (u (proc.batterieLa() ? "Drum Machine" : "Drum Machine (pas entendue pour l'instant)"));
+    for (int a = 1; a <= (int) Avec::batterie; ++a)
+        m.addItem (table()[iAvec].choix[a], true, ici == a, poser ((Avec) a));
+    m.addSectionHeader (u ("Autres synthés"));
+    const auto l = proc.synthes();
+    for (const auto& v : l)
+        m.addItem (v.nom + "  (" + droz::boson::nomSource (v.source) + ")", true, ici == (int) Avec::synthe && proc.nomAvec (s) == v.nom, poser (Avec::synthe, v.nom));
+    if (l.empty())
+        m.addItem (u ("Aucun pour l'instant : pose un Orbiter ou un autre Riff"), false, false, nullptr);
+    m.setLookAndFeel (&getLookAndFeel());
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (*avec[(size_t) s]));
+}
+
+void PageMotifs::outil (EditionGrille::Outil o)
+{
+    edition.outil = o;
+    for (int i = 0; i < EditionGrille::nbOutils; ++i)
+        outils[(size_t) i]->setToggleState (i == o, juce::dontSendNotification);
+}
+void PageMotifs::menuLongueur (int s)
+{
+    if (s >= ctx.vue.riff.nb)
+        return;
+    const int len = ctx.vue.riff.v[(size_t) s].len;
+    juce::PopupMenu m;
+    const auto ajouter = [len] (juce::PopupMenu& ou, int n) {
+        ou.addItem (n, juce::String (n) + " pas" + (n % 16 == 0 ? "  (" + juce::String (n / 16) + (n > 16 ? " mesures)" : " mesure)") : juce::String()), true, n == len);
+    };
+    for (int n : { 8, 12, 16, 24, 32, 48, 64, 96, 128 })
+        ajouter (m, n);
+    m.addSeparator();
+    juce::PopupMenu courtes, longues;
+    for (int n = 2; n <= 32; ++n)
+        ajouter (courtes, n);
+    for (int n = 33; n <= maxPas; ++n)
+        ajouter (longues, n);
+    m.addSubMenu (u ("De 2 à 32"), courtes);
+    m.addSubMenu (u ("De 33 à 128"), longues);
+    m.setLookAndFeel (&getLookAndFeel());
+    juce::Component::SafePointer<PageMotifs> moi (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (*compte[(size_t) s]), [moi, s] (int n) { if (moi != nullptr && n > 0) moi->proc.longueur (s, n); });
+}
+bool PageMotifs::touche (const juce::KeyPress& k)
+{
+    auto& g = *grilles[(size_t) edition.active];
+    const auto c = juce::CharacterFunctions::toLowerCase (k.getTextCharacter());
+    const int code = k.getKeyCode();
+    if (k.getModifiers().isCommandDown())
+    {
+        const auto l = juce::CharacterFunctions::toLowerCase ((juce::juce_wchar) code);
+        if (l == 'a')
+            g.toutChoisir();
+        else if (l == 'c')
+            g.copier();
+        else if (l == 'v')
+            return grilles[(size_t) (grilles[0]->isMouseOver() ? 0 : grilles[1]->isMouseOver() ? 1 : edition.active)]->coller();
+        else
+            return false;
+        return true;
+    }
+    if (c >= '1' && c <= '4')
+        outil ((EditionGrille::Outil) (c - '1'));
+    else if (c == 'v' || c == 'b' || c == 'e')
+        outil (c == 'v' ? EditionGrille::selection : c == 'b' ? EditionGrille::crayon : EditionGrille::gomme);
+    else if (code == juce::KeyPress::deleteKey || code == juce::KeyPress::backspaceKey)
+        return g.effacer();
+    else if (code == juce::KeyPress::leftKey || code == juce::KeyPress::rightKey)
+        return g.pousser (code == juce::KeyPress::leftKey ? -1 : 1, 0);
+    else if (code == juce::KeyPress::upKey || code == juce::KeyPress::downKey)
+        return g.pousser (0, (code == juce::KeyPress::upKey ? 1 : -1) * (k.getModifiers().isShiftDown() ? 7 : 1));
+    else
+        return false;
+    return true;
 }
 
 void PageMotifs::suivre (bool neuf)
@@ -198,17 +314,35 @@ void PageMotifs::suivre (bool neuf)
     for (auto* s : sons)
         s->suivre();
     clavier->setToggleState (proc.ecritClavier.load(), juce::dontSendNotification);
+    for (int s = 0; s < 2; ++s)
+    {
+        const bool oui = proc.valeur (iAvec + s) > 0.5f;
+        avec[(size_t) s]->setButtonText (proc.nomAvec (s));
+        avec[(size_t) s]->setToggleState (oui, juce::dontSendNotification);
+        for (auto* c : lien[(size_t) s])
+            c->setEnabled (oui);
+        const uint32_t m = oui ? proc.masqueVu[(size_t) s].load (std::memory_order_relaxed) : 0;
+        if (std::exchange (grilles[(size_t) s]->masque, m) != m)
+            grilles[(size_t) s]->repaint();
+    }
     const bool libre = ! proc.relie.load();
     tonalite->setEnabled (libre);
     mode->setEnabled (libre);
     if (! neuf)
         return;
-    int pas = 32;
+    int visibles = 32;
     for (int i = 0; i < ctx.vue.riff.nb; ++i)
-        pas = juce::jmax (pas, ctx.vue.riff.v[(size_t) i].len);
+        visibles = juce::jmax (visibles, ctx.vue.riff.v[(size_t) i].len);
     for (auto& g : grilles)
-        g->montrer (ctx.vue.riff, pas);
+        g->montrer (ctx.vue.riff, visibles);
     famille->setButtonText ("Motif : " + u (textes::famille (ctx.vue.riff.fam).nom));
+    for (int i = 0; i < 2; ++i)
+    {
+        const int len = i < ctx.vue.riff.nb ? ctx.vue.riff.v[(size_t) i].len : 0;
+        compte[(size_t) i]->setButtonText (len > 0 ? juce::String (len) + " pas" : juce::String ("vide"));
+        for (size_t q = 0; q < longueurs.size(); ++q)
+            pas[(size_t) i][q]->setToggleState (longueurs[q] == len, juce::dontSendNotification);
+    }
     for (auto* a : accords)
         a->setVisible (ctx.vue.riff.fam == Famille::accords);
     for (auto* a : deux)
@@ -247,12 +381,6 @@ juce::String PageMotifs::texte() const
 
 void PageMotifs::paint (juce::Graphics& g)
 {
-    for (int i = 0; i < 2; ++i)
-    {
-        g.setColour (ui::colours::text);
-        g.setFont (ui::body (13.0f));
-        g.drawText (i < ctx.vue.riff.nb ? juce::String (ctx.vue.riff.v[(size_t) i].len) + " pas" : juce::String ("vide"), 44, 178 + i * 216, 70, 26, juce::Justification::centred);
-    }
     ui::drawPanel (g, { 18, 576, 1244, 212 });
     titre (g, "Réglages du motif", 34, 584);
     titre (g, "Hauteurs", 464, 584);
@@ -260,16 +388,18 @@ void PageMotifs::paint (juce::Graphics& g)
     juce::AttributedString as;
     as.append (texte(), ui::body (13.5f), ui::colours::text);
     as.setLineSpacing (3.0f);
-    as.draw (g, { 800, 606, 440, 176 });
+    as.draw (g, { 800, 606, 440, 130 });
+    for (int s = 0; s < 2; ++s)
+        titre (g, s == 0 ? "Séq. 1 joue avec" : "Séq. 2 joue avec", 232 + s * 516, 742, 190);
     // Legende
     int x = 1000;
     for (const auto& [n, c] : { std::pair { "noyau", ui::colours::accent }, { "ornement", ui::colours::variation }, { "vient de changer", ui::colours::evolution } })
     {
         g.setColour (c);
-        g.fillRect (x, 110, 8, 8);
+        g.fillRect (x, 145, 8, 8);
         g.setColour (ui::colours::dim);
         g.setFont (ui::body (12.0f));
-        g.drawText (n, x + 12, 106, 100, 16, juce::Justification::centredLeft);
+        g.drawText (n, x + 12, 141, 100, 16, juce::Justification::centredLeft);
         x += 24 + juce::GlyphArrangement::getStringWidthInt (ui::body (12.0f), n);
     }
 }
@@ -277,7 +407,7 @@ void PageMotifs::paint (juce::Graphics& g)
 //======================================================================================================================
 Bloc::Bloc (Partage& c, int s, int b, const char* t, int i) : ctx (c), seq (s), bloc (b), inter (i), titre (ui::libelle (u (t))), ecran (c, s, b)
 {
-    if (b >= P::bConv)
+    if (! P::estSon (b))
         couleur = couleurEffet (b);
     addAndMakeVisible (ecran);
     de.setTooltip (u ("Tire ce bloc au hasard, d'une façon qui va à ce son."));
@@ -321,6 +451,15 @@ void Bloc::pot (int p, const char* n, int quand)
     addChildComponent (*pieces.back().c);
     avecPlus |= quand == plus;
 }
+void Bloc::deuxSons (int p)
+{
+    pieces.push_back ({ std::make_unique<DeuxSons> (ctx.proc, ind (p)), toujours, 22, nullptr });
+    addChildComponent (*pieces.back().c);
+}
+bool Bloc::voir (int q) const noexcept
+{
+    return q == toujours || (q == plus ? tout : q >= 64 ? (q & (128 << juce::jmax (0, source))) != 0 : q == source);
+}
 void Bloc::suivre()
 {
     if (! plie)
@@ -336,18 +475,22 @@ void Bloc::suivre()
         on = o;
         repaint();
     }
-    if (bloc == P::bSource)
-        if (const int s = juce::roundToInt (ctx.proc.valeur (ind (sSource))); s != source)
+    if (condition >= 0)
+        if (const int s = juce::roundToInt (ctx.proc.valeur (ind (condition))); s != source)
             resized();
 }
 void Bloc::resized()
 {
-    source = bloc == P::bSource ? juce::roundToInt (ctx.proc.valeur (ind (sSource))) : -1;
+    source = condition >= 0 ? juce::roundToInt (ctx.proc.valeur (ind (condition))) : -1;
+    int potards = 0;
+    for (auto& p : pieces)
+        potards += p.p != nullptr;
+    const bool tourne = tout && potards > 12; // trop pour une page : les reglages de plus prennent la place des autres
     ecran.setVisible (! plie);
     de.setVisible (! plie);
     cadenas.setVisible (! plie);
     for (auto& p : pieces)
-        p.c->setVisible (! plie && (p.quand == toujours || (p.quand == plus ? tout : p.quand == source)));
+        p.c->setVisible (! plie && voir (p.quand) && ! (tourne && p.p != nullptr && p.quand == toujours));
     if (plie)
     {
         marche.setBounds (0, 8, getWidth(), 20);
@@ -390,13 +533,13 @@ void Bloc::resized()
 void Bloc::paint (juce::Graphics& g)
 {
     ui::drawPanel (g, getLocalBounds());
-    if (bloc >= P::bConv)
+    if (! P::estSon (bloc))
     {
         g.setColour (couleur.withAlpha (on ? 0.8f : 0.25f));
         g.drawRoundedRectangle (getLocalBounds().toFloat().reduced (0.5f), ui::metrics::corner, 1);
     }
     g.setFont (ui::policeLibelle (9.5f));
-    g.setColour (! on ? ui::colours::dim : bloc >= P::bConv ? couleur : ui::colours::text);
+    g.setColour (! on ? ui::colours::dim : ! P::estSon (bloc) ? couleur : ui::colours::text);
     if (plie)
     {
         juce::Graphics::ScopedSaveState garde (g);
@@ -404,10 +547,29 @@ void Bloc::paint (juce::Graphics& g)
         g.drawText (titre, getWidth() / 2 - 70, 102, 140, 16, juce::Justification::centred);
         return;
     }
-    g.drawText (titre + (avecPlus ? u (tout ? " ▾" : " ▸") : juce::String()), 10, 4, getWidth() - 90, 24, juce::Justification::centredLeft, true);
+    if (deplacer != nullptr)
+        for (int i = 0; i < 6; ++i)
+            g.fillEllipse (10 + (float) (i % 2) * 4, 11 + (float) (i / 2) * 4, 2, 2);
+    g.drawText (titre + (avecPlus ? u (tout ? " ▾" : " ▸") : juce::String()), deplacer != nullptr ? 22 : 10, 4, getWidth() - (deplacer != nullptr ? 102 : 88), 24, juce::Justification::centredLeft, true);
+}
+void Bloc::mouseDrag (const juce::MouseEvent& e)
+{
+    if (deplacer == nullptr || e.getMouseDownY() >= 30 || (! glisse && std::abs (e.getDistanceFromDragStartX()) < 6))
+        return;
+    glisse = true;
+    setMouseCursor (juce::MouseCursor::DraggingHandCursor);
+    // le bloc bouge sous la souris : la distance se mesure dans la page
+    const auto q = e.getEventRelativeTo (getParentComponent());
+    deplacer (q.x - q.getMouseDownX(), false);
 }
 void Bloc::mouseUp (const juce::MouseEvent& e)
 {
+    if (std::exchange (glisse, false))
+    {
+        setMouseCursor (juce::MouseCursor::NormalCursor);
+        deplacer (0, true);
+        return;
+    }
     if (pliable && (plie || e.y < 30))
     {
         plie = ! plie;
@@ -425,20 +587,23 @@ PageSon::PageSon (Partage& c, int s) : Page (c), seq (s)
     nom = &garder (new Selecteur (presetsSon (proc, s), [this] { return proc.affiches.son[(size_t) seq]; }, u ("Son retouché")), { 18, 168, 300, 28 });
     icone (Ic::de, "Son entier", "Tire tous les blocs sans cadenas.", { 334, 168, 118, 28 }, [this] { proc.varierSon (seq); });
     icone (Ic::de, "Varier un peu", "Le même son, un peu plus loin.", { 456, 168, 138, 28 }, [this] { proc.varierSon (seq, true); });
+    icone (Ic::de, "Réglages seuls", "D'autres réglages, sans changer de type de son : la source, l'instrument, le filtre et la saturation restent.", { 598, 168, 150, 28 }, [this] { proc.varierReglages (seq); });
     bouton (s == 0 ? "Copier vers le son 2" : "Copier vers le son 1", "L'autre son devient celui-ci.", { 946, 168, 180, 28 }, [this] { proc.copierSon (seq, 1 - seq); });
     bouton ("Échanger 1 et 2", "Les deux sons changent de place, les motifs restent.", { 1130, 168, 132, 28 }, [this] { proc.echangerSons(); });
 
-    static const char* noms[] = { "1 · Source", "2 · Filtre", "EQ 1 · avant", "3 · Saturation", "EQ 2 · après", "4 · Compression" };
-    for (int i = 0; i < 6; ++i)
+    static const char* noms[] = { "Source", "Filtre", "EQ 1 · avant", "Saturation", "EQ 2 · après", "Compression", "Enveloppe" };
+    static constexpr int inter[] = { -1, sFiltreOn, sEq1, sSatOn, sEq2, sCompOn, -1 };
+    for (int i = 0; i < 7; ++i)
     {
-        const int inter = i == 2 ? parSon (s, sEq1) : i == 4 ? parSon (s, sEq2) : -1;
-        auto* b = blocs[(size_t) i] = &garder (new Bloc (c, s, i, noms[i], inter), {});
+        const int q = inter[i] < 0 ? -1 : parSon (s, inter[i]);
+        auto* b = blocs[(size_t) i] = &garder (new Bloc (c, s, i < 6 ? i : (int) P::bEnv, noms[i], q), {});
         b->change = [this] { placer(); };
-        b->pliable = inter >= 0;
-        b->plie = inter >= 0 && proc.valeur (inter) < 0.5f;
+        b->pliable = i == 2 || i == 4;
+        b->plie = b->pliable && proc.valeur (q) < 0.5f;
     }
+    blocs[0]->condition = blocs[6]->condition = sSource;
     auto& a = *blocs[0];
-    a.grille (sSource, { 3, 2 });
+    a.grille (sSource, { 2, 2, 1 });
     a.grille (sPoly, { 2 }, 0);
     a.pot (sOnde, "Wave", 0);
     a.pot (sSub, "Sub", 0);
@@ -452,7 +617,7 @@ PageSon::PageSon (Partage& c, int s) : Page (c), seq (s)
     a.grille (sTable, { 3 }, 2);
     a.pot (sPosition, "Position", 2);
     a.pot (sWarp, "Warp", 2);
-    a.grille (sCorde, { 4 }, 3);
+    a.grille (sCorde, { 2, 2 }, 3);
     a.pot (sDoigt, "Finger", 3);
     a.pot (sPlace, "Position", 3);
     a.pot (sMute, "Mute", 3);
@@ -464,16 +629,21 @@ PageSon::PageSon (Partage& c, int s) : Page (c), seq (s)
     a.pot (sAnneau, "Ring", 4);
     a.pot (sClair, "Tone", 4);
     a.pot (sTube, "Tube", 4);
-    a.pot (sTenue, "Length");
+    a.pot (sGlide, "Glide", Bloc::parmi ({ 0, 2 })); // les autres sources frappent chaque note
     a.pot (sOctave, "Octave");
+    auto& v = *blocs[6];
+    v.pot (sAttaqueA, "Attack");
+    v.pot (sTenue, "Decay");
+    v.pot (sSustain, "Sustain", Bloc::parmi ({ 0, 1, 2 })); // une corde ou une lame ne tient pas
+    v.pot (sRelache, "Release");
     auto& f = *blocs[1];
     f.grille (sFiltre, { 2, 2 });
     f.pot (sCut, "Cutoff");
     f.pot (sRes, "Résonance");
-    f.pot (sEnv, "Env");
+    f.pot (sEnv, "Env Amount");
+    f.pot (sEnvAtt, "Attack");
     f.pot (sDec, "Decay");
     f.pot (sAccent, "Accent");
-    f.pot (sGlide, "Glide");
     for (int e = 0; e < 2; ++e)
     {
         auto& q = *blocs[e == 0 ? 2 : 4];
@@ -498,15 +668,16 @@ PageSon::PageSon (Partage& c, int s) : Page (c), seq (s)
 }
 void PageSon::placer()
 {
-    if (blocs[5] == nullptr)
+    if (blocs[6] == nullptr)
         return;
     int plies = 0;
     for (auto* b : blocs)
         plies += b->plie;
-    const int l = (1244 - 5 * 8 - plies * 34) / (6 - plies);
+    const int l = (1244 - 6 * 8 - plies * 34) / (7 - plies);
     int x = 18;
-    for (auto* b : blocs)
+    for (int i : { 0, 6, 1, 2, 3, 4, 5 }) // l'enveloppe a cote de la source
     {
+        auto* b = blocs[(size_t) i];
         const int w = b->plie ? 34 : l;
         b->setBounds (x, 208, w, 530);
         b->resized();
@@ -524,7 +695,6 @@ PageEffets::PageEffets (Partage& c) : Page (c)
 {
     nom = &garder (new Selecteur (presetsEffets (proc), [this] { return proc.affiches.effets; }, u ("Effets retouchés")), { 18, 168, 300, 28 });
     icone (Ic::de, "Tous les effets", "Tire tous les effets sans cadenas.", { 334, 168, 150, 28 }, [this] { proc.varierEffets(); });
-    choix (fOrdre, "", { 506, 168, 250, 28 });
     auto& d = garder (new ui::Curseur (ui::colours::accent), { 1060, 170, 202, 24 });
     d.setTooltip (table()[fDosage].bulle);
     d.onDragStart = [this] { proc.retenirGeste(); };
@@ -532,20 +702,27 @@ PageEffets::PageEffets (Partage& c) : Page (c)
     static const char* noms[] = { "Convolution", "Stereo", "Lo-fi", "Delay", "Reverb", "Limiter" };
     static constexpr int inter[] = { fConv, fLarge, fLofi, fDelay, fReverb, fLimiter };
     for (int i = 0; i < 6; ++i)
-        blocs[(size_t) i] = &garder (new Bloc (c, 0, P::bConv + i, noms[i], inter[i]), { 18 + i * 208 + (i > 2) * 0, 224, 204, 514 });
+        blocs[(size_t) i] = &garder (new Bloc (c, 0, P::bConv + i, noms[i], inter[i]), { place (i), 224, 204, 514 });
+    for (int i = 0; i < 3; ++i)
+        blocs[(size_t) i]->deplacer = [this, i] (int dx, bool lache) { deplacer (i, dx, lache); };
+    blocs[5]->condition = fLimType;
     auto &k = *blocs[0], &s = *blocs[1], &l = *blocs[2], &e = *blocs[3], &r = *blocs[4], &m = *blocs[5];
     k.grille (fConvType, { 4 });
-    k.menu (fConvSur, "Sur");
+    k.deuxSons (fConvSur);
     k.pot (fConvTaille, "Size");
     k.pot (fConvTon, "Tone");
+    k.pot (fConvDecay, "Decay");
     k.pot (fConvMix, "Mix");
-    s.grille (fLargeType, { 3 });
-    s.menu (fLargeSur, "Sur");
+    k.pot (fConvAvance, "Pre-delay", Bloc::plus);
+    k.pot (fConvBas, "Low cut", Bloc::plus);
+    k.pot (fConvLargeur, "Width", Bloc::plus);
+    s.grille (fLargeType, { 2, 2 });
+    s.deuxSons (fLargeSur);
     s.pot (fLargeur, "Width");
     s.pot (fVitesse, "Rate");
     s.pot (fLargeMix, "Mix");
     l.grille (fLofiType, { 2 });
-    l.menu (fLofiSur, "Sur");
+    l.deuxSons (fLofiSur);
     l.pot (fUsure, "Drive");
     l.pot (fWow, "Wow");
     l.pot (fLofiMix, "Mix");
@@ -564,27 +741,88 @@ PageEffets::PageEffets (Partage& c) : Page (c)
     r.pot (fTaille, "Size");
     r.pot (fAmorti, "Damping", Bloc::plus);
     r.pot (fAvance, "Pre-delay", Bloc::plus);
+    r.pot (fPremieres, "Early", Bloc::plus);
+    r.pot (fDiffusion, "Diffusion", Bloc::plus);
+    r.pot (fGrave, "Bass decay", Bloc::plus);
     r.pot (fBasse, "Low cut", Bloc::plus);
+    r.pot (fAigu, "High cut", Bloc::plus);
     r.pot (fRevLargeur, "Width", Bloc::plus);
     r.pot (fNage, "Mod", Bloc::plus);
+    r.pot (fNageVite, "Mod Rate", Bloc::plus);
     r.pot (fRevDuck, "Ducking", Bloc::plus);
+    r.pot (fDuckFin, "Duck release", Bloc::plus);
     m.grille (fLimType, { 2 });
-    m.pot (fPousse, "Drive");
+    m.pot (fPousse, "Drive", 0);
+    m.pot (fPousse, "Depth", 1);
+    m.pot (fOttTemps, "Time", 1);
+    m.pot (fOttStyle, "Upward", 1);
+    m.pot (fOttEntree, "Input", 1);
+    m.pot (fOttGrave, "Low", 1);
+    m.pot (fOttMedium, "Mid", 1);
+    m.pot (fOttAigu, "High", 1);
     m.pot (fRendu, "Make-up");
     m.pot (fLimMix, "Mix");
     m.pot (gVolume, "Volume");
     for (auto* b : blocs)
         b->resized();
+    ranger();
+}
+static constexpr int ordresEffets[6][3] = { { 0, 1, 2 }, { 0, 2, 1 }, { 1, 0, 2 }, { 1, 2, 0 }, { 2, 0, 1 }, { 2, 1, 0 } }; // les choix de fOrdre
+void PageEffets::ranger()
+{
+    ordre = juce::jlimit (0, 5, juce::roundToInt (proc.valeur (fOrdre)));
+    for (int i = 0; i < 3; ++i)
+        if (const int e = ordresEffets[ordre][i]; e != pris)
+            blocs[(size_t) e]->setTopLeftPosition (place (i), 224);
+}
+/** Le bloc suit la souris, les deux autres lui font de la place ; l'ordre ne change qu'au lacher. */
+void PageEffets::deplacer (int effet, int dx, bool lache)
+{
+    auto& b = *blocs[(size_t) effet];
+    if (! lache)
+    {
+        int depart = 0;
+        for (int i = 0; i < 3; ++i)
+            if (ordresEffets[ordre][i] == effet)
+                depart = i;
+        pris = effet;
+        b.toFront (false);
+        b.setTopLeftPosition (juce::jlimit (place (0) - 10, place (2) + 10, place (depart) + dx), 224);
+    }
+    const int vise = juce::jlimit (0, 2, juce::roundToInt ((float) (b.getX() - place (0)) / 208));
+    int autres[2], n = 0;
+    for (int i = 0; i < 3; ++i)
+        if (ordresEffets[ordre][i] != effet)
+            autres[n++] = ordresEffets[ordre][i];
+    int neuf[3];
+    for (int i = 0, k = 0; i < 3; ++i)
+    {
+        neuf[i] = i == vise ? effet : autres[k++];
+        if (neuf[i] != effet)
+            blocs[(size_t) neuf[i]]->setTopLeftPosition (place (i), 224);
+    }
+    if (! lache)
+        return;
+    pris = -1;
+    for (int o = 0; o < 6; ++o)
+        if (std::equal (neuf, neuf + 3, ordresEffets[o]) && o != ordre)
+        {
+            proc.retenirGeste (fOrdre);
+            proc.poser (fOrdre, (float) o);
+        }
+    ranger();
 }
 void PageEffets::suivre (bool)
 {
     nom->suivre();
+    if (pris < 0 && juce::roundToInt (proc.valeur (fOrdre)) != ordre)
+        ranger();
     for (auto* b : blocs)
         b->suivre();
 }
 void PageEffets::paint (juce::Graphics& g)
 {
-    titre (g, "Matière, dans l'ordre choisi", 20, 206);
+    titre (g, "Matière : glisse un titre pour changer l'ordre", 20, 206);
     titre (g, "Espace, un send par son", 644, 206);
     titre (g, "Master", 1060, 206);
     g.setFont (ui::body (13.0f));

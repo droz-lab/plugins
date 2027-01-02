@@ -95,12 +95,12 @@ std::vector<Def> construire()
         f.nombre ("ring", "Ring", 0, 1, 0.35f, "Combien de temps la lame chante.");
         f.nombre ("tone", "Tone", 0, 1, 0.5f, "La force des partiels aigus.");
         f.nombre ("tube", "Tube", 0, 1, 0.3f, "Le tube sous la lame, comme un balafon ou un vibraphone.");
-        f.nombre ("length", "Length", 0.03f, 2, s == 0 ? 0.3f : 0.5f, "La longueur des notes.", "s", 0.4f);
+        f.nombre ("length", "Decay", 0.03f, 2, s == 0 ? 0.3f : 0.5f, "En combien de temps la note retombe vers Sustain. Court, il raccourcit aussi les notes tenues.", "s", 0.4f);
         f.parmi ("filter", "Filtre", { "Ladder", "Diode", "Scream", "Vowel" }, 0, "Ladder : rond et gras. Diode : serré. Scream : il crie. Vowel : des voyelles.");
         f.nombre ("cut", "Cutoff", 1, 9.4f, 6.4f, "L'ouverture du filtre.", "oct");
         f.nombre ("res", "Résonance", 0, 1, 0.15f, "Le filtre chante à sa coupure.");
-        f.nombre ("env", "Env", 0, 5, 0.8f, "De combien chaque note ouvre le filtre.", "oct");
-        f.nombre ("decay", "Decay", 0.02f, 2, 0.16f, "En combien de temps le filtre se referme.", "s", 0.2f);
+        f.nombre ("env", "Env Amount", 0, 5, 0.8f, "De combien chaque note ouvre le filtre, comme l'Env Mod d'une 303.", "oct");
+        f.nombre ("decay", "Decay filtre", 0.02f, 2, 0.16f, "En combien de temps le filtre se referme.", "s", 0.2f);
         f.nombre ("accent", "Accent", 0, 1, 0.4f, "Ce que les notes fortes ajoutent. Plusieurs accents de suite montent, comme sur une 303.");
         f.nombre ("glide", "Glide", 0.002f, 0.4f, 0.03f, "La durée du glissé entre deux notes liées.", "s", 0.05f);
         for (int e = 1; e <= 2; ++e)
@@ -182,9 +182,9 @@ std::vector<Def> construire()
     f.nombre ("conv_mix", "Conv. Mix", 0, 1, 0.5f, "Du son seul à l'objet seul.");
     f.parmi ("conv_sur", "Convolution sur", sur, 2, "Le son qui passe dans cet effet.");
     f.bascule ("stereo", "Stereo", false, "Élargit le son. Le grave reste au centre.");
-    f.parmi ("stereo_type", "Type de Stereo", { "Double", "Chorus", "Haas" }, 0, "Double : deux doublures. Chorus : ça ondule. Haas : la droite arrive après.");
+    f.parmi ("stereo_type", "Type de Stereo", { "Double", "Chorus", "Haas", "Cross" }, 0, "Double : deux doublures. Chorus : ça ondule. Haas : la droite arrive après. Cross : les deux sons se croisent de gauche à droite.");
     f.nombre ("stereo_width", "Width", 0, 1, 0.5f, "L'écart entre les deux côtés.");
-    f.nombre ("stereo_rate", "Rate", 0, 1, 0.3f, "La vitesse de l'ondulation.");
+    f.nombre ("stereo_rate", "Rate", 0, 1, 0.3f, "La vitesse du mouvement. En Cross, tout en bas : fixe, un son de chaque côté.");
     f.nombre ("stereo_mix", "Stereo Mix", 0, 1, 0.6f, "La quantité d'effet.");
     f.parmi ("stereo_sur", "Stereo sur", sur, 2, "Le son qui passe dans cet effet.");
     f.bascule ("lofi", "Lo-fi", false, "Use le son : bande ou crush.");
@@ -253,6 +253,47 @@ std::vector<Def> construire()
     f.bascule ("stutter", "Stutter", false, "À tenir : la dernière note bégaie en doubles croches.");
     f.bascule ("noyau_seul", "Noyau seul", false, "À tenir : seules les notes du noyau jouent.");
     f.bascule ("mute_riff", "Mute", false, "À tenir : plus de notes, les queues finissent.");
+
+    // Ajoutes en 0.3
+    for (int s = 0; s < 2; ++s)
+    {
+        f.avantId = "s" + juce::String (s + 1) + "_";
+        f.avantNom = juce::String (s + 1) + " ";
+        f.groupe = s == 0 ? Groupe::son1 : Groupe::son2;
+        f.bascule ("filter_on", "Filtre actif", true, "Le filtre et son enveloppe.");
+        f.bascule ("sat_on", "Saturation active", true, "La saturation, avec sa chaleur.");
+        f.bascule ("comp_on", "Compression active", true, "La compression, son sidechain et son make-up.");
+        f.nombre ("attack", "Attack", 0.001f, 2, 0.001f, "En combien de temps la note arrive.", "s", 0.12f);
+        f.nombre ("sustain", "Sustain", 0, 1, 0, "Ce qui reste tant que la note dure.");
+        f.nombre ("release", "Release", 0.005f, 3, 3, "En combien de temps la note s'éteint une fois finie. Tout en haut, sans Sustain : rien ne la coupe.", "s", 0.2f);
+        f.nombre ("env_attack", "Attack filtre", 0.001f, 1.5f, 0.001f, "En combien de temps l'enveloppe ouvre le filtre.", "s", 0.1f);
+    }
+    f.avantId = f.avantNom = {};
+    f.groupe = Groupe::effets;
+    f.nombre ("conv_decay", "Conv. Decay", 0, 1, 1, "L'objet résonne en entier, ou s'étouffe.");
+    f.nombre ("conv_predelay", "Conv. Pre-delay", 0, 120, 0, "L'objet répond après le son.", "ms", 25);
+    f.nombre ("conv_lowcut", "Conv. Low cut", 20, 1000, 20, "Ce qui est plus grave n'entre pas dans l'objet.", "Hz", 160);
+    f.nombre ("conv_width", "Conv. Width", 0, 1.6f, 1, "L'objet au centre, ou très large.");
+    f.nombre ("reverb_highcut", "Reverb High cut", 2000, 20000, 12000, "Ce qui est plus aigu n'entre pas dans la réverb.", "Hz", 7000);
+    f.nombre ("reverb_diffusion", "Diffusion", 0, 1, 0.75f, "Des échos qu'on distingue, ou un nuage lisse.");
+    f.nombre ("reverb_bass", "Bass decay", 0.5f, 2, 1, "Le grave s'éteint plus vite, ou plus lentement, que le reste.", "x", 1.1f);
+    f.nombre ("reverb_early", "Early", -60, 0, -12, "Les premières réflexions : les murs de la pièce.", "dB", -18);
+    f.nombre ("reverb_mod_rate", "Mod Rate", 0.05f, 3, 0.5f, "La vitesse de l'ondulation de la queue.", "Hz", 0.5f);
+    f.nombre ("reverb_duck_release", "Duck Release", 50, 2000, 320, "En combien de temps la réverb remonte après une note.", "ms", 320);
+    f.nombre ("ott_time", "OTT Time", 0, 1, 0.35f, "Rapide et nerveux, ou lent et lisse.");
+    f.nombre ("ott_style", "OTT Upward", 0, 1, 1, "Combien les sons faibles remontent. À zéro : une compression ordinaire.");
+    f.nombre ("ott_input", "OTT Input", -18, 18, 0, "Le niveau qui entre dans les trois bandes.", "dB");
+    f.nombre ("ott_low", "OTT Low", -12, 12, 0, "Le niveau du grave, sous 120 Hz.", "dB");
+    f.nombre ("ott_mid", "OTT Mid", -12, 12, 0, "Le niveau du médium.", "dB");
+    f.nombre ("ott_high", "OTT High", -12, 12, 0, "Le niveau de l'aigu, au-dessus de 2500 Hz.", "dB");
+    f.groupe = Groupe::aucun; // c'est le morceau, pas le motif : une memoire n'y touche pas
+    const auto deux = [&f] (const char* id, const char* nom, std::initializer_list<const char*> l, const char* bulle) {
+        for (int s = 1; s <= 2; ++s)
+            f.parmi ((id + juce::String (s)).toRawUTF8(), (juce::String (s) + " " + u (nom)).toRawUTF8(), l, 0, bulle);
+    };
+    deux ("avec", "Joue avec", { "Personne", "Kick", "Snare", "Hats", "Percs", "Toute la batterie", "Un autre synthé" }, "Une partie de la Drum Machine, ou la piste d'un autre synthé Droz.");
+    deux ("relation", "Relation", { "Suit", "Évite", "Unisson", "Réponse" }, "Suit : elle s'en rapproche. Évite : elle se tait où l'autre frappe. Unisson : elle frappe avec. Réponse : elle répond juste après.");
+    deux ("adapte", "Qui s'adapte", { "Cette séquence", "L'autre" }, "Lequel des deux change ses notes. Un seul à la fois, sinon ils se vident l'un l'autre.");
     jassert ((int) f.t.size() == nbPar);
     return f.t;
 }
@@ -329,10 +370,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout disposition()
                 id, d.nom, r, d.defaut,
                 juce::AudioParameterFloatAttributes()
                     .withLabel (pourcent ? juce::String ("%") : coupure ? juce::String ("Hz") : d.unite)
-                    .withStringFromValueFunction ([pourcent, coupure, chiffres] (float v, int) {
+                    .withStringFromValueFunction ([pourcent, coupure, chiffres, s = d.unite == "s"] (float v, int) {
                         if (coupure)
                             return juce::String (juce::roundToInt (20 * std::exp2 (v)));
-                        return pourcent ? juce::String (juce::roundToInt (v * 100)) : chiffres == 0 ? juce::String (juce::roundToInt (v)) : juce::String (v, chiffres);
+                        return pourcent ? juce::String (juce::roundToInt (v * 100)) : chiffres == 0 ? juce::String (juce::roundToInt (v)) : juce::String (v, s && v < 0.0995f ? 3 : chiffres);
                     })
                     .withValueFromStringFunction ([pourcent, coupure] (const juce::String& s) {
                         const float v = s.replaceCharacter (',', '.').getFloatValue();
@@ -347,6 +388,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout disposition()
 namespace
 {
 int parmiN (float v, int n) noexcept { return juce::jlimit (0, n - 1, juce::roundToInt (v)); }
+}
+
+void enveloppeDe (Valeurs& v, int seq) noexcept
+{
+    const auto src = (Source) parmiN (v[(size_t) parSon (seq, sSource)], (int) Source::nb);
+    const bool tient = (src == Source::analog || src == Source::wavetable) && v[(size_t) parSon (seq, sPoly)] < 0.5f;
+    v[(size_t) parSon (seq, sAttaqueA)] = v[(size_t) parSon (seq, sEnvAtt)] = 0.001f;
+    v[(size_t) parSon (seq, sSustain)] = tient ? 1.0f : 0.0f;
+    v[(size_t) parSon (seq, sRelache)] = tient ? 0.015f : 3.0f;
 }
 
 Son versSon (const Valeurs& v, int seq) noexcept
@@ -387,6 +437,11 @@ Son versSon (const Valeurs& v, int seq) noexcept
     s.dec = lire (sDec);
     s.accent = lire (sAccent);
     s.glide = lire (sGlide);
+    s.filtreOn = lire (sFiltreOn) > 0.5f;
+    s.attaque = lire (sAttaqueA);
+    s.tient = lire (sSustain);
+    s.relache = lire (sRelache);
+    s.attaqueF = lire (sEnvAtt);
     return s;
 }
 
@@ -407,6 +462,8 @@ ReglagesChaine versChaine (const Valeurs& v, int seq) noexcept
     ReglagesChaine r;
     r.eq1 = eq (sEq1);
     r.eq2 = eq (sEq2);
+    r.satOn = lire (sSatOn) > 0.5f;
+    r.compOn = lire (sCompOn) > 0.5f;
     r.sat = parmiN (lire (sSat), 4);
     r.drive = lire (sDrive);
     r.chaud = lire (sChaud);
@@ -434,7 +491,7 @@ ReglagesEffets versEffets (const Valeurs& v) noexcept
     r.convMix = lire (fConvMix);
     r.convSur = (Sur) parmiN (lire (fConvSur), 3);
     r.large = on (fLarge);
-    r.largeType = parmiN (lire (fLargeType), 3);
+    r.largeType = parmiN (lire (fLargeType), 4);
     r.largeur = lire (fLargeur);
     r.vitesse = lire (fVitesse);
     r.largeMix = lire (fLargeMix);
@@ -470,6 +527,20 @@ ReglagesEffets versEffets (const Valeurs& v) noexcept
     r.rendu = lire (fRendu);
     r.limiterMix = lire (fLimMix);
     r.dosage = lire (fDosage);
+    r.convDecay = lire (fConvDecay);
+    r.convAvance = lire (fConvAvance);
+    r.convBas = lire (fConvBas);
+    r.convLargeur = lire (fConvLargeur);
+    r.aigu = lire (fAigu);
+    r.diffusion = lire (fDiffusion);
+    r.grave = lire (fGrave);
+    r.premieres = lire (fPremieres);
+    r.nageVite = lire (fNageVite);
+    r.duckFin = lire (fDuckFin);
+    r.ottTemps = lire (fOttTemps);
+    r.ottStyle = lire (fOttStyle);
+    r.ottEntree = lire (fOttEntree);
+    r.ottBandes = { lire (fOttGrave), lire (fOttMedium), lire (fOttAigu) };
     return r;
 }
 

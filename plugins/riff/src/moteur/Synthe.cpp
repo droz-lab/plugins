@@ -332,6 +332,9 @@ void Voix::prendreNote() noexcept
     p.anneau = cible.anneau;
     p.clair = cible.clair;
     p.tube = cible.tube;
+    p.attaque = cible.attaque;
+    p.attaqueF = cible.attaqueF;
+    p.relache = cible.relache;
 }
 
 /** Le nouveau type de source ou de filtre prend la place, silence fait. */
@@ -343,6 +346,7 @@ void Voix::adopter() noexcept
     p.source = cible.source;
     p.poly = cible.poly;
     p.filtre = cible.filtre;
+    p.filtreOn = cible.filtreOn;
     for (auto& c : corps)
         c.f = {};
     reglerFir();
@@ -416,7 +420,13 @@ void Voix::jouer (const int* m, int nb, float force, bool glisse, float duree, b
             o.acc = acc;
             o.gain = 1 / std::sqrt ((float) nb);
             o.porte = (long long) (duree * sr * (glisse ? 1.02 : std::min (1.0, 0.45 + 0.5 * p.tenue)));
+            if (! suite)
+            {
+                o.aF = p.attaqueF > 0.002f ? 0 : 1;
+                o.chute = 1;
+            }
             o.eF = suite ? std::max (o.eF, acc > 0.5f ? 0.75 : 0.35) : 1;
+            o.d = std::max (0.01f, p.tenue);
             o.t = 0;
         }
         return;
@@ -446,7 +456,9 @@ void Voix::lancer (double f, float note, float force, int, float duree, int reta
     o.gR = std::min (1.0f, 1 + pan);
     o.attente = retard;
     o.eF = 1;
+    o.aF = p.attaqueF > 0.002f ? 0 : 1;
     o.amp = 1;
+    o.porte = (long long) (duree * sr);
     for (auto& q : o.phase)
         q = alea();
     o.p1 = p.source == Source::fm ? 0 : alea();
@@ -460,7 +472,8 @@ void Voix::lancer (double f, float note, float force, int, float duree, int reta
 /** La corde : deux impulsions opposees (l'endroit ou on pince), adoucies par le doigt. L'aigu dure aussi longtemps qu'il doit. */
 void Voix::pincer (Corps& o, size_t k) noexcept
 {
-    static constexpr float tenues[] = { 1.0f, 0.34f, 0.42f, 0.6f }, brillances[] = { 0.74f, 0.62f, 0.56f, 0.5f };
+    static constexpr float tenues[] = { 1.0f, 0.34f, 0.5f, 0.85f }, brillances[] = { 0.74f, 0.62f, 0.48f, 0.38f };
+    static constexpr float pulpes[] = { 0, 0, 0.7f, 1.3f }; // un doigt plus large sur une corde plus grosse, en octaves
     const auto type = (size_t) std::clamp (p.corde, 0, 3);
     const double f = std::min (o.hz, sr * 0.2);
     o.d = std::max (0.02f, p.tenue * tenues[type] * (1 - 0.88f * p.mute) * (float) std::pow (f / 110, -0.25) * (0.8f + 0.4f * o.force));
@@ -478,7 +491,7 @@ void Voix::pincer (Corps& o, size_t k) noexcept
     for (int i = 0; i < o.n; ++i)
         b[i] = (i == 0 ? 1.0f : 0.0f) - (i == q ? 1.0f : 0.0f) + (alea() * 2 - 1) * 0.06f * (0.4f + p.doigt);
     // Le doigt : deux passages d'un passe-bas qui boucle
-    const float doux = (float) (1 - std::exp (-deuxPi * 500 * std::exp2 (4.6 * std::min (1.0f, p.doigt * 0.8f + 0.35f * o.force)) / sr));
+    const float doux = (float) (1 - std::exp (-deuxPi * 500 * std::exp2 (4.6 * std::min (1.0f, p.doigt * 0.8f + 0.35f * o.force) - pulpes[type]) / sr));
     for (int tourne = 0; tourne < 2; ++tourne)
     {
         float l = 0;
@@ -552,6 +565,12 @@ double Voix::simple (Corps& o, size_t k) noexcept
         double v = sortie * 1.5;
         if (p.claque > 0 && t < 0.05)
             v += (alea() * 2 - 1) * p.claque * 1.1 * std::exp (-t / 0.007) * (0.4 + 0.6 * o.force);
+        if (p.corde >= 2 && t < 0.06) // alto et cello : la caisse recoit aussi le coup du doigt, un toc de bois
+        {
+            static constexpr double tocs[2][3] = { { 245, 0.011, 0.55 }, { 128, 0.016, 0.8 } };
+            const auto& q = tocs[std::min (1, p.corde - 2)];
+            v += std::sin (deuxPi * q[0] * t) * std::exp (-t / q[1]) * q[2] * p.caisse * (0.35 + 0.65 * o.force);
+        }
         return v;
     }
     double y = 0;
@@ -584,9 +603,12 @@ void Voix::rendreCorps (Corps& o, size_t k, int n) noexcept
     stereo = stereo || deux || std::abs (o.gL - o.gR) > 0;
 
     // Filtre : la cible a la fin du petit bloc, on y va en ligne droite
-    o.eF *= std::exp (-m / (std::max (0.01f, cible.dec) * (1 - 0.3f * o.acc) * sr));
-    const double oct = cutL + 0.3 * (o.note - 48) / 12 + (o.force - 0.5) * 0.9 + p.env * (0.8 + 0.5 * o.acc) * o.eF
-                     + cible.accent * (o.ligne ? charge : o.acc) * (0.35 + 0.65 * o.eF);
+    if (o.aF < 1)
+        o.aF = std::min (1.0, o.aF + m / (std::max (0.001f, p.attaqueF) * sr));
+    else
+        o.eF *= std::exp (-m / (std::max (0.01f, cible.dec) * (1 - 0.3f * o.acc) * sr));
+    const double oct = cutL + 0.3 * (o.note - 48) / 12 + (o.force - 0.5) * 0.9 + p.env * (0.8 + 0.5 * o.acc) * o.eF * o.aF
+                     + cible.accent * (o.ligne ? charge : o.acc) * (0.35 + 0.65 * o.eF * o.aF);
     const double c = 20 * std::exp2 (std::clamp (oct, 0.0, 9.6));
     Coefs cf { p.filtre, std::min (1.0, resL + 0.12 * cible.accent * o.acc), fs, std::min (0.5, 0.0045 * 192000 / fs) };
     double g1 = 1 - std::exp (-2 * pi * std::min (c, fs * 0.14) / fs);
@@ -609,11 +631,15 @@ void Voix::rendreCorps (Corps& o, size_t k, int n) noexcept
     const double pg = (g1 - o.g) / (m * os);
 
     const double kG = 1 - std::exp (-1 / (std::max (0.002f, cible.glide) * fs));
-    const double kOuvre = 1 - std::exp (-1 / (0.0013 * sr)), kFerme = 1 - std::exp (-1 / (0.0048 * sr));
-    const double kFin = std::exp (-1 / ((p.source == Source::string || p.source == Source::mallet ? 0.09 : 0.035) * sr));
+    const double kOuvre = 1 - std::exp (-1 / (std::max (0.0013, p.attaque / 3.0) * sr)), kFerme = 1 - std::exp (-1 / (std::max (0.0048, p.relache / 3.0) * sr));
+    const bool seule = p.source == Source::string || p.source == Source::mallet; // elles retombent d'elles-memes
+    const double tient = seule ? 0.0 : (double) p.tient;
+    const bool libre = p.relache > 2.99f && tient < 0.001; // rien ne coupe la note : elle finit seule
+    const double kFin = std::exp (-1 / ((libre ? (seule ? 0.09 : 0.035) : std::max (0.0048, p.relache / 3.0)) * sr));
+    const double monte = 1 / (std::max (0.0015f, p.attaque) * sr);
     static constexpr double parSource[] = { 1.5, 0.75, 1.05, 0.85, 0.85 }; // a peu pres le meme volume d'une source a l'autre
     const double niveau = parSource[(size_t) p.source] * (o.ligne ? 0.55 + 0.5 * o.force : 0.25 + 0.72 * o.force) * o.gain;
-    const double kDec = o.ligne || p.source == Source::string || p.source == Source::mallet ? 1 : std::exp (-1 / (o.d * sr));
+    const double kDec = seule ? 1 : std::exp (-1 / (o.d * sr));
 
     // Unisson : un eventail de hauteurs, un eventail de places
     std::array<double, maxUni> dx {}, pl {}, pr {};
@@ -642,13 +668,14 @@ void Voix::rendreCorps (Corps& o, size_t k, int n) noexcept
                 --o.porte;
             o.amp += ((ouvert ? 1.0 : 0.0) - o.amp) * (ouvert ? kOuvre : kFerme);
         }
-        else
-            o.amp *= kDec;
-        if (o.lache)
+        else if (o.porte > 0)
+            --o.porte;
+        o.chute *= kDec;
+        if (o.lache || (! o.ligne && ! libre && o.porte <= 0))
             o.fin *= (float) kFin;
-        const double at = o.ligne ? 1 : std::min (1.0, (double) o.t / (0.0015 * sr)), ampli = o.amp * o.fin * at * niveau;
+        const double at = o.ligne ? 1 : std::min (1.0, (double) o.t * monte), ampli = o.amp * (tient + (1 - tient) * o.chute) * o.fin * at * niveau;
         double seul = 0;
-        if (p.source == Source::string || p.source == Source::mallet)
+        if (seule)
             seul = simple (o, k);
         ++o.t;
         for (int q = 0; q < os; ++q)
@@ -724,8 +751,8 @@ void Voix::rendreCorps (Corps& o, size_t k, int n) noexcept
                 case Source::nb: xl = xr = o.avant + (seul - o.avant) * (q + 1) / os; break;
             }
             const size_t w = (size_t) (i * os + q);
-            double yl = filtrer (o.f[0].s, o.f[0].fbh, cf, xl, o.g) * ampli;
-            double yr = deux ? filtrer (o.f[1].s, o.f[1].fbh, cf, xr, o.g) * ampli : yl;
+            double yl = (p.filtreOn ? filtrer (o.f[0].s, o.f[0].fbh, cf, xl, o.g) : xl) * ampli;
+            double yr = deux ? (p.filtreOn ? filtrer (o.f[1].s, o.f[1].fbh, cf, xr, o.g) : xr) * ampli : yl;
             if (! std::isfinite (yl) || ! std::isfinite (yr))
             {
                 o.f = {};
@@ -738,28 +765,35 @@ void Voix::rendreCorps (Corps& o, size_t k, int n) noexcept
     }
     o.g = g1;
     const double vieux = (double) o.t / sr;
-    if (o.ligne ? o.porte <= 0 && o.amp < 1.0e-4 : o.fin < 1.0e-3f || (kDec < 1 ? o.amp < 8.0e-4 : vieux > 7.5 * o.d * (p.source == Source::mallet && p.tube > 0 ? 1.7 : 1)))
+    if (o.ligne ? o.porte <= 0 && o.amp < 1.0e-4 : o.fin < 1.0e-3f || (kDec < 1 ? tient < 0.001 && o.chute < 8.0e-4 : vieux > 7.5 * o.d * (p.source == Source::mallet && p.tube > 0 ? 1.7 : 1)))
         o.actif = false;
 }
 
 void Voix::reglerCaisse (int type) noexcept
 {
     struct C { double f, q, g; };
-    static constexpr C caisses[4][8] = {
+    // Guitare et violon : des modes etroits, clairs. Alto et cello ne sont pas des violons transposes : des modes larges et serres
+    // dans le bas-medium, qui font le bois, et presque rien au-dessus de 2 kHz.
+    static constexpr C caisses[4][12] = {
         { { 98, 14, 0.9 }, { 204, 16, 0.8 }, { 290, 14, 0.5 }, { 412, 12, 0.5 }, { 640, 10, 0.4 }, { 980, 9, 0.35 }, { 1900, 6, 0.3 }, { 3100, 5, 0.22 } },
         { { 276, 12, 0.8 }, { 462, 14, 0.9 }, { 552, 14, 0.8 }, { 860, 10, 0.5 }, { 1260, 9, 0.5 }, { 1750, 7, 0.4 }, { 2600, 4, 0.6 }, { 3900, 5, 0.3 } },
-        { { 222, 12, 0.8 }, { 350, 14, 0.9 }, { 438, 14, 0.8 }, { 690, 10, 0.5 }, { 1000, 9, 0.45 }, { 1400, 7, 0.4 }, { 2050, 4, 0.5 }, { 3200, 5, 0.25 } },
-        { { 102, 11, 0.9 }, { 182, 13, 0.95 }, { 224, 13, 0.8 }, { 320, 10, 0.55 }, { 520, 9, 0.5 }, { 840, 8, 0.4 }, { 1450, 5, 0.42 }, { 2400, 5, 0.25 } },
+        { { 226, 9, 1.0 }, { 282, 11, 0.55 }, { 374, 12, 1.1 }, { 455, 12, 0.9 }, { 585, 8, 0.65 }, { 760, 7, 0.7 }, { 990, 6, 0.5 }, { 1260, 5, 0.36 }, { 1700, 5, 0.2 }, { 2400, 4, 0.13 }, { 3300, 4, 0.06 } },
+        { { 97, 8, 1.1 }, { 141, 10, 0.6 }, { 176, 12, 1.15 }, { 205, 13, 0.9 }, { 284, 9, 0.7 }, { 362, 8, 0.6 }, { 505, 7, 0.62 }, { 690, 6, 0.5 }, { 930, 5, 0.32 }, { 1350, 5, 0.17 }, { 2100, 4, 0.08 }, { 3000, 4, 0.04 } },
     };
-    for (size_t k = 0; k < 8; ++k)
+    for (size_t k = 0; k < caisse.size(); ++k)
     {
         const auto& x = caisses[std::clamp (type, 0, 3)][k];
-        const double w = deuxPi * std::min (x.f, 0.4 * sr) / sr, al = std::sin (w) / (2 * x.q), a0 = 1 + al;
         auto& r = caisse[k];
+        if (x.f <= 0)
+        {
+            r = {};
+            continue;
+        }
+        const double w = deuxPi * std::min (x.f, 0.4 * sr) / sr, al = std::sin (w) / (2 * x.q), a0 = 1 + al;
         r.b = x.g * al / a0 * 3.2;
         r.a1 = -2 * std::cos (w) / a0;
         r.a2 = (1 - al) / a0;
-        r.pan = k < 2 ? 0 : (k % 2 != 0 ? 0.3 : -0.3); // l'aigu de la caisse s'ecarte un peu
+        r.pan = k < 2 || x.f < 300 ? 0 : (k % 2 != 0 ? 0.3 : -0.3); // l'aigu de la caisse s'ecarte un peu
     }
     caisseDe = type;
 }
@@ -782,11 +816,12 @@ void Voix::rendre (float* L, float* R, int n) noexcept
         vers (p.position, cible.position);
         vers (p.warp, cible.warp);
         vers (p.env, cible.env);
+        vers (p.tient, cible.tient);
         cutL += k * (cible.cut + ouverture - cutL);
         resL += k * (cible.res - resL);
         prendreNote();
 
-        const bool change = p.source != cible.source || p.poly != cible.poly || p.filtre != cible.filtre;
+        const bool change = p.source != cible.source || p.poly != cible.poly || p.filtre != cible.filtre || p.filtreOn != cible.filtreOn;
         // Ceux-la changent le dessin de l'onde d'un coup : meme fondu
         const bool dessin = p.unisson != cible.unisson || p.fmType != cible.fmType || p.table != cible.table;
         for (auto& s : somme)
@@ -841,7 +876,7 @@ void Voix::rendre (float* L, float* R, int n) noexcept
                     cl += v * (1 - r.pan);
                     cr += v * (1 + r.pan);
                 }
-                const double sec = 1 - 0.55 * caisseL;
+                const double sec = 1 - (p.corde >= 2 ? 0.72 : 0.55) * caisseL;
                 y[0] = y[0] * sec + cl * caisseL * 1.5;
                 y[1] = y[1] * sec + cr * caisseL * 1.5;
             }

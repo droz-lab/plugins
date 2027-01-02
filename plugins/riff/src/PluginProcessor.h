@@ -2,6 +2,7 @@
 
 #include "Ecriture.h"
 #include "Reglages.h"
+#include "Voisins.h"
 #include "Textes.h"
 #include "Usine.h"
 #include "moteur/Algos.h"
@@ -10,6 +11,7 @@
 #include <droz/boson.h>
 #include <droz/dsp.h>
 #include <droz/mappeur.h>
+#include <droz/pistes.h>
 
 #include <atomic>
 #include <functional>
@@ -89,11 +91,15 @@ public:
     void varierMotif() { varierMotif (motif().fam); }
 
     // Les sons et les effets, bloc par bloc : 0 a 5 pour un son, 6 a 11 pour les effets
-    enum Bloc { bSource = 0, bFiltre, bEq1, bSat, bEq2, bComp, bConv, bStereo, bLofi, bDelay, bReverb, bLimiter, nbBlocs };
+    enum Bloc { bSource = 0, bFiltre, bEq1, bSat, bEq2, bComp, bConv, bStereo, bLofi, bDelay, bReverb, bLimiter, bEnv, nbBlocs };
+    static constexpr bool estSon (int bloc) noexcept { return bloc < bConv || bloc == bEnv; }
+    static constexpr int placeCadenas (int seq, int bloc) noexcept { return bloc == bEnv ? 18 + seq : estSon (bloc) ? bloc + 6 * seq : bloc + 6; }
     void varierBloc (int seq, int bloc);          // un tirage neuf
     void varierSon (int seq, bool unPeu = false); // les blocs sans cadenas
+    /** Les reglages continus, sans changer de source, de filtre ni d'instrument. bloc -1 : tous ceux sans cadenas. */
+    void varierReglages (int seq, int bloc = -1);
     void varierEffets();
-    bool cadenas (int seq, int bloc) const noexcept { return (verrous.load() >> (bloc >= bConv ? bloc + 6 : bloc + 6 * seq) & 1) != 0; }
+    bool cadenas (int seq, int bloc) const noexcept { return (verrous.load() >> placeCadenas (seq, bloc) & 1) != 0; }
     void cadenasser (int seq, int bloc, bool oui) noexcept;
     void choisirSon (int seq, int rang);
     void choisirEffets (int rang);
@@ -123,6 +129,7 @@ public:
     void ornements();
     void noyauNeuf();
     void seconde();
+    void allumer (int seq, bool oui);
     void revenir();
     void allerA (int etape);
     /** Entendre la version d'avant, puis de nouveau celle d'apres. */
@@ -139,6 +146,12 @@ public:
     /** Relie un reglage a une courbe (-1 : une nouvelle), autour de sa valeur. Renvoie la courbe, -1 si plus de place. */
     int relier (int param, int courbe);
     void delier (int param);
+    /** Une courbe qui ne pilote encore rien. -1 si plus de place. */
+    int nouvelleCourbe();
+    /** Une courbe qui va avec le son et le motif. `courbe` : sa place, -1 si rien a faire. Renvoie ce qu'elle fait, en clair. */
+    juce::String genererCourbe (int& courbe);
+    /** Ou est le potard d'une cible (un parametre, ou le reglage d'une courbe), de 0 a 1. */
+    float partCible (int cible) const;
 
     void annuler();
     void retablir();
@@ -187,11 +200,23 @@ public:
     std::array<std::atomic<float>, 2> reductionVue { 1.0f, 1.0f };
     std::array<std::atomic<bool>, 2> calcule { false, false };
     std::atomic<float> ecraseVu { 1 };
-    std::atomic<double> horlogeCourbes { 0 }; // en doubles croches : ou en sont les courbes
+    std::array<std::atomic<float>, riff::nbCourbes> tetes {}; // ou en est chaque courbe, de 0 a 1
     std::array<std::atomic<float>, riff::nbPar> entendu {}; // les reglages avec courbes, macros et gestes
     std::atomic<int> mesuresAvantEtape { -1 };
     void ecouterChaine (int seq, std::array<float, riff::Chaine::tailleEcoute>& s) const noexcept { chaines[(size_t) seq].ecouter (s); }
     int latenceChaine() const noexcept { return chaines[0].latence(); }
+
+    // « Joue avec » : chaque sequence, avec une partie de la batterie ou la piste d'un autre synthe Droz
+    struct Voisin { uint64_t instance = 0; droz::boson::Source source {}; juce::String nom; };
+    /** Les autres synthes Droz qui jouent en ce moment, avec le nom de leur piste. Fil de l'interface. */
+    std::vector<Voisin> synthes() const;
+    /** La Drum Machine est la ? */
+    bool batterieLa() const;
+    juce::String nomAvec (int seq) const;
+    /** La piste de l'hote ou nous sommes, pour les menus des autres. */
+    void nommerPiste (const juce::String&);
+    void jouerAvec (int seq, riff::Avec avec, const juce::String& piste = {});
+    std::array<std::atomic<uint32_t>, 2> masqueVu {}; // les coups de l'autre a la mesure d'avant, un bit par pas
 
     /** Hauteur entendue pour une note du motif, avec la tonalite, le mode et l'octave de la sequence. */
     int hauteurEntendue (int m, int seq) const noexcept;
@@ -224,8 +249,11 @@ private:
     Instant instant() const;
     void restaurer (const Instant&);
     riff::Consigne consigne() const noexcept;
+    riff::Compte composerSeconde (riff::Riff&) const;
     static uint32_t graineNeuve();
     void timerCallback() override;
+    void suivreVoisins();
+    void envoyerLien (int seq, int avec, int relation, bool lAutreSAdapte);
     void poserTombee();
     void nommerRappel (int);
     static bool pareils (const Instant&, const Instant&);
@@ -241,6 +269,7 @@ private:
     void changerMotif (long long k) noexcept;
     void quitterAvant (Partage&) noexcept;
     void calculer (double position) noexcept;
+    void finirNotes (int seq, double noires) noexcept;
     void jouerNotes (int seq, const int* m, int nb, float force, bool glisse, float duree, bool lie) noexcept;
     bool faireEvoluerCourbes (Partage&, uint32_t graine) noexcept;
     riff::algos::Permis permis() const noexcept;
@@ -248,6 +277,7 @@ private:
     /** Pose ces reglages d'un coup : le son ne passe pas par les etats du milieu. Fil de l'interface. */
     void poserTout (const Valeurs& x);
     Valeurs valeurs() const noexcept;
+    void retouche (int seq, int bloc);
     void tirer (Valeurs& x, int seq, int bloc, bool unPeu);
     void poserRiff (const riff::Riff& r, const riff::Mouvements* m);
     void rappeler (int i) noexcept;
@@ -265,6 +295,7 @@ private:
     // copie du fil audio
     riff::Riff joue;
     riff::Mouvements courbes;
+    riff::JeuCourbes jeu;
     uint32_t versionJouee = 0;
     Valeurs v {};       // valeurs du bloc, telles que les potards les donnent
     Valeurs e {};       // avec les courbes, les macros et les gestes
@@ -314,6 +345,23 @@ private:
 
     droz::boson::Lien boson;
     droz::boson::Etat etat;
+    droz::boson::Pistes pistes;
+    riff::Voisins voisins;
+    struct Lie // ce que l'autre sait de ce lien
+    {
+        int avec = 0, relation = 0, adapte = 0;
+        juce::String piste; // le nom de la piste du synthe suivi : il survit au projet, pas l'instance
+        uint32_t partenaire = 0;
+        uint8_t numero = 0;
+        bool aEnvoyer = false;
+    };
+    std::array<Lie, 2> lies;
+    std::array<juce::String, 2> pisteAvec;
+    int compteurVoisins = 0;
+    struct Sonne { std::array<int, riff::maxVoix> m {}; int nb = 0; long long fin = 0; };
+    std::array<Sonne, 2> sonne;  // les notes annoncees aux autres plugins, a relacher
+    std::array<int, 2> reporte { -1, -1 }; // une note du noyau que l'autre a poussee d'un pas
+    double noiresPas = 0;
     uint32_t curseur = 0;
     bool vivant = false;
     uint64_t instance = 1;
@@ -321,7 +369,7 @@ private:
     std::atomic<uint32_t> dernierBloc { 0 };
 
     std::shared_ptr<std::atomic<bool>> vie = std::make_shared<std::atomic<bool>> (true);
-    droz::boson::Mappeur mappeur { *this, droz::boson::Source::inconnue, "Riff" };
+    droz::boson::Mappeur mappeur { *this, droz::boson::Source::riff, "Riff" };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginProcessor)
 };

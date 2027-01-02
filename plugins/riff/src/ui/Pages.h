@@ -12,6 +12,8 @@ public:
     explicit Page (Partage& c) : ctx (c), proc (c.proc) { setInterceptsMouseClicks (false, true); }
     /** A chaque tic, quand la page est montree. neuf : le motif ou les courbes ont change. */
     virtual void suivre (bool neuf);
+    /** Une touche que l'editeur n'a pas prise. */
+    virtual bool touche (const juce::KeyPress&) { return false; }
 
 protected:
     Pot& pot (int param, const char* nom, juce::Rectangle<int>);
@@ -56,9 +58,23 @@ public:
     void paint (juce::Graphics&) override;
     void suivre (bool) override;
 
+    bool touche (const juce::KeyPress&) override;
+
 private:
+    static constexpr int yGrille (int s) { return 168 + s * 204; }
+    static constexpr int hGrille = 196;
+    static constexpr std::array<int, 6> longueurs { 8, 12, 16, 24, 32, 64 };
+    void outil (EditionGrille::Outil);
+    void menuLongueur (int s);
     juce::String texte() const;
+    EditionGrille edition;
+    std::array<droz::ui::BoutonIcone*, EditionGrille::nbOutils> outils {};
+    std::array<std::array<juce::TextButton*, 6>, 2> pas {};
+    std::array<juce::TextButton*, 2> compte {};
     std::array<std::unique_ptr<Grille>, 2> grilles;
+    void menuAvec (int s);
+    std::array<juce::TextButton*, 2> avec {};
+    std::array<std::array<juce::Component*, 2>, 2> lien {}; // relation, qui s'adapte
     std::array<Selecteur*, 2> sons {};
     juce::TextButton *famille = nullptr, *clavier = nullptr;
     std::vector<juce::Component*> accords, deux;
@@ -69,22 +85,34 @@ private:
 class Bloc final : public juce::Component
 {
 public:
-    enum Quand { toujours = -1, plus = -2 }; // sinon : seulement pour cette source
+    enum Quand { toujours = -1, plus = -2 }; // sinon : seulement pour ce choix (la source, ou le type du Limiter)
+    static constexpr int parmi (std::initializer_list<int> l) noexcept // ou pour plusieurs
+    {
+        int m = 64;
+        for (int i : l)
+            m |= 128 << i;
+        return m;
+    }
     Bloc (Partage&, int sequence, int bloc, const char* titre, int interrupteur = -1);
     void grille (int param, std::initializer_list<int> lignes, int quand = toujours);
     void menu (int param, const char* nom, int quand = toujours);
     void pot (int param, const char* nom, int quand = toujours);
+    void deuxSons (int param);
     void suivre();
+    void montrerTout (bool oui) { tout = oui; resized(); }
     void paint (juce::Graphics&) override;
     void resized() override;
+    void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     bool pliable = false, plie = false;
+    std::function<void (int dx, bool lache)> deplacer; // on le prend par son titre
+    int condition = -1; // le reglage dont depend ce qui s'affiche
     juce::Colour couleur { droz::ui::colours::accent };
     std::function<void()> change;
 
 private:
     struct Piece { std::unique_ptr<juce::Component> c; int quand = 0, h = 0; Pot* p = nullptr; };
-    int ind (int p) const { return bloc < PluginProcessor::bConv ? riff::parSon (seq, p) : p; }
+    int ind (int p) const { return PluginProcessor::estSon (bloc) ? riff::parSon (seq, p) : p; }
     Partage& ctx;
     const int seq, bloc, inter;
     juce::String titre;
@@ -95,7 +123,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> lien;
     std::vector<Piece> pieces;
     int source = -1;
-    bool tout = false, avecPlus = false, on = true;
+    bool voir (int quand) const noexcept;
+    bool tout = false, avecPlus = false, on = true, glisse = false;
 };
 
 class PageSon final : public Page
@@ -109,7 +138,7 @@ private:
     void placer();
     const int seq;
     Selecteur* nom = nullptr;
-    std::array<Bloc*, 6> blocs {};
+    std::array<Bloc*, 7> blocs {};
 };
 
 class PageEffets final : public Page
@@ -120,12 +149,16 @@ public:
     void paint (juce::Graphics&) override;
 
 private:
+    static int place (int i) { return 18 + i * 208; }
+    void ranger();
+    void deplacer (int effet, int dx, bool lache);
+    int ordre = -1, pris = -1;
     Selecteur* nom = nullptr;
     std::array<Bloc*, 6> blocs {};
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> lien;
 };
 
-/** La course d'un lien : deux poignees, le reglage va de l'une a l'autre. */
+/** La course d'un lien autour de son potard : deux poignees, de -100 a +100 % ; le trait du milieu est le potard. */
 class Course final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -137,14 +170,39 @@ public:
     void mouseUp (const juce::MouseEvent&) override { prise = 0; }
 
 private:
-    juce::Rectangle<float> piste() const { return getLocalBounds().toFloat().withTrimmedRight (120).reduced (7, 0); }
+    juce::Rectangle<float> piste() const { return getLocalBounds().toFloat().withTrimmedRight (132).reduced (7, 0); }
     Partage& ctx;
     int param = -1, prise = 0; // 1 : bas, 2 : haut, 3 : les deux
     float de = 0;
+    void poser (float moins, float plus);
     riff::Lien depart;
 };
 
-/** Une courbe dessinee, avec les notes en gris derriere. En grand, elle s'edite. */
+/** Un reglage d'une courbe. Une autre courbe peut le piloter, comme un potard : clic droit, ou glisser la courbe dessus. */
+class ReglageDeCourbe final : public juce::Component, public juce::DragAndDropTarget
+{
+public:
+    ReglageDeCourbe (Partage&, int reglage, int largeurNom);
+    int courbe = 0;
+    void suivre();
+    void paint (juce::Graphics&) override;
+    void resized() override { slider.setBounds (getLocalBounds().withTrimmedLeft (nom).withTrimmedRight (62)); }
+    void mouseDown (const juce::MouseEvent&) override;
+    bool isInterestedInDragSource (const SourceDetails& d) override { return d.description.isInt(); }
+    void itemDragEnter (const SourceDetails&) override { vise = true; repaint(); }
+    void itemDragExit (const SourceDetails&) override { vise = false; repaint(); }
+    void itemDropped (const SourceDetails&) override;
+
+private:
+    int cible() const noexcept { return riff::cibleCourbe (courbe, reglage); }
+    void menu();
+    Partage& ctx;
+    const int reglage, nom;
+    droz::ui::Curseur slider;
+    bool vise = false;
+};
+
+/** Une courbe dessinee, avec les notes en gris derriere. Elle s'edite, en petit comme en grand. */
 class VueCourbe final : public juce::Component, public juce::SettableTooltipClient
 {
 public:
@@ -203,6 +261,7 @@ private:
     int param = -1;
     VueCourbe vue;
     CommandesCourbe commandes;
+    ReglageDeCourbe amount;
     Course course;
     juce::TextButton muette { "Mute" }, retirer { "Retirer" }, ouvrirPage { "Ouvrir" };
 };
@@ -232,7 +291,8 @@ public:
     void paint (juce::Graphics&) override;
     void suivre (bool) override;
     void mouseDown (const juce::MouseEvent&) override;
-    bool hitTest (int x, int y) override { return x < 260 && y > 200; }
+    void mouseDrag (const juce::MouseEvent&) override;
+    bool hitTest (int x, int y) override { return (x < 250 && y > 200) || Page::hitTest (x, y); }
 
 private:
     void edite (const std::function<void (riff::CourbeRiff&)>&);
@@ -240,11 +300,14 @@ private:
     VueCourbe* vue = nullptr;
     CommandesCourbe* commandes = nullptr;
     juce::TextButton *muette = nullptr, *evolue = nullptr;
-    std::array<juce::Slider*, 4> reglages {};
-    std::array<Course*, 4> courses {};
-    std::array<juce::TextButton*, 4> croix {};
-    std::array<int, 4> params { -1, -1, -1, -1 };
+    static constexpr int nbLignes = 7;
+    std::array<ReglageDeCourbe*, riff::nbReglagesCourbe> reglages {};
+    std::array<Course*, nbLignes> courses {};
+    std::array<juce::TextButton*, nbLignes> croix {};
+    std::array<int, nbLignes> params {};
+    int enPlus = 0, fixes = 0;
     bool vide = true;
+    juce::String dit; // ce que Generer vient de faire
 };
 
 class PageEvolution final : public Page
@@ -254,7 +317,7 @@ public:
     void paint (juce::Graphics&) override;
     void suivre (bool) override;
     void mouseUp (const juce::MouseEvent&) override;
-    bool hitTest (int, int y) override { return y > 200 && y < 400; }
+    bool hitTest (int x, int y) override { return (y > 200 && y < 400) || Page::hitTest (x, y); }
 
 private:
     static juce::Rectangle<int> ligne (int i) { return { 18 + (i % 6) * 208, 236 + (i / 6) * 66, 200, 58 }; }

@@ -25,10 +25,10 @@ struct ReglagesEffets
     int ordre = 0; // des trois effets de matiere, voir `ordres`
     bool conv = false;
     int convType = 0;
-    float convTaille = 0.5f, convTon = 0.5f, convMix = 0.6f;
+    float convTaille = 0.5f, convTon = 0.5f, convMix = 0.6f, convDecay = 1, convAvance = 0, convBas = 20, convLargeur = 1; // avance en ms, bas en Hz
     Sur convSur = Sur::deux;
     bool large = false;
-    int largeType = 0; // Double, Chorus, Haas
+    int largeType = 0; // Double, Chorus, Haas, Cross
     float largeur = 0.5f, vitesse = 0.3f, largeMix = 0.6f;
     Sur largeSur = Sur::deux;
     bool lofi = false;
@@ -41,9 +41,12 @@ struct ReglagesEffets
     std::array<float, 2> delaySend { 0.15f, 0.15f };
     bool reverb = false, vintage = false;
     float duree = 1.8f, amorti = 6000, taille = 0.5f, avance = 15, basse = 180, revLargeur = 1, nage = 0.3f, revDuck = 0.3f;
+    float aigu = 12000, diffusion = 0.75f, grave = 1, premieres = -12, nageVite = 0.5f, duckFin = 320; // Hz, fois, dB, Hz, ms
     std::array<float, 2> reverbSend { 0.2f, 0.2f };
     bool limiter = false, ott = false;
     float pousse = 0.3f, rendu = 0, limiterMix = 1; // rendu en dB
+    float ottTemps = 0.35f, ottStyle = 1, ottEntree = 0;
+    std::array<float, 3> ottBandes {}; // grave, medium, aigu, en dB
     float dosage = 1;
 };
 /** 0 : Convolution, 1 : Stereo, 2 : Lo-fi. */
@@ -69,7 +72,8 @@ class Convolution
 public:
     void preparer (const Reponses& r, double sr);
     void vider() noexcept;
-    void regler (int type, float grandeur) noexcept { voulu = type; viseTaille = grandeur; }
+    /** chute : 1 la reponse entiere, 0 presque rien qu'un coup. */
+    void regler (int type, float grandeur, float chute) noexcept { voulu = type; viseTaille = grandeur; viseDecay = chute; }
     /** Remplace le contenu de L et R par la convolution seule. */
     void traiter (float* L, float* R, int n) noexcept;
 
@@ -79,8 +83,9 @@ private:
     const Reponses* r = nullptr;
     std::unique_ptr<juce::dsp::FFT> fft;
     int pos = 0, tete = 0, voulu = 0, actif = 0;
-    float viseTaille = 0.5f, taille = -1, porte = 0, pasPorte = 0.002f;
+    float viseTaille = 0.5f, taille = -1, viseDecay = 1, decay = 1, porte = 0, pasPorte = 0.002f, duree = 0.0027f; // duree : d'un morceau, en secondes
     std::array<std::vector<float>, 2> entree, sortie, histRe, histIm, direct;
+    std::vector<float> poids; // de chaque morceau de la reponse
     std::vector<float> travail, sommeRe, sommeIm;
 };
 
@@ -90,7 +95,8 @@ class Largeur
 public:
     void preparer (double sr);
     void vider() noexcept;
-    void traiter (float* L, float* R, int n, int type, float largeur, float vitesse) noexcept;
+    /** son : 0 ou 1. Cross les envoie en sens inverse ; `croise` est leur place commune, de -1 a 1. */
+    void traiter (float* L, float* R, int n, int type, float largeur, float vitesse, int son, double croiseDe, double croiseA) noexcept;
 
 private:
     double sr = 48000, phase = 0, l = 0.5, v = 0.3;
@@ -122,6 +128,10 @@ private:
         float convGain = 1;
         float dConv = 0, dLarge = 0, dTape = 0, dCrush = 0;
         double tl = 0, tr = 0;
+        std::array<double, 4> coupe {};
+        std::array<std::vector<float>, 2> attente; // Pre-delay de la Convolution
+        int ia = 0;
+        double avance = 0;
         int ordre = 0;
         float porte = 1;
         int calme = 1 << 30;
@@ -140,6 +150,9 @@ private:
     bool neuf = true;
     int calmeD = 1 << 30, calmeR = 1 << 30;
     float dLim = 0, gLim = 1, gRendu = 1, env = 0, red = 1, dose = 1, dOtt = 0;
+    std::array<double, 4> bandes {};           // les separations de l'OTT
+    std::array<float, 3> gBandes { 1, 1, 1 };
+    double phaseCroise = 0.25, croise = 1, croiseAvant = 1;
     std::array<std::vector<float>, 8> t;
 };
 } // namespace riff

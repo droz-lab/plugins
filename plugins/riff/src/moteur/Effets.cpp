@@ -137,9 +137,11 @@ void Convolution::preparer (const Reponses& reponses, double sr)
         histRe[c].assign (parts * bins, 0.0f);
         histIm[c].assign (parts * bins, 0.0f);
     }
+    poids.assign (parts + 1, 1.0f);
     sommeRe.assign (bins, 0.0f);
     sommeIm.assign (bins, 0.0f);
     pasPorte = (float) (1 / (0.008 * sr));
+    duree = (float) (r->bloc / sr);
     actif = voulu;
     vider();
 }
@@ -158,18 +160,38 @@ void Convolution::vider() noexcept
 void Convolution::melanger() noexcept
 {
     if (taille < 0)
+    {
         taille = viseTaille;
+        decay = viseDecay;
+    }
     else
     {
-        if (std::abs (viseTaille - taille) < 1.0e-4f)
+        if (std::abs (viseTaille - taille) < 1.0e-4f && std::abs (viseDecay - decay) < 1.0e-4f)
             return;
         taille += 0.15f * (viseTaille - taille);
+        decay += 0.15f * (viseDecay - decay);
     }
+    // Un declin de plus, par-dessus celui de l'objet
+    // de 12 ms (0) a 600 ms (1, ou il ne retire plus rien), en secondes pour -60 dB ; chute : par morceau
+    const auto vitesse = [] (float d) { return 6.9f / (0.012f * std::pow (50.0f, d)); };
+    const float chute = decay > 0.999f ? 0.0f : (vitesse (decay) - vitesse (1)) * duree;
+    for (size_t k = 0; k < poids.size(); ++k)
+        poids[k] = std::exp (-chute * (float) k);
     const float n = 1 / std::sqrt (taille * taille + (1 - taille) * (1 - taille));
     for (size_t c = 0; c < 2; ++c)
     {
         juce::FloatVectorOperations::copyWithMultiply (direct[c].data(), r->r[(size_t) actif * 2].tete[c].data(), (1 - taille) * n, r->bloc);
         juce::FloatVectorOperations::addWithMultiply (direct[c].data(), r->r[(size_t) actif * 2 + 1].tete[c].data(), taille * n, r->bloc);
+        if (chute > 0)
+        {
+            const float pas = std::exp (-chute / (float) r->bloc);
+            float g = 1;
+            for (auto& x : direct[c])
+            {
+                x *= g;
+                g *= pas;
+            }
+        }
     }
 }
 
@@ -203,9 +225,13 @@ void Convolution::bloquer() noexcept
             const float *xr = histRe[c].data() + q, *xi = histIm[c].data() + q;
             const float *pr = p.re[c].data() + z, *pi2 = p.im[c].data() + z, *gr = g.re[c].data() + z, *gi = g.im[c].data() + z;
             float *sr = sommeRe.data(), *si = sommeIm.data();
+            const float q2 = poids[(size_t) k + 1];
+            if (q2 < 1.0e-4f)
+                break;
+            const float kpq = kp * q2, kgq = kg * q2;
             for (int b = 0; b < bins; ++b)
             {
-                const float yr = pr[b] * kp + gr[b] * kg, yi = pi2[b] * kp + gi[b] * kg;
+                const float yr = pr[b] * kpq + gr[b] * kgq, yi = pi2[b] * kpq + gi[b] * kgq;
                 sr[b] += xr[b] * yr - xi[b] * yi;
                 si[b] += xr[b] * yi + xi[b] * yr;
             }
@@ -280,7 +306,7 @@ void Largeur::vider() noexcept
     phase = 0;
     porte = 0;
 }
-void Largeur::traiter (float* L, float* R, int n, int type, float largeur, float vitesse) noexcept
+void Largeur::traiter (float* L, float* R, int n, int type, float largeur, float vitesse, int son, double croiseDe, double croiseA) noexcept
 {
     const int N = (int) b[0].size();
     const double k = 1 - std::exp (-1 / (0.03 * sr)), kl = 1 - std::exp (-2 * pi * 220 / sr);
@@ -327,13 +353,20 @@ void Largeur::traiter (float* L, float* R, int n, int type, float largeur, float
                 a *= 0.35 + 0.5 * l;
                 c *= 0.35 + 0.5 * l;
                 break;
-            default: // Haas : la droite arrive apres
+            case 2: // Haas : la droite arrive apres
                 a = 0.0;
                 c = lire (1, 1 + 22 * l + 0.4 * onde (0)) - hr;
                 break;
+            default: // Cross : les deux sons passent d'un cote a l'autre, en sens inverse
+            {
+                const double x = 0.94 * l * (croiseDe + (croiseA - croiseDe) * (e + 1) / n) * (son == 0 ? -1 : 1);
+                a = hl * (std::sqrt (1 - x) - 1);
+                c = hr * (std::sqrt (1 + x) - 1);
+                break;
+            }
         }
         i = (i + 1) % N;
-        const double norme = actif == 2 ? 1 : 1 / std::sqrt (1 + 0.8 * l * l);
+        const double norme = actif >= 2 ? 1 : 1 / std::sqrt (1 + 0.8 * l * l);
         L[e] = (float) (lp[0] + (hl + a * porte) * (1 + (norme - 1) * porte));
         R[e] = (float) (lp[1] + (hr + c * porte) * (1 + (norme - 1) * porte));
     }
@@ -349,6 +382,8 @@ void Effets::preparer (double frequence, int bloc)
     {
         x.conv.preparer (reponses, sr);
         x.large.preparer (sr);
+        for (auto& q : x.attente)
+            q.assign ((size_t) (0.13 * sr) + 8, 0.0f);
         x.tape.setZeroLatency (true);
         x.tape.prepare (sr, bloc);
         x.crush.prepare (sr, bloc);
@@ -373,6 +408,10 @@ void Effets::vider() noexcept
         x.crush.reset();
         x.dConv = x.dLarge = x.dTape = x.dCrush = 0;
         x.tl = x.tr = 0;
+        x.coupe = {};
+        x.avance = 0;
+        for (auto& q : x.attente)
+            std::fill (q.begin(), q.end(), 0.0f);
         x.porte = 1;
         x.calme = 1 << 30;
     }
@@ -382,6 +421,10 @@ void Effets::vider() noexcept
     sD = sR = {};
     neuf = true;
     calmeD = calmeR = 1 << 30;
+    bandes = {};
+    gBandes = { 1, 1, 1 };
+    phaseCroise = 0.25;
+    croise = croiseAvant = 1;
     dLim = env = dOtt = 0;
     gLim = gRendu = red = dose = 1;
 }
@@ -415,9 +458,32 @@ void Effets::matiere (Matiere& x, int son, float* L, float* R, int n, const Regl
                 x.conv.vider();
                 x.convEntre = x.convSort = 0;
                 x.convGain = 1;
+                x.coupe = {};
+                x.avance = r.convAvance;
+                for (auto& q : x.attente)
+                    std::fill (q.begin(), q.end(), 0.0f);
             }
             copier();
-            x.conv.regler (juce::jlimit (0, nbCorps - 1, r.convType), r.convTaille);
+            {
+                const int N = (int) x.attente[0].size();
+                float* io[2] = { a, b };
+                const double kp = 1 - std::exp (-1 / (0.06 * sr)); // tourner le Pre-delay glisse, comme une bande
+                for (int i = 0; i < n; ++i)
+                {
+                    x.avance += kp * (r.convAvance - x.avance);
+                    const double d = juce::jlimit (0.0, N - 3.0, x.avance * sr / 1000);
+                    const int q = (int) d;
+                    const double f = d - q;
+                    for (size_t c = 0; c < 2; ++c)
+                    {
+                        auto& w = x.attente[c];
+                        w[(size_t) x.ia] = io[c][i];
+                        io[c][i] = (float) (w[(size_t) ((x.ia - q + N) % N)] * (1 - f) + w[(size_t) ((x.ia - q - 1 + N) % N)] * f);
+                    }
+                    x.ia = (x.ia + 1) % N;
+                }
+            }
+            x.conv.regler (juce::jlimit (0, nbCorps - 1, r.convType), r.convTaille, r.convDecay);
             x.conv.traiter (a, b, n);
             static constexpr float niveaux[] = { 0.72f, 0.72f, 0.95f, 0.5f };
             const double kt = 1 - std::exp (-2 * pi * 900 / sr);
@@ -428,6 +494,24 @@ void Effets::matiere (Matiere& x, int son, float* L, float* R, int n, const Regl
                 x.tr += kt * (b[i] - x.tr);
                 a[i] = g * (float) (x.tl * bas + (a[i] - x.tl) * haut);
                 b[i] = g * (float) (x.tr * bas + (b[i] - x.tr) * haut);
+            }
+            if (r.convBas > 21 || r.convLargeur < 0.999f || std::abs (x.coupe[0]) > 0)
+            {
+                const double kb = 1 - std::exp (-2 * pi * (r.convBas > 21 ? r.convBas : 1.0f) / sr);
+                for (int i = 0; i < n; ++i)
+                {
+                    double y[2] = { a[i], b[i] };
+                    for (size_t c = 0; c < 2; ++c) // Low cut, deux fois
+                        for (size_t q = 0; q < 2; ++q)
+                        {
+                            auto& z = x.coupe[c * 2 + q];
+                            z += kb * (y[c] - z);
+                            y[c] -= z;
+                        }
+                    const double mi = 0.5 * (y[0] + y[1]), co = 0.5 * (y[0] - y[1]) * r.convLargeur;
+                    a[i] = (float) (mi + co);
+                    b[i] = (float) (mi - co);
+                }
             }
             // l'objet resonne plus ou moins selon la note : le son traite revient lentement au volume du son d'entree
             double en = 0, so = 0;
@@ -457,7 +541,7 @@ void Effets::matiere (Matiere& x, int son, float* L, float* R, int n, const Regl
             if (x.dLarge <= 0)
                 x.large.vider();
             copier();
-            x.large.traiter (a, b, n, r.largeType, r.largeur, r.vitesse);
+            x.large.traiter (a, b, n, r.largeType, r.largeur, r.vitesse, son, croiseAvant, croise);
             meler (x.dLarge, vise, false);
         }
         else
@@ -528,8 +612,9 @@ void Effets::limiter (float* L, float* R, int n, const ReglagesEffets& r) noexce
         ccb::MultibandProcessor::Settings s;
         s.on = true;
         s.amount = 0.15f + 0.75f * r.pousse;
-        s.style = 1;
-        s.time = 0.35f;
+        s.style = r.ottStyle;
+        s.time = r.ottTemps;
+        s.inputDb = r.ottEntree;
         ott.setSettings (s);
         auto *c = t[2].data(), *d = t[3].data();
         std::copy_n (a, n, c);
@@ -537,6 +622,30 @@ void Effets::limiter (float* L, float* R, int n, const ReglagesEffets& r) noexce
         float* io2[2] = { c, d };
         juce::AudioBuffer<float> z (io2, 2, n);
         ott.process (z);
+        std::array<float, 3> gb;
+        bool plat = true;
+        for (size_t q = 0; q < 3; ++q)
+        {
+            gb[q] = juce::Decibels::decibelsToGain (r.ottBandes[q]);
+            plat = plat && std::abs (gb[q] - 1) < 1.0e-3f && std::abs (gBandes[q] - 1) < 1.0e-3f;
+        }
+        if (! plat)
+        {
+            const double k1 = 1 - std::exp (-2 * pi * 120 / sr), k2 = 1 - std::exp (-2 * pi * 2500 / sr);
+            for (int i = 0; i < n; ++i)
+            {
+                for (size_t q = 0; q < 3; ++q)
+                    mettre (gBandes[q], gb[q], k);
+                for (size_t q = 0; q < 2; ++q)
+                {
+                    float& y = q == 0 ? c[i] : d[i];
+                    double &g = bandes[2 * q], &h = bandes[2 * q + 1];
+                    g += k1 * (y - g);
+                    h += k2 * (y - h);
+                    y = (float) (g * gBandes[0] + (h - g) * gBandes[1] + (y - h) * gBandes[2]);
+                }
+            }
+        }
         for (int i = 0; i < n; ++i)
         {
             mettre (dOtt, vo, k);
@@ -572,6 +681,18 @@ void Effets::traiter (float* const a[2], float* const b[2], float* L, float* R, 
     {
         secL[i] = a[0][i] + b[0][i];
         secR[i] = a[1][i] + b[1][i];
+    }
+    if (r.large && r.largeType == 3) // une seule horloge : les deux sons se croisent toujours au milieu
+    {
+        croiseAvant = croise;
+        const bool fixe = r.vitesse < 0.01f;
+        if (! fixe)
+        {
+            phaseCroise += 0.03 * std::pow (130.0, r.vitesse) * n / sr; // 0,03 a 4 Hz
+            phaseCroise -= std::floor (phaseCroise);
+        }
+        const double but = fixe ? 1.0 : std::sin (2 * pi * phaseCroise);
+        croise += (1 - std::exp (-n / (0.03 * sr))) * (but - croise);
     }
     float* const* sons[2] = { a, b };
     std::array<bool, 2> vivant {};
@@ -659,11 +780,15 @@ void Effets::traiter (float* const a[2], float* const b[2], float* L, float* R, 
         s.predelayMs = r.avance;
         s.dampingHz = r.amorti;
         s.focusLowHz = r.basse;
-        s.focusHighHz = 12000;
+        s.focusHighHz = r.aigu;
+        s.diffusion = r.diffusion;
+        s.bassMult = r.grave;
+        s.erLevelDb = r.premieres;
+        s.modRate = r.nageVite;
         s.width = r.revLargeur;
         s.modDepth = r.nage;
         s.duckAmount = lanceR ? 0 : r.revDuck;
-        s.duckReleaseMs = 320;
+        s.duckReleaseMs = r.duckFin;
         s.character = r.vintage ? ccb::ReverbProcessor::Character::vintage : ccb::ReverbProcessor::Character::modern;
         s.mix = 1;
         reverb.setSettings (s);

@@ -598,7 +598,7 @@ static void testUsine()
         auto m = std::make_unique<Mouvements>();
         for (int k = 0; k < nbPar; ++k)
             v[(size_t) k] = table()[(size_t) k].defaut;
-        verifier (usine::lireCourbes (q.courbes, v, *m), "preset, courbes lisibles : " + nom);
+        verifier (usine::lireCourbes (q.courbes, *m), "preset, courbes lisibles : " + nom);
         Banc b;
         b.p.choisirPreset (i);
         verifier (b.p.affiches.preset == juce::String::fromUTF8 (q.nom), "preset, son nom s'affiche : " + nom);
@@ -639,8 +639,25 @@ static void testCourbes()
     }
     const auto l = b.p.mouvements().liens[0];
     const auto& d = table()[(size_t) cut];
-    verifier (hi - lo > 0.3f && lo >= d.dePart (l.bas) - 0.02f && hi <= d.dePart (l.haut) + 0.02f, "la courbe tient dans sa course : " + std::to_string (lo) + " a " + std::to_string (hi));
+    const float ici = d.versPart (5), am = b.p.mouvements().c[0].amount;
+    verifier (hi - lo > 0.3f && lo >= d.dePart (ici + am * l.moins) - 0.02f && hi <= d.dePart (ici + am * l.plus) + 0.02f, "la courbe tient dans sa course : " + std::to_string (lo) + " a " + std::to_string (hi));
     verifier (std::abs (b.p.valeur (cut) - 5) < 0.01f, "le potard, lui, n'a pas bouge");
+    { // relative : elle suit le potard, et a 0 % le potard a la main
+        b.regler (cut, 7);
+        float l2 = 99, h2 = -99;
+        for (int i = 0; i < 64; ++i)
+        {
+            b.avancer (0.25);
+            l2 = std::min (l2, b.p.entendu[(size_t) cut].load());
+            h2 = std::max (h2, b.p.entendu[(size_t) cut].load());
+        }
+        verifier (std::abs (l2 - lo - 2) < 0.15f && std::abs (h2 - hi - 2) < 0.15f, "potard deux octaves plus haut, courbe aussi : " + std::to_string (l2) + " a " + std::to_string (h2));
+        b.p.editerCourbes ([] (Mouvements& m) { m.c[0].amount = 0; }, false);
+        b.avancer (1);
+        verifier (std::abs (b.p.entendu[(size_t) cut] - 7) < 0.001f, "Amount a zero : exactement le potard");
+        b.p.editerCourbes ([am] (Mouvements& m) { m.c[0].amount = am; }, false);
+        b.regler (cut, 5);
+    }
     b.p.editerCourbes ([] (Mouvements& m) { m.c[0].muette = true; }, true);
     b.avancer (1);
     verifier (std::abs (b.p.entendu[(size_t) cut] - 5) < 0.01f, "courbe coupee : le potard reprend la main");
@@ -660,6 +677,65 @@ static void testCourbes()
     auto& q = *tasq;
     q.setStateInformation (m.getData(), (int) m.getSize());
     verifier (ecrire (q.mouvements()) == ecrire (b.p.mouvements()), "le projet rend les courbes");
+    { // une courbe en pilote une autre : force, vitesse, forme ; jamais en rond
+        Banc x;
+        x.regler (gEvolution, 0);
+        x.regler (cut, 5);
+        x.p.relier (cut, -1);
+        const auto course = [&x, cut] {
+            float a = 99, z = -99;
+            double chemin = 0;
+            float avantLui = 0;
+            for (int i = 0; i < 256; ++i)
+            {
+                x.avancer (0.125);
+                const float y = x.p.entendu[(size_t) cut];
+                chemin += i > 0 ? std::abs (y - avantLui) : 0;
+                avantLui = y;
+                a = std::min (a, y);
+                z = std::max (z, y);
+            }
+            return std::pair { z - a, chemin };
+        };
+        x.p.editerCourbes ([] (Mouvements& q) { naitre (q.c[0], 1, 0, 16); q.c[0].amount = 0.2f; }, false);
+        const auto seule = course();
+        verifier (x.p.nouvelleCourbe() == 1, "une courbe neuve, sans lien");
+        x.p.editerCourbes ([] (Mouvements& q) { naitre (q.c[1], 1, 0, 64); }, false);
+        verifier (x.p.relier (cibleCourbe (0, cAmount), 1) == 1 && course().first > 1.3f * seule.first, "Amount pilote : la course grandit");
+        verifier (x.p.relier (cibleCourbe (1, cAmount), 0) < 0 && x.p.relier (cibleCourbe (0, cVitesse), 0) < 0, "pas de boucle");
+        x.p.delier (cibleCourbe (0, cAmount));
+        verifier (! x.p.mouvements().c[1].on, "elle ne pilote plus rien : place libre");
+        x.p.nouvelleCourbe();
+        x.p.relier (cibleCourbe (0, cVitesse), 1);
+        x.p.editerCourbes ([] (Mouvements& q) { q.liens[q.lienDe (cibleCourbe (0, cVitesse))].moins = 0.2f; q.c[1].amount = 1; }, false);
+        verifier (course().second > 1.4 * seule.second, "Vitesse pilotee : elle va plus vite");
+        for (int k = cFamille; k < nbReglagesCourbe; ++k)
+            x.p.relier (cibleCourbe (0, k), k % 2 != 0 ? 1 : 2);
+        verifier (sain (x.avancer (8)), "forme pilotee");
+        const auto t = ecrire (x.p.mouvements());
+        Mouvements lu;
+        lire (t, {}, lu);
+        verifier (ecrire (lu) == t && lu.liens.n == x.p.mouvements().liens.n, "liens entre courbes ecrits puis relus : " + t.toStdString());
+        x.p.editerCourbes ([] (Mouvements& q) { q.retirerCourbe (0); }, true);
+        verifier (x.p.mouvements().liens.n == 0 && ! x.p.mouvements().c[1].on, "sans sa cible, la pilote s'en va aussi");
+        // Un projet de la 0.2 : deux places fixes, lues autour du potard
+        Valeurs w {};
+        w[(size_t) cut] = d.dePart (0.4f);
+        Mouvements vieux;
+        lire ("1,32,0,0,7,0.5,0.5,0.5,0.5#s1_cut,0,0.3,0.6", w, vieux);
+        verifier (vieux.liens.n == 1 && std::abs (vieux.liens[0].moins + 0.1f) < 1.0e-3f && std::abs (vieux.liens[0].plus - 0.2f) < 1.0e-3f && vieux.c[0].amount == 1.0f, "courbe de la 0.2");
+    }
+    for (int i = 0; i < (int) usine::presets().size(); ++i) // une courbe qui va avec chaque preset
+    {
+        Banc x;
+        x.p.choisirPreset (i);
+        const int n = x.p.mouvements().liens.n;
+        int k = -1;
+        const auto dit = x.p.genererCourbe (k);
+        const auto q = x.p.mouvements();
+        verifier (k >= 0 && dit.isNotEmpty() && q.liens.n == n + 1 && q.combien (k) == 1, "courbe generee, preset " + std::to_string (i) + " : " + dit.toStdString());
+        verifier (sain (x.avancer (8)), "et il sonne");
+    }
     // Elles evoluent si elles le disent
     Banc e;
     e.p.relier (parSon (0, sCut), -1);
@@ -742,8 +818,10 @@ static void testJeu()
     Banc b;
     // a un cent-millieme pres : le passage par 0 a 1 de l'hote arrondit les grandes valeurs, comme 20000 Hz
     const auto memeSon = [] (const Valeurs& x, int i, const Valeurs& y, int j) {
-        for (int k = sSource; k <= sNiveau; ++k)
+        for (int k = sSource; k < finParSon; ++k)
         {
+            if (! duSon (k))
+                continue;
             const auto& d = table()[(size_t) parSon (0, k)];
             if (std::abs (d.versPart (x[(size_t) parSon (i, k)]) - d.versPart (y[(size_t) parSon (j, k)])) > 1.0e-5f)
             {
@@ -818,7 +896,161 @@ static void testJeu()
     verifier (r.v[0].notes.n == 2 && w.p.hauteurEntendue (r.v[0].notes[1].m[0], 0) == 64, "la note ecrite est celle jouee");
 }
 
+/** La grille a la souris et au clavier, comme un musicien s'en sert. */
+static void testGrille()
+{
+    Banc b;
+    b.t.joue = false;
+    b.p.choisirPreset (0);
+    b.regler (parSon (1, sOn), 0);
+    b.p.varierMotif (riff::Famille::acid); // ligne acid : une seule sequence
+    verifier (b.p.motif().nb == 1, "grille : on part d'une sequence");
+    b.p.allumer (1, true);
+    verifier (b.p.motif().nb == 2 && b.p.motif().v[1].notes.n > 0 && b.p.valeur (parSon (1, sOn)) > 0.5f, "allumer la sequence 2 l'ecrit");
+    b.p.annuler();
+    verifier (b.p.motif().nb == 1 && b.p.valeur (parSon (1, sOn)) < 0.5f, "un seul Annuler la retire");
+    b.p.retablir();
+    b.p.varierMotif (riff::Famille::acid);
+    verifier (b.p.motif().nb == 2 && b.p.motif().v[1].notes.n > 0, "un motif neuf garde la sequence 2 allumee garnie");
+
+    const auto tasE = std::make_unique<PluginEditor> (b.p);
+    auto& ed = *tasE;
+    ed.contenu.montrerPage (0);
+    std::vector<Grille*> gr;
+    std::function<void (juce::Component&)> chercher = [&] (juce::Component& c) {
+        for (auto* x : c.getChildren())
+        {
+            if (auto* q = dynamic_cast<Grille*> (x))
+                gr.push_back (q);
+            chercher (*x);
+        }
+    };
+    chercher (ed.contenu);
+    verifier (gr.size() == 2, "deux grilles");
+    const auto voir = [&] { ed.contenu.tic (true); };
+    const auto voix = [&] (int s) -> riff::Voie { return b.p.motif().v[(size_t) s]; };
+    juce::Point<float> debut;
+    const auto ev = [&] (Grille& q, juce::Point<float> x, int mods, int clics, bool bouge) {
+        return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), x, juce::ModifierKeys (mods), 0, 0, 0, 0, 0, &q, &q, {}, debut, {}, clics, bouge);
+    };
+    const auto geste = [&] (int s, juce::Point<float> de, juce::Point<float> a, int mods = 0) {
+        auto& q = *gr[(size_t) s];
+        debut = de;
+        q.mouseDown (ev (q, de, mods | juce::ModifierKeys::leftButtonModifier, 1, false));
+        if (de != a)
+            for (int i = 1; i <= 4; ++i)
+                q.mouseDrag (ev (q, de + (a - de) * ((float) i / 4.0f), mods | juce::ModifierKeys::leftButtonModifier, 1, true));
+        q.mouseUp (ev (q, a, mods, 1, de != a));
+        voir();
+    };
+    const auto touche = [&] (const juce::KeyPress& k) { const bool r = ed.contenu.keyPressed (k); voir(); return r; };
+    // Une boucle connue : trois notes, aux pas 0, 4 et 8
+    const auto depart = [&] {
+        b.p.editer ([] (riff::Riff& r) {
+            r.v[0] = {};
+            r.v[0].len = 16;
+            for (int p : { 0, 4, 8 })
+            {
+                riff::Note n;
+                n.p = (uint8_t) p;
+                n.m[0] = 57;
+                r.v[0].notes.push (n);
+            }
+        }, true);
+        voir();
+    };
+    depart();
+    auto& g0 = *gr[0];
+    const auto ou = [&] (int s, int pas, int m) { return gr[(size_t) s]->place (pas, m, 1).getCentre(); };
+    const float w = ou (0, 1, 57).x - ou (0, 0, 57).x;
+    touche (juce::KeyPress ('2', {}, '2'));
+    geste (0, ou (0, 2, 57), ou (0, 2, 57));
+    verifier (voix (0).indice (2) >= 0 && voix (0).notes.n == 4, "le crayon pose une note d'un clic");
+    geste (0, ou (0, 12, 57), ou (0, 14, 57));
+    verifier (voix (0).indice (12) >= 0 && voix (0).notes[voix (0).indice (12)].l == 3, "glisser l'allonge");
+    b.p.annuler();
+    voir();
+    verifier (voix (0).indice (12) < 0 && voix (0).notes.n == 4, "un geste, un Annuler");
+    geste (0, ou (0, 4, 60), ou (0, 4, 60));
+    verifier (voix (0).notes[voix (0).indice (4)].nbm == 2, "sur un pas pris, la note entre dans l'accord");
+    touche (juce::KeyPress ('3', {}, '3'));
+    geste (0, ou (0, 4, 60), ou (0, 4, 60));
+    verifier (voix (0).notes[voix (0).indice (4)].nbm == 1, "la gomme n'enleve que la hauteur visee");
+    geste (0, ou (0, 2, 57), ou (0, 2, 57));
+    verifier (voix (0).notes.n == 3, "la gomme enleve");
+    touche (juce::KeyPress ('4', {}, '4'));
+    geste (0, ou (0, 0, 57), ou (0, 8, 57));
+    verifier (voix (0).notes[0].a && voix (0).notes[1].a && voix (0).notes[2].a, "accentuer en passant");
+    touche (juce::KeyPress ('1', {}, '1'));
+    geste (0, ou (0, 3, 57).translated (0, -25), ou (0, 9, 57).translated (0, 25));
+    verifier (g0.choix(), "le lasso choisit");
+    geste (0, ou (0, 4, 57), ou (0, 5, 57));
+    verifier (voix (0).indice (0) >= 0 && voix (0).indice (5) >= 0 && voix (0).indice (9) >= 0 && voix (0).notes.n == 3, "deplacer ensemble, sans la premiere : " + texte (b.p.motif()));
+    verifier (touche (juce::KeyPress (juce::KeyPress::rightKey)) && voix (0).indice (6) >= 0 && voix (0).indice (10) >= 0, "les fleches poussent");
+    touche (juce::KeyPress (juce::KeyPress::upKey));
+    verifier (voix (0).notes[voix (0).indice (6)].m[0] > 57 && voix (0).notes[0].m[0] == 57, "et montent d'un degre");
+    for (int i = 0; i < 40; ++i)
+        touche (juce::KeyPress (juce::KeyPress::rightKey));
+    verifier (voix (0).notes.n == 3 && voix (0).indice (15) >= 0 && voix (0).indice (11) >= 0, "rien ne sort de la boucle");
+    verifier (touche (juce::KeyPress (juce::KeyPress::deleteKey)) && voix (0).notes.n == 1, "Suppr");
+    depart();
+    touche (juce::KeyPress ('a', juce::ModifierKeys::ctrlModifier, 0));
+    verifier (g0.copier(), "copier");
+    const int avant = voix (1).len;
+    verifier (gr[1]->coller() && voix (1).len == avant && voix (1).indice (0) >= 0 && voix (1).notes[voix (1).indice (0)].m[0] == 57, "coller dans l'autre sequence");
+    juce::SystemClipboard::copyTextToClipboard ("n'importe quoi");
+    verifier (! g0.coller(), "un texte etranger ne colle rien");
+    juce::ignoreUnused (w);
+    // Ecrire soi-meme dans une sequence vide
+    b.p.varierMotif (riff::Famille::acid);
+    b.p.editer ([] (riff::Riff& r) { r.nb = 1; }, true);
+    b.regler (parSon (1, sOn), 0);
+    voir();
+    touche (juce::KeyPress ('2', {}, '2'));
+    geste (1, gr[1]->getLocalBounds().getCentre().toFloat().translated (-300, 0), gr[1]->getLocalBounds().getCentre().toFloat().translated (-300, 0));
+    verifier (b.p.motif().nb == 2 && voix (1).notes.n == 1 && b.p.valeur (parSon (1, sOn)) > 0.5f, "un clic dans la sequence vide la cree");
+}
+
 /** Chaque page s'ouvre, se dessine, et supporte qu'on change tout dessous. */
+static std::vector<Bloc*> blocs (juce::Component& c)
+{
+    std::vector<Bloc*> l;
+    for (auto* q : c.getChildren())
+    {
+        if (auto* b = dynamic_cast<Bloc*> (q))
+            l.push_back (b);
+        for (auto* b : blocs (*q))
+            l.push_back (b);
+    }
+    return l;
+}
+
+/** L'ordre des effets se change en glissant un titre, et se voit. */
+static void testOrdre()
+{
+    Banc b;
+    const auto tasE = std::make_unique<PluginEditor> (b.p);
+    tasE->contenu.montrerPage (3);
+    std::vector<Bloc*> g;
+    for (auto* q : blocs (*tasE))
+        if (q->deplacer != nullptr)
+            g.push_back (q);
+    verifier (g.size() == 3, "trois effets se deplacent");
+    if (g.size() != 3)
+        return;
+    g[0]->deplacer (420, false); // Convolution, tout a droite
+    verifier (juce::roundToInt (b.p.valeur (fOrdre)) == 0, "rien ne change avant de lacher");
+    g[0]->deplacer (0, true);
+    verifier (juce::roundToInt (b.p.valeur (fOrdre)) == 3 && g[1]->getX() < g[2]->getX() && g[2]->getX() < g[0]->getX(), "Stereo, Lo-fi, Convolution");
+    g[2]->deplacer (-210, false);
+    g[2]->deplacer (0, true);
+    verifier (juce::roundToInt (b.p.valeur (fOrdre)) == 5 && g[2]->getX() < g[1]->getX(), "Lo-fi, Stereo, Convolution");
+    b.p.annuler();
+    for (int k = 0; k < 2; ++k)
+        tasE->contenu.tic (true);
+    verifier (juce::roundToInt (b.p.valeur (fOrdre)) == 3 && g[1]->getX() < g[2]->getX(), "Annuler remet l'ordre et les places");
+}
+
 static void testFenetre()
 {
     Banc b;
@@ -834,6 +1066,34 @@ static void testFenetre()
             verifier (ed.createComponentSnapshot (ed.getLocalBounds(), true, 0.5f).isValid(), "page " + std::to_string (i));
             b.p.choisirPreset ((tour * 7 + i) % (int) usine::presets().size());
         }
+    // Tout ce qui se voit se touche : un clic au milieu d'une piece arrive a cette piece
+    b.p.choisirPreset (0);
+    if (b.p.mouvements().liens.n == 0)
+        b.p.relier (parSon (0, sCut), -1);
+    std::function<void (juce::Component&, int)> cliquer = [&] (juce::Component& c, int page) {
+        for (auto* x : c.getChildren())
+        {
+            if (! x->isVisible() || ! x->isEnabled() || x->getWidth() < 4 || dynamic_cast<juce::Label*> (x) != nullptr)
+                continue;
+            bool lui = false, enfants = false;
+            x->getInterceptsMouseClicks (lui, enfants);
+            const auto centre = x->getLocalBounds().getCentre();
+            if (lui && x->hitTest (centre.x, centre.y))
+            {
+                auto* la = ed.contenu.getComponentAt (ed.contenu.getLocalPoint (x, centre));
+                verifier (la != nullptr && (la == x || x->isParentOf (la)), "page " + std::to_string (page) + " : une piece ne recoit pas les clics, " + x->getBounds().toString().toStdString() + " " + x->getName().toStdString());
+            }
+            if (enfants)
+                cliquer (*x, page);
+        }
+    };
+    for (int i = 0; i < Contenu::nbOnglets; ++i)
+    {
+        ed.contenu.montrerPage (i);
+        b.avancer (0.1);
+        ed.contenu.tic (true);
+        cliquer (ed.contenu, i);
+    }
 }
 
 /** Ce que la relecture a trouve : chaque cas reste verifie. */
@@ -1035,6 +1295,274 @@ static void ecrireWav (const juce::File& f, const juce::AudioBuffer<float>& b, d
         e->writeFromAudioSampleBuffer (b, 0, b.getNumSamples());
 }
 
+/** Joue avec : les quatre relations contre une fausse Drum Machine, puis le lien miroir entre deux Riff. */
+static void testAvec()
+{
+    namespace bo = droz::boson;
+    bo::Lien dm;
+    constexpr uint64_t moi = 0x123456789abull;
+    // Ce que Riff annonce, pas par pas, quand la batterie frappe aux pas `coups`
+    const auto jouer = [&dm] (Avec avec, Jeu2 rel, bool adapte, uint16_t coups, uint8_t note, bool frappe) {
+        Banc b;
+        b.regler (parSon (1, sOn), 0);
+        b.regler (gEvolution, 0);
+        b.regler (gSuivre, 0);
+        b.regler (iAvec, (float) avec);
+        b.regler (iRelation, (float) rel);
+        b.regler (iAdapte, adapte ? 0.0f : 1.0f);
+        Riff r;
+        r.nb = 1;
+        r.v[0].len = 16;
+        for (int p : { 0, 3, 6, 10, 12 })
+        {
+            Note n;
+            n.p = p;
+            n.m[0] = 45;
+            n.nbm = 1;
+            n.l = 1;
+            n.n = p == 0 || p == 6 ? 1 : 0; // noyau : 0 et 6
+            r.v[0].notes.push (n);
+        }
+        b.p.editer ([&r] (Riff& x) { x = r; }, true);
+        auto c = dm.teteActuelle();
+        std::array<uint16_t, 3> joues {};
+        for (int k = 0; k < 48; ++k)
+        {
+            if ((coups >> (k % 16) & 1) != 0)
+            {
+                bo::Evenement e;
+                e.type = frappe ? bo::TypeEvenement::frappe : bo::TypeEvenement::note;
+                e.source = bo::Source::drumMachine;
+                e.note = note;
+                e.valeur = 100;
+                e.extra = (float) (moi & 0xffffff);
+                e.positionNoires = k / 4.0 + 0.02;
+                dm.envoyer (e);
+            }
+            b.avancer (0.25);
+        }
+        bo::Evenement e;
+        while (dm.recevoir (c, e))
+            if (e.type == bo::TypeEvenement::note && e.source == bo::Source::riff && e.valeur > 0)
+                if (const int k = (int) std::floor (e.positionNoires * 4 + 0.1); k >= 0 && k < 48)
+                    joues[(size_t) (k / 16)] = (uint16_t) (joues[(size_t) (k / 16)] | 1u << (k % 16));
+        return joues;
+    };
+    constexpr uint16_t motif = 1 | 1 << 3 | 1 << 6 | 1 << 10 | 1 << 12, kick = 1 | 1 << 3 | 1 << 8 | 1 << 11;
+    const auto rien = jouer (Avec::personne, Jeu2::evite, true, kick, 36, true);
+    verifier (rien[0] == motif && rien[2] == motif, "sans lien, le motif joue tel quel, et s'annonce aux autres");
+    const auto evite = jouer (Avec::kick, Jeu2::evite, true, kick, 36, true);
+    verifier (evite[0] == motif, "la premiere mesure ecoute");
+    verifier ((evite[1] & kick) == 0 && (evite[1] & 1 << 1) != 0 && (evite[1] & 1 << 6) != 0, "Evite : rien sur le kick, et le noyau passe juste apres");
+    verifier (evite[1] == evite[2], "et la boucle reste la meme");
+    const auto uni = jouer (Avec::kick, Jeu2::unisson, true, kick, 36, true);
+    verifier ((uni[1] & kick) == kick && (uni[1] & motif) == motif, "Unisson : elle frappe avec, sans rien perdre");
+    const auto rep = jouer (Avec::kick, Jeu2::reponse, true, kick, 36, true);
+    verifier ((rep[1] & kick) == 0 && rep[1] != evite[1], "Reponse : jamais dessus, et des notes juste apres");
+    const auto suit = jouer (Avec::kick, Jeu2::suit, true, kick, 36, true);
+    verifier ((suit[1] & (1 | 1 << 6)) == (1 | 1 << 6), "Suit : le noyau reste");
+    verifier (jouer (Avec::kick, Jeu2::evite, false, kick, 36, true)[1] == motif, "si c'est l'autre qui s'adapte, rien ne change ici");
+    verifier (jouer (Avec::snare, Jeu2::evite, true, kick, 36, true)[1] == motif, "la snare n'est pas le kick");
+    verifier (jouer (Avec::percs, Jeu2::evite, true, kick, 60, false)[1] == evite[1] && jouer (Avec::percs, Jeu2::evite, true, kick, 42, false)[1] == motif, "les percs, pas les hats");
+    verifier (jouer (Avec::batterie, Jeu2::evite, true, kick, 42, false)[1] == evite[1], "toute la batterie");
+
+    // Le miroir : regle d'un cote, il se regle de l'autre
+    Banc a, b;
+    a.p.nommerPiste ("Piste A");
+    b.p.nommerPiste ("Piste B");
+    const auto tourner = [&] {
+        for (int i = 0; i < 3; ++i)
+        {
+            a.avancer (2.2); // la presence part une fois par seconde
+            b.avancer (2.2);
+            for (int k = 0; k < 31; ++k)
+            {
+                a.p.traiterMaintenant();
+                b.p.traiterMaintenant();
+            }
+        }
+    };
+    tourner();
+    bool vu = false;
+    for (const auto& x : a.p.synthes())
+        vu |= x.nom == "Piste B";
+    verifier (vu, "A voit la piste B");
+    a.regler (iRelation, (float) Jeu2::evite);
+    a.p.jouerAvec (0, Avec::synthe, "Piste B");
+    tourner();
+    const auto lu = [] (Banc& x, int i) { return juce::roundToInt (x.p.valeur (i)); };
+    verifier (lu (b, iAvec) == (int) Avec::synthe && b.p.nomAvec (0) == "Piste A" && lu (b, iRelation) == (int) Jeu2::evite, "B affiche le lien");
+    verifier (lu (a, iAdapte) == 0 && lu (b, iAdapte) == 1, "un seul des deux s'adapte");
+    b.regler (iRelation, (float) Jeu2::reponse);
+    b.regler (iAdapte, 0);
+    tourner();
+    verifier (lu (a, iRelation) == (int) Jeu2::reponse && lu (a, iAdapte) == 1, "regle en face, il revient ici");
+    a.regler (iRelation, (float) Jeu2::suit);
+    tourner();
+    verifier (lu (b, iRelation) == (int) Jeu2::suit && lu (b, iAdapte) == 0, "et encore dans l'autre sens");
+    juce::MemoryBlock m;
+    a.p.getStateInformation (m);
+    b.p.jouerAvec (0, Avec::personne);
+    tourner();
+    verifier (lu (a, iAvec) == 0 && lu (b, iAvec) == 0, "retire d'un cote, retire des deux");
+    a.p.setStateInformation (m.getData(), (int) m.getSize());
+    tourner();
+    verifier (lu (a, iAvec) == (int) Avec::synthe && a.p.nomAvec (0) == "Piste B", "le projet rend le lien");
+}
+
+/** 0.3 : enveloppe, interrupteurs, reglages en plus des effets, des qui restent dans le type de son. */
+static void testSon()
+{
+    const auto dB = [] (float x) { return juce::Decibels::gainToDecibels (x, -120.0f); };
+    // Une seule note longue de 4 temps, toutes les 8 noires
+    const auto note = [] (Banc& b, int source) {
+        b.regler (parSon (1, sOn), 0);
+        b.regler (gEvolution, 0);
+        Riff r;
+        r.nb = 1;
+        r.v[0].len = 32;
+        Note n;
+        n.p = 0;
+        n.m[0] = 57;
+        n.nbm = 1;
+        n.l = 16;
+        r.v[0].notes.push (n);
+        b.p.editer ([&r] (Riff& x) { x = r; }, true);
+        b.p.choisirEffets (0);
+        for (int i : { fConv, fLarge, fLofi, fDelay, fReverb, fLimiter })
+            b.regler (i, 0);
+        b.regler (parSon (0, sSource), (float) source);
+        b.regler (parSon (0, sPoly), 0);
+        b.regler (parSon (0, sCompOn), 0);
+        b.regler (parSon (0, sTenue), 0.1f);
+        b.regler (parSon (0, sEnv), 0);
+        b.regler (parSon (0, sAttaqueA), 0.001f);
+        b.regler (parSon (0, sRelache), 0.05f);
+        b.regler (parSon (0, sSustain), 0.5f);
+        b.t.joue = false;
+        b.avancer (8);
+        b.t.ppq = 0;
+        b.t.joue = true;
+    };
+    const auto niveau = [&dB] (const juce::AudioBuffer<float>& x, double de, double a) {
+        const int i = (int) (de * 48000), n = (int) ((a - de) * 48000);
+        return dB (x.getRMSLevel (0, i, n));
+    };
+    for (int src : { 0, 1, 2 })
+    {
+        const double k = src == 1 ? 2 : 1;
+        Banc b;
+        note (b, src);
+        const auto x = b.avancer (8); // Decay 0,1 s tient la moitie de la note : 1 s
+        const float tenu1 = niveau (x, 0.5 * k, 0.65 * k), tenu2 = niveau (x, 0.8 * k, 0.95 * k), fin = niveau (x, 1.6 * k, 2 * k);
+        verifier (tenu1 > -50 && std::abs (tenu1 - tenu2) < 1.5f, "Sustain : la note tient, source " + std::to_string (src));
+        verifier (fin < tenu1 - 40, "Release court : elle s'arrete, source " + std::to_string (src) + " " + std::to_string (fin));
+        note (b, src);
+        b.regler (parSon (0, sSustain), 0);
+        const auto y = b.avancer (8);
+        verifier (niveau (y, 0.7 * k, 0.95 * k) < tenu1 - 25, "Sustain a zero : elle retombe, source " + std::to_string (src) + " " + std::to_string (niveau (y, 0.7 * k, 0.95 * k)) + " " + std::to_string (tenu1));
+        note (b, src);
+        b.regler (parSon (0, sAttaqueA), 0.5f);
+        b.regler (parSon (0, sSustain), 1);
+        const auto z = b.avancer (8);
+        verifier (niveau (z, 0.02, 0.08) < niveau (z, 0.7 * k, 0.95 * k) - 8, "Attack : elle monte, source " + std::to_string (src));
+        note (b, src);
+        b.regler (parSon (0, sSustain), 1);
+        b.regler (parSon (0, sRelache), 1.5f);
+        const auto w = b.avancer (8);
+        verifier (niveau (w, 1.2 * k, 1.4 * k) > niveau (w, 0.7 * k, 0.95 * k) - 20 && niveau (w, 3 + 0.7 * (k - 1), 3.2 + 0.7 * (k - 1)) < niveau (w, 1.2 * k, 1.4 * k) - 10, "Release long : elle s'eteint doucement, source " + std::to_string (src));
+    }
+    // Les interrupteurs : eteint, le bloc ne change plus rien
+    {
+        const auto difference = [&note] (int inter, int reglage, float v) {
+            std::array<juce::AudioBuffer<float>, 2> x;
+            for (int k = 0; k < 2; ++k)
+            {
+                Banc b;
+                note (b, 0);
+                b.regler (parSon (0, sCut), 5);
+                b.regler (parSon (0, inter), 0);
+                if (k == 1)
+                    b.regler (parSon (0, reglage), v);
+                x[(size_t) k] = b.avancer (4);
+            }
+            float d = 0;
+            for (int i = 0; i < x[0].getNumSamples(); ++i)
+                d = std::max (d, std::abs (x[0].getSample (0, i) - x[1].getSample (0, i)));
+            return d;
+        };
+        verifier (difference (sFiltreOn, sCut, 2) < 1.0e-4f, "filtre eteint : Cutoff ne change rien");
+        verifier (difference (sSatOn, sDrive, 1) < 1.0e-4f, "saturation eteinte : Drive ne change rien");
+        verifier (difference (sCompOn, sForce, 1) < 1.0e-4f, "compression eteinte : elle ne change rien");
+    }
+    // Chaque reglage de plus s'entend, et aux deux bouts rien ne deborde
+    {
+        struct Cas { int effet, type, valeur, param; float de, a; };
+        const std::vector<Cas> cas {
+            { fConv, fConvType, 2, fConvDecay, 0, 1 }, { fConv, fConvType, 2, fConvAvance, 0, 120 }, { fConv, fConvType, 2, fConvBas, 20, 1000 }, { fConv, fConvType, 2, fConvLargeur, 0, 1.6f },
+            { fReverb, fRevType, 0, fAigu, 2000, 20000 }, { fReverb, fRevType, 0, fDiffusion, 0, 1 }, { fReverb, fRevType, 0, fGrave, 0.5f, 2 }, { fReverb, fRevType, 0, fPremieres, -60, 0 },
+            { fReverb, fRevType, 0, fNageVite, 0.05f, 3 }, { fReverb, fRevType, 0, fDuckFin, 50, 2000 },
+            { fLimiter, fLimType, 1, fOttTemps, 0, 1 }, { fLimiter, fLimType, 1, fOttStyle, 0, 1 }, { fLimiter, fLimType, 1, fOttEntree, -18, 18 },
+            { fLimiter, fLimType, 1, fOttGrave, -12, 12 }, { fLimiter, fLimType, 1, fOttMedium, -12, 12 }, { fLimiter, fLimType, 1, fOttAigu, -12, 12 },
+            { fLarge, fLargeType, 3, fVitesse, 0, 1 }, { fLarge, fLargeType, 3, fLargeur, 0, 1 } };
+        for (const auto& c : cas)
+        {
+            std::array<juce::AudioBuffer<float>, 2> x;
+            for (int k = 0; k < 2; ++k)
+            {
+                Banc b;
+                note (b, 0);
+                b.regler (c.effet, 1);
+                b.regler (c.type, (float) c.valeur);
+                for (int i : { fReverb1, fNage, fRevDuck, fConvMix, fLargeMix })
+                    b.regler (i, 1);
+                b.regler (fPousse, 0.8f);
+                b.regler (c.param, k == 0 ? c.de : c.a);
+                x[(size_t) k] = b.avancer (8);
+            }
+            double d = 0, e = 0;
+            for (int v = 0; v < 2; ++v)
+                for (int i = 0; i < x[0].getNumSamples(); ++i)
+                {
+                    const double p = x[0].getSample (v, i), q = x[1].getSample (v, i);
+                    d += (p - q) * (p - q);
+                    e += p * p + q * q;
+                }
+            const auto nom = table()[(size_t) c.param].nom.toStdString();
+            verifier (std::sqrt (d / (e + 1.0e-12)) > 0.02, "s'entend : " + nom + " " + std::to_string (std::sqrt (d / (e + 1.0e-12))));
+            verifier (x[0].getMagnitude (0, x[0].getNumSamples()) <= 1 && x[1].getMagnitude (0, x[1].getNumSamples()) <= 1, "ne deborde pas : " + nom);
+        }
+    }
+    // Les des
+    Banc b;
+    for (int k = 0; k < (int) usine::sons().size(); ++k)
+    {
+        b.p.choisirSon (0, k);
+        const auto lus = [&b] { std::vector<float> v; for (int i = 0; i < nbPar; ++i) v.push_back (b.p.valeur (i)); return v; };
+        const auto avant = lus();
+        b.p.varierReglages (0);
+        const auto x = lus();
+        int bouge = 0;
+        bool type = true;
+        for (int i = sSource; i < finParSon; ++i)
+            if (duSon (i))
+            {
+                const auto j = (size_t) parSon (0, i);
+                const auto& d = table()[j];
+                const bool pareil = std::abs (d.versPart (avant[j]) - d.versPart (x[j])) < 1.0e-5f;
+                type &= d.continu() || pareil;
+                bouge += ! pareil;
+            }
+        verifier (type && bouge > 5, "Reglages seuls : meme type de son, autres valeurs, " + std::string (usine::sons()[(size_t) k].nom));
+    }
+    b.p.choisirPreset (3);
+    verifier (b.p.affiches.preset.isNotEmpty(), "un preset a un nom");
+    b.p.varierSon (0);
+    verifier (b.p.affiches.preset.isEmpty() && b.p.affiches.son[0] == "Son au hasard", "apres un tirage, plus de nom de preset");
+    b.p.annuler();
+    verifier (b.p.affiches.preset.isNotEmpty(), "Annuler rend aussi le nom");
+}
+
 int main (int argc, char** argv)
 {
     std::setvbuf (stdout, nullptr, _IONBF, 0); // si un test plante, ce qui precede reste lisible
@@ -1135,12 +1663,32 @@ int main (int argc, char** argv)
                 ed.contenu.tic (true);
             photo (noms[i]);
         }
+        // Le plus charge : les EQ ouverts, l'OTT, et tous les reglages de la Reverb et de la Convolution
+        b.regler (parSon (0, sSource), (float) Source::string);
+        b.regler (fLimType, 1);
+        b.regler (fLargeType, 3);
+        for (auto* q : blocs (ed))
+            if (q->pliable && q->plie)
+            {
+                q->plie = false;
+                q->change();
+            }
+            else if (! q->pliable)
+                q->montrerTout (true);
+        for (int i : { 1, 3 })
+        {
+            ed.contenu.montrerPage (i);
+            b.avancer (0.1);
+            for (int k = 0; k < 4; ++k)
+                ed.contenu.tic (true);
+            photo (juce::String (noms[i]) + "-tout");
+        }
         return 0;
     }
     // Sans mot : tout. Avec un mot : cette partie seulement.
     const std::pair<const char*, void (*)()> parties[] = { { "reference", testReference }, { "regles", testRegles }, { "lecture", testLecture },
-                                                           { "evolution", testEvolution }, { "permis", testPermis }, { "courbes", testCourbes }, { "jeu", testJeu }, { "usine", testUsine }, { "fenetre", testFenetre }, { "drop", testDrop }, { "memoires", testMemoires },
-                                                           { "cosmogony", testCosmogony }, { "effets", testEffets }, { "extremes", testExtremes }, { "relecture", testRelecture } };
+                                                           { "evolution", testEvolution }, { "permis", testPermis }, { "courbes", testCourbes }, { "jeu", testJeu }, { "usine", testUsine }, { "fenetre", testFenetre }, { "ordre", testOrdre }, { "grille", testGrille }, { "drop", testDrop }, { "memoires", testMemoires },
+                                                           { "cosmogony", testCosmogony }, { "effets", testEffets }, { "son", testSon }, { "avec", testAvec }, { "extremes", testExtremes }, { "relecture", testRelecture } };
     for (const auto& [nom, f] : parties)
         if (quoi.isEmpty() || quoi == nom)
             f();

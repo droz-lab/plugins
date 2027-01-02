@@ -21,6 +21,7 @@ enum class Pompe : int { soi = 0, kick, autre, nb };
 struct ReglagesChaine
 {
     ReglagesEq eq1, eq2;
+    bool satOn = true, compOn = true;
     int sat = 0; // Tube, Diode, Fuzz, Fold
     float drive = 0.3f, chaud = 0.4f, graves = 0.5f, attaque = 0.3f;
     int comp = 1; // Opto, VCA, FET
@@ -58,6 +59,7 @@ private:
     std::array<std::array<float, 256>, 2> sec {};
     int ir = 0;
     bool neuf = true;
+    double satG = 1, compG = 1;
     double rapide = 0, lent = 0, graves = 0.5, attaque = 0.3, chaud = 0.4, niveau = 0.25, creux = 0, gainCreux = 1, pompe = 0;
     float red = 0;
     std::array<std::atomic<float>, tailleEcoute> ecoute {};

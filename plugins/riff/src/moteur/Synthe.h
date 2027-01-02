@@ -29,7 +29,10 @@ struct Son
     float durete = 0.4f, anneau = 0.35f, clair = 0.5f, tube = 0.3f;
     float tenue = 0.8f;
     Filtre filtre = Filtre::ladder;
+    bool filtreOn = true;
     float cut = 4.4f, res = 0.74f, env = 2.3f, dec = 0.22f, accent = 0.5f, glide = 0.03f;
+    float attaqueF = 0.001f;                         // le filtre
+    float attaque = 0.001f, tient = 0, relache = 3;  // l'ampli ; tenue est son Decay. A 3 s sans Sustain, la note finit seule
 };
 
 /** Une table d'ondes : 8 dessins, chacun en versions de moins en moins riches pour les notes aigues. `q` de 0 a 1. */
@@ -71,7 +74,7 @@ private:
         double p1 = 0, p2 = 0, p3 = 0, fb = 0;
         long long t = 0, porte = 0;
         int attente = 0;
-        double amp = 0, eF = 0, g = -1;
+        double amp = 0, eF = 0, aF = 1, chute = 1, g = -1; // chute : ce qui retombe vers Sustain
         std::array<EtatFiltre, 2> f;
         double avant = 0;
         // corde
@@ -107,7 +110,7 @@ private:
     std::array<std::array<double, pas * 4>, 2> somme {};
     bool stereo = false;
     struct Resonance { double b = 0, a1 = 0, a2 = 0, y1 = 0, y2 = 0, pan = 0; };
-    std::array<Resonance, 8> caisse {};
+    std::array<Resonance, 12> caisse {};
     double cx1 = 0, cx2 = 0, caisseL = 0;
     int caisseDe = -1;
     void reglerCaisse (int type) noexcept;

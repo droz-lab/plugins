@@ -60,7 +60,7 @@ Contenu::Contenu (PluginProcessor& p)
     }
     for (int s = 0; s < 2; ++s)
     {
-        sequences[(size_t) s] = std::make_unique<Bascule<juce::TextButton>> (p, parSon (s, sOn), u ("Séq. ") + juce::String (s + 1));
+        sequences[(size_t) s] = std::make_unique<BoutonSequence> (p, s);
         sequences[(size_t) s]->setBounds (18, yMini + s * (hMini + 4), 74, hMini);
         addChildComponent (*sequences[(size_t) s]);
     }
@@ -137,10 +137,10 @@ void Contenu::paint (juce::Graphics& g)
 {
     auto zone = ui::drawHeader (g, getLocalBounds(), "Riff", JucePlugin_VersionString);
     static const char* aide[] = {
-        "Clic : ajoute une note.  Double-clic : l'enlève.  Clic droit : noyau, accent, glissé.",
+        "Touches 1 à 4 : les outils.  Ctrl C, Ctrl V, Ctrl A, Suppr et les flèches : la sélection.  Clic droit : noyau, accent, glissé.",
         "Point de couleur : une courbe fait bouger ce potard.  Clic droit : le relier.  Cadenas : le dé n'y touche pas.",
         "Point de couleur : une courbe fait bouger ce potard.  Clic droit : le relier.  Cadenas : le dé n'y touche pas.",
-        "Un effet éteint ne coûte rien.  Clic sur le nom de Delay ou Reverb : tous ses réglages.",
+        "Un effet éteint ne coûte rien.  Clic sur un nom suivi d'une flèche : tous ses réglages.",
         "Glisser un point ou la ligne.  Double-clic : ajouter ou enlever un point.",
         "Chaque changement est écrit en clair.  Le noyau reste protégé tant qu'il n'est pas coché.",
         "Clic sur une mémoire : la rappeler.  Maj + clic : enregistrer dedans.",
@@ -186,7 +186,7 @@ bool Contenu::keyPressed (const juce::KeyPress& k)
         case ui::Raccourci::retablir: proc.retablir(); return true;
         case ui::Raccourci::drop: proc.drop(); return true;
         case ui::Raccourci::annulerDrop: proc.annulerDrop(); return true;
-        default: return false;
+        default: return pages[(size_t) page]->touche (k);
     }
 }
 

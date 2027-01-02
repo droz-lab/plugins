@@ -22,8 +22,11 @@ enum ParSon
     sSat, sDrive, sChaud, sGraves, sAttaque,
     sEq2, sEq2Bas, sEq2F1, sEq2G1, sEq2F2, sEq2G2, sEq2Haut,
     sComp, sForce, sPompe, sPompeDe, sMake, sNiveau,
-    sOctave, nbParSon
+    sOctave, nbParSon,
+    // Arrives avec la 0.3 : ranges en fin de table, `parSon` les retrouve
+    sFiltreOn = nbParSon, sSatOn, sCompOn, sAttaqueA, sSustain, sRelache, sEnvAtt, finParSon
 };
+constexpr int nbPlusSon = finParSon - nbParSon;
 constexpr int nbMacros = 6, nbAxes = 4;
 /** Reglages communs, apres les deux sequences. */
 enum ParCommun
@@ -41,9 +44,23 @@ enum ParCommun
     fLimiter, fLimType, fPousse, fRendu, fLimMix, fDosage,
     mValeur1, mRole1 = mValeur1 + nbMacros, aValeur1 = mRole1 + nbMacros, aRole1 = aValeur1 + nbAxes, // macros, puis axes des deux pads
     lMontee = aRole1 + nbAxes, lAuDrop, lFiger, lMotif, lSons, lEffets, lCourbes,           // le live
-    lDelayThrow, lReverbThrow, lStutter, lNoyau, lMute, nbPar
+    lDelayThrow, lReverbThrow, lStutter, lNoyau, lMute,
+    xSon, // les reglages de plus des deux sons
+    fConvDecay = xSon + 2 * nbPlusSon, fConvAvance, fConvBas, fConvLargeur,
+    fAigu, fDiffusion, fGrave, fPremieres, fNageVite, fDuckFin,
+    fOttTemps, fOttStyle, fOttEntree, fOttGrave, fOttMedium, fOttAigu,
+    iAvec, iRelation = iAvec + 2, iAdapte = iRelation + 2, nbPar = iAdapte + 2 // avec qui chaque sequence joue
 };
-constexpr int parSon (int seq, int p) noexcept { return seq * nbParSon + p; }
+constexpr int parSon (int seq, int p) noexcept { return p < nbParSon ? seq * nbParSon + p : xSon + seq * nbPlusSon + p - nbParSon; }
+/** L'inverse : a quel son ce parametre appartient (-1 : aucun), et lequel c'est. */
+struct PlaceSon { int seq = -1, p = 0; };
+constexpr PlaceSon placeSon (int i) noexcept
+{
+    return i < 0 ? PlaceSon {} : i < 2 * nbParSon ? PlaceSon { i / nbParSon, i % nbParSon }
+         : i >= xSon && i < xSon + 2 * nbPlusSon ? PlaceSon { (i - xSon) / nbPlusSon, nbParSon + (i - xSon) % nbPlusSon } : PlaceSon {};
+}
+/** Le son sans son interrupteur ni son octave : ce qu'un preset de son contient. */
+constexpr bool duSon (int p) noexcept { return p >= sSource && p < finParSon && p != sOctave; }
 
 /** A quoi un reglage appartient : c'est par groupe qu'une memoire se rappelle et qu'un preset s'applique. */
 enum class Groupe : uint8_t { aucun = 0, motif, son1, son2, effets, courbes };
@@ -71,6 +88,8 @@ int indice (const juce::String& id);
 juce::AudioProcessorValueTreeState::ParameterLayout disposition();
 
 using Valeurs = std::array<float, nbPar>;
+/** Sustain et Release qui vont a la source : une ligne tient, le reste retombe. Pour un son ecrit avant la 0.3. */
+void enveloppeDe (Valeurs& v, int seq) noexcept;
 Son versSon (const Valeurs& v, int seq) noexcept;
 ReglagesChaine versChaine (const Valeurs& v, int seq) noexcept;
 ReglagesEffets versEffets (const Valeurs& v) noexcept;
