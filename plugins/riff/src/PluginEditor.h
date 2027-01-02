@@ -34,6 +34,8 @@ private:
     juce::TextButton ecouter;
     std::array<std::unique_ptr<juce::TextButton>, 2> sequences;
     BarreCourbes barre;
+    JaugeCpu cpu;
+    juce::uint32 lu = 0; // quand la charge a ete lue
     FenetreCourbe fenetre;
     std::array<int, 5> vu {};
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Contenu)

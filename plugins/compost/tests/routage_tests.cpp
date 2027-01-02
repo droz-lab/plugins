@@ -4682,6 +4682,66 @@ void etapeR()
         p.editorBeingDeleted (ed.get());
     }
 
+    // La fenetre tient dans l'ecran, barre de titre comprise, et « 100 % » s'y cale ; la barre d'espace va a Live (Fx, 02/01/2027).
+    {
+        PluginProcessor p;
+        p.editorWidth = 3200;
+        p.editorHeight = 1640;
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool tailles = editeur != nullptr, ouverture = tailles, espace = tailles;
+        juce::String detail;
+        if (editeur != nullptr)
+        {
+            auto& tc = editeur->menuTaille();
+            editeur->mesurerEcran ({ 1366, 728 }); // le portable de Fx, barre des taches otee
+            editeur->choisirPalier (1.0f);
+            editeur->releverTaille();
+            tailles = ed->getHeight() + 39 <= 728 && ed->getWidth() + 16 <= 1366 && ed->getHeight() > 660 && tc.getText() == "100 %"
+                      && ! tc.isItemEnabled (PluginEditor::palierCent + 2);
+            detail << ed->getWidth() << " x " << ed->getHeight() << " " << tc.getText();
+            editeur->mesurerEcran ({ 1920, 1040 });
+            editeur->choisirPalier (1.0f);
+            tailles = tailles && ed->getWidth() == 1600 && ! tc.isItemEnabled (PluginEditor::palierCent + 2);
+            editeur->mesurerEcran ({ 3840, 2120 });
+            tailles = tailles && tc.isItemEnabled (PluginEditor::nbPaliers);
+
+            editeur->choisirEchelle (2.0f);
+            int frappes = 0;
+            editeur->fenetreHote().espace = [&frappes] { ++frappes; return true; };
+            ed->addToDesktop (0);
+            ed->setVisible (true);
+            editeur->fenetreHote().poser(); // ce que fait la boucle de messages de l'hote
+            const auto ecran = droz::ui::ecranDe (*ed);
+            ouverture = ! ecran.isEmpty() && ed->getWidth() < 3200 && ed->getWidth() + 16 <= ecran.getWidth() && ed->getHeight() + 39 <= ecran.getHeight();
+            ouverture = ouverture && p.editorWidth.load() == 3200; // le Set garde sa taille pour un plus grand ecran
+            if (const auto taille = ed->getBounds(); true)
+            {
+                ed->setBoundsConstrained (taille); // la reponse de l'hote : le minimum ne la remonte pas
+                ouverture = ouverture && ed->getBounds() == taille;
+            }
+            detail << ", ecran " << ecran.toString() << " : " << ed->getWidth() << " x " << ed->getHeight();
+            const juce::KeyPress barre (juce::KeyPress::spaceKey, juce::ModifierKeys(), ' ');
+            auto* peer = ed->getPeer();
+            editeur->contenuInterne().grabKeyboardFocus();
+            const bool prise = peer != nullptr && peer->handleKeyPress (barre) && frappes == 1;
+            const bool repetee = peer != nullptr && peer->handleKeyPress (barre) && frappes == 1; // touche tenue
+            if (peer != nullptr)
+                peer->handleKeyUpOrDown (false); // relachee
+            const bool encore = peer != nullptr && peer->handleKeyPress (barre) && frappes == 2;
+            if (peer != nullptr)
+                peer->handleKeyUpOrDown (false);
+            editeur->fenetreHote().espace = [] { return false; }; // un autre hote : la touche lui repart
+            espace = prise && repetee && encore && peer != nullptr && ! peer->handleKeyPress (barre);
+            detail << ", espace " << (int) prise << (int) repetee << (int) encore;
+            ed->removeFromDesktop();
+        }
+        verifier (tailles, "taille : 100 % tient dans l'ecran avec la barre de titre, les paliers trop grands sont grises", detail);
+        verifier (ouverture, "taille : une fenetre plus grande que l'ecran est ramenee a l'ouverture", detail);
+        verifier (espace, "clavier : espace va a Live, une fois par frappe, et repart a un autre hote", detail);
+        p.editorBeingDeleted (ed.get());
+    }
+
     // Curseurs a crans : un clic sur une option la choisit (geste complet) ; noms de facade.
     {
         PluginProcessor p;

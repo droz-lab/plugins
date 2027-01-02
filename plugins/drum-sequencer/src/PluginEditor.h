@@ -92,8 +92,38 @@ public:
 
     int mesureVue() const;
     int barVue() const;
+    int longueur (int v) const noexcept { return dds::longueurPiste (vu, v); }
+    /** Ce qui change la carte sans etre dans les reglages du pattern : fills et arc. */
+    int empreinteJeu() const;
     /** Ce que montre une case, et ou elle est (tests). */
     dds::Pas pasMontre (int v, int s) { calculer(); const auto q = vueIci (v, s); return q.calque ? q.x.x : q.dessous; }
+    /** Une note se voit-elle, et est-elle pale (muette dans cette mesure) ? */
+    std::pair<bool, bool> etatCase (int v, int s) { suivreCalcul(); const auto q = vueIci (v, s); return { q.calque ? q.x.x.on : q.dessous.on, q.tu }; }
+    void suivreCalcul(); // refait les motifs s'il le faut
+
+    /** Drum Machine (02/01/2027, Zomban) : ce qui change une case. sans : la case telle qu'elle serait si cela n'agissait pas. */
+    struct Influence
+    {
+        uint32_t effet = 0;
+        juce::String nom, detail;
+        juce::Colour couleur;
+        bool retirable = false;
+        dds::Pas sans;
+    };
+    struct Fiche
+    {
+        int v = -1, s = -1, partie = 0, mesure = 0;
+        dds::Pas pas; // ce que montre la case
+        bool sonne = false, dessinee = false, verrou = false;
+        std::vector<Influence> influences;
+    };
+    Fiche ficheDe (int v, int s);
+    /** La case s'ecrit comme elle serait sans cet effet : il n'a plus prise sur elle. */
+    void retirer (const Fiche& f, const Influence& i);
+    bool caseSurvolee (int& v, int& s) const { v = survolV; s = survolS; return v >= 0 && ! isMouseButtonDown(); }
+    juce::Rectangle<int> zoneCase (int v, int s) const { return rectCase (getLocalBounds().reduced (1), v, s).toNearestInt(); }
+    bool tirageUtile() const; // une note du pattern a une probabilite ou une condition
+    std::function<void (int, int)> surEpingler; // retoucher cette case
     juce::Point<int> centreCase (int v, int s) const { return rectCase (getLocalBounds().reduced (1), v, s).getCentre().toInt(); }
     int partieVue() const;
     void menuStyleGroupe (int g);  // 0.22 : appeles par les tuiles des roles
@@ -104,7 +134,6 @@ private:
     juce::Rectangle<float> rectCase (juce::Rectangle<int> zone, int v, int s) const;
     /** Colonnes affichees : la mesure, ou plus si une piste est plus longue (polymetrie). */
     int colonnes() const noexcept;
-    int longueur (int v) const noexcept { return dds::longueurPiste (vu, v); }
     bool caseSous (juce::Point<int> p, int& v, int& s) const;
     juce::Rectangle<int> boutonMuet (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonSolo (juce::Rectangle<int> zone, int v) const;
@@ -148,6 +177,10 @@ private:
     void modifierToutePiste (int v, int champ, int choix);
     void dessinerNote (juce::Graphics&, juce::Rectangle<float> c, const dds::Pas& x, juce::Colour col, float alpha, bool trait) const;
 
+    std::array<std::unique_ptr<PluginProcessor::CarteJouee>, 11> cartesSans; // une par effet, faites au premier survol
+    const PluginProcessor::CarteJouee& carteSans (uint32_t effet);
+    uint32_t suspendusVus = 0;
+    bool epingle = false; // Maj + clic sans glisser : la fiche, pas la gomme
     PluginProcessor& processor;
     dds::Reglages vu {};
     uint32_t versionVue = 0;
@@ -158,6 +191,11 @@ private:
     std::unique_ptr<dds::Evolution> evolution; // pattern du cycle qui joue (evolution)
     int cycleVu = 0;
     double evoVue = 0.0;
+    uint32_t versionEvoVue = 0;
+    PluginProcessor::CarteJouee jouee; // Drum Machine : ce qui sonne vraiment dans le cycle regarde
+    int cycleJoue = -1;
+    void suivreJouee (int bar);
+    bool jamais (int v, int s, int partie) const; // dans aucune mesure du cycle
 
     enum class Geste { aucun, ajuster, peindre };
     Geste geste = Geste::aucun;
@@ -325,8 +363,23 @@ public:
     void resized() override;
     void rafraichir();
     std::function<void()> fermer;
+    /** Drum Machine (02/01/2027, Zomban : « plus lisible ») : tout l'export dans une fenetre, le MIDI a gauche, l'audio a droite. */
+    struct Audio
+    {
+        std::function<void (int mesures, bool parGroupe)> exporter;
+        std::function<bool()> occupe, sortieMidi;
+        std::function<void()> basculerSortieMidi;
+    };
+    void avecAudio (Audio a);
+    static constexpr int largeurGrande = 980, largeurMidi = 640;
 
 private:
+    void placerGrand();
+    void peindreGrand (juce::Graphics&);
+    std::unique_ptr<Audio> audio;
+    std::array<Bouton, 3> mesuresAudio;
+    Bouton toutB, groupesB, directB;
+    int nbMesuresAudio = 8;
     PluginProcessor& processor;
     std::unique_ptr<juce::FileChooser> chooser;
     Bouton variations, fills, courbesB, fermerB, tempoDaw, tempoStyle;
@@ -366,11 +419,16 @@ public:
     Forme forme;
 };
 
+/** Les cases « Mes regles ». courtes : sous un titre « Toujours » ou « Jamais ». */
+void preparerRegles (PluginProcessor&, std::array<juce::ToggleButton, dds::regles::nb>& cases, bool courtes);
+
 /** Onglet Jeu, comme le prototype : curseurs a de, fill (type, verrou, retour), variations, groove importe. */
 class PanneauJeu final : public juce::Component, public juce::FileDragAndDropTarget
 {
 public:
-    explicit PanneauJeu (PluginProcessor&);
+    /** Dans la Drum Machine, l'onglet se partage : Regles, et le groove en tete de Roles. */
+    enum Sorte { complet, reglesDuJeu, groove };
+    explicit PanneauJeu (PluginProcessor&, Sorte = complet);
     void paint (juce::Graphics&) override;
     void resized() override;
     void maj(); // etat des boutons (appele par le minuteur de l'interface)
@@ -381,11 +439,19 @@ public:
     {
         bool etroit;
         int cw, x[3], y[3];
+        int w[3] {};
     };
     /** 24/12 : trois colonnes cote a cote (fenetre du bas), ou l'une sous l'autre (fenetre de droite). */
     Colonnes colonnes() const
     {
         const int w = getWidth();
+        if (sorte == reglesDuJeu && w >= 640)
+        {
+            const int c0 = (w - 24 - 40) * 29 / 100, c1 = (w - 24 - 40) * 31 / 100;
+            return { false, c0, { 12, 12 + c0 + 20, 12 + c0 + c1 + 40 }, { 0, 0, 0 }, { c0, c1, w - 24 - 40 - c0 - c1 } };
+        }
+        if (sorte == reglesDuJeu)
+            return { true, w - 24, { 12, 12, 12 }, { 0, 4 * 28 + 34, 8 * 28 + 68 }, { w - 24, w - 24, w - 24 } };
         if (w < 640)
             return { true, w - 24, { 12, 12, 12 }, { 0, 4 * 28 + 30, 8 * 28 + 60 } };
         const int cw = (w - 24 - 2 * 20) / 3;
@@ -395,6 +461,11 @@ public:
 private:
     void importer (const juce::File& f);
     PluginProcessor& processor;
+    const Sorte sorte;
+    void placerRegles();
+    void placerGroove();
+    std::array<juce::ToggleButton, dds::regles::nb> regles;
+    Bouton revenirB, garderB;
     using SliderAttachment = juce::AudioProcessorValueTreeState::SliderAttachment;
     using ComboAttachment = juce::AudioProcessorValueTreeState::ComboBoxAttachment;
     using ButtonAttachment = juce::AudioProcessorValueTreeState::ButtonAttachment;
@@ -717,6 +788,69 @@ private:
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PanneauInteractions)
 };
 
+/** Drum Machine (02/01/2027, Zomban : « on peut se perdre ») : au-dessus de la grille, « Tel quel » et tout ce qui agit sur le
+    pattern en ce moment. Un clic suspend, un second rend. */
+class BarreEffets final : public juce::Component, public juce::TooltipClient
+{
+public:
+    BarreEffets (PluginProcessor& p, Grille& g) : processor (p), grille (g) { setRepaintsOnMouseActivity (true); }
+    void maj();
+    void paint (juce::Graphics&) override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override { repaint(); }
+    void resized() override { vu = {}; maj(); }
+    juce::String getTooltip() override;
+
+private:
+    struct Puce
+    {
+        uint32_t effet;
+        juce::String texte;
+        juce::Colour couleur;
+        juce::Rectangle<int> r;
+    };
+    int sous (juce::Point<int> p) const;
+    PluginProcessor& processor;
+    Grille& grille;
+    std::vector<Puce> puces;
+    juce::String vu;
+    uint32_t avant = 0; // ce qui etait suspendu avant « Tel quel »
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (BarreEffets)
+};
+
+/** Drum Machine : la fiche d'une case. Au survol, elle dit ce qui part et ce qui l'influence ; epinglee, tout s'y retouche. */
+class FicheCase final : public juce::Component
+{
+public:
+    FicheCase (PluginProcessor&, Grille&);
+    void tic(); // a chaque battement de l'interface
+    void epingler (int v, int s);
+    void fermer();
+    bool epinglee() const noexcept { return fixe; }
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+
+private:
+    void montrer (int v, int s);
+    void relire();
+    void placer();
+    void ecrire();
+    juce::Rectangle<int> ligneInfluence (int i) const { return { 12, yInfluences + i * 20, getWidth() - 24, 20 }; }
+    PluginProcessor& processor;
+    Grille& grille;
+    Grille::Fiche f;
+    bool fixe = false, pose = false;
+    int attente = 0, vS = -1, sS = -1, yInfluences = 0;
+    uint32_t suspendusVus = 0;
+    int jeuVu = 0;
+    int mesureVue = -1;
+    uint32_t versionVue = 0;
+    std::array<Curseur, 5> reglages; // velocite, probabilite, ecart, roll, hauteur
+    Bouton fermerB, effacerB, libreB;
+    JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (FicheCase)
+};
+
 /** Le pattern en cours, en haut a gauche (Drum Machine) : sa miniature, son nom, son etoile. Le style est pose dessus. */
 class CartePattern final : public juce::Component, public juce::TooltipClient
 {
@@ -811,6 +945,8 @@ public:
     /** La bibliotheque de patterns de la Drum Machine ; roles : ceux qu'on veut prendre (0 : tous). */
     std::function<void (uint32_t)> ouvrirPatterns;
     CartePattern& laCarte() noexcept { return carte; }
+    FicheCase& laFiche() noexcept { return fiche; }
+    BarreEffets& lesEffets() noexcept { return effets; }
     void pourTests() { timerCallback(); }
     void montrerOnglet (int onglet); // 0 Jeu, 1 Structure, 2 Roles, 3 Courbes, 4 Memoires, 5 Avance
 
@@ -847,6 +983,8 @@ private:
     std::unique_ptr<ComboAttachment> gammeAttachment;
     Grille grille;
     Voyants voyants { grille };
+    BarreEffets effets { processor, grille };
+    FicheCase fiche { processor, grille };
 
     Echelle dose, intensite, dropIntensite; // 0.16 : dose et intensite visee passent en curseurs (RND facon CCB) ; Echelle reste pour le drop
     Bouton muterBouton; // 0.16 : « RND », quantifie a la mesure ; 24/12 : « Varier »
@@ -878,7 +1016,7 @@ private:
     PadXY forme, montee;
     BoutonIcone deForme { BoutonIcone::de }, deMontee { BoutonIcone::de };
 
-    PanneauJeu jeu { processor };
+    PanneauJeu jeu { processor, PanneauJeu::reglesDuJeu }, jeuGroove { processor, PanneauJeu::groove };
     PanneauCourbes courbesPanneau { processor };
     BoutonIcone prefsB { BoutonIcone::engrenage };
     PanneauPreferences panneauPrefs { processor };

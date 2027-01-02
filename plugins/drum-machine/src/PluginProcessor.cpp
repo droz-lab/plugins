@@ -747,7 +747,8 @@ void PluginProcessor::traiterCommandes()
     230 / 231 fill tenu / lache, 232 / 233 roll tenu / lache, 234 sans kick, 235 sans hats, 236 varier (selon sa portee),
     237 avant, 238 macros au neutre, 239 pads a ressort, 240 a 242 « Agit sur » (tout, pattern, sons),
     246 developper, 247 contraster, 248 depouiller, 249 Build, 250 / 251 son etape
-    precedente / suivante, 252 sans snares, 253 sans percus, 254 / 255 son chemin precedent / suivant. */
+    precedente / suivante, 252 sans snares, 253 sans percus, 254 / 255 son chemin precedent / suivant,
+    300 a 404 pad Rolls tenu : 300 + 21 * (coups - 2) + montee (0 a 20) ; 233 le lache. */
 void PluginProcessor::commanderTablette (int note)
 {
     using C = droz::gestes::Commande;
@@ -765,14 +766,11 @@ void PluginProcessor::commanderTablette (int note)
         const int place = (note - 200) % live::Montre::nbM, sens = note >= 208 ? 1 : -1;
         montrerMacro (place, live::macroVoisine (montre().m[(size_t) place], sens));
     }
-    else if (note >= 216 && note < 224) // les rolls ont leur bouton : pas de pad Rolls sur la tablette
+    else if (note >= 216 && note < 224)
     {
         const auto place = (size_t) (note - 216) % live::Montre::nbP;
         const int sens = note >= 220 ? 1 : -1;
-        int q = montre().p[place];
-        do
-            q = live::padVoisin (q, sens);
-        while (q == live::padRolls);
+        const int q = live::padVoisin (montre().p[place], sens);
         changerMontre ([=] (live::Montre& v) { v.p[place] = (int8_t) q; });
     }
     else if (note >= 230 && note <= 233)
@@ -783,12 +781,18 @@ void PluginProcessor::commanderTablette (int note)
         else
         {
             seq->padRollY = 0.75f;
-            seq->padRollX = tenu ? 0.5f : -1.0f;
+            seq->padRollX = tenu ? (float) (nbRolls.load() - 2) * 0.25f : -1.0f;
         }
         if (tenu)
             tenueTabletteMs = juce::Time::getMillisecondCounter() | 1u;
         else if (! seq->fillTenu.load() && seq->padRollX.load() < 0.0f)
             tenueTabletteMs = 0;
+    }
+    else if (note >= 300 && note <= 404) // le pad Rolls sous le doigt
+    {
+        seq->padRollY = (float) ((note - 300) % 21) / 20.0f;
+        seq->padRollX = (float) ((note - 300) / 21) * 0.25f;
+        tenueTabletteMs = juce::Time::getMillisecondCounter() | 1u;
     }
     else if (note == 234) couperGroupes (1u << droz::kit::gKick);
     else if (note == 235) couperGroupes (1u << droz::kit::gHats | 1u << droz::kit::gCymbales);
@@ -1109,6 +1113,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     basculeA = -1;
     courbesSon = {};
     niveauDrop = niveauFill = 0.0f;
+    baisseBuild = -1.0f; // le premier bloc la pose d'un coup (export, reprise)
     jouait = false;
     dernierPas = -1;
     nbDeparts = 0;
@@ -1364,6 +1369,21 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 {
     juce::ScopedNoDenormals noDenormals;
     const int n = buffer.getNumSamples();
+    struct Mesure // la duree du bloc, quel que soit le chemin de sortie
+    {
+        PluginProcessor& p;
+        const double duree;
+        const juce::int64 debut = juce::Time::getHighResolutionTicks();
+        ~Mesure()
+        {
+            if (duree <= 0.0)
+                return;
+            const double part = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - debut) / duree;
+            const float avant = p.charge.load (std::memory_order_relaxed);
+            p.charge.store (avant + ((float) part - avant) * (float) std::min (1.0, duree / 0.33), std::memory_order_relaxed);
+            p.nbBlocs.fetch_add (1, std::memory_order_relaxed);
+        }
+    } mesure { *this, (double) n / std::max (1.0, frequence.load (std::memory_order_relaxed)) };
 
     // L'entree partage la memoire de la sortie : on la copie avant d'effacer.
     const float* entree = nullptr;

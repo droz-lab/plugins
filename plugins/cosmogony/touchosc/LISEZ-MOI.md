@@ -18,6 +18,7 @@ seul programme à la fois sur le port 9100.
 - Curseur : le doigt décide, puis la valeur du plugin revient. Curseurs centrés (filtre, panoramique...) : deux touches rapides = centre.
 - − et + : tenir pour faire défiler.
 - Pad : un doigt règle deux macros. Les flèches au-dessus changent ce que montre le pad ou le curseur.
+- Pad « Rolls » : ça roule tant que le doigt reste. Vers la droite, plus de coups (2 à 6) ; en haut il monte en force, en bas il descend.
 - Boutons du haut (Drum Machine, Orbiter, Biocycles) : quel plugin on règle. Sa place est gardée dans le projet.
 - « Garder dans une case » puis une case : garde la scène. Une case seule : la rappelle.
 
@@ -35,7 +36,7 @@ ouvert à côté.
 ## Un petit fichier par VST
 
 `Droz Drum Machine.tosc` : la page Live de la Drum Machine et le bandeau. Il se relie comme le grand et demande
-Cosmogony 0.13 et la Drum Machine 0.9 (pour la 0.8.4 : la version du 28/12, dans l'historique du dépôt). Pour réunir plusieurs petits fichiers, `python generer.py sortie.tosc --pages machine,orbiter`
+Cosmogony 0.13 et la Drum Machine 0.9, ou la 0.11.1 et le fichier du 02/01/2027 pour le pad « Rolls » (pour la 0.8.4 : la version du 28/12, dans l'historique du dépôt). Pour réunir plusieurs petits fichiers, `python generer.py sortie.tosc --pages machine,orbiter`
 les assemble. Dans l'éditeur de TouchOSC, copier la page entière (le groupe « page_... ») dans le groupe « pages » d'un autre
 de ces fichiers devrait marcher aussi : le script et le bandeau y sont les mêmes. « Droz Live.tosc » date de la Drum
 Machine 0.7 et de l'ancien script : ne pas y copier ces pages, le refaire avec `generer.py`.

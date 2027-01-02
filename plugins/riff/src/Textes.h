@@ -66,11 +66,12 @@ inline juce::String fait (const Compte& c)
         case Fait::longueur: t = u ("La boucle passe à ") + n + " pas"; break;
         case Fait::noyauBouge: t = u ("Une note du noyau bouge"); break;
         case Fait::accent: t = u ("Un appui déplacé"); break;
+        case Fait::premiere: t = u ("Séquence 1 réécrite"); break;
         case Fait::courbes: t = u ("La courbe ") + n + " change"; break;
     }
     if (c.autres > 0)
         return t + u (", et ") + juce::String (c.autres) + (c.autres > 1 ? " autres changements" : " autre changement");
-    return c.sequence > 0 && c.fait != Fait::seconde ? t + u (" (séq. ") + juce::String (c.sequence) + ")" : t;
+    return c.sequence > 0 && c.fait != Fait::seconde && c.fait != Fait::premiere ? t + u (" (séq. ") + juce::String (c.sequence) + ")" : t;
 }
 
 /** La raison d'une liaison, ou du silence. nom : hauteur MIDI du motif vers nom de note entendu. */

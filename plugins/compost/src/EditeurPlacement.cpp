@@ -10,7 +10,7 @@
 
 void PluginEditor::resized()
 {
-    if (ready)
+    if (ready && ! hote.ajuste())
     {
         processor.editorWidth = getWidth();
         processor.editorHeight = getHeight();

@@ -5,6 +5,7 @@
 #include "Portee.h"
 #include "Sol.h"
 
+#include <droz/fenetre.h>
 #include <droz/ui.h>
 
 #include <functional>
@@ -1112,6 +1113,12 @@ public:
     static constexpr int palierCent = 4;
     float echelle() const noexcept { return static_cast<float> (getWidth()) / static_cast<float> (largeurBase); }
     void choisirEchelle (float e);
+    // « 100 % » du menu Taille (Fx, 02/01/2027) : la page a sa taille, ou la plus grande qui tient dans l'ecran avec la barre
+    // de titre et la barre des taches. Les paliers se comptent a partir de la ; ceux qui depasseraient sont grises.
+    void choisirPalier (float palier) { choisirEchelle (palier * cent); }
+    void mesurerEcran (juce::Rectangle<int> ecran); // vide : pas a l'ecran, 100 % = 1600 x 820
+    float echelleCent() const noexcept { return cent; }
+    droz::ui::FenetreHote& fenetreHote() noexcept { return hote; }
     void releverTaille(); // le menu Taille montre le palier courant, ou la taille reglee au coin
     // Taille de depart d'un etat garde : une taille au rapport de la page est reprise ; une page de 1100 x 880 ou 1100 x 780
     // (0.1.6 a 0.1.54) garde son echelle, a 85 % pres (la hauteur reste proche) ; une autre : la taille par defaut.
@@ -1228,6 +1235,8 @@ private:
     juce::String consigneVue; // la consigne de Configurer affichee
     int macroEnAttente = -1;   // la macro qui apprend
     int tailleVue = -2;
+    float cent = 1.0f; // l'echelle du « 100 % » sur cet ecran
+    juce::Rectangle<int> ecranVu;
     int pupitresVus = -1;      // la bulle de "Pupitre" : repeinte quand le nombre change        // palier montre par les cases de Taille
     int derniereAssignee = -1; // la derniere macro qui a pris un reglage (consigne du bandeau)
     juce::Rectangle<int> zoneAssigner, zoneBulle;
@@ -1488,6 +1497,7 @@ private:
     juce::String derniereEmpreinte; // reglages qui changent ce que propose le selecteur
 
     juce::TooltipWindow tooltips { this, 600 };
+    droz::ui::FenetreHote hote { *this }; // tient dans l'ecran, espace = lecture de Live
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (PluginEditor)
 };

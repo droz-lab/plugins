@@ -49,6 +49,7 @@ public:
     void montrerFace (int f) { pageSon.montrerFace (f); }
     /** Ce que fait l'horloge de l'interface, 30 fois par seconde (public pour les captures). */
     void battre();
+    void montrerExport() { ouvrirExport (true); }
 
 private:
     struct Contenu : juce::Component
@@ -81,7 +82,7 @@ private:
     void accorderBulles(); // la page Sequences a deja les siennes, sauf sous la bibliotheque de cartes
     void placer(); // la colonne des pistes suit la grille de la page Sequences
     void menuReglages();
-    void menuExport();
+    void ouvrirExport (bool oui);
     void exporterAudio (int mesures, bool parGroupe);
     void voisin (int sens);
     void revenir (bool enAvant);
@@ -137,6 +138,23 @@ private:
         static constexpr int zone = 30;
     };
     std::array<OngletPage, nbPages> bPages;
+    juce::TextButton bBuild, bSuspendus; // ce qui change le jeu, rappele sur toutes les pages
+    /** La puissance du processeur, en bas a droite : le meme affichage que Droz Transi et Riff. */
+    struct Charge final : juce::Component, juce::SettableTooltipClient
+    {
+        void paint (juce::Graphics&) override;
+        int part = 0;
+    } charge;
+    uint32_t blocsVus = 0, dateBlocs = 0;
+    int toursCharge = 0;
+    /** L'export, par-dessus toutes les pages ; un clic a cote le ferme. */
+    struct Voile final : juce::Component
+    {
+        std::function<void()> touche;
+        void paint (juce::Graphics& g) override { g.fillAll (droz::ui::colours::background.withAlpha (0.6f)); }
+        void mouseDown (const juce::MouseEvent&) override { touche(); }
+    } voile;
+    PanneauExport panneauExport { *processor.seq };
     droz::ui::BoutonIcone bExport { droz::ui::BoutonIcone::Icone::sortieMidi, "Export" };
     droz::ui::VoyantBoson voyant;
 

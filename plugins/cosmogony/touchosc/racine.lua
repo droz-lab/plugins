@@ -166,6 +166,7 @@ function FN.pad(e) -- ax : 1 son nom, 2 l'axe vers la droite, 3 l'axe vers le ha
   if p == nil then ecrire(e, "") elseif q == 1 then ecrire(e, p[1])
   else
     local m = macroDe(p[q])
+    if p[2] == "" then ecrire(e, q == 2 and "Plus vite →" or "↑ Monte"); return end -- Rolls
     ecrire(e, m == nil and "" or q == 2 and m[2] .. " →" or "↑ " .. m[2])
   end
 end
@@ -399,7 +400,7 @@ function update()
     if appui.e.t.tenir then appui = nil else appui.quand = t + 110 end
   end
   for e, x in pairs(tenus) do
-    if t > x.quand then x.quand = t + 500; sendOSC(x.a, tonumber(e.t.v)) end
+    if t > x.quand then x.quand = t + 500; sendOSC(x.a, x.v or tonumber(e.t.v)) end
   end
   if aRelier then
     local avant = choix.ds
@@ -424,6 +425,29 @@ local function envoyerPad(e, x, y)
   if e.dernierY ~= y then e.dernierY = y; envoyer(e.q, y) end
 end
 
+-- Le pad Rolls : pas deux macros, un roll tant que le doigt reste. 300 + 21 * (coups - 2) + montee (0 a 20), 233 : lache
+local function jouerRolls(e, x, y)
+  local a = tenus[e] and tenus[e].a or resoudre("/droz/{dm}/cmd/note")
+  if a:find("?", 1, true) then return end
+  local v = 300 + 21 * math.floor(math.max(0, math.min(1, x)) * 4 + 0.5) + math.floor(math.max(0, math.min(1, y)) * 20 + 0.5)
+  if tenus[e] and tenus[e].v == v then return end
+  tenus[e] = { a = a, v = v, quand = getMillis() + 500 }
+  sendOSC(a, v)
+end
+
+--- Le doigt s'en va. Le bouton ROLL et un pad Rolls font le meme roll : celui qui reste tenu le garde.
+local function relacher(e, v)
+  local a = tenus[e].a
+  tenus[e] = nil
+  if v == 233 then
+    for autre, x in pairs(tenus) do
+      local w = x.v or tonumber(autre.t.v)
+      if x.a == a and (w == 232 or w >= 300) then sendOSC(a, w); return end
+    end
+  end
+  sendOSC(a, v)
+end
+
 local function doubleTouche(e)
   local t = getMillis()
   local double = e.t.d ~= nil and e.tape ~= nil and t - e.tape < 300
@@ -439,13 +463,20 @@ function onReceiveNotify(quoi, nom)
     if quoi ~= "touch" then return end
     if e.t.rel then
       if x.touch then tenus[e] = { a = resoudre(e.t.a), quand = getMillis() + 500 }; sendOSC(tenus[e].a, tonumber(e.t.v))
-      elseif tenus[e] then sendOSC(tenus[e].a, tonumber(e.t.rel)); tenus[e] = nil end
+      elseif tenus[e] then relacher(e, tonumber(e.t.rel)) end
     elseif x.touch then
       if e.t.tenir then appui = { e = e, quand = getMillis() + 700 }; return end
       agir(e)
       if e.t.pas then appui = { e = e, quand = getMillis() + 450 } end
     elseif appui and appui.e == e then appui = nil end
   elseif e.t.k == "x" then
+    local n = tonumber((e.t.p or ""):match("{X(%d)}"))
+    local p = n and padLive(n)
+    if tenus[e] and not x.touch then relacher(e, 233); return end
+    if tenus[e] or quoi == "touch" and x.touch and p and p[2] == "" then -- un roll ne part qu'au moment ou le doigt se pose
+      sensY(e.c); jouerRolls(e, x.x, yBas == false and 1 - x.y or x.y)
+      return
+    end
     if quoi == "touch" then
       e.touche, e.pose, e.poseY = x.touch, nil, nil
       if x.touch then e.centre = doubleTouche(e)

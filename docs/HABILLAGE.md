@@ -149,6 +149,18 @@ Grille de 4 pixels. Les valeurs sont dans `droz::ui::metrics`.
 | `stroke` | 2 | arcs, pistes, courbes |
 | `corner` | 3 | arrondi des cadres |
 
+## La fenetre chez l'hote
+
+`droz/fenetre.h` (Fx, 02/01/2027 : a 85 % Compost remplissait deja un ecran de 1366 x 768). Dans l'editeur, en dernier
+membre : `droz::ui::FenetreHote hote { *this };`, et dans `resized()` ne garder la taille que si `! hote.ajuste()`. Elle fait deux choses :
+
+- a l'ouverture, une fenetre plus grande que l'ecran est ramenee a sa taille, barre des taches, barre de titre et bords
+  comptes. Le minimum de `setResizeLimits` doit etre assez bas (la moitie de la page) : l'hote y remonterait la fenetre. Pour calculer une taille : `droz::ui::echelleQuiTient (droz::ui::ecranDe (*this), largeur, hauteur)`, jamais
+  `userBounds` seul, qui ne compte pas la barre de titre ;
+- la barre d'espace lance ou arrete la lecture de Live (Windows), sans sortir du plugin. Un champ de texte garde ses
+  espaces. Dans un autre hote, la touche lui repart comme avant. Apres un clic dans la page, Tab reste
+  au plugin (JUCE s'en sert pour passer d'un controle a l'autre).
+
 ## Composition d'une fenetre
 
 De haut en bas :

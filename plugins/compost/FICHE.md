@@ -397,7 +397,9 @@ Etat 0.12.0 (etape EB, demandes de Fx du 31/12/2026, 15 h 15, sur la page de l'e
 Cette section fait foi ; plus bas, les details des etapes d'avant valent la ou ils ne la contredisent pas.
 
 - Page de 1600 x 820 (un peu moins haute que 16:9, pour la barre des taches de Windows), dessinee puis mise a l'echelle,
-  rapport fixe ; 85 % au depart (1360 x 697). Taille : menu de 50 a 200 %, coin entre les deux, gardee dans l'etat. Une
+  rapport fixe ; 85 % au depart (1360 x 697). Taille : menu de 50 a 200 %, coin entre les deux, gardee dans l'etat. 100 % :
+  la page a sa taille, ou la plus grande qui tient dans l'ecran, barre des taches et barre de titre comptees ; les paliers se
+  comptent a partir de la, ceux qui depasseraient (ou trop petits) sont grises. Un Set garde sa taille d'un ecran plus grand. Une
   fenetre 16:9 des versions 0.9.0 a 0.10.0 garde sa largeur ; une taille de l'ancienne page (1100 de large) garde son
   echelle a 85 % pres. Habillage terre (`docs/HABILLAGE.md`), couleurs de role communes avec Humus : `c::role`.
 - Image : l'etape d'avant la plante. Une coupe de sol et, de chaque cote, une gaine de champignon a huit spores, une par
@@ -435,7 +437,8 @@ Cette section fait foi ; plus bas, les details des etapes d'avant valent la ou i
   voix seule en grand s'y replie) ; sous les voix, a la
   place du bandeau, la portee de la voix choisie. Une vue, pas gardee : la fenetre s'ouvre toujours sur les portees.
 - Clavier : le dernier reglage clique est encadre d'un filet, les fleches le font bouger d'un cran (un centieme de la course
-  pour un curseur continu), Maj + fleche de dix. Echap le lache. Toute autre touche va a l'hote (espace lance la lecture).
+  pour un curseur continu), Maj + fleche de dix. Echap le lache. Espace lance ou arrete la lecture de Live (Windows), une
+  fois par frappe, sauf dans un champ de texte. Toute autre touche va a l'hote.
   SUPPOSE : Live laisse passer les fleches a la fenetre du plugin (a verifier).
 - Annuler la note, Annuler la retouche ou Rendre les lignes : au pied de la page, de part et d'autre de l'etat.
 - Double-clic sur le nom d'une voix (chef) : elle seule, en grand ; de nouveau : toutes. Un clic sur une voix repliee y passe.
