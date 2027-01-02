@@ -123,6 +123,8 @@ public:
         avec un retard qui depend de la vitesse du rendu (comme une automation directe de ce reglage). */
     void suivreHorsTempsReel() noexcept;
     bool tenuParHote (const juce::String& id) const noexcept;
+    /** Une macro ou le plugin lui-meme ecrit en ce moment (pas un geste de la personne). */
+    bool ecritureEnCours() const noexcept { return ecriture.load() || ecritureAudio.load() || interne.load() > 0; }
 
     // Textes de l'interface.
     juce::String nomDe (int macro) const; // "Densité de mélodie", "Macro 3"

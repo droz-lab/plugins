@@ -279,6 +279,7 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
             }
     }
     nommerPresetCourant ({}); // le titre ne nomme plus un preset d'avant
+    annoncerPreset (x.tempo); // le device Max peut mettre le Set a ce tempo et dans cette gamme
     erreur.clear();
     return true;
 }

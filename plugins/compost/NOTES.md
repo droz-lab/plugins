@@ -3,6 +3,21 @@
 Responsable : fx
 
 
+> Configurer et preset qui regle le Set (02/01/2027, Compost 0.16.0 ; Fx : "ajouter les 8 macros au patch max n'est pas suffisant,
+> j'ai besoin du bouton configurer pour faire apparaitre n'importe quel parametre" ; "penses-tu possible pour un preset de modifier le
+> global tempo ainsi que la main scale ?"). Moteur inchange.
+> - 32 potards `Reglage n` dans le device, caches tant qu'ils sont libres. La table est dans le plugin (`src/CasesLive`), dans l'etat.
+>   Le potard ecrit directement le parametre, a son rang, en objets Max ; le script (`m4l/cases.js`, v8.codebox) ne fait que l'affichage.
+> - `vst~` ne lit que la valeur et le texte d'un parametre : 34 parametres de service, en fin de liste, parlent au device par leur texte.
+> - Les noms des potards dans Live : nom long fixe (`Reglage 3`), nom court pose par le script. Changer le nom long en marche est
+>   deconseille par Cycling '74 (risque de plantage).
+> - Plus de trois reglages touches d'un coup (preset, de) : rien n'est pris.
+> - Tempo et gamme : le compteur de `live_preset` monte a chaque preset pose ; le premier releve apres l'ouverture ne fait que le noter.
+> - Ecartes : plus de pages de macros (la macro double le reglage) ; Compost pose en VST direct, avec le vrai Configurer de Live (il
+>   faudrait une piste MIDI de plus par voix, Live ne sort pas le MIDI d'un VST sur sa propre piste).
+> - Pas encore essaye dans Live. A regarder : largeur du device, nom dans le menu d'automation, noms des gammes, boutons Tempo et Gamme
+>   d'un Set d'avant.
+>
 > 0.15.0 (01/01/2027) : d'apres 278 morceaux de Fx, mesures sur son PC (medianes par style seulement, rien d'autre n'en sort).
 > - Tempos : 18 presets prennent la mediane de leur style (au moins quatre morceaux, tempo sans ambiguite) ; Techno (140) est un compromis entre l'usage et dix morceaux plus rapides. Ecrit par
 >   `outils/donnees/repertoire_top200.py`, sources dans `repertoire.json` (`top200-fx`). Les crans du curseur Morceau suivent ; les numeros MIDI ne bougent pas.

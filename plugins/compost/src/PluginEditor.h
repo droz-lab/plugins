@@ -1005,6 +1005,9 @@ public:
     juce::Button& boutonTermine() noexcept { return assignerFini; }
     void assigner (bool actif); // le mode Assigner : page Libre, chaque reglage clique va a la prochaine macro libre
     bool assignerActif() const noexcept { return modeAssigner; }
+    bool configurerActif() const noexcept { return modeConfigurer; } // « Configurer » du device Max (src/CasesLive.h)
+    bool bandeauAssigner() const noexcept { return modeAssigner || modeConfigurer; }
+    void suivreConfigurer(); // minuterie : le mode est ouvert et ferme par le device, ou par « Terminé »
     juce::String texteAssigner() const; // la consigne du bandeau
     void suivreAssignerPourTests() { suivreAssigner(); } // la minuterie ne tourne pas dans les tests
     static constexpr int idTousLesRoles = 100; // menu "Joue" : le dernier article, "Tous les roles" (reglage sortie)
@@ -1221,6 +1224,8 @@ public:
     void validerPanneauPreset();
 private:
     bool modeAssigner = false;
+    bool modeConfigurer = false;
+    juce::String consigneVue; // la consigne de Configurer affichee
     int macroEnAttente = -1;   // la macro qui apprend
     int tailleVue = -2;
     int pupitresVus = -1;      // la bulle de "Pupitre" : repeinte quand le nombre change        // palier montre par les cases de Taille

@@ -280,6 +280,8 @@ juce::String PluginProcessor::textePreset (const juce::String& nom, int portee, 
         for (int k = 0; reglagesInstance[k] != nullptr; ++k)
             if (auto* e = etat->getChildByAttribute ("id", reglagesInstance[k]))
                 etat->removeChildElement (e, true);
+        if (auto* e = etat->getChildByName ("CASES_LIVE")) // les cases du device Max tiennent a la piste
+            etat->removeChildElement (e, true);
         etat->removeAttribute ("jeux_sons"); // lien avec Humus : il suit le preset principal
         etat->removeAttribute ("principal"); // etape CE2 : un preset sauve est le sien, pas un preset principal
         racine.addChildElement (etat.release());
@@ -341,6 +343,10 @@ bool PluginProcessor::poserEtatPreset (juce::ValueTree etat, juce::String& erreu
         if (auto* e = courant->getChildByAttribute ("id", reglagesInstance[k]))
             etat.appendChild (juce::ValueTree::fromXml (*e), nullptr);
     }
+    etat.removeChild (etat.getChildWithName ("CASES_LIVE"), nullptr); // 0.16.0 : un preset ne touche pas aux cases de Live
+    if (auto* e = courant->getChildByName ("CASES_LIVE"))
+        etat.appendChild (juce::ValueTree::fromXml (*e), nullptr);
+    const bool configure = cases->actif(); // la lecture de l'etat ferme le mode Configurer
     const auto xml = etat.createXml();
     if (xml == nullptr)
     {
@@ -350,7 +356,15 @@ bool PluginProcessor::poserEtatPreset (juce::ValueTree etat, juce::String& erreu
     juce::MemoryBlock nouveau;
     copyXmlToBinary (*xml, nouveau);
     setStateInformation (nouveau.getData(), static_cast<int> (nouveau.getSize()));
+    cases->activer (configure);
+    annoncerPreset (0); // ces presets ne gardent pas de tempo
     return true;
+}
+
+void PluginProcessor::annoncerPreset (int tempo)
+{
+    const int gamme = juce::jlimit (0, compost_plugin::nbModes - 1, juce::roundToInt (pGamme->load()));
+    cases->presetPose (tempo, juce::roundToInt (pTonique->load()), compost_plugin::CasesLive::gammeDeLive (compost_plugin::modesDuPlugin[gamme]));
 }
 
 bool PluginProcessor::appliquerPreset (const juce::String& texte, juce::String& erreur, int* porteeLue)

@@ -5,6 +5,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 #include <droz/dsp.h>
 
+#include "CasesLive.h"
 #include "Chef.h"
 #include "Macros.h"
 #include "Messages.h"
@@ -563,7 +564,12 @@ public:
     // leurs assignations par page, le de. Fil de message.
     compost_plugin::Macros& lesMacros() noexcept { return *macros; }
 
+    // « Configurer » pour Live (src/CasesLive.h) : les cases du device Max, et le preset pose qu'il lit (tempo, gamme).
+    compost_plugin::CasesLive& casesLive() noexcept { return *cases; }
+
 private:
+    std::unique_ptr<compost_plugin::CasesLive> cases; // cree avant les macros (il ajoute ses reglages de service)
+    void annoncerPreset (int tempo); // le ton courant et ce tempo (0 : aucun), pour le device Max
     std::unique_ptr<compost_plugin::Macros> macros; // cree a la fin du constructeur (les parametres d'abord)
 
     static juce::AudioProcessorValueTreeState::ParameterLayout createLayout();
@@ -573,6 +579,7 @@ private:
         // Etape XM : les macros d'abord (comme un geste), puis ce que le plugin ecrit lui-meme (pas l'hote).
         if (! chargement.load())
             macros->suivre();
+        cases->suivre();
         {
             const compost_plugin::Macros::Interne interne (*macros);
             synchroniserEmplacement();

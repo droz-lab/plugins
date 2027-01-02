@@ -46,6 +46,11 @@ target_compile_definitions(${cible}_routage_tests PRIVATE $<TARGET_PROPERTY:${ci
 target_include_directories(${cible}_routage_tests PRIVATE $<TARGET_PROPERTY:${cible},INCLUDE_DIRECTORIES>)
 set_target_properties(${cible}_routage_tests PROPERTIES FOLDER "plugins/${dossier}")
 add_test(NAME ${dossier}_routage COMMAND ${cible}_routage_tests)
+# Le script du device Max (m4l/cases.js, copie dans Compost.maxpat par build.py) : essai sans Live, si node est la.
+find_program(COMPOST_NODE node)
+if(COMPOST_NODE)
+  add_test(NAME ${dossier}_device_max COMMAND ${COMPOST_NODE} "${dir}/tests/cases_test.mjs")
+endif()
 # La Table du chef porte les lignes des roles (etape N, environ 27 Ko) et les fonctions de test en gardent beaucoup sur
 # la pile : 8 Mo pour le fil principal des tests sous Windows (1 Mo par defaut ; Linux et Mac en ont deja 8).
 if(MSVC)

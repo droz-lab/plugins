@@ -154,9 +154,9 @@ void PluginEditor::placer()
 
     // Etape BA1 : le mode Assigner, un bandeau tant qu'il dure (la consigne et "Termine"). Etape EA : en bas, a la place de
     // l'etat, pour que rien ne bouge au-dessus.
-    zoneAssigner = modeAssigner ? juce::Rectangle<int> (0, hauteurBase - 26, largeurBase, 26) : juce::Rectangle<int>();
-    assignerFini.setVisible (modeAssigner);
-    if (modeAssigner)
+    zoneAssigner = bandeauAssigner() ? juce::Rectangle<int> (0, hauteurBase - 26, largeurBase, 26) : juce::Rectangle<int>();
+    assignerFini.setVisible (bandeauAssigner());
+    if (bandeauAssigner())
         assignerFini.setBounds (zoneAssigner.withRight (bordD).removeFromRight (84).withSizeKeepingCentre (84, 20));
 
     macros.setBounds ((largeurBase - BandeMacros::largeur) / 2, 46, BandeMacros::largeur, BandeMacros::hauteur);
@@ -241,8 +241,8 @@ void PluginEditor::placer()
     const auto area = juce::Rectangle<int> (xPartition, yPartition, largeurBase - 2 * xPartition, basPartition - yPartition);
     cycle.setBounds (area);
     // Etape EB : au pied de la page, de part et d'autre de l'etat, ce qui peut s'annuler (la partition les montre ou les cache).
-    cycle.boutonAnnuler().setBounds (modeAssigner ? juce::Rectangle<int>() : juce::Rectangle<int> (bordG, hauteurBase - 25, 130, 20));
-    cycle.boutonRetouche().setBounds (modeAssigner ? juce::Rectangle<int>() : juce::Rectangle<int> (bordD - 130, hauteurBase - 25, 130, 20));
+    cycle.boutonAnnuler().setBounds (bandeauAssigner() ? juce::Rectangle<int>() : juce::Rectangle<int> (bordG, hauteurBase - 25, 130, 20));
+    cycle.boutonRetouche().setBounds (bandeauAssigner() ? juce::Rectangle<int>() : juce::Rectangle<int> (bordD - 130, hauteurBase - 25, 130, 20));
     vueReglages.setVisible (chef);
     vueReglages.setBounds (cycle.getX() + cycle.xDroite() + Cycle::largeurBloc - 136, cycle.getY() + 2, 136, 26);
     // Etape EC (retour de Fx sur la 0.12.0) : d'une vue a l'autre rien ne bouge, seules les portees changent de contenu.

@@ -15,9 +15,10 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     const juce::ScopedLock verrou (verrouEmplacements);
     auto state = apvts.copyState();
     state.setProperty ("version_etat", stateVersion, nullptr);
-    for (const char* type : { "CASES", "CHOIX", "EMPLACEMENTS", "MACROS" })
+    for (const char* type : { "CASES", "CHOIX", "EMPLACEMENTS", "MACROS", "CASES_LIVE" })
         state.removeChild (state.getChildWithName (type), nullptr);
     state.appendChild (macros->ecrire(), nullptr); // etape XM : pages, assignations, tirages du de
+    state.appendChild (cases->ecrire(), nullptr);  // 0.16.0 : les cases du device Max
 
     const auto ecrireCases = [] (juce::ValueTree& arbre, const compost_plugin::CasesSaisies& c)
     {
@@ -164,6 +165,8 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     const compost_plugin::Macros::Interne interne (*macros); // ce que l'etat ecrit n'est pas un geste de l'hote
     const auto macrosLues = state.getChildWithName ("MACROS");
     state.removeChild (macrosLues, nullptr);
+    const auto casesLues = state.getChildWithName ("CASES_LIVE");
+    state.removeChild (casesLues, nullptr);
     chargement = true; // la minuterie ne touche plus aux emplacements ni aux parametres jusqu'a la fin
     // Etat d'avant la version 2 : quatre roles (Basse, Accords, Arpege, Melodie). Arpege et Melodie deviennent Accords.
     if (static_cast<int> (state.getProperty ("version_etat", 1)) < 2)
@@ -540,6 +543,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     apvts.replaceState (state);
     // Etape XM : les pages et assignations relues ; les macros relues ne s'appliquent pas (le Set sonne pareil), un
     // etat d'avant XM pose ses macros sur les reglages de la page Jeu.
+    cases->lire (casesLues);
     macros->lire (macrosLues);
     macros->apresChargement (macrosLues.isValid());
     lireSousPresets (state); // etape CD : apres les reglages relus (les references en partent)

@@ -83,10 +83,10 @@ void PluginEditor::peindre (juce::Graphics& g)
         g.fillRect (zoneAssigner.withHeight (1));
         auto z = zoneAssigner.withTrimmedLeft (246).withRight (assignerFini.getX() - m::gap);
         g.setFont (droz::ui::policeLibelle (13.0f));
-        g.drawText ("Assigner", z.removeFromLeft (96), juce::Justification::centredLeft);
+        g.drawText (modeConfigurer ? "Configurer" : "Assigner", z.removeFromLeft (96), juce::Justification::centredLeft);
         g.setColour (c::text);
         g.setFont (droz::ui::body (14.0f));
-        g.drawFittedText (texteAssigner(), z, juce::Justification::centredLeft, 1, 0.8f);
+        g.drawFittedText (modeConfigurer ? consigneVue : texteAssigner(), z, juce::Justification::centredLeft, 1, 0.8f);
     }
 
     // Le casque de l'Ecoute (retour 2 du 04/12 : une pre-ecoute, a ne pas confondre avec une sortie).

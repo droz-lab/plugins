@@ -27,7 +27,15 @@
 # dans vst~ (ni « Configurer », ni MIDI Map, ni automation) : il ne voit que les objets live.* du device. Un reglage a mapper
 # se donne donc a une macro dans la fenetre (« Assigner »), et le potard Macro n de la face se mappe et s'automatise.
 # La 4e sortie de vst~ (index 4 avec 2 sorties audio) porte le MIDI du plugin.
-import json, struct
+# 0.16.0 (demande de Fx, 02/01/2027) : « Configurer ». Huit macros ne suffisent pas : tout reglage de Compost peut prendre un
+# potard du device (32 places, « Reglage n »), comme le bouton Configurer de Live. Le bouton ouvre la fenetre, chaque reglage
+# qu'on y touche prend la premiere place libre ; la croix la rend. La table est dans le plugin (src/CasesLive.h), lue par
+# les reglages de service 125 et suivants ; cases.js (dans un v8.codebox, Max 9) montre les potards et leurs noms. Le potard
+# regle le parametre lui-meme, par des objets Max seulement (l'automation ne passe pas par le script).
+# Boutons « Tempo » et « Gamme » (allumes par defaut) : un preset pose dans la fenetre regle ceux du Set.
+import json, os, struct
+
+ICI = os.path.dirname(os.path.abspath(__file__))
 
 boxes, lines = [], []
 
@@ -127,7 +135,7 @@ line("pm", 0, "vst", 0)
 line("pr", 0, "vst", 0)
 # Au chargement du device, les menus renvoient leur valeur (sinon un menu reste muet tant qu'on n'y touche pas,
 # et Compost garde son reglage par defaut, Role Accords).
-obj("init", "live.thisdevice", [600, 20, 90, 22], 1, 3, ["bang", "int", "int"])
+obj("init", "live.thisdevice", [600, 20, 90, 22], 1, 3, ["bang", "int", "int"], varname="cedevice")
 obj("tbb", "t b b", [600, 50, 40, 22], 1, 2, ["bang", "bang"])
 line("init", 0, "tbb", 0)
 line("tbb", 0, "role", 0)
@@ -242,16 +250,94 @@ obj("msgopen", "t open", [440, 120, 50, 22], 1, 1, [""])
 line("ouvrir", 0, "msgopen", 0)
 line("msgopen", 0, "vst", 0)
 
+# Configurer : les 32 places. SERVICE : rang vst~ du premier reglage de service (live_configurer), puis les 32 cases, puis
+# live_preset ; le test "0.16.0" de routage_tests.cpp verifie ces rangs.
+SERVICE, PLACES, LARGEUR, PAS = 122, 32, 372, 66
+ui("conf", "live.text", [440, 180, 80, 20], 1, 2, ["", ""], [4, 122, 90, 18], text="Configurer", texton="Configurer",
+   mode=1, parameter_enable=0, varname="Configurer")
+for i, nom, texte, x in (("btempo", "TempoDuPreset", "Tempo", 4), ("bgamme", "GammeDuPreset", "Gamme", 50)):
+    v = saved(texte + " du preset", texte, ["off", "on"])
+    v["valueof"].update({"parameter_initial_enable": 1, "parameter_initial": [1]})
+    ui(i, "live.text", [440 + 10 * x, 210, 50, 20], 1, 2, ["", ""], [x, 146, 44, 16], text=texte, texton=texte, mode=1,
+       parameter_enable=1, saved_attribute_attributes=v, varname=nom)
+code = open(os.path.join(ICI, "cases.js"), encoding="utf-8").read()
+for a, b in (("var NB = 32;", f"var NB = {PLACES};"),
+             ("CONFIGURER = 0, CASE1 = 0, PRESET = 0;", f"CONFIGURER = {SERVICE}, CASE1 = {SERVICE + 1}, PRESET = {SERVICE + 1 + PLACES};"),
+             ("LARGEUR = 0, PAS = 0;", f"LARGEUR = {LARGEUR}, PAS = {PAS};")):
+    assert code.count(a) == 1, a
+    code = code.replace(a, b)
+boxes.append({"box": {"id": "cases", "maxclass": "v8.codebox", "code": code, "filename": "none", "fontface": 0,
+                      "fontname": "<Monospaced>", "fontsize": 12.0, "numinlets": 1, "numoutlets": 1, "outlettype": [""],
+                      "patching_rect": [20, 700, 600, 400], "saved_object_attributes": {"parameter_enable": 0}}})
+line("cases", 0, "vst", 0)
+# Les reponses de vst~ reviennent au script apres coup (deferlow) : il n'est jamais rappele au milieu de sa propre demande.
+obj("retard", "deferlow", [900, 640, 60, 22], 1, 1, [""])
+line("trie", NB, "retard", 0)
+line("retard", 0, "cases", 0)
+obj("pconf", "prepend configurer", [440, 240, 110, 22], 1, 1, [""])
+line("conf", 0, "pconf", 0)
+line("pconf", 0, "cases", 0)
+msg("demarrer", "demarrer", [820, 222, 60, 22])
+obj("horloge2", "metro 250", [840, 280, 70, 22], 2, 1, ["bang"])
+msg("releve2", "releve", [840, 310, 50, 22])
+line("tbb3", 2, "demarrer", 0)
+line("demarrer", 0, "cases", 0)
+line("marche", 0, "horloge2", 0)
+line("horloge2", 0, "releve2", 0)
+line("releve2", 0, "cases", 0)
+for k in range(PLACES):
+    n = k + 1
+    x, y = 20 + 150 * k, 1200
+    px, py = LARGEUR + PAS * (k // 2), 4 + 82 * (k % 2)
+    nom = f"Reglage {n}"
+    v = saved(nom, nom, typ=0)
+    v["valueof"].update({"parameter_mmin": 0.0, "parameter_mmax": 100.0, "parameter_unitstyle": 5})
+    ui(f"r{k}", "live.dial", [x, y, 44, 48], 1, 2, ["", "float"], [px + 9, py, 44, 48],
+       parameter_enable=1, saved_attribute_attributes=v, varname=nom, shownumber=0, hidden=1)
+    ui(f"rn{k}", "comment", [x, y + 260, 64, 30], 1, 0, [], [px, py + 38, 64, 40], text="", fontsize=8.5,
+       textjustification=1, linecount=3, varname=f"nom{n}", hidden=1)
+    ui(f"rx{k}", "live.text", [x + 60, y, 14, 14], 1, 2, ["", ""], [px + 51, py, 13, 13], text="x", texton="x", mode=0,
+       parameter_enable=0, varname=f"retirer{n}", hidden=1)
+    # Aller : le potard, s'il dit autre chose que ce que le retour vient de poser, part vers "rang valeur" (porte ouverte
+    # par le script une fois le rang pose).
+    obj(f"rg{k}", "float", [x + 90, y + 70, 40, 22], 2, 1, ["float"], varname=f"garde{n}")
+    obj(f"rv{k}", "if abs($f1 - $f2) > 0.001 then $f1", [x, y + 96, 140, 22], 2, 1, [""])
+    obj(f"rt{k}", "t f f f", [x, y + 122, 50, 22], 1, 3, ["float", "float", "float"])
+    obj(f"rb{k}", f"prepend bouge {n}", [x + 60, y + 122, 90, 22], 1, 1, [""])
+    obj(f"rp{k}", "gate 1 0", [x, y + 148, 50, 22], 2, 1, [""], varname=f"porte{n}")
+    obj(f"rm{k}", "* 0.01", [x, y + 174, 50, 22], 2, 1, ["float"])
+    obj(f"rd{k}", "t b f", [x, y + 200, 40, 22], 1, 2, ["bang", "float"])
+    obj(f"ri{k}", "int", [x, y + 222, 40, 22], 2, 1, ["int"], varname=f"rang{n}")
+    obj(f"rk{k}", "pack 0 0.", [x + 50, y + 232, 60, 22], 2, 1, [""])
+    obj(f"rr{k}", f"prepend retirer {n}", [x + 90, y + 20, 90, 22], 1, 1, [""])
+    obj(f"rz{k}", "t 1", [x + 90, y, 30, 22], 1, 1, ["int"])
+    line(f"r{k}", 0, f"rv{k}", 0)
+    line(f"rg{k}", 0, f"rv{k}", 1)
+    line(f"rv{k}", 0, f"rt{k}", 0)
+    line(f"rt{k}", 2, f"rv{k}", 1)
+    line(f"rt{k}", 1, f"rb{k}", 0)
+    line(f"rb{k}", 0, "cases", 0)
+    line(f"rt{k}", 0, f"rp{k}", 1)
+    line(f"rp{k}", 0, f"rm{k}", 0)
+    line(f"rm{k}", 0, f"rd{k}", 0)
+    line(f"rd{k}", 1, f"rk{k}", 1)
+    line(f"rd{k}", 0, f"ri{k}", 0)
+    line(f"ri{k}", 0, f"rk{k}", 0)
+    line(f"rk{k}", 0, "vst", 0)
+    line(f"rx{k}", 0, f"rz{k}", 0)
+    line(f"rz{k}", 0, f"rr{k}", 0)
+    line(f"rr{k}", 0, "cases", 0)
+
 pat = {"patcher": {
     "fileversion": 1,
     "appversion": {"major": 9, "minor": 0, "revision": 0, "architecture": "x64", "modernui": 1},
     "classnamespace": "box", "rect": [100, 100, 640, 480],
-    "openinpresentation": 1, "devicewidth": 372.0,
+    "openinpresentation": 1, "devicewidth": float(LARGEUR),
     "boxes": boxes, "lines": lines}}
 
 js = json.dumps(pat).encode() + b"\n\x00"
 data = (b"ampf" + struct.pack("<I", 4) + b"mmmm" + b"meta" + struct.pack("<I", 4) + struct.pack("<I", 7)
         + b"ptch" + struct.pack("<I", len(js)) + js)
-open("Compost.amxd", "wb").write(data)
-open("Compost.maxpat", "w").write(json.dumps(pat, indent=1))
+open(os.path.join(ICI, "Compost.amxd"), "wb").write(data)
+open(os.path.join(ICI, "Compost.maxpat"), "w").write(json.dumps(pat, indent=1))
 print(len(data))
