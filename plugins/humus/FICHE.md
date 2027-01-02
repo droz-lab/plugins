@@ -540,7 +540,8 @@ garde les retouches), ni de dé. Batterie : pas de séquenceur ni de sons à cha
 ## Questions ouvertes
 
 - SUPPOSE (31/12/2026) : la note du kick de teuf est celle de la mesure, réglable par Hauteur ; elle ne suit pas la tonalité du morceau.
-- SUPPOSE : en Mentalcore, Acidcore et Tribe, la basse de Humus joue une octave plus haut, parce que le kick porte déjà le grave.
+- Une même hauteur par voix dans tous les presets (Fx, 02/01/2027) : basse et mélodie sonnent une octave sous la note écrite, accords, arpège,
+  nappe et contrechant à la note (`octaveDeVoix` dans `src/Sons.h`, vérifié par `humus_sons`). La seconde couche garde son écart : c'est du timbre.
 - SUPPOSE : une saveur de kick par famille de styles suffit. Une nouvelle s'ajoute à la fin de la liste, sans toucher aux projets.
 - Décidé par Fx le 30/12/2026 : le moins possible de changements de page et de listes déroulantes.
 - Décidé par Fx le 30/12/2026, sur les captures de la 0.3.1 : « ok pour l'écran principal ». Un seul écran avec les

@@ -335,7 +335,7 @@ apres la 0.1.56. Ensuite : une nouveaute fait monter le deuxieme chiffre (0.10.0
 | poids_punk | Poids punk | 0 a 100 % | 0 % | Part du punk (Chordonomicon : 7 587 grilles), comme poids_electro |
 | texture | Conduite des voix (Texture avant 0.1.6) | Classique, En bloc | Classique | Curseur a crans. Classique (ex-"voix independantes") : les voix s'entendent separees, quintes et octaves paralleles, unissons et directes evites, au moins 4 voix en automatique. En bloc (ex-"voix en fusion") : elles peuvent bouger ensemble (paralleles, unissons et directes permis), pads et power chords, une voix par son de l'accord. Identifiant et valeurs inchanges |
 | sortie | "Tous les roles" dans le menu Joue (0.1.34 ; "Sortie" avant) | Son role, Tous les roles | Son role | Tous les roles (0.1.19, etape AA, question 9 du 05/12 : a, Fx ; "Les quatre voix" avant) : chaque role pose et non muet sur son canal, ensemble (basse 1, accords 2, arpege 3, melodie 4, batterie 10), pour une seule piste qui joue tout. Avant la 0.1.19 : seulement basse et accords. Une piste Batterie joue seule |
-| basse_jeu | Basse : jeu | Suivre le motif, Tenue, Pulsee, Fondamentale-quinte, Octaves, Marchante, puis (0.1.16) Croches, Contretemps, Pedale, Fondamentale-quinte-octave, Arpege 1-3-5, Poussee, Reggae, Tumbao, Funk, Shuffle, puis (0.1.25) Roulante, Psytrance, Pointee, Galop, Slap, Dub, Drum and bass, Hip-hop, Bossa, Afrobeat, puis (0.15.0) Deux doubles | Suivre le motif | Suivre le motif : la basse du 0.1 (voix grave realisee, jouee avec le motif d'accords, a son octave). Les autres : une ligne du moteur (regles `basse-jeu`, `basse-jeu-dessins`), dans le registre mi1 a sol3, cible sur la voix grave de l'accord au premier temps (regle `basse-cible`) : tenue, la note a chaque temps, basse alternee, octaves en croches, walking bass (chemin et approche) ; depuis 0.1.16, dix jeux de plus au bout de la liste (les valeurs d'avant ne changent pas) : un dessin d'une mesure de 4 temps repete sur la case ; depuis 0.1.25 (etape AG, question 7 de Fx), dix de plus au bout (roulante et psytrance en doubles croches autour du kick, croches pointees, galop metal, slap, dub, drum and bass, hip-hop, bossa, afrobeat ; sources et choix faits dans la regle `basse-jeu-dessins`). Menu par familles, curseur du plus simple au plus dense. Range dans les emplacements |
+| basse_jeu | Basse : jeu | Suivre le motif, Tenue, Pulsee, Fondamentale-quinte, Octaves, Marchante, puis (0.1.16) Croches, Contretemps, Pedale, Fondamentale-quinte-octave, Arpege 1-3-5, Poussee, Reggae, Tumbao, Funk, Shuffle, puis (0.1.25) Roulante, Psytrance, Pointee, Galop, Slap, Dub, Drum and bass, Hip-hop, Bossa, Afrobeat, puis (0.15.0) Deux doubles | Suivre le motif | Suivre le motif : la basse du 0.1 (voix grave realisee, jouee avec le motif d'accords, a son octave). Les autres : une ligne du moteur (regles `basse-jeu`, `basse-jeu-dessins`), dans le registre 35 a 61 (0.15.2 : tonique entre 38 et 49 dans tous les tons, la meme hauteur partout ; mi1 a sol3 avant), cible sur la voix grave de l'accord au premier temps (regle `basse-cible`) : tenue, la note a chaque temps, basse alternee, octaves en croches, walking bass (chemin et approche) ; depuis 0.1.16, dix jeux de plus au bout de la liste (les valeurs d'avant ne changent pas) : un dessin d'une mesure de 4 temps repete sur la case ; depuis 0.1.25 (etape AG, question 7 de Fx), dix de plus au bout (roulante et psytrance en doubles croches autour du kick, croches pointees, galop metal, slap, dub, drum and bass, hip-hop, bossa, afrobeat ; sources et choix faits dans la regle `basse-jeu-dessins`). Menu par familles, curseur du plus simple au plus dense. Range dans les emplacements |
 | basse_approche | Basse : approche | Selon le jeu, Aucune, Diatonique, Par la quinte, Chromatique, Corpus jazz | Selon le jeu | La note juste avant l'accord suivant (regle `basse-approche`) ; selon le jeu : diatonique en marchante, aucune sinon ; corpus jazz : poids de FiloBass (`basse-approche-corpus`). Range dans les emplacements |
 | arpege_ordre | Arpege : ordre | Montant, Descendant, Montant-descendant, Montant-descendant repete, Convergent, Divergent, Pivot grave, Pivot aigu, Alberti, Melange | Montant | L'ordre des notes de l'accord (sans la voix grave), par indices du grave a l'aigu (regles `arpege-ordre`, `arpege-alberti`) ; melange seme par la graine. Range dans les emplacements |
 | arpege_vitesse | Vitesse | 1/4 a 1/32, pointees et triolets (pas de 1/32 pointee) | 1/4 (1/16 avant 0.1.12) | Duree d'un pas (regle `arpege-parametres`). Range dans les emplacements |
@@ -394,7 +394,9 @@ Etat 0.12.0 (etape EB, demandes de Fx du 31/12/2026, 15 h 15, sur la page de l'e
 Cette section fait foi ; plus bas, les details des etapes d'avant valent la ou ils ne la contredisent pas.
 
 - Page de 1600 x 820 (un peu moins haute que 16:9, pour la barre des taches de Windows), dessinee puis mise a l'echelle,
-  rapport fixe ; 85 % au depart (1360 x 697). Taille : menu de 50 a 200 %, coin entre les deux, gardee dans l'etat. Une
+  rapport fixe ; 85 % au depart (1360 x 697). Taille : menu de 50 a 200 %, coin entre les deux, gardee dans l'etat. 100 % :
+  la page a sa taille, ou la plus grande qui tient dans l'ecran, barre des taches et barre de titre comptees ; les paliers se
+  comptent a partir de la, ceux qui depasseraient (ou trop petits) sont grises. Un Set garde sa taille d'un ecran plus grand. Une
   fenetre 16:9 des versions 0.9.0 a 0.10.0 garde sa largeur ; une taille de l'ancienne page (1100 de large) garde son
   echelle a 85 % pres. Habillage terre (`docs/HABILLAGE.md`), couleurs de role communes avec Humus : `c::role`.
 - Image : l'etape d'avant la plante. Une coupe de sol et, de chaque cote, une gaine de champignon a huit spores, une par
@@ -432,7 +434,8 @@ Cette section fait foi ; plus bas, les details des etapes d'avant valent la ou i
   voix seule en grand s'y replie) ; sous les voix, a la
   place du bandeau, la portee de la voix choisie. Une vue, pas gardee : la fenetre s'ouvre toujours sur les portees.
 - Clavier : le dernier reglage clique est encadre d'un filet, les fleches le font bouger d'un cran (un centieme de la course
-  pour un curseur continu), Maj + fleche de dix. Echap le lache. Toute autre touche va a l'hote (espace lance la lecture).
+  pour un curseur continu), Maj + fleche de dix. Echap le lache. Espace lance ou arrete la lecture de Live (Windows), une
+  fois par frappe, sauf dans un champ de texte. Toute autre touche va a l'hote.
   SUPPOSE : Live laisse passer les fleches a la fenetre du plugin (a verifier).
 - Annuler la note, Annuler la retouche ou Rendre les lignes : au pied de la page, de part et d'autre de l'etat.
 - Double-clic sur le nom d'une voix (chef) : elle seule, en grand ; de nouveau : toutes. Un clic sur une voix repliee y passe.
@@ -1225,7 +1228,7 @@ aussi sur Mac (les tests Compost plantent sous Mac depuis le 07/12, "Bus error" 
 - Navigateur et formes (U) : trois etiquettes de style par ligne au plus ; ordre et parties de certaines formes deduits.
 - Voix et critique (S) : trois voix d'accord sous la melodie toujours ; plafond au bas de l'ambitus de la melodie ; seuils
   de densite sans source mesuree.
-- Basse et arpege (M) : registre mi1 a sol3 ; arpege sans la voix grave quand une basse est posee ; redemarrage "au plus
+- Basse et arpege (M) : registre mi1 a sol3 (35 a 61 dans le plugin depuis 0.15.2) ; arpege sans la voix grave quand une basse est posee ; redemarrage "au plus
   proche" sans source ouverte.
 - Catalogue et styles (0.0.10 a 0.1.1) : fenetre de Nouvelle a 5 % de masse ; "un peu de" = 35 % ; seuil de 1 000 grilles
   par style ; punk ajoute ; familles : marche harmonique a partir de trois enonces, boucle comprise.

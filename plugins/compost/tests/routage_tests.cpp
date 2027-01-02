@@ -3894,7 +3894,7 @@ void etapeN()
         const bool ok = composerTable (base, r, t, err);
         bool registre = t.nbBasse > 0, cibles = true, arp = t.nbArpege > 0;
         for (int i = 0; i < t.nbBasse; ++i)
-            registre = registre && t.basse[i].hauteur >= 28 && t.basse[i].hauteur <= 55;
+            registre = registre && t.basse[i].hauteur >= 35 && t.basse[i].hauteur <= 61;
         for (int c = 0; c < t.cases; ++c)
         {
             bool trouve = false;
@@ -4679,6 +4679,66 @@ void etapeR()
             ok = ok && ed->getWidth() == 3200;
         }
         verifier (ok, "taille : paliers 150 et 125 %, borne a 200 %, gardee dans l'etat, page a la taille de base");
+        p.editorBeingDeleted (ed.get());
+    }
+
+    // La fenetre tient dans l'ecran, barre de titre comprise, et « 100 % » s'y cale ; la barre d'espace va a Live (Fx, 02/01/2027).
+    {
+        PluginProcessor p;
+        p.editorWidth = 3200;
+        p.editorHeight = 1640;
+        std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+        auto* editeur = dynamic_cast<PluginEditor*> (ed.get());
+        bool tailles = editeur != nullptr, ouverture = tailles, espace = tailles;
+        juce::String detail;
+        if (editeur != nullptr)
+        {
+            auto& tc = editeur->menuTaille();
+            editeur->mesurerEcran ({ 1366, 728 }); // le portable de Fx, barre des taches otee
+            editeur->choisirPalier (1.0f);
+            editeur->releverTaille();
+            tailles = ed->getHeight() + 39 <= 728 && ed->getWidth() + 16 <= 1366 && ed->getHeight() > 660 && tc.getText() == "100 %"
+                      && ! tc.isItemEnabled (PluginEditor::palierCent + 2);
+            detail << ed->getWidth() << " x " << ed->getHeight() << " " << tc.getText();
+            editeur->mesurerEcran ({ 1920, 1040 });
+            editeur->choisirPalier (1.0f);
+            tailles = tailles && ed->getWidth() == 1600 && ! tc.isItemEnabled (PluginEditor::palierCent + 2);
+            editeur->mesurerEcran ({ 3840, 2120 });
+            tailles = tailles && tc.isItemEnabled (PluginEditor::nbPaliers);
+
+            editeur->choisirEchelle (2.0f);
+            int frappes = 0;
+            editeur->fenetreHote().espace = [&frappes] { ++frappes; return true; };
+            ed->addToDesktop (0);
+            ed->setVisible (true);
+            editeur->fenetreHote().poser(); // ce que fait la boucle de messages de l'hote
+            const auto ecran = droz::ui::ecranDe (*ed);
+            ouverture = ! ecran.isEmpty() && ed->getWidth() < 3200 && ed->getWidth() + 16 <= ecran.getWidth() && ed->getHeight() + 39 <= ecran.getHeight();
+            ouverture = ouverture && p.editorWidth.load() == 3200; // le Set garde sa taille pour un plus grand ecran
+            if (const auto taille = ed->getBounds(); true)
+            {
+                ed->setBoundsConstrained (taille); // la reponse de l'hote : le minimum ne la remonte pas
+                ouverture = ouverture && ed->getBounds() == taille;
+            }
+            detail << ", ecran " << ecran.toString() << " : " << ed->getWidth() << " x " << ed->getHeight();
+            const juce::KeyPress barre (juce::KeyPress::spaceKey, juce::ModifierKeys(), ' ');
+            auto* peer = ed->getPeer();
+            editeur->contenuInterne().grabKeyboardFocus();
+            const bool prise = peer != nullptr && peer->handleKeyPress (barre) && frappes == 1;
+            const bool repetee = peer != nullptr && peer->handleKeyPress (barre) && frappes == 1; // touche tenue
+            if (peer != nullptr)
+                peer->handleKeyUpOrDown (false); // relachee
+            const bool encore = peer != nullptr && peer->handleKeyPress (barre) && frappes == 2;
+            if (peer != nullptr)
+                peer->handleKeyUpOrDown (false);
+            editeur->fenetreHote().espace = [] { return false; }; // un autre hote : la touche lui repart
+            espace = prise && repetee && encore && peer != nullptr && ! peer->handleKeyPress (barre);
+            detail << ", espace " << (int) prise << (int) repetee << (int) encore;
+            ed->removeFromDesktop();
+        }
+        verifier (tailles, "taille : 100 % tient dans l'ecran avec la barre de titre, les paliers trop grands sont grises", detail);
+        verifier (ouverture, "taille : une fenetre plus grande que l'ecran est ramenee a l'ouverture", detail);
+        verifier (espace, "clavier : espace va a Live, une fois par frappe, et repart a un autre hote", detail);
         p.editorBeingDeleted (ed.get());
     }
 
@@ -7220,12 +7280,24 @@ void etapeYB()
             Table t;
             bool bon = composerTable (base, x, t, err) && t.nbBasse > 0 && t.alerte[0] == 0;
             for (int i = 0; bon && i < t.nbBasse; ++i)
-                bon = t.basse[i].fin > t.basse[i].debut && t.basse[i].fin <= t.cases + 1.0e-5f && t.basse[i].hauteur >= 28 && t.basse[i].hauteur <= 55;
+                bon = t.basse[i].fin > t.basse[i].debut && t.basse[i].fin <= t.cases + 1.0e-5f && t.basse[i].hauteur >= 35 && t.basse[i].hauteur <= 61;
             if (! bon && rate.isEmpty())
                 rate << j << " " << err;
             tous = tous && bon;
         }
-        verifier (tous, "etape YB : les dix jeux ajoutes tiennent dans la table, dans le cycle, dans mi1-sol3", rate);
+        verifier (tous, "etape YB : les dix jeux ajoutes tiennent dans la table, dans le cycle, entre 35 et 61", rate);
+        // Fx, 02/01/2027 : tous les presets a la meme hauteur. La tonique se pose entre re (38) et do diese (49) dans les douze tons.
+        bool memeHauteur = true;
+        for (int ton = 0; ton < 12; ++ton)
+        {
+            auto x = r;
+            x.tonique = ton;
+            x.basseJeu = 1;
+            Table t;
+            const bool bon = composerTable (base, x, t, err) && t.nbBasse > 0 && t.basse[0].hauteur >= 38 && t.basse[0].hauteur <= 49;
+            memeHauteur = memeHauteur && bon;
+        }
+        verifier (memeHauteur, "basse : la premiere note entre 38 et 49 dans les douze tons");
         auto tb = r;
         tb.basseJeu = 13;
         Table t;
@@ -15342,7 +15414,7 @@ void macroDuree()
 
     const auto& b = PluginProcessor::banquePrincipale();
     int vivants = 0, muets = 0;
-    juce::String fautes;
+    juce::String fautes, hauteurs;
     Banc banc;
     auto& p = *banc.plugin;
     juce::Thread::sleep (static_cast<int> (Macros::tenueHote) + 100); // le banc regle la duree comme un hote : la macro attend
@@ -15354,6 +15426,23 @@ void macroDuree()
         juce::String e;
         p.poserPrincipal (k, e);
         const auto posee = composer (p);
+        // Fx, 02/01/2027 : meme hauteur dans tous les presets. La basse commence entre 38 et 49 ; dans les jeux sur une seule note,
+        // une fondamentale garde son octave d'un bout a l'autre de la boucle.
+        {
+            const auto& t = p.tableAffichee();
+            const auto jeu = p.apvts.getParameter ("basse_jeu")->getCurrentValueAsText();
+            std::array<int, 12> vue {};
+            bool ok = t.nbBasse > 0 && t.basse[0].hauteur >= 38 && t.basse[0].hauteur <= 49;
+            if (juce::StringArray { "Tenue", "Croches", "Contretemps", "Deux doubles", "Psytrance", "Roulante", "Galop" }.contains (jeu))
+                for (int i = 0; i < t.nbBasse; ++i)
+                {
+                    auto& v = vue[static_cast<size_t> (t.basse[i].hauteur % 12)];
+                    ok = ok && (v == 0 || v == t.basse[i].hauteur);
+                    v = t.basse[i].hauteur;
+                }
+            if (! ok)
+                hauteurs << x.id << " ";
+        }
         const int duree = lire (p, "duree_accord");
         juce::StringArray vues;
         for (int d = 0; d < 4; ++d)
@@ -15383,6 +15472,7 @@ void macroDuree()
     }
     std::printf ("  MESURE macro duree : %d presets sur %d suivent les 4 durees, %d ne bougent pas du tout\n", vivants,
                  static_cast<int> (b.size()), muets);
+    verifier (hauteurs.isEmpty(), "basse : meme hauteur dans tous les presets, une fondamentale garde son octave", hauteurs);
     verifier (bonne && fautes.isEmpty(), "macro Duree : sur chaque preset principal, chaque cran change la longueur des accords", fautes);
 
     // Une grille ecrite a la main : la duree la plus courante va au reglage, une case differente garde la sienne.

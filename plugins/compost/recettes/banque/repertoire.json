@@ -2829,7 +2829,7 @@
   },
   {
    "id": "banque-psy-groovy",
-   "nom": "Psy groovy (offbeat)",
+   "nom": "Psy groovy",
    "famille": "electronique",
    "cran": 38,
    "numero": 50,
@@ -2869,11 +2869,6 @@
      "quoi": "134-140 BPM",
      "niveau": "C",
      "source": "psyguide"
-    },
-    {
-     "quoi": "groovy lu comme le style offbeat : a confirmer par Fx",
-     "niveau": "I",
-     "source": "claude-styles"
     },
     {
      "quoi": "sol, un des tons courants",
@@ -3392,7 +3387,7 @@
     "sons": "Triades",
     "duree_accord": "1 mesure",
     "motif": "motif-ghost",
-    "basse_jeu": "Psytrance",
+    "basse_jeu": "Contretemps",
     "arpege_ordre": "Montant",
     "arpege_vitesse": "1/16",
     "melodie_densite": "Blanches",
@@ -3451,7 +3446,7 @@
      "source": "top200-fx"
     },
     {
-     "quoi": "basse sur les trois doubles apres le kick",
+     "quoi": "basse a contretemps, une note entre deux kicks (oreille de Fx, 02/01/2027)",
      "niveau": "I",
      "source": "top200-fx"
     }
@@ -4072,7 +4067,7 @@
     "sons": "Triades",
     "duree_accord": "1 mesure",
     "motif": "motif-ghost",
-    "basse_jeu": "Deux doubles",
+    "basse_jeu": "Contretemps",
     "arpege_ordre": "Pivot aigu",
     "arpege_vitesse": "1/16",
     "melodie_densite": "Blanches",
@@ -4117,7 +4112,7 @@
      "source": "top200-fx"
     },
     {
-     "quoi": "basse sur les deux dernieres doubles du temps (la premiere apres le kick reste vide)",
+     "quoi": "basse a contretemps, une note entre deux kicks (oreille de Fx, 02/01/2027)",
      "niveau": "I",
      "source": "top200-fx"
     }
@@ -4147,7 +4142,7 @@
     "sons": "Triades",
     "duree_accord": "1 mesure",
     "motif": "motif-ghost",
-    "basse_jeu": "Deux doubles",
+    "basse_jeu": "Contretemps",
     "arpege_ordre": "Pivot grave",
     "arpege_vitesse": "1/16",
     "melodie_densite": "Blanches",
@@ -4196,7 +4191,7 @@
      "source": "top200-fx"
     },
     {
-     "quoi": "basse sur les deux dernieres doubles du temps (la premiere apres le kick reste vide)",
+     "quoi": "basse a contretemps, une note entre deux kicks (oreille de Fx, 02/01/2027)",
      "niveau": "I",
      "source": "top200-fx"
     }
@@ -4226,7 +4221,7 @@
     "sons": "Triades",
     "duree_accord": "1 mesure",
     "motif": "motif-ghost",
-    "basse_jeu": "Deux doubles",
+    "basse_jeu": "Contretemps",
     "arpege_ordre": "Mélange",
     "arpege_vitesse": "1/16",
     "melodie_densite": "Blanches",
@@ -4270,7 +4265,7 @@
      "source": "top200-fx"
     },
     {
-     "quoi": "basse sur les deux dernieres doubles du temps (la premiere apres le kick reste vide)",
+     "quoi": "basse a contretemps, une note entre deux kicks (oreille de Fx, 02/01/2027)",
      "niveau": "I",
      "source": "top200-fx"
     }

@@ -54,7 +54,7 @@ constexpr float niveauxDesFrappes[124] = {
     -0.2f, // Psybient
     -0.7f, // Chillgressive
     -1.6f, // Psy progressive
-    0.0f, // Psy groovy (offbeat)
+    0.0f, // Psy groovy
     -0.5f, // Full-on
     0.6f, // Forest
     0.3f, // Hitech
@@ -116,7 +116,7 @@ constexpr float niveauxDesFrappes[124] = {
     -2.4f, // Psybient
     -2.3f, // Chillgressive
     -6.6f, // Psy progressive
-    -6.6f, // Psy groovy (offbeat)
+    -6.6f, // Psy groovy
     -6.6f, // Full-on
     -6.0f, // Forest
     -6.6f, // Hitech

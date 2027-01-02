@@ -9,6 +9,7 @@ le kick du live. Fiche : `FICHE.md`.
 
 ## Etat
 
+- v0.3.2 (02/01/2027) : le style « Psy groovy (offbeat) » s'appelle « Psy groovy », comme dans Compost et Humus. Aucun son changé.
 - v0.3.1 (02/01/2027) : la fenêtre tient dans l'écran, barre des tâches et barre de titre comptées (une fenêtre trop grande est ramenée à l'ouverture, minimum à la
   moitié de la page), et la barre d'espace lance ou arrête la lecture de Live (`droz/fenetre.h`, PR `commun:` 482). Même son. L'espace n'est pas encore essayé dans Live.
 - v0.3.0 (01/01/2027) : doses par preset recalées sur 278 morceaux de Fx : queues plus courtes en Psychill, Chillgressive, Psybient, Ambient,

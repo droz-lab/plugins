@@ -76,6 +76,7 @@ struct ReglagesBasse
     bool approcheDonnee = false;          // faux : la valeur par defaut du jeu (diatonique en marchante, sinon aucune)
     bool jeuDonne = false;                // le jeu est ecrit dans la recette (regle batterie-basse-defaut)
     Tessiture registre { 28, 55 };        // mi1 a sol3 (regle basse-registre ; borne haute en SUPPOSE)
+    int centre = -1;                      // la premiere cible se pose au plus pres de cette hauteur ; -1 : le milieu du registre
 };
 
 // Ordres d'arpege, chacun defini par une suite d'indices sur les notes triees du grave a l'aigu (regle arpege-ordre).

@@ -566,7 +566,7 @@ std::vector<int> ciblesBasse (const Composition& c, const ReglagesBasse& r)
     std::vector<int> cibles;
     if (r.registre.haut - r.registre.bas < 11)
         return cibles;
-    const int milieu = (r.registre.bas + r.registre.haut) / 2;
+    const int milieu = r.centre >= 0 ? r.centre : (r.registre.bas + r.registre.haut) / 2;
     for (size_t k = 0; k < c.realisation.hauteurs.size(); ++k)
     {
         const auto& h = c.realisation.hauteurs[k];
@@ -583,6 +583,14 @@ std::vector<int> ciblesBasse (const Composition& c, const ReglagesBasse& r)
         // descendante, triton), celle du cote du milieu du registre : sans cela un cycle de quintes monte jusqu'au
         // plafond (retour vers le milieu de la tessiture, von Hippel et Huron 2000, recherche/passe2-D).
         const int avant = cibles.back();
+        // Centre choisi : une fondamentale deja jouee revient a la meme hauteur, la tonique ne change pas d'octave en route.
+        if (r.centre >= 0)
+            if (const auto deja = std::find_if (cibles.begin(), cibles.end(), [cl] (int p) { return classe12 (p) == cl; }); deja != cibles.end())
+            {
+                const int h = *deja; // copie : l'ajout peut deplacer la liste
+                cibles.push_back (h);
+                continue;
+            }
         int mieux = -1;
         for (int p = r.registre.bas; p <= r.registre.haut; ++p)
             if (classe12 (p) == cl && std::abs (p - avant) <= 7
@@ -699,7 +707,7 @@ LigneRole ligneDeBasse (const Base& base, const Composition& c, const ReglagesBa
             {
                 // La tonique du ton, a l'octave la plus proche du milieu du registre : la meme hauteur sous tous les
                 // accords (une note tenue a travers les harmonies). Les cases se lient plus bas.
-                const int ped = auPlusPres (x.tonique, (r.registre.bas + r.registre.haut) / 2, r.registre.bas, r.registre.haut);
+                const int ped = auPlusPres (x.tonique, r.centre >= 0 ? r.centre : (r.registre.bas + r.registre.haut) / 2, r.registre.bas, r.registre.haut);
                 a.push_back ({ t0, t1, ped >= 0 ? ped : cible, forceAttaque,
                                "basse-jeu : pedale, " + nomHauteur (x, ped >= 0 ? ped : cible, ks) + ", la tonique tenue sous l'accord" });
                 break;

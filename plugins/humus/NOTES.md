@@ -10,6 +10,8 @@ qui tient chaque rôle de Compost, avec des réglages nommés en clair pour qui 
 
 ## Etat
 
+- v0.14.2 (02/01/2027) : chaque voix sonne à la même octave dans les 61 presets (retour de Fx, « certaines basses sont trop aigues ») ; basses et
+  équilibre refaits. Aucun paramètre ajouté. Mesuré, pas encore écouté par Fx. Détail : « Une même hauteur partout ».
 - v0.14.1 (02/01/2027) : la fenêtre tient dans l'écran, barre des tâches et barre de titre comptées (une fenêtre trop grande est ramenée à l'ouverture, minimum à la
   moitié de la page), et la barre d'espace lance ou arrête la lecture de Live (`droz/fenetre.h`, PR `commun:` 482). Même son. L'espace n'est pas encore essayé dans Live.
 - v0.14.0 (01/01/2027) : les sons d'usine réglés d'après 278 morceaux choisis ou joués par Fx, style par style : basses, batteries, équilibre
@@ -456,13 +458,26 @@ Demande de Fx, avec sa piste : « en tekno souvent on est sur un kick+basse tous
 - Retouche à la main : `grain` (le souffle dans la queue) plafonné à 0,35. Le calcul montait jusqu'à 1 parce qu'un kick moyen garde un reste
   des autres sons ; la forme ne change presque pas, le souffle baisse.
 - Au même niveau perçu en boucle à 165 BPM, un peu au-dessus du kick des kits.
-- Basse une octave plus haut dans les trois presets : à -1 octave elle tombait entre 27 et 55 Hz, sur la note du kick.
+- Basse une octave plus haut dans les trois presets (annulé en 0.14.2, à écouter) : à -1 octave elle tombait entre 27 et 55 Hz, sur la note du kick.
 - Au banc (34 s, avant puis après) : Mentalcore -15 puis -14,4 LUFS, Acidcore -15,3 puis -15, Tribe -14,7 puis -14,6 ; crêtes -3,4, -3,3 et
   -3,2 dB. La batterie est à 3 dB environ sous le mélange.
 - Relecture par un second agent, corrigé avant la sortie : Longueur ne raccourcissait pas le contretemps, deux notes doublées à moins de 3 ms
   claquaient, une longue queue restait sous le kit en revenant à « Du kit », Niveau n'agissait qu'au coup suivant.
 - Limites : ces écarts sont ceux d'un son face à quatre morceaux, un rapprochement de famille. Un kick moyen perd ce qui change d'un coup à
   l'autre. La note du kick ne suit pas la tonalité. Techno et Techno roulante gardent le kick de leur kit (jusqu'à la 0.14.0).
+
+## Une même hauteur partout (0.14.2, 02/01/2027)
+
+Fx : « assure toi que tous les presets jouent à la même hauteur ! certaines basses sont trop aigues ».
+- Mesuré au banc : 50 basses sur 61 avaient leur première couche à la note, les 11 autres (psy, techno) une octave dessous. Dix mélodies
+  sonnaient une octave au-dessus des autres, quatre arpèges au-dessus, quatre en dessous, cinq nappes en dessous.
+- `octaveDeVoix` (Sons.h) cale la première couche par voix, après `Accordage.h` ; la seconde suit du même écart. Un son ajouté s'y plie tout seul.
+- Basses refaites ensuite avec `accorder.js` contre les mêmes médianes : 20 réglages repris (`poser_accords.py --tout`). En tekno, l'octave basse
+  rapproche des morceaux (Mentalcore 4,1 puis 0,9 dB, Acidcore 7,3 puis 2,4) : ce qui était écrit ici, « la basse joue une octave au-dessus
+  du kick », était faux. Lo-fi et Ambient restent loin (10 dB) : leurs morceaux jouent une basse plus haute que notre règle commune.
+- Niveaux, puis équilibre refaits : basse et batterie à 0,8 dB ou moins de leur style, crête la plus haute à -0,8 dB au banc.
+- Le son « Basse à contretemps » s'appelle « Basse qui rebondit », le preset « Psy groovy » perd « (offbeat) » : sa basse joue deux doubles.
+- Un projet enregistré garde l'ancien son : recliquer le preset.
 
 ## Le top 200 (0.14.0, 01/01/2027)
 
@@ -484,7 +499,7 @@ de chaque double croche. `mesurer_espace.py` : queues, échos, largeur, pompe. `
   morceaux les plus réguliers de leur style. Ils sont courts, et laissent la basse jouer sur les doubles suivantes.
 - Queues trop longues en Psychill et Chillgressive (4 s contre 1 s environ) : `canopee/Dosages.h`.
 
-**Laissé tel quel.** Kick du Disco : celui de son kit, plus proche des morceaux que le kick house. Basses de Mentalcore, Acidcore et Tribe : le grave y est dans le kick, la basse joue une octave au-dessus. Basses de
+**Laissé tel quel.** Kick du Disco : celui de son kit, plus proche des morceaux que le kick house. Basses de Mentalcore, Acidcore et Tribe (reprises en 0.14.2). Basses de
 Synthwave, Trip-hop et Lo-fi : déjà justes. Classique : pas de basse ni de batterie à comparer. Hip-hop, Dub et Dub techno : un ou deux
 morceaux seulement, trop peu pour régler un son (Dub techno : les queues seules, elles étaient nettement trop longues). Les styles sans morceau (pop, jazz, blues, latin, metal, punk...) n'ont pas bougé.
 
