@@ -27,6 +27,14 @@ using SamplePtr = std::shared_ptr<const Sample>;
 
 constexpr double secondesSample = 12.0;
 /** Lit un fichier audio (12 s au plus). nullptr s'il est illisible. Jamais dans processBlock. */
+/** Les derniers coups de la snare de YoY, par leurs reglages : annuler, rappeler une memoire ou exporter les retrouve sans
+    attendre le fichier. Commun a toutes les instances, borne, jamais depuis le fil audio. */
+struct CoupsYoy
+{
+    static SamplePtr trouver (const juce::String& yoy);
+    static void garder (const juce::String& yoy, const SamplePtr& a);
+    static void vider(); // tests
+};
 SamplePtr lireSample (const juce::File& f, bool rogner = true); // rogner : retire le silence du debut
 
 /** Un sample a jouer seul sur une piste. */

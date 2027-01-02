@@ -705,6 +705,7 @@ private:
     // 25/12 (Zomban) : le rang reste interne (celui du role), il n'est plus montre
     static constexpr int xAvec = 150;
     juce::Rectangle<int> puceRelation (int i, int k) const;
+    bool adaptable (int i) const;
     juce::Rectangle<int> puceAdapte (int i) const; // Drum Machine : qui s'adapte, le role ou la piste liee
     PluginProcessor& processor;
     std::array<juce::ComboBox, 5> avec, fins;

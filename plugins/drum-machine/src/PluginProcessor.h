@@ -91,7 +91,7 @@ public:
     bool chargerEchantillon (int piste, const ddm::SamplePret& s);
     /** La snare de YoY prend la piste : son coup fini joue comme un sample seul. La premiere fois les macros repartent de la
         leur ; ensuite (le son change sous la main) elles restent ou elles sont. Fil de l'interface. Faux : silence, rien ne change. */
-    bool poserSnareYoy (int piste, const yoy::Snare& s);
+    bool poserSnareYoy (int piste, const yoy::Snare& s, const juce::String& nomAvant = {}); // nomAvant : le nom que la snare avait donne ; un nom ecrit a la main reste
     /** Le coup de YoY en fichier, pour que le projet se rouvre sans le refaire. */
     void ecrireSnareYoy (int piste) const;
     /** Joue un son une fois, a part du kit. nullptr : silence. */

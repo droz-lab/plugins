@@ -829,6 +829,36 @@ int rendreDemo (const juce::File& f)
         p.basculerBuild();
         ajouter (8.0);
     }
+    else if (f.getFileName().contains ("0.10")) // kicks et styles retravailles, chacun sur un kit repris ; puis la snare de YoY sur le meme motif
+    {
+        static constexpr const char* six[][2] = { { "Techno", "ogre" }, { "House", "rebond" }, { "Trance", "eclat" }, { "Psytrance", "abysse" }, { "Organic house", "grenier" }, { "Boom bap", "feutre" } };
+        for (const auto& q : six)
+            if (const auto* k = usine::trouverKit (q[1]))
+            {
+                for (int s = 0; s < dds::donnees::nbStyles; ++s)
+                    if (std::strcmp (dds::styleDuRang (s).nom, q[0]) == 0)
+                    {
+                        p.seq->choisirStyle (s);
+                        h.t.bpm = dds::styleDuRang (s).bpm;
+                    }
+                p.chargerKit (*k);
+                p.accorder();
+                h.avancer (1.0);
+                ajouter (15.0);
+            }
+        const auto y = yoy::Snare::creer();
+        for (int k : { 0, 3, 7 })
+        {
+            y->presetUsine (k);
+            for (int i = 0; i < nbPistes; ++i)
+                if (p.modele().r.pistes[(size_t) i].machine == Machine::snare && p.modele().r.pistes[(size_t) i].varianteDe < 0)
+                {
+                    p.poserSnareYoy (i, *y);
+                    break;
+                }
+            ajouter (8.0);
+        }
+    }
     else
     {
     ajouter (16.0);
@@ -1672,6 +1702,7 @@ void testYoy()
     p.getStateInformation (etat);
     for (const bool sansFichier : { false, true })
     {
+        CoupsYoy::vider(); // un autre jour
         if (sansFichier)
             PluginProcessor::dossierSnares().deleteRecursively();
         const auto tas_q = std::make_unique<PluginProcessor>();
@@ -1692,12 +1723,28 @@ void testYoy()
     verifier (p.photo()->toString() == memoire, "snare de YoY : rouvrir l'ecran ne touche pas a la piste");
     // Annuler pendant que l'ecran est ouvert : il suit, et se ferme quand la piste n'est plus a lui
     p.figer();
+    bool jamaisMuette = true;
     for (int k = 0; k < 40 && p.annuler(); ++k)
+    {
+        const auto x = p.modele().extra[(size_t) snare];
+        jamaisMuette = jamaisMuette && (x.yoy.isEmpty() || x.audio != nullptr);
         ecran.tic();
+    }
     ecran.tic();
+    verifier (jamaisMuette, "snare de YoY : annuler ne laisse jamais la piste muette");
     verifier (! ecran.isVisible() && p.photo()->toString() == avant, "snare de YoY : annuler rend le son d'avant et ferme l'ecran");
-    // Un autre son la remplace vraiment
+    // Un autre son la remplace vraiment ; un nom ecrit a la main reste, aussi apres avoir rouvert l'ecran
     ecran.ouvrir (snare);
+    ecran.fermer();
+    const auto sien = p.modele().nom (snare);
+    ecran.ouvrir (snare);
+    ecran.snare()->presetUsine (3);
+    ecran.snare()->onEcouter();
+    const auto suivi = p.modele().nom (snare);
+    p.modifier ([snare] (Modele& k) { droz::kit::copierNom (k.r.pistes[(size_t) snare].nom, "Ma snare"); });
+    ecran.snare()->presetUsine (4);
+    ecran.snare()->onEcouter();
+    verifier (sien != suivi && p.modele().nom (snare) == "Ma snare", "snare de YoY : le nom suit le preset (" + sien + ", " + suivi + "), un nom ecrit a la main reste");
     ecran.fermer();
     for (const auto& s : usine::sons())
         if (s.machine == Machine::snare)

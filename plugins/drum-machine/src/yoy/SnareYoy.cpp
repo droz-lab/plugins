@@ -5,6 +5,8 @@
 #include "modele/ModeleSnare.h"
 #include "vue/VueSnare.h"
 
+#include <cmath>
+
 namespace yoy
 {
 namespace
@@ -51,6 +53,7 @@ struct SnareDroz final : Snare, private snare::Hote
             if (c.hasType ("SAMPLE") && c.getProperty ("chemin").toString().startsWith ("usine:"))
                 c.removeProperty ("flac", nullptr); // il est dans le plugin
         t.appendChild (m, nullptr);
+        t.setProperty ("nom_droz", nom(), nullptr);
         juce::MemoryOutputStream brut;
         {
             juce::GZIPCompressorOutputStream z (brut, 6);
@@ -63,11 +66,22 @@ struct SnareDroz final : Snare, private snare::Hote
         juce::MemoryOutputStream brut;
         if (texte.isEmpty() || ! juce::Base64::convertFromBase64 (brut, texte))
             return false;
-        auto t = juce::ValueTree::readFromGZIPData (brut.getData(), brut.getDataSize());
+        juce::MemoryBlock clair;
+        {
+            juce::MemoryInputStream lu (brut.getData(), brut.getDataSize(), false);
+            juce::GZIPDecompressorInputStream z (lu);
+            z.readIntoMemoryBlock (clair, 64 << 20); // un etat piege ne remplit pas la memoire
+        }
+        auto t = juce::ValueTree::readFromData (clair.getData(), clair.getSize());
         const auto m = t.getChildWithName ("MODELE").createCopy();
         if (! t.hasType (porteur.apvts.state.getType()) || ! m.isValid())
             return false;
         t.removeChild (t.getChildWithName ("MODELE"), nullptr);
+        for (auto q : t)
+            if (q.hasProperty ("value") && ! std::isfinite ((double) q.getProperty ("value")))
+                return false;
+        nomLu = t.getProperty ("nom_droz").toString();
+        t.removeProperty ("nom_droz", nullptr);
         porteur.apvts.replaceState (t);
         juce::String erreur;
         const bool oui = modele.depuisArbre (m, erreur);
@@ -75,7 +89,7 @@ struct SnareDroz final : Snare, private snare::Hote
             modele.dire (erreur);
         return oui;
     }
-    juce::String nom() const override { return modele.nomPreset(); }
+    juce::String nom() const override { return modele.nomPreset() == "Nouveau" || modele.nomPreset().isEmpty() ? nomLu : modele.nomPreset(); }
     void presetUsine (int k) override { modele.chargerExemple (k); }
     std::unique_ptr<juce::Component> ecran() override { return std::make_unique<snare::vue::VueSnare> (modele); }
 
@@ -110,6 +124,7 @@ private:
     float reductionLimiteur() const override { return 0.0f; }
 
     uint32_t compte = 0;
+    juce::String nomLu; // du projet rouvert : le modele de la snare ne garde pas le nom de son preset
     double depart = -1.0e9;
     Porteur porteur;
     snare::ModeleSnare modele;

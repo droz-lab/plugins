@@ -21,6 +21,7 @@ public:
     yoy::Snare* snare() { return s.get(); } // tests
 
 private:
+    bool suivre();
     void poser(); // le son du moment prend la piste
     Contexte& c;
     std::unique_ptr<yoy::Snare> s;
@@ -28,8 +29,8 @@ private:
     juce::TextButton retour { "Fermer" };
     int piste = -1;
     uint32_t vue = 0, posee = 0, revision = 0;
-    juce::uint32 change = 0, pose = 0;
-    bool aEcrire = false;
+    juce::uint32 change = 0;
+    juce::String nom;  // celui que la snare a donne a la piste
     juce::String etat; // celui que porte la piste
 };
 } // namespace ddm::ui

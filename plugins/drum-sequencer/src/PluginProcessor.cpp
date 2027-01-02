@@ -1380,6 +1380,13 @@ juce::StringArray PluginProcessor::pistesDuLive() const
     return noms;
 }
 
+bool PluginProcessor::lieARiff (int role) const
+{
+    uint64_t qui[1];
+    const auto s = structure();
+    return s.lien[role] != 0 && pistesBoson.chercher (droz::boson::Source::riff, s.lienNom[role], qui, 1) > 0;
+}
+
 bool PluginProcessor::nomDuVoisin (uint32_t bas, juce::String& n) const
 {
     char nom[droz::boson::tailleNomPiste];

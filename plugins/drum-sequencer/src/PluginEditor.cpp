@@ -5005,6 +5005,7 @@ PanneauInteractions::PanneauInteractions (PluginProcessor& p) : processor (p)
             processor.modifierStructure ([i, nom] (dds::Structure& s) {
                 std::memset (s.lienNom[i], 0, sizeof (s.lienNom[i]));
                 s.lien[i] = nom.isEmpty() ? 0 : dds::inter::hashNom (nom.toRawUTF8());
+                s.autreAdapte = (uint8_t) (s.autreAdapte & ~(1 << i)); // un nouveau partenaire : on repart de chez soi
                 nom.copyToUTF8 (s.lienNom[i], sizeof (s.lienNom[i]) - 1);
                 if (s.lien[i] != 0 && s.relation[i] == 0)
                     s.relation[i] = dds::inter::suit;
@@ -5060,6 +5061,12 @@ juce::Rectangle<int> PanneauInteractions::puceRelation (int i, int k) const
     }
     const int x0 = getWidth() - 16 - 150 - 12 - 5 * 74;
     return { x0 + k * 74, ligne (i).getCentreY() - hPuce() / 2, 70, hPuce() };
+}
+
+bool PanneauInteractions::adaptable (int i) const
+{
+    const auto s = processor.structure();
+    return parRole() && s.lien[i] != 0 && ((s.autreAdapte >> i & 1) != 0 || processor.lieARiff (i));
 }
 
 juce::Rectangle<int> PanneauInteractions::puceAdapte (int i) const
@@ -5180,7 +5187,7 @@ void PanneauInteractions::paint (juce::Graphics& g)
             g.setColour (processor.lienEntendu (ro) ? colours::accent : colours::dim.withAlpha (0.5f));
             g.fillEllipse (parRole() && ! etroit() ? (float) debutAvec() - 12.0f : l.getX() + (parRole() ? 0.0f : 110.0f), l.getCentreY() + (parRole() && etroit() ? 10.0f : -3.0f), 6.0f, 6.0f);
         }
-        if (parRole() && s.lien[i] != 0)
+        if (adaptable (i))
         {
             const bool autre = (s.autreAdapte >> i & 1) != 0;
             puce (g, puceAdapte (i).toFloat(), etroit() ? fr (autre ? "l'autre" : "ici") : fr (autre ? "l'autre s'adapte" : "ce rôle s'adapte"), autre, puceAdapte (i).contains (souris));
@@ -5196,7 +5203,7 @@ void PanneauInteractions::mouseUp (const juce::MouseEvent& e)
 {
     for (int i = 0; i < 5; ++i)
     {
-        if (parRole() && processor.structure().lien[i] != 0 && puceAdapte (i).contains (e.getPosition()))
+        if (adaptable (i) && puceAdapte (i).contains (e.getPosition()))
             processor.modifierStructure ([i] (dds::Structure& s) { s.autreAdapte = (uint8_t) (s.autreAdapte ^ (1 << i)); });
         for (int k = 0; k < dds::inter::nbRelations; ++k)
             if (puceRelation (i, k).contains (e.getPosition()))

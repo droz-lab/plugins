@@ -33,6 +33,7 @@ void EcranSnare::ouvrir (int laPiste)
     addAndMakeVisible (*ecran);
     ecran->sendLookAndFeelChange(); // ses zones de texte prennent nos couleurs
     vue = posee = s->version();
+    nom = connue ? s->nom() : juce::String();
     revision = c.p.revision.load();
     if (! connue)
         poser();
@@ -47,10 +48,9 @@ void EcranSnare::fermer()
 {
     if (s == nullptr)
         return;
-    if (s->version() != posee)
+    if (s->version() != posee && c.p.modele().extra[(size_t) piste].yoy == etat)
         poser();
     c.p.ecrireSnareYoy (piste);
-    aEcrire = false;
     c.p.essayer (nullptr, 0.0);
     setVisible (false);
     ecran = nullptr;
@@ -61,17 +61,38 @@ void EcranSnare::fermer()
 void EcranSnare::poser()
 {
     posee = vue = s->version();
-    if (! c.p.poserSnareYoy (piste, *s))
+    if (! c.p.poserSnareYoy (piste, *s, nom))
         return; // tout est coupe : la piste garde le dernier son entendu
+    nom = s->nom();
     etat = c.p.modele().extra[(size_t) piste].yoy;
     revision = c.p.revision.load();
-    pose = juce::Time::getMillisecondCounter();
-    aEcrire = true;
+}
+
+/** La piste a change ailleurs (annuler, memoire, tablette) : l'ecran la suit, il ne l'ecrase pas. Faux : il s'est ferme. */
+bool EcranSnare::suivre()
+{
+    const auto r = c.p.revision.load();
+    if (r == revision)
+        return true;
+    revision = r;
+    const auto ici = c.p.modele().extra[(size_t) piste].yoy;
+    if (ici == etat)
+        return true;
+    posee = s->version();
+    if (ici.isEmpty() || ! s->poser (ici))
+    {
+        fermer();
+        return false;
+    }
+    etat = ici;
+    nom = s->nom();
+    vue = posee = s->version();
+    return true;
 }
 
 void EcranSnare::tic()
 {
-    if (s == nullptr)
+    if (s == nullptr || ! suivre())
         return;
     const auto t = juce::Time::getMillisecondCounter();
     if (s->version() != vue)
@@ -81,23 +102,6 @@ void EcranSnare::tic()
     }
     if (vue != posee && t - change > 150)
         poser();
-    else if (aEcrire && t - pose > 1500)
-    {
-        aEcrire = false;
-        c.p.ecrireSnareYoy (piste);
-    }
-    if (const auto r = c.p.revision.load(); r != revision)
-    {
-        revision = r;
-        const auto ici = c.p.modele().extra[(size_t) piste].yoy;
-        if (ici == etat)
-            return;
-        posee = s->version(); // la piste a change ailleurs (annuler, memoire, tablette) : l'ecran la suit, il ne l'ecrase pas
-        if (ici.isEmpty() || ! s->poser (ici))
-            return fermer();
-        etat = ici;
-        vue = posee = s->version();
-    }
 }
 
 void EcranSnare::paint (juce::Graphics& g)

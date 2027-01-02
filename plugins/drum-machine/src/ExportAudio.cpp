@@ -22,6 +22,7 @@ bool ExportAudio::lancer (PluginProcessor& source, const juce::File& fichier, in
     source.getStateInformation (etat);
     copie = std::make_unique<PluginProcessor> (true);
     copie->setStateInformation (etat.getData(), (int) etat.getSize());
+    copie->refaireSnaresYoy(); // la copie n'a pas d'horloge
     copie->setNonRealtime (true);
     copie->seq->baseMasque = source.seq->baseMasque.load();
     copie->accorder();

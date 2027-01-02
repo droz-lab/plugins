@@ -1,9 +1,48 @@
 #include "Modele.h"
 
 #include <map>
+#include <mutex>
+#include <vector>
 
 namespace ddm
 {
+namespace
+{
+struct Coups { std::mutex verrou; std::vector<std::pair<juce::String, SamplePtr>> l; };
+Coups& coups() { static Coups c; return c; }
+} // namespace
+
+SamplePtr CoupsYoy::trouver (const juce::String& yoy)
+{
+    auto& c = coups();
+    const std::lock_guard<std::mutex> g (c.verrou);
+    for (auto i = c.l.begin(); i != c.l.end(); ++i)
+        if (i->first == yoy)
+        {
+            std::rotate (i, i + 1, c.l.end()); // le dernier servi part en dernier
+            return c.l.back().second;
+        }
+    return nullptr;
+}
+
+void CoupsYoy::garder (const juce::String& yoy, const SamplePtr& a)
+{
+    if (yoy.isEmpty() || a == nullptr || trouver (yoy) != nullptr)
+        return;
+    auto& c = coups();
+    const std::lock_guard<std::mutex> g (c.verrou);
+    if (c.l.size() >= 64)
+        c.l.erase (c.l.begin());
+    c.l.emplace_back (yoy, a);
+}
+
+void CoupsYoy::vider()
+{
+    auto& c = coups();
+    const std::lock_guard<std::mutex> g (c.verrou);
+    c.l.clear();
+}
+
 SamplePtr lireSample (const juce::File& f, bool rogner)
 {
     if (! f.existsAsFile())
@@ -348,8 +387,13 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
         for (const auto& c : *connus)
             if (c.audio != nullptr && c.sample == e.sample && c.rogne == e.rogne)
                 e.audio = c.audio;
+    if (e.audio == nullptr && e.yoy.isNotEmpty())
+        e.audio = CoupsYoy::trouver (e.yoy);
     if (e.audio == nullptr && e.sample.isNotEmpty() && juce::File::isAbsolutePath (e.sample))
+    {
         e.audio = lireSample (juce::File (e.sample), e.rogne);
+        CoupsYoy::garder (e.yoy, e.audio);
+    }
 
     if (avecPlace)
         p.elan = {}; // un son seul laisse l'elan de la piste, comme un son d'usine
