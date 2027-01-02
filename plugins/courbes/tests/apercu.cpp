@@ -43,7 +43,8 @@ int main (int argc, char** argv)
     if (panneau == "forme") p.tiroirs = 1;
     if (panneau == "tous") p.tiroirs = 31;
     if (panneau == "sortie") p.tiroirs = 6;
-    regle (PluginProcessor::id (0, "min"), 15); regle (PluginProcessor::id (0, "max"), 85);
+    regle (PluginProcessor::id (0, "potard"), 40); regle (PluginProcessor::id (0, "moins"), -25); regle (PluginProcessor::id (0, "plus"), 45);
+    p.piloter (0, relatif::rAmount, 1); // 0.19 : la courbe 2 pilote l'amount de la 1
     regle (PluginProcessor::id (0, "tilt"), 50); regle (PluginProcessor::id (0, "lissage"), 60);
     juce::AudioBuffer<float> b (2, 512); juce::MidiBuffer m;
     auto* ed = dynamic_cast<PluginEditor*> (p.createEditorAndMakeActive());

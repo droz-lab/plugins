@@ -64,6 +64,10 @@ public:
     /** Appelee (fil de l'interface) apres un changement de la chaine : latence a annoncer. */
     std::function<void (int latence)> onLatence;
 
+    /** 0.19 : la main tourne (puis lache) un reglage dans la fenetre d'un plugin charge. Fil de l'interface. */
+    std::function<void (int e, int index, float valeur)> onPotard;
+    std::function<void (int e, int index)> onPotardLache;
+
     std::atomic<int> toucheEmplacement { -1 }, toucheParametre { -1 }, compteurTouche { 0 };
     std::atomic<int> versionChaine { 0 }; // avance a chaque changement (pour l'interface)
 
@@ -108,9 +112,15 @@ private:
         juce::Optional<PositionInfo> getPosition() const override { return position; }
     };
 
-    void audioProcessorParameterChanged (juce::AudioProcessor*, int, float) override {}
+    void audioProcessorParameterChanged (juce::AudioProcessor*, int index, float valeur) override;
     void audioProcessorChanged (juce::AudioProcessor*, const ChangeDetails&) override {}
     void audioProcessorParameterChangeGestureBegin (juce::AudioProcessor*, int index) override;
+    void audioProcessorParameterChangeGestureEnd (juce::AudioProcessor*, int index) override;
+    int emplacementDe (const juce::AudioProcessor*) const noexcept;
+    /** Reglages tenus par la main (plusieurs a la fois : pad XY, noeud d'EQ). Fil de l'interface seulement. */
+    struct Geste { int emplacement, parametre; float depart; };
+    std::vector<Geste> gestes;
+    void lacherTout (int e); // fenetre fermee, plugin retire ou remplace : plus rien n'est tenu
 
     bool preparerInstance (juce::AudioPluginInstance&, int& canaux); // faux : plus de canaux que la chaine n'en porte
     void apresChangement();

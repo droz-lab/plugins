@@ -13,6 +13,7 @@ struct Tete final : juce::AudioPlayHead
     double ppq = 0.0;
 };
 
+/** Amplitude moyenne autour du potard (0.19 : l'energie ouvre la courbe autour de lui). */
 static float moyenne (droz::boson::Lien& lien, float energie, int suit)
 {
     droz::boson::Etat e; e.energie = energie;
@@ -24,7 +25,7 @@ static float moyenne (droz::boson::Lien& lien, float energie, int suit)
     for (int k = 0; k < 400; ++k)
     {
         m.clear(); p.processBlock (b, m); t.ppq += 512.0 / 24000.0;
-        if (k > 40) { somme += p.valeurAffichee[0].load(); ++n; }
+        if (k > 40) { somme += std::abs (p.valeurAffichee[0].load() - p.valeurPotard (0)); ++n; }
     }
     return (float) (somme / n);
 }

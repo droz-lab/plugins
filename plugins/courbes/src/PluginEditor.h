@@ -43,7 +43,7 @@ class BoutonOnglet final : public juce::Button
 public:
     explicit BoutonOnglet (int index);
     void setInfos (bool actif, int cc, bool evolution, bool visible, float valeur, const juce::String& cible, bool sortieCc,
-                   const juce::String& famille);
+                   const juce::String& famille, float potard, std::pair<float, float> plage);
     void paintButton (juce::Graphics&, bool survol, bool appui) override;
     std::function<void()> onMenu; // clic droit : menu de la courbe (retirer le mapping...)
     void mouseDown (const juce::MouseEvent& e) override
@@ -63,9 +63,31 @@ private:
     int index;
     bool actif = false, evolution = false, visible = true;
     float valeur = -1.0f; // derniere valeur envoyee (0..1), -1 : rien
+    float potard = 0.5f;  // 0.19 : le point autour duquel la courbe bouge, et la plage parcourue
+    std::pair<float, float> plage { 0.0f, 1.0f };
     int cc = 0;
     juce::String cible, famille;
     bool sortieCc = false;
+};
+
+/** Curseur qu'une courbe peut piloter (0.19) : Map allume, le toucher le donne a une courbe ; clic droit : choisir laquelle. */
+class CurseurPilotable final : public juce::Slider
+{
+public:
+    using juce::Slider::Slider;
+    std::function<bool (const juce::MouseEvent&)> intercepter; // vrai : le clic n'est pas pour le curseur
+    void mouseDown (const juce::MouseEvent& e) override
+    {
+        pris = intercepter != nullptr && intercepter (e);
+        if (! pris)
+            juce::Slider::mouseDown (e);
+    }
+    void mouseDrag (const juce::MouseEvent& e) override { if (! pris) juce::Slider::mouseDrag (e); }
+    void mouseUp (const juce::MouseEvent& e) override { if (! pris) juce::Slider::mouseUp (e); }
+    void mouseDoubleClick (const juce::MouseEvent& e) override { if (! pris) juce::Slider::mouseDoubleClick (e); }
+
+private:
+    bool pris = false;
 };
 
 /** Bouton "ALL ..." : le texte est barre quand ce n'est pas le cas pour toutes les courbes. */
@@ -152,7 +174,7 @@ public:
     /** v0.8 : ce que la courbe envoie vraiment (Decalage, Tilt, Minimum / Maximum, Lissage), dessine par-dessus. */
     struct Sortie
     {
-        float decalage = 0.0f, bas = 0.0f, haut = 1.0f, tilt = 0.0f;
+        float decalage = 0.0f, potard = 0.5f, moins = -0.5f, plus = 0.5f, amount = 1.0f, tilt = 0.0f;
         float lissage = 0.0f; // constante de temps, en fraction du cycle
         bool operator== (const Sortie&) const = default;
     };
@@ -289,7 +311,7 @@ private:
     /** Un slider horizontal avec son nom (au-dessus ou a gauche). */
     struct Reglette
     {
-        juce::Slider slider { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+        CurseurPilotable slider { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
         juce::Label nom;
         std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> attache;
     };
@@ -379,7 +401,15 @@ private:
     void majTous();
     // Dans chaque onglet : Visible, Solo, Mute.
     std::array<juce::TextButton, nombreOnglets> boutonsVisible, boutonsSolo, boutonsMute;
-    std::array<juce::Slider, nombreOnglets> potards; // 0.12 : suit la courbe, la main prend le relais (bouclable dans Cosmogony)
+    std::array<CurseurPilotable, nombreOnglets> potards; // 0.19 : le point autour duquel la courbe bouge (bouclable dans Cosmogony)
+    // 0.19 : les reglages de la courbe affichee qu'une autre courbe peut piloter.
+    struct Pilotable { int reglage; CurseurPilotable* curseur; juce::Label* nom; juce::String texte; int source = -2; };
+    std::vector<Pilotable> pilotables;
+    void preparerPilotables();
+    void majPilotables();
+    bool clicPilotable (const juce::MouseEvent&, int courbe, int reglage, juce::Component& ou);
+    void menuPilotable (int courbe, int reglage, juce::Component& ou);
+    void brancher (int courbe, int reglage, int source);
     std::array<std::unique_ptr<AttacheBouton>, nombreOnglets> attachesSolo, attachesMute, attachesEvolutionOnglet;
 
     VueCourbe vue;
@@ -429,7 +459,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> attacheZone;
 
     // Temps.
-    juce::Slider longueur { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
+    CurseurPilotable longueur { juce::Slider::LinearHorizontal, juce::Slider::TextBoxRight };
     juce::Label nomLongueur;
     std::unique_ptr<juce::ParameterAttachment> attacheLongueur;
     std::vector<int> longueursAutorisees;
@@ -442,7 +472,7 @@ private:
     Reglette swing;
 
     // Sortie.
-    Reglette decalage, minimum, maximum, lissage;
+    Reglette decalage, amount, minimum, maximum, lissage;
     juce::TextButton ecoute;
     std::unique_ptr<AttacheBouton> attacheEcoute;
     juce::Slider cc { juce::Slider::IncDecButtons, juce::Slider::TextBoxLeft }, canal { juce::Slider::IncDecButtons, juce::Slider::TextBoxLeft };

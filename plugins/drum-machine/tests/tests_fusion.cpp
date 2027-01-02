@@ -1521,6 +1521,134 @@ void testInterrupteurs()
 }
 
 /** La bibliotheque de cartes : ranger, masquer, nommer, charger a la bascule ou tout de suite. */
+/** Une piste qui montre des notes s'entend : le tirage d'un pattern ne l'eteint jamais tout entiere. */
+void testTirage()
+{
+    using Cartes = ddm::ui::Cartes;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    std::unique_ptr<juce::AudioProcessorEditor> ed (p.createEditorAndMakeActive());
+    auto* e = dynamic_cast<PluginEditor*> (ed.get());
+    auto& c = e->lesCartes();
+    c.ouvrir (false);
+    c.montrer (Cartes::Genre::tout);
+    int pistes = 0, avant = 0, apres = 0, parties = 0;
+    Cartes::Carte muette {};
+    int pisteMuette = -1;
+    const auto tas_m = std::make_unique<std::array<dds::Motif, 2>>();
+    auto& m = *tas_m;
+    for (const auto& q : c.visibles())
+    {
+        auto r = p.seq->reglages();
+        r.style = q.style;
+        r.graine = q.graine;
+        r.intensite = q.energie;
+        dds::generer (r, m[0], m[1], &p.seq->editions()); // les quatre pistes ajoutees y sont
+        const auto cq = p.seq->calques();
+        for (int v = 0; v < dds::maxPistes; ++v)
+        {
+            bool vue = false, sans = false, avec = false;
+            for (int partie = 0; partie < 2; ++partie) // export d'une partie seule
+            {
+                bool ecrit = false, sort = false;
+                for (int b = 0; b < 4; ++b)
+                    for (int s = 0; s < r.pas; ++s)
+                    {
+                        const auto& x = m[static_cast<size_t> (partie)].pistes[v].pas[(b * r.pas + s) % dds::longueurPiste (r, v)];
+                        ecrit = ecrit || (x.on && x.cd == 0);
+                        sort = sort || dds::pasTire (r, cq, false, m[0], m[1], b, s, v, x, partie);
+                    }
+                parties += ecrit && ! sort ? 1 : 0;
+            }
+            for (int b = 0; b < 4; ++b)
+                for (int s = 0; s < r.pas; ++s)
+                {
+                    const auto& x = m[dds::partieDe (r.forme, b) == 'B' ? 1 : 0].pistes[v].pas[s % dds::longueurPiste (r, v)];
+                    vue = vue || (x.on && x.cd == 0);
+                    auto seul = r;
+                    seul.leger = false;
+                    sans = sans || dds::pasTire (seul, cq, true, m[0], m[1], b, s, v, x);
+                    avec = avec || dds::pasTire (r, cq, true, m[0], m[1], b, s, v, x);
+                }
+            pistes += vue ? 1 : 0;
+            avant += vue && ! sans ? 1 : 0;
+            apres += vue && ! avec ? 1 : 0;
+            if (vue && ! sans && pisteMuette < 0 && v >= 8)
+            {
+                muette = q;
+                pisteMuette = v;
+            }
+        }
+    }
+    verifier (pistes > 2000 && apres == 0, "tirage : aucune piste muette, " + juce::String (avant) + " sur " + juce::String (pistes) + " sans la regle, " + juce::String (apres) + " avec");
+    verifier (parties == 0, "tirage : aucune piste muette dans l'export d'une partie seule (" + juce::String (parties) + ")");
+
+    // En lecture, et un pas dessine a 50 % : il tombe une fois sur deux, pas toujours pareil
+    if (pisteMuette >= 0)
+    {
+        c.charger (muette);
+        p.seq->apvts.getParameter ("fills")->setValueNotifyingHost (0.0f);
+        regler (p.apvts, PluginProcessor::id (pisteMuette, "solo"), 1.0f);
+        p.accorder();
+        Banc h (p);
+        const auto b = h.avancer (16.0);
+        verifier (b.getMagnitude (0, b.getNumSamples()) > 0.001f, "tirage : " + muette.nom + ", piste " + juce::String (pisteMuette + 1) + ", s'entend");
+        h.t.joue = false;
+        h.avancer (0.5);
+    }
+    auto r = p.seq->reglages();
+    auto cq = p.seq->calques();
+    cq.aLaMain[0][5] = cq.aLaMain[1][5] = 1u << 2;
+    auto x = dds::note (100);
+    x.prob = 50;
+    int oui = 0;
+    for (int bar = 0; bar < 400; ++bar)
+        oui += dds::pasTire (r, cq, true, m[0], m[1], bar, 2, 5, x) ? 1 : 0;
+    verifier (oui > 160 && oui < 240, "tirage : un pas dessine a 50 % tombe une fois sur deux (" + juce::String (oui) + " sur 400)");
+}
+
+/** 02/01/2027 (Zomban) : plus de patterns a kick sur chaque temps, dans les styles ou il n'y en avait aucun. */
+void testDroits()
+{
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    const auto base = tas_p->seq->reglages();
+    const auto tas_m = std::make_unique<std::array<dds::Motif, 2>>();
+    auto& m = *tas_m;
+    const auto quatre = [&] (const dds::Motif& x) {
+        bool oui = true;
+        for (int s = 0; s < 16; s += 4)
+            oui = oui && x.pistes[0].pas[s].on && x.pistes[0].pas[s].prob >= 100;
+        return oui;
+    };
+    for (int i = 0; i < dds::catalogue().nb; ++i)
+    {
+        const auto& st = dds::styleDuRang (i);
+        if (st.nbDroits == 0)
+            continue;
+        int nb = 0, droits = 0, casses = 0, seul = 0;
+        for (int g = 1; g <= 60; ++g)
+            for (int e = 1; e <= 5; ++e)
+            {
+                auto r = base;
+                r.style = i;
+                r.graine = static_cast<decltype (r.graine)> (g * 7919);
+                r.intensite = e;
+                dds::generer (r, m[0], m[1]);
+                const bool a = quatre (m[0]), b = quatre (m[1]);
+                ++nb;
+                droits += a ? 1 : 0;
+                casses += a != b ? 1 : 0;
+                r.leger = false;
+                dds::generer (r, m[0], m[1]);
+                seul += quatre (m[0]) ? 1 : 0;
+            }
+        const double part = static_cast<double> (droits) / nb;
+        verifier (std::abs (part - st.partDroits) < 0.2 && casses * 20 <= nb && seul * 10 <= nb,
+                  "droits : " + juce::String::fromUTF8 (st.nom) + ", kick sur chaque temps " + juce::String (100.0 * part, 0) + " % (vise " + juce::String (100.0 * st.partDroits, 0)
+                      + "), A et B differents " + juce::String (casses) + ", Drum Sequencer seul " + juce::String (seul));
+    }
+}
+
 void testCartes()
 {
     using Cartes = ddm::ui::Cartes;
@@ -1869,7 +1997,7 @@ int testsFusion (const juce::String& seul)
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
-                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
+                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

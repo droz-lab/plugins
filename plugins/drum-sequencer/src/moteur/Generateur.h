@@ -516,6 +516,13 @@ inline Kit kitDe (const Reglages& r) noexcept
 /** 0.16 (Zomban) : styles dont le kick tombe sur tous les temps, quoi qu'il arrive (fills et variations compris). */
 inline bool kickChaqueTemps (const donnees::Style& st) noexcept { return std::strcmp (st.nom, "Psytrance") == 0; }
 
+/** Drum Machine : ce pattern prend-il les grooves a kick sur chaque temps que son style a en plus ? Tire sur la graine du
+    pattern seul : le de d'une piste n'y change rien. */
+inline bool grooveDroit (const Reglages& r, const donnees::Style& st) noexcept
+{
+    return r.leger && st.nbDroits > 0 && hash (static_cast<int64_t> (r.graine), 0, 603) < st.partDroits;
+}
+
 class Generateur
 {
 public:
@@ -538,6 +545,14 @@ public:
         seed = static_cast<int64_t> (r.graine);
         N = (r.pas >= 2 && r.pas <= maxPas) ? r.pas : 16;
         bt = pasParTemps (N);
+        gFin = st.nbGrooves;
+        quatre = st.quatre;
+        if (grooveDroit (r, st))
+        {
+            gDeb = gFin;
+            gFin = gDeb + st.nbDroits;
+            quatre = true;
+        }
     }
 
     void generer (Motif& out) noexcept
@@ -591,6 +606,8 @@ private:
     double d = 0.5, c = 0.4, e = 0.5, sym = 0.6, ec = 0.5;
     int64_t seed = 1;
     int N = 16, bt = 4;
+    int gDeb = 0, gFin = 0; // grooves tires : ceux du style, ou (Drum Machine) ceux a kick sur chaque temps
+    bool quatre = false;    // le kick tombe sur chaque temps : par le style, ou par le groove tire
     Motif* o = nullptr;
     bool Kh[maxPas] {}, Sh[maxPas] {};
     Pas copieK_[maxPas] {}, copieS_[maxPas] {}; // kick et snare du style, avant ecrireMetiers
@@ -634,11 +651,11 @@ private:
             return nullptr;
         const int t = intensite();
         int dmin = 99;
-        for (int i = 0; i < st.nbGrooves; ++i)
+        for (int i = gDeb; i < gFin; ++i)
             dmin = std::min (dmin, std::abs (st.grooves[i].intensite - t));
         const donnees::Groove* C[32];
         int nc = 0;
-        for (int i = 0; i < st.nbGrooves && nc < 32; ++i)
+        for (int i = gDeb; i < gFin && nc < 32; ++i)
             if (std::abs (st.grooves[i].intensite - t) == dmin)
                 C[nc++] = &st.grooves[i];
         const auto* a = C[entier (hash (sd, 0, 601) * nc)];
@@ -646,7 +663,7 @@ private:
             return a;
         const donnees::Groove* P[32];
         int np = 0;
-        for (int i = 0; i < st.nbGrooves && np < 32; ++i)
+        for (int i = gDeb; i < gFin && np < 32; ++i)
         {
             const auto* g = &st.grooves[i];
             if (g != a && (g->intensite == a->intensite || g->intensite == a->intensite + 1))
@@ -864,12 +881,12 @@ private:
             const char* k0 = GK != nullptr ? ou16 (voieDe (*GK, v)) : vide16;
             char kp[maxPas + 1];
             std::memcpy (kp, k0, std::strlen (k0) + 1);
-            if (GK != nullptr && v == 0 && ! st.quatre)
+            if (GK != nullptr && v == 0 && ! quatre)
             {
                 const char* pool[48];
                 int np = 0;
                 pool[np++] = k0;
-                for (int i = 0; i < st.nbGrooves && np < 48; ++i)
+                for (int i = gDeb; i < gFin && np < 48; ++i)
                     if (std::abs (st.grooves[i].intensite - intensite()) <= 1)
                         pool[np++] = ou16 (st.grooves[i].voies[0]);
                 xover (k0, pool, np, sd, 0, c * 0.8, kp);
@@ -884,7 +901,7 @@ private:
                 if (pi (kp, s, N) == 'x')
                     lane[s] = note (V (v) * (0.85 + 0.2 * e) + (s % 4 == 0 ? 6 : 0));
                 else if (v == 0 && ! (c < 0.85)
-                         && (st.quatre ? (s % 4 == 3 && c > 0.6 && Rr (s, 1) < (c - 0.6) * 0.25 * d)
+                         && (quatre ? (s % 4 == 3 && c > 0.6 && Rr (s, 1) < (c - 0.6) * 0.25 * d)
                                        : (c > 0.5 && s % 2 == 0 && Rr (s, 1) < (c - 0.5) * 0.5 * d)))
                     lane[s] = note (92, 70, 6);
                 else if (v == 2 && c > 0.6 && s % 4 == 2 && Rr (s, 1) < (c - 0.6) * 0.4)
@@ -908,7 +925,7 @@ private:
             const char* pool[64];
             int np = 0;
             pool[np++] = ou16 (GG->voies[u]);
-            for (int i = 0; i < st.nbGrooves && np < 64; ++i)
+            for (int i = gDeb; i < gFin && np < 64; ++i)
             {
                 const auto* g = &st.grooves[i];
                 if (g != GG && std::abs (g->intensite - intensite()) <= 1)
@@ -1052,7 +1069,7 @@ private:
     // kick : anticipations (Sioros et Guedes) ; complexite basse = on desyncope
     void anticipations() noexcept
     {
-        if (st.quatre || st.kickFixe || N != 16)
+        if (quatre || st.kickFixe || N != 16)
             return;
         Pas* k = L (0);
         const int len = lenV (0), na = arrondi (c * c * 2.5 + (isB ? 0.4 : 0.0));
@@ -1165,7 +1182,7 @@ private:
                         if (ln[s].on && free (s) && poidsMetrique (s, N) >= 4 && ln[s].vel < 100)
                             ln[s] = Pas {};
             }
-            if (v == 0 && c < 0.12 && ! st.quatre && ! st.kickFixe)
+            if (v == 0 && c < 0.12 && ! quatre && ! st.kickFixe)
             {
                 for (int s = 1; s < len; ++s)
                 {
@@ -1204,7 +1221,7 @@ private:
                 for (int s = 0; s < len; ++s)
                     if (free (s))
                         ln[s] = Pas {};
-            if (sym >= 0.9 && len >= 8 && ! tl && ! (v == 0 && st.quatre) && v != 2 && v != kit.clap)
+            if (sym >= 0.9 && len >= 8 && ! tl && ! (v == 0 && quatre) && v != 2 && v != kit.clap)
             {
                 const int hl = len >> 1;
                 for (int s = hl; s < len; ++s)
@@ -1888,7 +1905,7 @@ private:
             const int w = kit.place[v];
             switch (kit.metier[v])
             {
-                case metiers::pouls: q.sorte[v] = w == 1 || kit.sonV[v] == metiers::kickFantome ? Z::kick : (st.quatre || st.kickFixe) ? Z::fixe : Z::kick; break;
+                case metiers::pouls: q.sorte[v] = w == 1 || kit.sonV[v] == metiers::kickFantome ? Z::kick : (quatre || st.kickFixe) ? Z::fixe : Z::kick; break;
                 case metiers::backbeat: q.sorte[v] = kit.sonV[v] == metiers::snareFantome ? Z::fantome : Z::snare; break;
                 case metiers::charley: case metiers::nappe: case metiers::grain: q.sorte[v] = Z::hat; break;
                 case metiers::peaux: case metiers::rimshot: q.sorte[v] = Z::percu; break;
@@ -2621,7 +2638,7 @@ inline Case caseBrute (const Reglages& r, const Kit& kit, const Calques& cq, con
     {
         // 0.35 (Zomban) : pas a chaque fois ; plus souvent quand l'energie est haute
         const bool tombe = r.fillsPrototype || hash (descFill (r, kit, cq, bar - 1).sd, 1602) < 0.45 + 0.5 * borne (r.energie, 0.0, 1.0);
-        if (tombe && (std::strcmp (kit.son[v], "crash") == 0 || (! kit.toms && w == 6 && v == 6 && st.quatre)))
+        if (tombe && (std::strcmp (kit.son[v], "crash") == 0 || (! kit.toms && w == 6 && v == 6 && (st.quatre || grooveDroit (r, st)))))
         {
             out.x = note (std::strcmp (kit.son[v], "crash") == 0 ? 105 : 100);
             out.origine = Origine::fill;
@@ -2743,6 +2760,60 @@ inline Case caseJouee (const Reglages& r, const Kit& kit, const Calques& cq, con
     const auto& G = partieDe (r.forme, ((bar % 4) + 4) % 4) == 'B' ? b : a;
     const Pas ecrit = G.pistes[v].pas[(static_cast<int64_t> (bar) * r.pas + s) % lenP];
     return { ecrit, Origine::base };
+}
+
+/** Un pas incertain joue-t-il dans cette mesure ? Le tirage d'un pattern est fixe : il se repete avec la mesure, pour que le
+    groove tienne. Reglage leger (Drum Machine, 02/01/2027) : une piste dont le tirage eteindrait tous les pas garde le plus
+    sur, sinon elle montre des notes et se tait pour toujours ; et un pas dessine a la main est tire a chaque mesure, a la
+    probabilite ecrite. L'affichage s'en sert aussi. */
+inline bool pasTire (const Reglages& r, const Calques& cq, bool variations, const Motif& a, const Motif& b, int bar, int s, int v, const Pas& x,
+                     int partie = -1) noexcept
+{
+    if (! x.on || x.prob >= 100)
+        return x.on;
+    // partie : 0 ou 1 = la partie A ou B seule (export), sans variations
+    const auto lettre = [&] (int c) { return partie >= 0 ? (partie == 1 ? 'B' : 'A') : partieDe (r.forme, c); };
+    variations = variations && partie < 0;
+    const int bc = ((bar % 4) + 4) % 4, len = longueurPiste (r, v);
+    const bool B = lettre (bc) == 'B', vOn = variations && cq.variation[bc];
+    const int64_t debut = static_cast<int64_t> (bar - bc) * r.pas;
+    if (r.leger && (cq.aLaMain[B ? 1 : 0][v] >> ((debut + bc * r.pas + s) % len) & 1u) != 0)
+        return hash (static_cast<int64_t> (r.graine), bar, v * 64 + s, 32) < x.prob / 100.0;
+    const auto part = [&] (const Pas& y, bool varie) {
+        return y.prob / 100.0 * (y.ajout ? 1.0 : (varie ? std::min (1.0, r.variation * 1.6) : static_cast<double> (r.variation)));
+    };
+    const auto cle = [&] (int c, bool varie) { return varie ? c * 2 + 1 : (lettre (c) == 'A' ? 0 : 2); };
+    const auto de = [&] (int k, int pas) { return hash (static_cast<int64_t> (r.graine), k, v * 64 + pas, 31); };
+    const int ici = cle (bc, vOn);
+    if (de (ici, s) < part (x, vOn))
+        return true;
+    if (! r.leger || x.ajout)
+        return false;
+    double mieux = 1.0e18;
+    int kMieux = -1, sMieux = -1;
+    for (int c = 0; c < 4; ++c)
+    {
+        const bool varie = variations && cq.variation[c];
+        const auto& piste = (lettre (c) == 'B' ? b : a).pistes[v];
+        for (int t = 0; t < r.pas; ++t)
+        {
+            const Pas& y = piste.pas[(debut + c * r.pas + t) % len];
+            if (! y.on || y.cd != 0)
+                continue;
+            const int k = cle (c, varie);
+            double rapport = y.prob >= 100 ? 0.0 : de (k, t) / std::max (1.0e-6, part (y, varie));
+            if (rapport < 1.0)
+                return false; // la piste s'entend deja
+            rapport += varie ? 1.0e6 : 0.0; // une variation peut avoir change ce pas : en dernier recours
+            if (rapport < mieux)
+            {
+                mieux = rapport;
+                kMieux = k;
+                sMieux = t;
+            }
+        }
+    }
+    return kMieux == ici && sMieux == s;
 }
 
 /** Mutation : dose 1..4 = quelques pistes changent de cellules ; 5 = tout est retire (nouvelle graine). */

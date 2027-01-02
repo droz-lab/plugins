@@ -7,7 +7,7 @@ namespace
 // Monter ce numero a chaque changement de format de l'etat, et gerer l'ancien dans setStateInformation.
 // v1 : une courbe, "vitesse". v2 : une courbe, "longueur". v3 : 8 onglets.
 // v4 (0.5.0) : chaine hebergee, cibles Map, nombre de courbes ouvertes, sortie CC par courbe.
-constexpr int stateVersion = 6;
+constexpr int stateVersion = 7; // v7 (0.19) : courbes relatives au potard (oN_potard, oN_moins, oN_plus, oN_amount)
 
 // Le CC est reevalue tous les 32 echantillons (< 1 ms) et envoye seulement s'il change.
 constexpr int pasEnvoi = 32;
@@ -85,8 +85,8 @@ float defautEvo (int champ)
 const char* PluginProcessor::nomParametreOnglet (int champ)
 {
     static const char* noms[nombreChamps] = { "mute", "solo", "longueur", "ternaire", "grille", "grille_ternaire", "phase", "cc", "canal",
-                                              "min", "max", "lissage", "swing", "depart", "evolution", "lie", "coherence", "fondu", "verrou", "sortie_cc",
-                                              "role", "reference", "couplage", "grain", "tilt", "zone" };
+                                              "moins", "plus", "lissage", "swing", "depart", "evolution", "lie", "coherence", "fondu", "verrou", "sortie_cc",
+                                              "role", "reference", "couplage", "grain", "tilt", "zone", "potard", "amount", "vers", "vers_reglage" };
     return noms[juce::jlimit (0, nombreChamps - 1, champ)];
 }
 
@@ -239,6 +239,8 @@ PluginProcessor::PluginProcessor()
         indexSortie[static_cast<size_t> (t)] = pSorties[static_cast<size_t> (t)] != nullptr ? pSorties[static_cast<size_t> (t)]->getParameterIndex() : -1;
     }
     hote.onLatence = [this] (int l) { setLatencySamples (l); };
+    hote.onPotard = [this] (int e, int q, float v) { potardTourne (e, q, v); };
+    hote.onPotardLache = [this] (int e, int q) { potardLache (e, q); };
     midiEntree.ensureSize (8192);
     for (int t = 0; t < nombreOnglets; ++t)
     {
@@ -317,8 +319,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
         pourcent ("phase", "Decalage", 100.0f, 0.0f);
         layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { id (t, "cc"), 1 }, nom ("Numero de CC"), 0, 127, 20 + t));
         layout.add (std::make_unique<juce::AudioParameterInt> (juce::ParameterID { id (t, "canal"), 1 }, nom ("Canal MIDI"), 1, 16, 1));
-        pourcent ("min", "Minimum", 100.0f, 0.0f);
-        pourcent ("max", "Maximum", 100.0f, 100.0f);
+        // 0.19 : la plage est relative au potard (avant : "min" et "max", absolus ; convertis dans lireEtat).
+        for (const bool haut : { false, true })
+            layout.add (std::make_unique<Float> (juce::ParameterID { id (t, haut ? "plus" : "moins"), 1 }, nom (haut ? "Maximum" : "Minimum"),
+                                                 juce::NormalisableRange<float> (-100.0f, 100.0f, 0.1f), haut ? 50.0f : -50.0f, Attr().withLabel ("%")));
         layout.add (std::make_unique<Float> (juce::ParameterID { id (t, "lissage"), 1 }, nom ("Lissage"),
                                              juce::NormalisableRange<float> (0.0f, 200.0f, 0.1f, 0.5f), 2.0f, Attr().withLabel ("ms")));
         pourcent ("swing", "Swing", 75.0f, 0.0f);
@@ -427,6 +431,24 @@ juce::AudioProcessorValueTreeState::ParameterLayout PluginProcessor::createLayou
             noms.add (juce::String (c));
         layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { "memoire", 1 }, juce::String::fromUTF8 ("Mémoire"), noms, 0));
     }
+    // 0.19 : potard (le point autour duquel la courbe bouge), amount, et la courbe dont elle pilote un reglage.
+    {
+        juce::StringArray courbesVers { "Aucune" }, reglagesVers;
+        for (int k = 1; k <= nombreOnglets; ++k)
+            courbesVers.add ("Courbe " + juce::String (k));
+        for (int r = 0; r < relatif::nombreReglages; ++r)
+            reglagesVers.add (juce::String::fromUTF8 (relatif::nomReglage (r)));
+        for (int t = 0; t < nombreOnglets; ++t)
+        {
+            const auto nom = [t] (const char* n) { return juce::String (t + 1) + " " + n; };
+            layout.add (std::make_unique<Float> (juce::ParameterID { id (t, "potard"), 1 }, nom ("Potard"),
+                                                 juce::NormalisableRange<float> (0.0f, 100.0f), 50.0f, Attr().withLabel ("%")));
+            layout.add (std::make_unique<Float> (juce::ParameterID { id (t, "amount"), 1 }, nom ("Amount"),
+                                                 juce::NormalisableRange<float> (0.0f, 100.0f, 0.1f), 100.0f, Attr().withLabel ("%")));
+            layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { id (t, "vers"), 1 }, nom ("Pilote la courbe"), courbesVers, 0));
+            layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { id (t, "vers_reglage"), 1 }, nom ("Pilote son reglage"), reglagesVers, 0));
+        }
+    }
     return layout;
 }
 
@@ -511,7 +533,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         auto& v = voix[static_cast<size_t> (t)];
         v.phaseLibre = v.positionNote = 0.0;
         v.sortie.reset (sr, lire (t, lissage));
-        for (auto* s : { &v.decalage, &v.bas, &v.haut, &v.tilt })
+        for (auto* s : { &v.decalage, &v.bas, &v.haut, &v.tilt, &v.potard, &v.amount })
             s->reset (sr, 20.0f);
         v.energie.reset (sr, 80.0f);
         v.decalageEco.reset (sr, 80.0f);
@@ -519,10 +541,18 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
         v.decalageEco.snap (0.0f);
         v.tilt.snap (lire (t, tilt) * 0.01f);
         v.decalage.snap (lire (t, phase) * 0.01f);
-        v.bas.snap (lire (t, min) * 0.01f);
-        v.haut.snap (lire (t, max) * 0.01f);
+        v.bas.snap (lire (t, moins) * 0.01f);
+        v.haut.snap (lire (t, plus) * 0.01f);
+        v.potard.snap (lire (t, potard) * 0.01f);
+        v.amount.snap (lire (t, amount) * 0.01f);
+        v.ecartLisse.reset (sr, lire (t, lissage));
+        v.ecartLisse.snap (0.0f);
+        v.derive = 0.0;
+        v.etaitVu = v.transformeeValide = false;
+        ecartsSource[static_cast<size_t> (t)].assign (static_cast<size_t> (juce::jmax (4096, samplesPerBlock)), 0.0f);
+        toursSource[static_cast<size_t> (t)].assign (static_cast<size_t> (juce::jmax (4096, samplesPerBlock)), 0);
         v.prochaineValide = false;
-        v.sortie.snap (v.bas.current() + (v.haut.current() - v.bas.current()) * v.jouee.valeur (v.decalage.current()));
+        v.sortie.snap (relatif::borne (v.potard.current() + relatif::ecart (v.jouee.valeur (v.decalage.current()), v.bas.current(), v.haut.current(), v.amount.current()), 0.0f, 1.0f));
         v.valeur = v.sortie.current();
         v.dernierCycle = std::numeric_limits<int64_t>::min();
         v.dernierePeriode = std::numeric_limits<int64_t>::min();
@@ -592,7 +622,7 @@ void PluginProcessor::preparerProchaine (int t, double cycle, double npm, double
         courbes::Hasard commun (melanger (graine, static_cast<uint64_t> (mesure)));
         const auto issueCommune = courbes::tirerIssue (e, commun);
         const int familleCommune = courbes::tirerFamille (e, -1, commun);
-        if (propre.suivant() * 100.0f < lire (t, coherence))
+        if (propre.suivant() * 100.0f < lirePilote (t, coherence))
         {
             issue = issueCommune;
             f = familleCommune;
@@ -660,7 +690,7 @@ void PluginProcessor::preparerProchaine (int t, double cycle, double npm, double
                 {
                     v.prochaine = v.jouee;
                     courbes::muter (v.prochaine, juce::jmin (1.0f, e.intensite + 0.15f + 0.2f * static_cast<float> (essai)),
-                                    lire (t, grain) * 0.01f, propre);
+                                    lirePilote (t, grain) * 0.01f, propre);
                     if (! v.prochaine.memeForme (v.jouee))
                         break;
                 }
@@ -698,7 +728,7 @@ void PluginProcessor::preparerProchaine (int t, double cycle, double npm, double
         courbes::Souvenir courbeRef, precedente;
         courbeRef.courbe = r.prochaineValide ? r.prochaine : r.jouee;
         precedente.courbe = r.prochaineValide ? r.jouee : r.memoire.il_y_a (1).courbe;
-        courbes::appliquerRole (v.prochaine, roleTire, courbeRef.courbe, precedente.courbe, lire (t, couplage) * 0.01f);
+        courbes::appliquerRole (v.prochaine, roleTire, courbeRef.courbe, precedente.courbe, lirePilote (t, couplage) * 0.01f);
         v.prochaineEstLaBase = v.prochaineEstLaBase && v.prochaine.memeForme (v.base);
     }
 
@@ -778,8 +808,8 @@ void PluginProcessor::surCycle (int t, double p, bool saut, double cycleN, doubl
     if (changement && v.prochaineValide)
     {
         // La courbe tiree devient la courbe jouee, avec un fondu depuis l'ancienne.
-        v.ancienne = v.jouee;
-        v.fondu = lire (t, fondu) > 0.0f ? 0.0 : 1.0;
+        v.ancienne = v.transformeeValide ? v.transformee : v.jouee; // ce qu'on entendait, macros pilotees comprises
+        v.fondu = lirePilote (t, fondu) > 0.0f ? 0.0 : 1.0;
         v.jouee = v.prochaine;
         v.rJouee = v.rProchaine;
         v.fJouee = v.fProchaine;
@@ -1131,8 +1161,8 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
     }
 
-    // 0.12 : potard de chaque courbe : la main (interface) ou une prise du looper de Cosmogony sur « Sortie N » prend
-    // le relais de la courbe (lecture des lignes partagees, sans verrou).
+    // 0.12 : une prise du looper de Cosmogony sur « Sortie N » prend le relais de la courbe (lecture des lignes partagees,
+    // sans verrou). 0.19 : la main, elle, tourne le potard, et la courbe bouge autour.
     {
         std::array<bool, nombreOnglets> prise {};
         const uint64_t moi = mappeur.instance();
@@ -1146,10 +1176,22 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                     prise[static_cast<size_t> (t)] = true;
         }
         for (int t = 0; t < nombreOnglets; ++t)
-            relais[static_cast<size_t> (t)].store (prise[static_cast<size_t> (t)] || mainTenue[static_cast<size_t> (t)].load(), std::memory_order_relaxed);
+            relais[static_cast<size_t> (t)].store (prise[static_cast<size_t> (t)], std::memory_order_relaxed);
     }
 
+    // 0.19 : qui pilote qui. Une courbe est calculee avant celle qu'elle pilote.
+    std::array<int, nombreOnglets> pilotee, ordre {};
     for (int t = 0; t < nombreOnglets; ++t)
+    {
+        const int k = juce::roundToInt (lire (t, vers)) - 1;
+        pilotee[static_cast<size_t> (t)] = t < nb && k < nb && k != t ? k : -1;
+    }
+    relatif::ordonner (pilotee, ordre);
+    const int charges = potardsCharges.load (std::memory_order_acquire);
+    if (int lu = charges; lu >= 2)
+        potardsCharges.compare_exchange_strong (lu, 0);
+
+    for (const int t : ordre)
     {
         auto& v = voix[static_cast<size_t> (t)];
         module[static_cast<size_t> (t)] = false;
@@ -1161,6 +1203,27 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         }
         auto& version = versionCourbe[static_cast<size_t> (t)];
         const double cycle = cycleNoires (t, npm);
+
+        // 0.19 : les courbes qui pilotent celle-ci (deja calculees pour ce bloc).
+        struct Entree { const float* ecarts; const uint8_t* tours; int reglage; };
+        std::array<Entree, nombreOnglets> entrees {};
+        int nbEntrees = 0;
+        bool macrosPilotees = false, vitessePilotee = false;
+        auto& debut = ecartDebut[static_cast<size_t> (t)];
+        debut.fill (0.0f);
+        const int dernierIndice = static_cast<int> (ecartsSource[0].size()) - 1;
+        for (int s = 0; s < nb; ++s)
+            if (pilotee[static_cast<size_t> (s)] == t)
+            {
+                const int r = juce::jlimit (0, relatif::nombreReglages - 1, juce::roundToInt (lire (s, versReglage)));
+                entrees[static_cast<size_t> (nbEntrees++)] = { ecartsSource[static_cast<size_t> (s)].data(), toursSource[static_cast<size_t> (s)].data(), r };
+                debut[static_cast<size_t> (r)] += joue ? ecartsSource[static_cast<size_t> (s)][0] : 0.0f;
+                macrosPilotees = macrosPilotees || r >= relatif::rMacro1;
+                vitessePilotee = vitessePilotee || r == relatif::rVitesse;
+            }
+        for (int r = 0; r < relatif::nombreReglages; ++r)
+            ecartAffiche[static_cast<size_t> (t)][static_cast<size_t> (r)].store (debut[static_cast<size_t> (r)], std::memory_order_relaxed);
+        const bool estSource = pilotee[static_cast<size_t> (t)] >= 0;
 
         // Courbe en cours modifiee dans l'editeur : elle joue tout de suite, l'evolution repart d'elle.
         // La seed d'abord : une courbe et sa seed changees ensemble preparent la suite depuis la nouvelle seed.
@@ -1212,26 +1275,50 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
         }
 
-        // 0.12.1 : courbe muette : elle ne pilote plus rien, sauf si la main a pris son potard (le reglage reste alors
-        // a la valeur de la main jusqu'au de-mute ; au de-mute la courbe reprend, en passant par le lissage).
+        // 0.19 : courbe muette : ce qu'elle pilotait revient au potard, et le potard le pilote a la main (choix Zomban,
+        // 0.12.1). Muette des l'ouverture et jamais touchee : elle n'envoie rien. Au de-mute, la courbe reprend.
         const bool muette = ! envoie (t);
-        if (! muette)
-            mainMuette[static_cast<size_t> (t)].store (false, std::memory_order_relaxed);
-        const bool manuelMuet = muette && mainMuette[static_cast<size_t> (t)].load (std::memory_order_relaxed);
+        const float potardLu = lire (t, potard) * 0.01f;
+        if (charges == 3) // projet rouvert : rien n'a encore ete touche
+            v.etaitVu = v.manuel = v.regleArret = false;
+        const bool potardBouge = charges == 0 && v.etaitVu && std::abs (potardLu - v.potardVu) > 1.0e-6f;
+        v.manuel = muette && (v.manuel || potardBouge || (v.etaitVu && ! v.etaitMuette));
+        v.etaitVu = true;
+        v.etaitMuette = muette;
+        v.potardVu = potardLu;
+        const bool manuelMuet = v.manuel;
         const bool envoi = ! muette || manuelMuet;
         const bool envoiCc = envoi && lire (t, sortieCc) > 0.5f;
-        const bool cibleValide = cibleEmplacement[static_cast<size_t> (t)].load (std::memory_order_relaxed) >= 0;
+        const bool cibleValide = cibleEmplacement[static_cast<size_t> (t)].load (std::memory_order_relaxed) >= 0
+                                 && ! hoteTient[static_cast<size_t> (t)].load (std::memory_order_relaxed); // la main tient le potard dans la fenetre du plugin
+        if (! cibleValide)
+            cleEnvoyee[static_cast<size_t> (t)] = -1;
         const bool modeNote = lire (t, depart) > 0.5f;
         const double pas = noiresParEchantillon / cycle;
-        const double pasFondu = lire (t, fondu) > 0.0f ? pas / (lire (t, fondu) * 0.01) : 1.0;
+        const float fonduJoue = lirePilote (t, fondu);
+        const double pasFondu = fonduJoue > 0.0f ? pas / (fonduJoue * 0.01) : 1.0;
         const double cases = cycle / juce::jmax (1.0e-3, caseNoires (t));
-        const float swingOnglet = lire (t, PluginProcessor::swing) * 0.01f;
+        const float swingOnglet = lirePilote (t, PluginProcessor::swing) * 0.01f;
         double position = modeNote ? v.positionNote : (joue ? ppq / cycle : v.phaseLibre);
 
-        v.sortie.reset (sr, lire (t, lissage));
+        v.sortie.reset (sr, lirePilote (t, lissage));
+        v.ecartLisse.reset (sr, lirePilote (t, lissage));
         v.decalage.setTarget (lire (t, phase) * 0.01f);
-        v.bas.setTarget (lire (t, min) * 0.01f);
-        v.haut.setTarget (lire (t, max) * 0.01f);
+        v.bas.setTarget (lire (t, moins) * 0.01f);
+        v.haut.setTarget (lire (t, plus) * 0.01f);
+        v.potard.setTarget (potardLu);
+        v.amount.setTarget (lire (t, amount) * 0.01f);
+        // Nouvelle cible : le potard et la plage viennent de changer pour elle, on ne glisse pas depuis les anciens.
+        if (const int cle = cibleEmplacement[static_cast<size_t> (t)].load (std::memory_order_relaxed) * 100000
+                            + cibleParametre[static_cast<size_t> (t)].load (std::memory_order_relaxed); cle != v.cleCible)
+        {
+            v.cleCible = cle;
+            v.potard.snap (potardLu);
+            v.bas.snap (lire (t, moins) * 0.01f);
+            v.haut.snap (lire (t, plus) * 0.01f);
+            v.amount.snap (lire (t, amount) * 0.01f);
+            v.sortie.snap (relatif::borne (potardLu, 0.0f, 1.0f));
+        }
         v.tilt.setTarget (lire (t, tilt) * 0.01f);
         {
             const int rang = rangEco[static_cast<size_t> (t)];
@@ -1276,8 +1363,54 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             if (v.aPublier)
                 publier (t);
             ccAffiche[static_cast<size_t> (t)].store (-1, std::memory_order_relaxed);
+            // 0.19 : a l'arret, tourner le potard regle directement ce que la courbe pilote.
+            v.derive = 0.0;
+            v.regleArret = v.regleArret || potardBouge;
+            if (v.regleArret)
+            {
+                v.sortie.setTarget (potardLu);
+                for (int i = 0; i < numSamples; ++i)
+                {
+                    v.valeur = v.sortie.next();
+                    if ((i % Hote::tailleTranche) == 0)
+                        valeursTranche[static_cast<size_t> (t)][static_cast<size_t> (juce::jmin (i / Hote::tailleTranche, 1023))] = v.valeur;
+                }
+                valeurAffichee[static_cast<size_t> (t)].store (v.valeur, std::memory_order_relaxed);
+                module[static_cast<size_t> (t)] = cibleValide;
+            }
             continue;
         }
+
+        v.regleArret = false;
+        if (! vitessePilotee)
+            v.derive = 0.0;
+        // Macros de la famille pilotees : la forme est refaite avec la meme graine quand elles ont vraiment bouge.
+        // Une courbe dessinee a la main n'a pas de macros : elle reste telle quelle.
+        bool transformee = false;
+        const auto refaireForme = [&]
+        {
+            transformee = macrosPilotees && ! v.joueeDessinee;
+            if (! transformee)
+            {
+                v.transformeeValide = false;
+                return;
+            }
+            auto r = v.rJouee;
+            bool bouge = ! v.transformeeValide || v.fTransformee != v.fJouee || v.rTransformee.graine != r.graine;
+            for (size_t i = 0; i < r.v.size(); ++i)
+            {
+                r.v[i] = relatif::borne (r.v[i] + debut[static_cast<size_t> (relatif::rMacro1) + i], 0.0f, 1.0f);
+                bouge = bouge || std::abs (r.v[i] - v.rTransformee.v[i]) > 0.004f;
+            }
+            if (bouge)
+            {
+                courbes::generer (v.fJouee, r, v.transformee);
+                v.rTransformee = r;
+                v.fTransformee = v.fJouee;
+            }
+            v.transformeeValide = true;
+        };
+        refaireForme();
 
         int prochaineNote = 0;
         float phaseCourbe = 0.0f;
@@ -1299,21 +1432,45 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             // Toutes les N mesures : on verifie aussi a chaque nouvelle tranche, meme au milieu d'une courbe longue.
             const bool nouvelleTranche = parMesures && ! premierCycle
                                          && static_cast<int64_t> (std::floor (p * cycle / npm / blocMesures + 1.0e-6)) != v.dernierePeriode;
-            if (numeroCycle != v.dernierCycle || enArriere || nouvelleTranche)
+            const int indice = juce::jmin (i, dernierIndice);
+            const bool nouveauTour = numeroCycle != v.dernierCycle || enArriere;
+            if (nouveauTour || nouvelleTranche)
             {
                 const bool saut = ! premierCycle && numeroCycle != v.dernierCycle + 1;
+                if (premierCycle || enArriere || (saut && numeroCycle != v.dernierCycle))
+                    v.derive = 0.0; // depart ou saut du DAW : la lecture se recale
                 v.dernierCycle = numeroCycle;
+                const auto generation = v.changements;
                 surCycle (t, p, saut, cycle, npm, tempsNoires + noiresParEchantillon * i);
+                if (v.changements != generation)
+                    refaireForme();
             }
             v.derniereP = p;
 
+            // 0.19 : ce que les autres courbes ajoutent aux reglages de celle-ci, a cet instant.
+            std::array<float, relatif::nombreReglages> ajout {};
+            for (int e = 0; e < nbEntrees; ++e)
+            {
+                const auto& en = entrees[static_cast<size_t> (e)];
+                ajout[static_cast<size_t> (en.reglage)] += en.ecarts[indice];
+                if (en.reglage == relatif::rVitesse && en.tours[indice] != 0)
+                    v.derive = 0.0; // la courbe qui pilote la vitesse recommence : celle-ci retombe sur la grille
+            }
             double pLue = p + static_cast<double> (v.decalageEco.next()); // synchronisation : lecture decalee
+            if (nbEntrees > 0)
+            {
+                // Vitesse et decalage ne changent que la lecture : les cycles (et l'evolution) restent au tempo.
+                const float dec = v.decalage.current();
+                pLue += v.derive + static_cast<double> (relatif::borne (dec + ajout[relatif::rDecalage], 0.0f, 1.0f) - dec);
+                if (vitessePilotee)
+                    v.derive += pas * (static_cast<double> (relatif::vitesse (ajout[relatif::rVitesse])) - 1.0);
+            }
             const float energieEco = v.energie.next();
             // v1.0 : densite : une courbe qui s'efface tient chaque valeur plus longtemps (moins de mouvements).
             if (const double tenue = densiteEco * (1.0f - energieEco) * 0.25; tenue > 0.004)
                 pLue = std::floor (pLue / tenue) * tenue;
             phaseCourbe = courbes::swinguer (static_cast<float> (pLue - std::floor (pLue)), cases, swingOnglet);
-            float brut = v.jouee.valeur (phaseCourbe);
+            float brut = (transformee ? v.transformee : v.jouee).valeur (phaseCourbe);
             if (v.fondu < 1.0)
             {
                 // Fondu : on glisse de l'ancienne courbe vers la nouvelle (en douceur, courbe en S).
@@ -1321,13 +1478,24 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 brut = v.ancienne.valeur (phaseCourbe) + (brut - v.ancienne.valeur (phaseCourbe)) * w;
                 v.fondu = juce::jmin (1.0, v.fondu + pasFondu);
             }
-            brut = courbes::tilter (brut, v.tilt.next()) * energieEco;
-            // Cosmogony : energie 50 % = courbe telle quelle ; plus haut elle s'ouvre, plus bas elle se referme.
-            brut = juce::jmin (1.0f, brut * (cosmoF0 + (cosmoF1 - cosmoF0) * static_cast<float> (i) / static_cast<float> (juce::jmax (1, numSamples))));
-            const float lo = v.bas.next(), hi = v.haut.next();
-            v.sortie.setTarget ((manuelMuet || relais[static_cast<size_t> (t)].load (std::memory_order_relaxed))
-                                    ? juce::jlimit (0.0f, 1.0f, pSortieBrut[static_cast<size_t> (t)]->load()) // la main ou la prise
-                                    : lo + (hi - lo) * brut);
+            brut = courbes::tilter (brut, relatif::borne (v.tilt.next() + 2.0f * ajout[relatif::rTilt], -1.0f, 1.0f));
+            // Cosmogony : energie 50 % = courbe telle quelle ; plus haut elle s'ouvre, plus bas elle se retire vers le potard.
+            // Ecosysteme : pareil, une courbe qui s'efface revient au potard.
+            const float gain = energieEco * (cosmoF0 + (cosmoF1 - cosmoF0) * static_cast<float> (i) / static_cast<float> (juce::jmax (1, numSamples)));
+            const float lo = relatif::borne (v.bas.next() + 2.0f * ajout[relatif::rMinimum], -1.0f, 1.0f);
+            const float hi = relatif::borne (v.haut.next() + 2.0f * ajout[relatif::rMaximum], -1.0f, 1.0f);
+            const float dose = relatif::borne (v.amount.next() + ajout[relatif::rAmount], 0.0f, 1.0f);
+            const float centre = relatif::borne (v.potard.next() + ajout[relatif::rPotard], 0.0f, 1.0f);
+            const float ecart = muette ? 0.0f : relatif::ecart (brut, lo, hi, dose, gain);
+            if (estSource)
+            {
+                v.ecartLisse.setTarget (std::isfinite (ecart) ? ecart : 0.0f);
+                ecartsSource[static_cast<size_t> (t)][static_cast<size_t> (indice)] = v.ecartLisse.next();
+                toursSource[static_cast<size_t> (t)][static_cast<size_t> (indice)] = nouveauTour ? 1 : 0;
+            }
+            v.sortie.setTarget (relais[static_cast<size_t> (t)].load (std::memory_order_relaxed)
+                                    ? juce::jlimit (0.0f, 1.0f, pSortieBrut[static_cast<size_t> (t)]->load()) // une prise de Cosmogony
+                                    : relatif::borne (centre + ecart, 0.0f, 1.0f));
             v.valeur = v.sortie.next();
             if (! std::isfinite (v.valeur))
             {
@@ -1369,8 +1537,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             position += pas;
         }
-        if (envoi)
-            valeurTenue[static_cast<size_t> (t)].store (v.valeur, std::memory_order_relaxed);
+        deriveAffichee[static_cast<size_t> (t)].store (v.derive, std::memory_order_relaxed);
         if (! envoiCc)
             v.dernierCc = -1; // a la reprise (dé-mute), renvoyer la valeur tout de suite
         module[static_cast<size_t> (t)] = envoi && cibleValide;
@@ -1486,12 +1653,166 @@ void PluginProcessor::setCible (int t, int e, int q)
 {
     t = juce::jlimit (0, nombreOnglets - 1, t);
     const bool valide = e >= 0 && q >= 0;
+    if (hoteTient[static_cast<size_t> (t)].exchange (false))
+        tenirMain (t, false); // la main tenait l'ancien reglage dans la fenetre du plugin
     // Le parametre d'abord a -1 : le fil audio ne voit jamais un melange de l'ancienne et de la nouvelle cible.
     cibleEmplacement[static_cast<size_t> (t)] = -1;
     cibleParametre[static_cast<size_t> (t)] = valide ? q : -1;
     cibleEmplacement[static_cast<size_t> (t)] = valide ? e : -1;
     const juce::ScopedLock sl (verrouInterface);
     nomsCibles[static_cast<size_t> (t)] = valide ? hote.nomParametre (e, q) + " (" + hote.nom (e) + ")" : juce::String();
+}
+
+//== 0.19 : courbes relatives au potard, courbes qui pilotent une autre courbe (fil de l'interface) =================
+float PluginProcessor::lirePilote (int t, int champ) const noexcept
+{
+    int r = -1;
+    switch (champ)
+    {
+        case swing: r = relatif::rSwing; break;
+        case lissage: r = relatif::rLissage; break;
+        case fondu: r = relatif::rFondu; break;
+        case couplage: r = relatif::rCouplage; break;
+        case grain: r = relatif::rGrain; break;
+        case coherence: r = relatif::rCoherence; break;
+        default: break;
+    }
+    const float v = lire (t, champ);
+    const float e = r >= 0 ? ecartDebut[static_cast<size_t> (t)][static_cast<size_t> (r)] : 0.0f;
+    if (e == 0.0f)
+        return v;
+    // L'ecart est une part de la course du reglage. Lissage : 0 a 200 ms, course en carre (voir createLayout).
+    if (champ == lissage)
+    {
+        const float n = relatif::borne (std::sqrt (juce::jmax (0.0f, v) / 200.0f) + e, 0.0f, 1.0f);
+        return 200.0f * n * n;
+    }
+    const float maxi = champ == swing ? 75.0f : champ == fondu ? 200.0f : 100.0f;
+    return relatif::borne (v + e * maxi, 0.0f, maxi);
+}
+
+void PluginProcessor::regler (int t, const char* base, float v)
+{
+    if (auto* q = param (t, base))
+    {
+        const float n = q->convertTo0to1 (v);
+        if (std::abs (q->getValue() - n) > 1.0e-7f)
+            q->setValueNotifyingHost (n);
+    }
+}
+
+void PluginProcessor::poserPlage (int t, float position)
+{
+    // De la marge de chaque cote ; pres d'un bord, tout du cote libre.
+    regler (t, "moins", position < 0.25f ? 0.0f : position > 0.75f ? -100.0f : -50.0f);
+    regler (t, "plus", position < 0.25f ? 100.0f : position > 0.75f ? 0.0f : 50.0f);
+    regler (t, "amount", 50.0f);
+}
+
+bool PluginProcessor::plageNeuve (int t) const
+{
+    for (auto* base : { "moins", "plus", "amount" })
+        if (auto* q = param (t, base))
+            if (std::abs (q->getValue() - q->getDefaultValue()) > 1.0e-4f)
+                return false;
+    return true;
+}
+
+PluginProcessor::Liaison PluginProcessor::getLiaison (int t) const
+{
+    const int k = juce::roundToInt (valeur (t, "vers")) - 1, nb = nbCourbes.load();
+    if (t < 0 || t >= nb || k < 0 || k >= nb || k == t)
+        return {};
+    return { k, juce::jlimit (0, relatif::nombreReglages - 1, juce::roundToInt (valeur (t, "vers_reglage"))) };
+}
+
+bool PluginProcessor::peutPiloter (int source, int courbe) const
+{
+    const int nb = nbCourbes.load();
+    if (source < 0 || courbe < 0 || source >= nb || courbe >= nb || source == courbe)
+        return false;
+    std::array<int, nombreOnglets> l;
+    for (int t = 0; t < nombreOnglets; ++t)
+        l[static_cast<size_t> (t)] = getLiaison (t).courbe;
+    l[static_cast<size_t> (source)] = courbe;
+    return ! relatif::ferme (l, source);
+}
+
+int PluginProcessor::piloter (int courbe, int reglage, int source)
+{
+    const int nb = nbCourbes.load();
+    if (courbe < 0 || courbe >= nb || reglage < 0 || reglage >= relatif::nombreReglages)
+        return -1;
+    if (source < 0)
+    {
+        for (int t = 0; t < nb; ++t)
+            if (const auto l = getLiaison (t); l.courbe == courbe && l.reglage == reglage)
+                return t; // deja pilote : on montre sa courbe
+        // Une courbe qui ne sert encore a rien, sinon une nouvelle.
+        for (int t = 0; t < nb && source < 0; ++t)
+            if (! getCible (t).valide() && ! getLiaison (t).valide() && valeur (t, "sortie_cc") < 0.5f && peutPiloter (t, courbe))
+                source = t;
+        if (source < 0)
+            source = ajouterCourbe();
+    }
+    if (! peutPiloter (source, courbe))
+        return -1;
+    const bool neuve = plageNeuve (source);
+    oublierCible (source);
+    regler (source, "vers_reglage", static_cast<float> (reglage));
+    regler (source, "vers", static_cast<float> (courbe + 1));
+    if (neuve)
+        poserPlage (source, positionReglage (courbe, reglage));
+    return source;
+}
+
+void PluginProcessor::retirerLiaison (int t) { regler (t, "vers", 0.0f); }
+
+float PluginProcessor::positionReglage (int t, int reglage) const
+{
+    static constexpr const char* bases[] = { "amount", nullptr, "potard", "moins", "plus", "phase", "tilt", "swing", "lissage", "fondu",
+                                             "couplage", "grain", "coherence" };
+    if (reglage >= relatif::rMacro1)
+        return getReglage (t).v[static_cast<size_t> (juce::jlimit (0, 3, reglage - relatif::rMacro1))];
+    const char* base = bases[juce::jlimit (0, relatif::rMacro1 - 1, reglage)];
+    auto* q = base != nullptr ? param (t, base) : nullptr;
+    return q != nullptr ? q->getValue() : 0.5f; // vitesse : x1 au milieu
+}
+
+juce::String PluginProcessor::nomReglageCourbe (int t, int reglage) const
+{
+    if (reglage >= relatif::rMacro1 && reglage < relatif::nombreReglages)
+        return juce::String::fromUTF8 (courbes::infoFamille (getFamille (t)).reglages[reglage - relatif::rMacro1]);
+    return juce::String::fromUTF8 (relatif::nomReglage (reglage));
+}
+
+juce::String PluginProcessor::nomPilote (int t) const
+{
+    const auto l = getLiaison (t);
+    return l.valide() ? nomReglageCourbe (l.courbe, l.reglage) + " de la courbe " + juce::String (l.courbe + 1) : nomCible (t);
+}
+
+void PluginProcessor::potardTourne (int e, int q, float v)
+{
+    for (int t = 0; t < nbCourbes.load(); ++t)
+        if (const auto c = getCible (t); c.emplacement == e && c.parametre == q)
+        {
+            priseHote[static_cast<size_t> (t)] = { e, q };
+            hoteTient[static_cast<size_t> (t)] = true;
+            if (auto* p = param (t, "potard"))
+            {
+                if (! mainTenue[static_cast<size_t> (t)].exchange (true))
+                    p->beginChangeGesture();
+                p->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, v));
+            }
+        }
+}
+
+void PluginProcessor::potardLache (int e, int q)
+{
+    for (int t = 0; t < nombreOnglets; ++t)
+        if (priseHote[static_cast<size_t> (t)] == std::pair<int, int> (e, q) && hoteTient[static_cast<size_t> (t)].exchange (false))
+            tenirMain (t, false);
 }
 
 void PluginProcessor::oublierCibles (int e)
@@ -1515,15 +1836,26 @@ int PluginProcessor::mapper (int e, int q)
             return t; // deja mappe : on montre sa courbe
     int choix = -1;
     const int affichee = ongletAffiche.load();
-    if (affichee < nb && cibleEmplacement[static_cast<size_t> (affichee)].load() < 0)
+    const auto libre = [this] (int t) { return cibleEmplacement[static_cast<size_t> (t)].load() < 0 && ! getLiaison (t).valide(); };
+    if (affichee < nb && libre (affichee))
         choix = affichee;
     for (int t = 0; t < nb && choix < 0; ++t)
-        if (cibleEmplacement[static_cast<size_t> (t)].load() < 0)
+        if (libre (t))
             choix = t;
     if (choix < 0)
         choix = ajouterCourbe();
     if (choix < 0)
         return -1;
+    // 0.19 : la courbe bouge autour de la position du potard qu'on vient de toucher. Regle avant de brancher : pas de saut.
+    retirerLiaison (choix);
+    if (auto* inst = hote.instance (e))
+        if (const auto& ps = inst->getParameters(); q >= 0 && q < ps.size())
+        {
+            const float ici = juce::jlimit (0.0f, 1.0f, ps[q]->getValue());
+            if (plageNeuve (choix))
+                poserPlage (choix, ici);
+            regler (choix, "potard", ici * 100.0f);
+        }
     setCible (choix, e, q);
     return choix;
 }
@@ -1590,7 +1922,8 @@ juce::Array<juce::File> PluginProcessor::exporterMidi (const juce::File& dossier
     std::array<int, nombreOnglets> numeros {}, canaux {};
     for (int t = 0; t < nb; ++t)
     {
-        if (auto* q = copie->apvts.getParameter (id (t, "sortie_cc")))
+        // 0.19 : une courbe qui ne fait que piloter une autre courbe n'a rien a exporter.
+        if (auto* q = copie->apvts.getParameter (id (t, "sortie_cc")); q != nullptr && ! copie->getLiaison (t).valide())
             q->setValueNotifyingHost (1.0f);
         numeros[static_cast<size_t> (t)] = juce::roundToInt (copie->valeur (t, "cc"));
         canaux[static_cast<size_t> (t)] = juce::roundToInt (copie->valeur (t, "canal"));
@@ -2268,32 +2601,16 @@ bool PluginProcessor::chargerProgramme (int p)
 
 void PluginProcessor::tenirMain (int t, bool oui)
 {
-    if (t < 0 || t >= nombreOnglets || pSorties[static_cast<size_t> (t)] == nullptr)
+    auto* q = t >= 0 && t < nombreOnglets ? param (t, "potard") : nullptr;
+    if (q == nullptr || mainTenue[static_cast<size_t> (t)].exchange (oui) == oui)
         return;
-    auto* q = pSorties[static_cast<size_t> (t)];
-    if (! oui && ! mainTenue[static_cast<size_t> (t)].load())
-        return;
-    if (oui)
-    {
-        // 0.12.1 : courbe muette : la main prend le reglage la ou il est reste, et l'y laisse au lacher (jusqu'au de-mute).
-        const bool muette = ! envoie (t);
-        if (muette)
-            mainMuette[static_cast<size_t> (t)] = true;
-        q->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, valeurPotard (t))); // pas de saut a la prise
-        mainTenue[static_cast<size_t> (t)] = true;
-        q->beginChangeGesture();
-    }
-    else
-    {
-        q->endChangeGesture();
-        mainTenue[static_cast<size_t> (t)] = false;
-    }
+    oui ? q->beginChangeGesture() : q->endChangeGesture();
 }
 
 void PluginProcessor::bougerMain (int t, float v)
 {
-    if (t >= 0 && t < nombreOnglets && mainTenue[static_cast<size_t> (t)].load() && pSorties[static_cast<size_t> (t)] != nullptr)
-        pSorties[static_cast<size_t> (t)]->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, v));
+    if (auto* q = t >= 0 && t < nombreOnglets ? param (t, "potard") : nullptr)
+        q->setValueNotifyingHost (juce::jlimit (0.0f, 1.0f, v));
 }
 
 void PluginProcessor::publierScenes()
@@ -2401,8 +2718,9 @@ void PluginProcessor::synchroniserCourbes()
             o.famille = getFamille (t);
             o.membre = getMembre (t);
             o.longueurNoires = (float) noiresDe ((int) valeur (t, "longueur"));
-            o.bas = juce::jlimit (0.0f, 1.0f, valeur (t, "min") / 100.0f);
-            o.haut = juce::jlimit (0.0f, 1.0f, valeur (t, "max") / 100.0f);
+            const auto plage = plageAbsolue (t);
+            o.bas = plage.first;
+            o.haut = plage.second;
             o.muette = valeur (t, "mute") > 0.5f ? 1 : 0;
             bo::ecrirePoints (getCourbe (t), o);
         }
@@ -2429,8 +2747,15 @@ void PluginProcessor::synchroniserCourbes()
                         meilleure = i;
                     }
             regler (t, "longueur", (float) meilleure);
-            regler (t, "min", 100.0f * juce::jlimit (0.0f, 1.0f, o.bas));
-            regler (t, "max", 100.0f * juce::jlimit (0.0f, 1.0f, o.haut));
+            // 0.19 : le format partage garde une plage absolue : on la remet autour de son milieu, sauf si c'est deja la notre.
+            const float bas = juce::jlimit (0.0f, 1.0f, o.bas), haut = juce::jlimit (0.0f, 1.0f, o.haut);
+            if (const auto plage = plageAbsolue (t); std::abs (plage.first - bas) > 1.0e-3f || std::abs (plage.second - haut) > 1.0e-3f)
+            {
+                regler (t, "potard", 50.0f * (bas + haut));
+                regler (t, "moins", 50.0f * (bas - haut));
+                regler (t, "plus", 50.0f * (haut - bas));
+                regler (t, "amount", 100.0f);
+            }
             regler (t, "mute", o.muette != 0 ? 1.0f : 0.0f);
             if (change)
                 regler (t, "sortie_cc", 1.0f); // une courbe d'Orbiter est une courbe CC : elle doit sortir
@@ -2495,6 +2820,12 @@ void PluginProcessor::suivrePartie (int p)
     }
 }
 
+std::pair<float, float> PluginProcessor::plageAbsolue (int t) const
+{
+    const float p = valeur (t, "potard") * 0.01f, a = valeur (t, "amount") * 0.01f;
+    return { relatif::borne (p + a * valeur (t, "moins") * 0.01f, 0.0f, 1.0f), relatif::borne (p + a * valeur (t, "plus") * 0.01f, 0.0f, 1.0f) };
+}
+
 int PluginProcessor::referenceDe (int t, int nb) const noexcept
 {
     const int numero = juce::roundToInt (lire (t, reference));
@@ -2530,7 +2861,15 @@ void PluginProcessor::retirerCourbe (int k)
         return;
     }
     // Les courbes suivantes prennent la place : reglages, courbe, seed, evolution, cible.
+    potardsCharges = 1;
+    const juce::ScopeGuard places { [this] { potardsCharges = 2; } };
     nbCourbes = nb - 1; // le fil audio arrete tout de suite la derniere
+    // 0.19 : celles qui pilotaient la courbe retiree ne pilotent plus rien ; les autres suivent leur courbe, qui recule d'un rang.
+    for (int t = 0; t < nb; ++t)
+        if (const int k2 = juce::roundToInt (valeur (t, "vers")) - 1; k2 == k)
+            retirerLiaison (t);
+        else if (k2 > k)
+            regler (t, "vers", static_cast<float> (k2));
     for (int t = k; t < nb - 1; ++t)
     {
         for (int c = 0; c < nombreChamps; ++c)
@@ -2862,6 +3201,10 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
 
 void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool garderRoutage)
 {
+    // Avant de toucher au nombre de courbes ouvertes : qui pilote qui en ce moment (voir garderRoutage plus bas).
+    std::array<int, nombreOnglets> pilotees;
+    for (int t = 0; t < nombreOnglets; ++t)
+        pilotees[static_cast<size_t> (t)] = getLiaison (t).courbe;
     std::array<bool, nombreOnglets> changee {};
     const bool ensemble = static_cast<bool> (state.getProperty ("ensemble", false));
     const int versionLue = static_cast<int> (state.getProperty ("version_etat", 1));
@@ -2888,6 +3231,37 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
             sortie.setProperty ("value", 1.0f, nullptr);
         }
         state.setProperty ("nb_courbes", ouvertes, nullptr);
+    }
+    if (versionLue < 7)
+    {
+        // 0.18 et avant : plage absolue (min, max). Potard = l'ancien minimum, la course part de lui : le son est le meme.
+        const auto poser = [&state] (const juce::String& pid, float v)
+        {
+            auto e = state.getChildWithProperty ("id", pid);
+            if (! e.isValid())
+            {
+                e = juce::ValueTree ("PARAM");
+                e.setProperty ("id", pid, nullptr);
+                state.appendChild (e, nullptr);
+            }
+            e.setProperty ("value", v, nullptr);
+        };
+        for (int t = 0; t < nombreOnglets; ++t)
+        {
+            const auto a = state.getChildWithProperty ("id", id (t, "min")), b = state.getChildWithProperty ("id", id (t, "max"));
+            float bas = a.isValid() ? static_cast<float> (a.getProperty ("value", 0.0f)) : 0.0f;
+            float haut = b.isValid() ? static_cast<float> (b.getProperty ("value", 100.0f)) : 100.0f;
+            bas = std::isfinite (bas) ? juce::jlimit (0.0f, 100.0f, bas) : 0.0f;
+            haut = std::isfinite (haut) ? juce::jlimit (0.0f, 100.0f, haut) : 100.0f;
+            poser (id (t, "potard"), bas);
+            poser (id (t, "moins"), 0.0f);
+            poser (id (t, "plus"), haut >= bas ? 100.0f : -100.0f);
+            poser (id (t, "amount"), std::abs (haut - bas));
+            poser (id (t, "vers"), 0.0f);
+            for (const auto& vieux : { a, b })
+                if (vieux.isValid())
+                    state.removeChild (vieux, nullptr);
+        }
     }
     nbCourbes = juce::jlimit (1, nombreOnglets, static_cast<int> (state.getProperty ("nb_courbes", 1)));
     galaxie = juce::jlimit (0, nombreGalaxies - 1, static_cast<int> (state.getProperty ("galaxie", 0)));
@@ -3048,9 +3422,12 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
     if (garderRoutage)
     {
         // Un ensemble ne touche pas a ce qui branche Courbes au projet : sortie CC, numero et canal.
+        // 0.19 : ni au potard et a la plage d'une courbe branchee sur un reglage de la chaine.
+        // Pareil pour une courbe qui en pilote une autre : elle reste branchee.
+        const auto garde = [&] (int t) { return getCible (t).valide() || pilotees[static_cast<size_t> (t)] >= 0; };
         for (int t = 0; t < nombreOnglets; ++t)
-            for (auto* base : { "sortie_cc", "cc", "canal" })
-                if (auto* q = param (t, base))
+            for (auto* base : { "sortie_cc", "cc", "canal", "potard", "moins", "plus", "amount", "vers", "vers_reglage" })
+                if (auto* q = param (t, base); q != nullptr && (garde (t) || juce::StringArray { "sortie_cc", "cc", "canal" }.contains (base)))
                 {
                     auto enfant = state.getChildWithProperty ("id", id (t, base));
                     if (! enfant.isValid())
@@ -3061,8 +3438,28 @@ void PluginProcessor::lireEtat (juce::ValueTree state, bool annulation, bool gar
                     }
                     enfant.setProperty ("value", q->convertFrom0to1 (q->getValue()), nullptr);
                 }
+        // Les liaisons de l'ensemble s'ajoutent, sauf celles qui feraient une boucle avec celles qui restent.
+        std::array<int, nombreOnglets> l;
+        for (int t = 0; t < nombreOnglets; ++t)
+            l[static_cast<size_t> (t)] = pilotees[static_cast<size_t> (t)];
+        for (int t = 0; t < nombreOnglets; ++t)
+            if (auto enfant = state.getChildWithProperty ("id", id (t, "vers")); enfant.isValid() && ! garde (t))
+            {
+                const int k = juce::roundToInt (static_cast<float> (enfant["value"])) - 1;
+                l[static_cast<size_t> (t)] = k >= 0 && k < nombreOnglets && k != t ? k : -1;
+                if (relatif::ferme (l, t))
+                {
+                    l[static_cast<size_t> (t)] = -1;
+                    enfant.setProperty ("value", 0.0f, nullptr);
+                }
+            }
     }
+    // Annuler un geste de potard compte comme un geste ; un chargement, non.
+    if (! annulation)
+        potardsCharges = 1;
     apvts.replaceState (state);
+    if (! annulation)
+        potardsCharges = garderRoutage ? 2 : 3;
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter()

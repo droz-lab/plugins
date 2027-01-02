@@ -21,10 +21,14 @@ BoutonOnglet::BoutonOnglet (int i) : juce::Button ("Onglet " + juce::String (i +
     setClickingTogglesState (false);
 }
 
-void BoutonOnglet::setInfos (bool a, int c, bool e, bool v, float val, const juce::String& ci, bool s, const juce::String& fam)
+void BoutonOnglet::setInfos (bool a, int c, bool e, bool v, float val, const juce::String& ci, bool s, const juce::String& fam,
+                            float po, std::pair<float, float> pl)
 {
-    if (a != actif || c != cc || e != evolution || v != visible || std::abs (val - valeur) > 0.004f || ci != cible || s != sortieCc || fam != famille)
+    if (a != actif || c != cc || e != evolution || v != visible || std::abs (val - valeur) > 0.004f || ci != cible || s != sortieCc || fam != famille
+        || std::abs (po - potard) > 0.002f || pl != plage)
     {
+        potard = po;
+        plage = pl;
         famille = fam;
         cible = ci;
         sortieCc = s;
@@ -91,8 +95,15 @@ void BoutonOnglet::paintButton (juce::Graphics& g, bool survol, bool)
         barre.setRight (getWidth() - 56.0f - 34.0f);
         g.setColour (palette::grilleForte);
         g.fillRect (barre);
+        // 0.19 : la plage en clair, du potard a la valeur en plein, et le potard en repere.
+        const auto troncon = [&barre] (float a, float b) { return juce::Rectangle<float>::leftTopRightBottom (barre.getX() + barre.getWidth() * juce::jmin (a, b), barre.getY(),
+                                                                                                              barre.getX() + barre.getWidth() * juce::jmax (a, b), barre.getBottom()); };
+        g.setColour (couleur.withAlpha (0.35f));
+        g.fillRect (troncon (plage.first, plage.second));
         g.setColour (couleur);
-        g.fillRect (barre.withWidth (barre.getWidth() * valeur));
+        g.fillRect (troncon (potard, valeur));
+        g.setColour (palette::texte);
+        g.fillRect (juce::Rectangle<float> (2.0f, 8.0f).withCentre ({ barre.getX() + barre.getWidth() * potard, barre.getCentreY() }));
     }
 }
 
@@ -409,14 +420,14 @@ void VueCourbe::setSortie (const Sortie& s)
 
 juce::Path VueCourbe::cheminSortie (const courbes::Courbe& c) const
 {
-    // Meme chaine que le fil audio : position + decalage -> courbe -> tilt -> min / max -> lissage (un pole).
+    // Meme chaine que le fil audio : position + decalage -> courbe -> tilt -> autour du potard -> lissage (un pole).
     constexpr int n = 600;
     std::array<float, n> v {};
     for (int i = 0; i < n; ++i)
     {
         const float x = (static_cast<float> (i) + 0.5f) / static_cast<float> (n);
         const float brut = courbes::tilter (c.valeur (x + sortie.decalage), sortie.tilt);
-        v[static_cast<size_t> (i)] = sortie.bas + (sortie.haut - sortie.bas) * brut;
+        v[static_cast<size_t> (i)] = relatif::borne (sortie.potard + relatif::ecart (brut, sortie.moins, sortie.plus, sortie.amount), 0.0f, 1.0f);
     }
     if (sortie.lissage > 1.0e-5f)
     {
@@ -501,22 +512,25 @@ void VueCourbe::paint (juce::Graphics& g)
     const auto& lue = afficheJouee ? jouee : principale;
 
     // v0.8 : la sortie reelle (decalee, penchee, bornee, lissee), en trait clair par-dessus la courbe dessinee.
-    const bool sortieNeutre = std::abs (sortie.decalage) < 1.0e-4f && sortie.bas < 1.0e-4f && sortie.haut > 0.9999f
+    const float bas = sortie.potard + sortie.amount * sortie.moins, haut = sortie.potard + sortie.amount * sortie.plus;
+    const bool sortieNeutre = std::abs (sortie.decalage) < 1.0e-4f && std::abs (bas) < 1.0e-3f && std::abs (haut - 1.0f) < 1.0e-3f
                               && std::abs (sortie.tilt) < 1.0e-4f && sortie.lissage < 2.0e-3f;
     if (! sortieNeutre)
     {
-        for (const float niveau : { sortie.bas, sortie.haut })
+        for (const float niveau : { bas, haut })
         {
-            const float y = versEcran (0.0f, niveau).y;
+            const float y = versEcran (0.0f, relatif::borne (niveau, 0.0f, 1.0f)).y;
             g.setColour (palette::lecture.withAlpha (0.35f));
             const float tirets[] = { 6.0f, 4.0f };
             g.drawDashedLine ({ z.getX(), y, z.getRight(), y }, tirets, 2, 1.0f);
         }
+        g.setColour (palette::accent.withAlpha (0.5f)); // 0.19 : le potard
+        g.drawHorizontalLine (juce::roundToInt (versEcran (0.0f, sortie.potard).y), z.getX(), z.getRight());
         g.setColour (palette::lecture.withAlpha (0.95f));
         g.strokePath (cheminSortie (lue), juce::PathStrokeType (1.8f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
         g.setColour (palette::texteDoux);
         g.setFont (droz::ui::body (11.0f));
-        g.drawText (juce::String::fromUTF8 ("trait clair : ce qui sort (décalage, min / max, tilt, lissage)"),
+        g.drawText (juce::String::fromUTF8 ("trait clair : ce qui sort  ·  ligne orange : le potard"),
                     z.reduced (8.0f, 4.0f).removeFromBottom (14.0f), juce::Justification::bottomRight, false);
     }
 
@@ -1049,12 +1063,13 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         addAndMakeVisible (b);
     }
     preparerBascule (boutonMap, T ("● MAP"), T ("Allumé : touche un réglage d'un plugin chargé (dans sa fenêtre) et il devient une courbe. "
-                                         "La courbe affichée le prend si elle est libre, sinon une nouvelle courbe s'ouvre."));
+                                         "La courbe affichée le prend si elle est libre, sinon une nouvelle courbe s'ouvre. "
+                                         "Marche aussi sur les réglages d'une courbe (Amount, Longueur, Tilt, macros…) : une autre courbe le pilote."));
     boutonMap.onClick = [this]
     {
         processor.modeMap = boutonMap.getToggleState();
         compteurToucheConnu = processor.hote.compteurTouche.load();
-        message (processor.modeMap.load() ? T ("Map : touche un réglage dans la fenêtre d'un plugin chargé.") : juce::String());
+        message (processor.modeMap.load() ? T ("Map : touche un réglage dans la fenêtre d'un plugin chargé, ou un réglage d'une courbe (Amount, Longueur, Tilt…).") : juce::String());
     };
     // v1.0 : Map plus visible (texte orange, et il clignote quand il attend un reglage).
     preparerBouton (boutonAjouter, "+", T ("Ouvrir une courbe de plus (jusqu'à 8)."), [this]
@@ -1160,16 +1175,19 @@ PluginEditor::PluginEditor (PluginProcessor& p)
         b->onMenu = [this, t] { menuCourbe (t); };
         addAndMakeVisible (b);
 
-        // 0.12 : potard de la courbe : il tourne avec elle ; on l'attrape, il pilote la sortie a sa place.
+        // 0.12 : potard de la courbe : la courbe bouge autour de lui (0.19).
         auto& k = potards[static_cast<size_t> (t)];
         k.setSliderStyle (juce::Slider::RotaryHorizontalVerticalDrag);
         k.setTextBoxStyle (juce::Slider::NoTextBox, false, 0, 0);
         k.setRange (0.0, 1.0);
         k.setScrollWheelEnabled (false);
         k.setColour (juce::Slider::rotarySliderFillColourId, palette::onglet (t));
+        k.setDoubleClickReturnValue (true, 0.5);
         k.setTooltip (T ("Potard de la courbe ") + juce::String (t + 1)
-                      + T (" : il suit la courbe. Tourne-le : ta main remplace la courbe sur ce qu'elle pilote, jusqu'au lâcher. Courbe muette : il ne suit plus la courbe, il pilote le réglage à la main et le laisse où tu le lâches (la courbe reprend au dé-mute). "
-                           "Avec Rec allumé dans Cosmogony, le geste devient une prise qui boucle (n'importe quel réglage mappé, même d'un plugin externe)."));
+                      + T (" : la courbe bouge autour de cette position, de part et d'autre selon Minimum, Maximum et Amount (tiroir Forme). "
+                           "Tourner le réglage dans la fenêtre du plugin déplace aussi ce potard. Courbe muette : le réglage revient ici. "
+                           "Clic droit : le donner à une autre courbe. Avec Rec allumé dans Cosmogony, le geste devient une prise qui boucle."));
+        k.intercepter = [this, t] (const juce::MouseEvent& e) { return clicPilotable (e, t, relatif::rPotard, potards[static_cast<size_t> (t)]); };
         k.onDragStart = [this, t] { processor.tenirMain (t, true); };
         k.onValueChange = [this, t] { processor.bougerMain (t, (float) potards[static_cast<size_t> (t)].getValue()); };
         k.onDragEnd = [this, t] { processor.tenirMain (t, false); };
@@ -1462,8 +1480,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // Sortie.
     preparerReglette (decalage, T ("Décalage"), T ("Décale la courbe dans le temps (100 % = un cycle entier)."), 56);
-    preparerReglette (minimum, T ("Minimum"), T ("Valeur envoyée quand la courbe est en bas."), 56);
-    preparerReglette (maximum, T ("Maximum"), T ("Valeur envoyée quand la courbe est en haut. Plus petit que le minimum : la courbe s'inverse."), 56);
+    preparerReglette (amount, T ("Amount"), T ("De combien la courbe bouge autour du potard. 0 % : le réglage reste exactement où est le potard."), 52);
+    preparerReglette (minimum, T ("Minimum"), T ("Jusqu'où la courbe descend, compté depuis le potard, quand elle est en bas."), 56);
+    preparerReglette (maximum, T ("Maximum"), T ("Jusqu'où la courbe monte, compté depuis le potard, quand elle est en haut. Plus petit que le minimum : la courbe s'inverse."), 56);
     preparerReglette (lissage, T ("Lissage"), T ("Adoucit les sauts de la courbe (marches, gates)."), 64);
 
     preparerBascule (ecoute, T ("Écoute"), T ("Son test dont le volume suit la courbe de l'onglet affiché. Éteint = plugin muet."));
@@ -1605,7 +1624,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     // 0.15 : fenetre du bas a onglets, comme dans Cosmogony, le Drum Sequencer et Orbiter (avant : trois tiroirs).
     enteteBas.setPages ({ T ("Forme"), T ("Évolution"), T ("Interactions") },
-                        { T ("Temps, grille, swing, décalage, min / max, tilt, lissage de la courbe affichée."),
+                        { T ("Temps, grille, swing, décalage, amount, min / max, tilt, lissage de la courbe affichée."),
                           T ("Tirages de l'évolution, seeds, historique, modes. S'ouvre tout seul quand tu allumes E."),
                           T ("Ce que la courbe fait face à une autre : rôle, écoute, couplage, mémoire, zone qui varie.") });
     enteteBas.dessinerIcone = [] (juce::Graphics& g, juce::Rectangle<float> zoneIcone, int page, juce::Colour encre, double t)
@@ -1669,8 +1688,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
                                                                 "Aussi : clic droit sur l'onglet de la courbe."),
                     [this]
                     {
-                        const auto nom = processor.nomCible (onglet);
+                        const auto nom = processor.nomPilote (onglet);
                         processor.oublierCible (onglet);
+                        processor.retirerLiaison (onglet);
                         message (T ("Mapping retiré") + (nom.isNotEmpty() ? T (" : ") + nom : juce::String()) + ".");
                     });
     boutonSortie.setTooltip (T ("Sortie CC de la courbe affichée : départ, écoute, numéro et canal de CC, sorties automatisables."));
@@ -1800,6 +1820,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     for (auto& l : issues)
         droz::ui::colorerCurseur (l.slider, droz::ui::colours::evolution);
 
+    preparerPilotables();
     // Lire la taille gardee AVANT setResizeLimits : il redimensionne la fenetre (encore vide) au minimum,
     // et resized() ecraserait la taille gardee. Piege verifie par le test "interface".
     const int width = processor.editorWidth.load(), height = processor.editorHeight.load();
@@ -1880,7 +1901,7 @@ void PluginEditor::lierOnglet (int t)
     majCalques();
     for (auto& m : reglagesFamille)
         droz::ui::colorerCurseur (m.slider, palette::onglet (onglet));
-    for (auto* s : { &longueur, &swing.slider, &decalage.slider, &minimum.slider, &maximum.slider, &tilt.slider, &lissage.slider, &couplage.slider, &grain.slider })
+    for (auto* s : { &longueur, &swing.slider, &decalage.slider, &amount.slider, &minimum.slider, &maximum.slider, &tilt.slider, &lissage.slider, &couplage.slider, &grain.slider })
         droz::ui::colorerCurseur (*s, palette::onglet (onglet));
 
     const auto id = [this] (const char* base) { return PluginProcessor::id (onglet, base); };
@@ -1909,8 +1930,9 @@ void PluginEditor::lierOnglet (int t)
     attacheSortieCc = std::make_unique<AttacheBouton> (processor.apvts, id ("sortie_cc"), sortieCc);
     attacher (swing, "swing");
     attacher (decalage, "phase");
-    attacher (minimum, "min");
-    attacher (maximum, "max");
+    attacher (amount, "amount");
+    attacher (minimum, "moins");
+    attacher (maximum, "plus");
     attacher (lissage, "lissage");
     attacher (coherence, "coherence");
     attacher (couplage, "couplage");
@@ -2409,24 +2431,141 @@ void PluginEditor::ouvrirReglages()
 void PluginEditor::menuCourbe (int t)
 {
     const auto cible = processor.getCible (t);
-    const auto nom = processor.nomCible (t);
+    const auto nom = processor.nomPilote (t);
     juce::PopupMenu m;
     m.addSectionHeader (T ("Courbe ") + juce::String (t + 1));
-    m.addItem (1, cible.valide() ? T ("Retirer le mapping : ") + nom : T ("Aucun mapping (Map pour en créer un)"), cible.valide());
+    const auto liaison = processor.getLiaison (t);
+    m.addItem (1, cible.valide() || liaison.valide() ? T ("Retirer le mapping : ") + processor.nomPilote (t) : T ("Aucun mapping (Map pour en créer un)"),
+               cible.valide() || liaison.valide());
     m.addItem (2, T ("Ouvrir le plugin visé"), cible.valide() && processor.hote.occupe (cible.emplacement));
+    // 0.19 : piloter un reglage d'une autre courbe. Identifiants : 100 + courbe * 100 + reglage.
+    juce::PopupMenu autres;
+    for (int k = 0; k < processor.getNbCourbes(); ++k)
+    {
+        if (k == t)
+            continue;
+        juce::PopupMenu reglages;
+        for (int r = 0; r < relatif::nombreReglages; ++r)
+            reglages.addItem (100 + k * 100 + r, processor.nomReglageCourbe (k, r), true, liaison.courbe == k && liaison.reglage == r);
+        const bool possible = processor.peutPiloter (t, k);
+        autres.addSubMenu (T ("Courbe ") + juce::String (k + 1) + (possible ? juce::String() : T (" (elle pilote déjà celle-ci)")), reglages, possible);
+    }
+    m.addSubMenu (T ("Piloter une autre courbe"), autres, processor.getNbCourbes() > 1);
     juce::Component::SafePointer<PluginEditor> moi (this);
     m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (onglets[t]), [moi, t, nom, cible] (int choix)
     {
         if (moi == nullptr)
             return;
-        if (choix == 1)
+        if (choix >= 100)
+            moi->brancher ((choix - 100) / 100, (choix - 100) % 100, t);
+        else if (choix == 1)
         {
             moi->processor.oublierCible (t);
+            moi->processor.retirerLiaison (t);
             moi->message (T ("Courbe ") + juce::String (t + 1) + T (" : mapping retiré (") + nom + ").");
         }
         else if (choix == 2)
             moi->processor.hote.ouvrirFenetre (cible.emplacement);
     });
+}
+
+//== 0.19 : une courbe pilote un reglage d'une autre ============================================================
+void PluginEditor::preparerPilotables()
+{
+    pilotables = { { relatif::rAmount, &amount.slider, &amount.nom, {} },       { relatif::rVitesse, &longueur, &nomLongueur, {} },
+                   { relatif::rMinimum, &minimum.slider, &minimum.nom, {} },    { relatif::rMaximum, &maximum.slider, &maximum.nom, {} },
+                   { relatif::rDecalage, &decalage.slider, &decalage.nom, {} }, { relatif::rTilt, &tilt.slider, &tilt.nom, {} },
+                   { relatif::rSwing, &swing.slider, &swing.nom, {} },          { relatif::rLissage, &lissage.slider, &lissage.nom, {} },
+                   { relatif::rFondu, &fondu.slider, &fondu.nom, {} },          { relatif::rCouplage, &couplage.slider, &couplage.nom, {} },
+                   { relatif::rGrain, &grain.slider, &grain.nom, {} },          { relatif::rCoherence, &coherence.slider, &coherence.nom, {} } };
+    for (int i = 0; i < courbes::nombreReglages; ++i)
+        pilotables.push_back ({ relatif::rMacro1 + i, &reglagesFamille[static_cast<size_t> (i)].slider, &reglagesFamille[static_cast<size_t> (i)].nom, {} });
+    for (auto& p : pilotables)
+    {
+        p.texte = p.nom->getText();
+        p.curseur->intercepter = [this, r = p.reglage, c = p.curseur] (const juce::MouseEvent& e) { return clicPilotable (e, onglet, r, *c); };
+    }
+}
+
+/** Le nom d'un reglage pilote prend la couleur de la courbe qui le pilote, et la nomme. */
+void PluginEditor::majPilotables()
+{
+    for (auto& p : pilotables)
+    {
+        int source = -1;
+        for (int t = 0; t < processor.getNbCourbes() && source < 0; ++t)
+            if (const auto l = processor.getLiaison (t); l.courbe == onglet && l.reglage == p.reglage)
+                source = t;
+        const auto nom = p.reglage >= relatif::rMacro1 ? processor.nomReglageCourbe (onglet, p.reglage) : p.texte;
+        const auto voulu = source < 0 ? nom : nom + T (" · courbe ") + juce::String (source + 1);
+        if (p.reglage < relatif::rMacro1 || source >= 0 || p.source >= 0)
+            if (p.nom->getText() != voulu)
+                p.nom->setText (voulu, juce::dontSendNotification);
+        if (source != p.source)
+        {
+            p.source = source;
+            source >= 0 ? p.nom->setColour (juce::Label::textColourId, palette::onglet (source)) : p.nom->setColour (juce::Label::textColourId, palette::texteDoux);
+        }
+    }
+}
+
+bool PluginEditor::clicPilotable (const juce::MouseEvent& e, int courbe, int r, juce::Component& ou)
+{
+    if (e.mods.isPopupMenu())
+    {
+        menuPilotable (courbe, r, ou);
+        return true;
+    }
+    if (! processor.modeMap.load())
+        return false;
+    brancher (courbe, r, -1);
+    return true;
+}
+
+void PluginEditor::menuPilotable (int courbe, int r, juce::Component& ou)
+{
+    juce::PopupMenu m;
+    m.addSectionHeader (processor.nomReglageCourbe (courbe, r) + T (" de la courbe ") + juce::String (courbe + 1));
+    bool pilote = false;
+    for (int t = 0; t < processor.getNbCourbes(); ++t)
+    {
+        if (t == courbe)
+            continue;
+        const auto l = processor.getLiaison (t);
+        const bool ici = l.courbe == courbe && l.reglage == r;
+        pilote = pilote || ici;
+        const auto deja = ici ? juce::String() : processor.nomPilote (t);
+        m.addItem (1 + t, T ("Piloter avec la courbe ") + juce::String (t + 1) + (deja.isNotEmpty() ? T (" (à la place de : ") + deja + ")" : juce::String()),
+                   processor.peutPiloter (t, courbe), ici);
+    }
+    m.addItem (50, T ("Piloter avec une nouvelle courbe"), processor.getNbCourbes() < nombreOnglets);
+    if (pilote)
+        m.addItem (51, T ("Ne plus piloter ce réglage"));
+    juce::Component::SafePointer<PluginEditor> moi (this);
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (ou), [moi, courbe, r] (int choix)
+    {
+        if (moi == nullptr || choix == 0)
+            return;
+        auto& pr = moi->processor;
+        if (choix == 51)
+        {
+            for (int t = 0; t < pr.getNbCourbes(); ++t)
+                if (const auto l = pr.getLiaison (t); l.courbe == courbe && l.reglage == r)
+                    pr.retirerLiaison (t);
+            moi->message (T ("Plus aucune courbe ne pilote : ") + pr.nomReglageCourbe (courbe, r) + ".");
+        }
+        else
+            moi->brancher (courbe, r, choix == 50 ? pr.ajouterCourbe() : choix - 1);
+    });
+}
+
+void PluginEditor::brancher (int courbe, int r, int source)
+{
+    const int t = processor.piloter (courbe, r, source);
+    message (t >= 0 ? T ("Courbe ") + juce::String (t + 1) + T (" → ") + processor.nomPilote (t) + T (". Son Amount dose l'effet.")
+                    : T ("Impossible : il n'y a plus de courbe libre, ou cela ferait une boucle."));
+    resized(); // une courbe a pu s'ouvrir
+    repaint();
 }
 
 void PluginEditor::ouvrirFiches()
@@ -2761,7 +2900,7 @@ void PluginEditor::timerCallback()
             if (t >= 0)
             {
                 lierOnglet (t); // 0.9.2 : la carte Sortie CC ne s'ouvre plus toute seule (demande Zomban)
-                message (T ("Map : ") + processor.nomCible (t) + T (" → courbe ") + juce::String (t + 1));
+                message (T ("Map : ") + processor.nomPilote (t) + T (" → courbe ") + juce::String (t + 1));
             }
             else
                 message (T ("Map : les 8 courbes pilotent déjà un réglage. Ferme une courbe ou retire sa cible."));
@@ -2790,13 +2929,16 @@ void PluginEditor::timerCallback()
         enteteBas.temps = temps;
         enteteBas.repaint();
     }
+    majPilotables();
     majTous();
     majParties(); // partie en cours (automation comprise), parties pleines, nom de l'ensemble
     {
         VueCourbe::Sortie so;
         so.decalage = processor.valeur (onglet, "phase") * 0.01f;
-        so.bas = processor.valeur (onglet, "min") * 0.01f;
-        so.haut = processor.valeur (onglet, "max") * 0.01f;
+        so.potard = processor.valeur (onglet, "potard") * 0.01f;
+        so.moins = processor.valeur (onglet, "moins") * 0.01f;
+        so.plus = processor.valeur (onglet, "plus") * 0.01f;
+        so.amount = processor.valeur (onglet, "amount") * 0.01f;
         so.tilt = processor.valeur (onglet, "tilt") * 0.01f;
         const double cycleMs = processor.cycleNoires (onglet, processor.noiresParMesure.load()) * 60000.0 / juce::jmax (10.0, processor.tempoAffiche.load());
         so.lissage = cycleMs > 0.0 ? static_cast<float> (processor.valeur (onglet, "lissage") / cycleMs) : 0.0f;
@@ -2889,15 +3031,16 @@ void PluginEditor::timerCallback()
                               processor.ccAffiche[static_cast<size_t> (t)].load() < 0 && ! processor.getCible (t).valide()
                                   ? -1.0f
                                   : processor.valeurAffichee[static_cast<size_t> (t)].load(),
-                              processor.nomCible (t), processor.valeur (t, "sortie_cc") > 0.5f,
-                              T (courbes::infoFamille (processor.getFamille (t)).nom));
+                              processor.nomPilote (t), processor.valeur (t, "sortie_cc") > 0.5f,
+                              T (courbes::infoFamille (processor.getFamille (t)).nom), processor.valeurPotard (t), processor.plageAbsolue (t));
         juce::ignoreUnused (dernier);
         auto& k = potards[static_cast<size_t> (t)];
-        // 0.12.1 (choix Zomban) : courbe muette : le potard ne suit plus la courbe, il montre le reglage tenu et le pilote a la main.
-        const bool muette = ! processor.envoie (t);
+        // 0.19 : le potard reste ou on le met ; la courbe bouge autour (petite barre de la carte).
         if (! k.isMouseButtonDown())
             k.setValue (juce::jlimit (0.0f, 1.0f, processor.valeurPotard (t)), juce::dontSendNotification);
-        k.setAlpha (muette && ! k.isMouseButtonDown() ? 0.6f : processor.relaisActif (t) && ! k.isMouseButtonDown() ? 0.75f : 1.0f);
+        // Estompe quand il ne regle rien : la courbe ne fait que piloter une autre courbe, ou une prise la remplace.
+        const bool inutile = processor.getLiaison (t).valide() && processor.valeur (t, "sortie_cc") < 0.5f;
+        k.setAlpha (inutile ? 0.35f : processor.relaisActif (t) ? 0.75f : 1.0f);
     }
 
     majCalques();
@@ -3345,22 +3488,92 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
     // 0.12.1 : calculee comme l'audio la jouera (position du DAW, swing, tilt, densite et energie de l'ecosysteme,
     // energie Cosmogony, courbe suivante au prochain changement, fondu), et plus a partir de l'horloge interne :
     // avant, l'apercu se decalait des qu'on lancait la lecture ailleurs qu'au debut du morceau.
-    PluginProcessor::Lecture l;
-    processor.getLecture (t0, l);
-    const double cycle = juce::jmax (1.0e-3, processor.cycleNoires (t0, npm));
-    const double cases = cycle / juce::jmax (1.0e-3, processor.caseNoires (t0));
-    const float lo = processor.valeur (t0, "min") * 0.01f, hi = processor.valeur (t0, "max") * 0.01f;
-    const float swing = processor.valeur (t0, "swing") * 0.01f, tilt = processor.valeur (t0, "tilt") * 0.01f;
-    const float fonduPct = processor.valeur (t0, "fondu") * 0.01f;
-    const float energieEco = juce::jlimit (0.0f, 1.0f, processor.energieAffichee[static_cast<size_t> (t0)].load());
-    const double decalageEco = processor.decalageEcoAffiche[static_cast<size_t> (t0)].load();
-    const double tenue = processor.densiteAffichee.load() * (1.0f - energieEco) * 0.25;
+    // 0.19 : chaque courbe bouge autour de son potard, et celles qui en pilotent une autre sont prevues aussi.
+    struct Prevue
+    {
+        PluginProcessor::Lecture l;
+        PluginProcessor::Liaison vers;
+        double cycle = 1.0, cases = 1.0, decalageEco = 0.0, tenue = 0.0, pos = 0.0, cycleChange = 0.0, derive = 0.0;
+        float potard = 0.5f, moins = 0.0f, plus = 1.0f, amount = 1.0f, swing = 0.0f, tilt = 0.0f, fondu = 0.0f, decalage = 0.0f, energie = 1.0f;
+        bool change = false, utile = false, muette = false;
+    };
     const float cosmo = processor.facteurCosmoAffiche.load();
-    const double posMaintenant = processor.positionAffichee[static_cast<size_t> (t0)].load();
-    const bool modeNote = processor.valeur (t0, "depart") > 0.5f;
-    // Changement prevu : au debut du cycle numero `cycleChange` (la courbe suivante est deja tiree).
-    const bool change = l.prochaineValide && ! modeNote;
-    const double cycleChange = std::floor (posMaintenant) + static_cast<double> (juce::jmax (1, l.cyclesAvant));
+    std::vector<Prevue> prevues (static_cast<size_t> (processor.getNbCourbes()));
+    if (static_cast<size_t> (t0) >= prevues.size())
+        return;
+    for (size_t t = 0; t < prevues.size(); ++t)
+        prevues[t].vers = processor.getLiaison (static_cast<int> (t));
+    prevues[static_cast<size_t> (t0)].utile = true;
+    for (size_t tour = 0; tour < prevues.size(); ++tour)
+        for (auto& v : prevues)
+            v.utile = v.utile || (v.vers.valide() && prevues[static_cast<size_t> (v.vers.courbe)].utile);
+    for (size_t i = 0; i < prevues.size(); ++i)
+    {
+        auto& v = prevues[i];
+        if (! v.utile)
+            continue;
+        const int t = static_cast<int> (i);
+        const auto lu = [this, t] (const char* base) { return processor.valeur (t, base) * 0.01f; };
+        processor.getLecture (t, v.l);
+        v.cycle = juce::jmax (1.0e-3, processor.cycleNoires (t, npm));
+        v.cases = v.cycle / juce::jmax (1.0e-3, processor.caseNoires (t));
+        v.potard = lu ("potard"); v.moins = lu ("moins"); v.plus = lu ("plus"); v.amount = lu ("amount");
+        v.swing = lu ("swing"); v.tilt = lu ("tilt"); v.fondu = lu ("fondu"); v.decalage = lu ("phase");
+        v.energie = juce::jlimit (0.0f, 1.0f, processor.energieAffichee[i].load());
+        v.decalageEco = processor.decalageEcoAffiche[i].load();
+        v.tenue = processor.densiteAffichee.load() * (1.0f - v.energie) * 0.25;
+        v.pos = processor.positionAffichee[i].load();
+        v.derive = processor.deriveAffichee[i].load();
+        v.muette = ! processor.envoie (t);
+        // Changement prevu : au debut du cycle numero `cycleChange` (la courbe suivante est deja tiree).
+        v.change = v.l.prochaineValide && processor.valeur (t, "depart") < 0.5f;
+        v.cycleChange = std::floor (v.pos) + static_cast<double> (juce::jmax (1, v.l.cyclesAvant));
+    }
+    // Ecart de la courbe t a `temps` (noires). Une vitesse pilotee s'accumule d'un point a l'autre : les points vont dans l'ordre.
+    double pasTemps = 0.0;
+    const std::function<float (int, double, float&, int)> prevoir = [&] (int t, double temps, float& centre, int profondeur) -> float
+    {
+        auto& v = prevues[static_cast<size_t> (t)];
+        const double p = v.pos + (temps - maintenant) / v.cycle;
+        std::array<float, relatif::nombreReglages> ajout {};
+        bool vitesse = false;
+        for (size_t s = 0; s < prevues.size() && profondeur < nombreOnglets; ++s)
+            if (prevues[s].vers.courbe == t)
+            {
+                float ignore = 0.0f;
+                const auto r = static_cast<size_t> (prevues[s].vers.reglage);
+                ajout[r] += prevues[s].muette ? 0.0f : prevoir (static_cast<int> (s), temps, ignore, profondeur + 1);
+                if (r == relatif::rVitesse)
+                {
+                    vitesse = true;
+                    const double ps = prevues[s].pos + (temps - maintenant) / prevues[s].cycle;
+                    if (std::floor (ps) != std::floor (ps - pasTemps / prevues[s].cycle))
+                        v.derive = 0.0;
+                }
+            }
+        double pLue = p + v.decalageEco + (vitesse ? v.derive : 0.0) + static_cast<double> (relatif::borne (v.decalage + ajout[relatif::rDecalage], 0.0f, 1.0f) - v.decalage);
+        if (vitesse)
+            v.derive += pasTemps / v.cycle * (static_cast<double> (relatif::vitesse (ajout[relatif::rVitesse])) - 1.0);
+        if (v.tenue > 0.004)
+            pLue = std::floor (pLue / v.tenue) * v.tenue;
+        const float phase = courbes::swinguer (static_cast<float> (pLue - std::floor (pLue)), v.cases, v.swing);
+        float brut = v.l.jouee.valeur (phase);
+        if (v.change && p >= v.cycleChange)
+        {
+            brut = v.l.prochaine.valeur (phase);
+            const double w = v.fondu > 0.0f ? juce::jmin (1.0, (p - v.cycleChange) / static_cast<double> (v.fondu)) : 1.0;
+            if (w < 1.0)
+            {
+                const auto ws = static_cast<float> (w * w * (3.0 - 2.0 * w));
+                brut = v.l.jouee.valeur (phase) + (brut - v.l.jouee.valeur (phase)) * ws;
+            }
+        }
+        brut = courbes::tilter (brut, relatif::borne (v.tilt + 2.0f * ajout[relatif::rTilt], -1.0f, 1.0f));
+        centre = relatif::borne (v.potard + ajout[relatif::rPotard], 0.0f, 1.0f);
+        return relatif::ecart (brut, relatif::borne (v.moins + 2.0f * ajout[relatif::rMinimum], -1.0f, 1.0f),
+                               relatif::borne (v.plus + 2.0f * ajout[relatif::rMaximum], -1.0f, 1.0f),
+                               relatif::borne (v.amount + ajout[relatif::rAmount], 0.0f, 1.0f), v.energie * cosmo);
+    };
     const bool relais = processor.relaisActif (t0);
     float valeurMain = 0.0f;
     if (relais)
@@ -3372,31 +3585,19 @@ void VueGenerations::draw (juce::Graphics& g, juce::Rectangle<float> zone, doubl
     {
         juce::Path suite;
         const int n = juce::jlimit (2, 4000, juce::roundToInt (juce::jlimit (0.0f, 20000.0f, xDe (fin) - xDe (depart))) / 2); // 0.14.3 : borne
+        bool commence = false;
+        pasTemps = (fin - depart) / static_cast<double> (n);
         for (int i = 0; i <= n; ++i)
         {
             const double temps = depart + (fin - depart) * static_cast<double> (i) / static_cast<double> (n);
-            const double p = posMaintenant + (temps - maintenant) / cycle;
-            double pLue = p + decalageEco;
-            if (tenue > 0.004)
-                pLue = std::floor (pLue / tenue) * tenue;
-            const float phase = courbes::swinguer (static_cast<float> (pLue - std::floor (pLue)), cases, swing);
-            float brut = l.jouee.valeur (phase);
-            if (change && p >= cycleChange)
-            {
-                brut = l.prochaine.valeur (phase);
-                const double w = fonduPct > 0.0f ? juce::jmin (1.0, (p - cycleChange) / static_cast<double> (fonduPct)) : 1.0;
-                if (w < 1.0)
-                {
-                    const auto ws = static_cast<float> (w * w * (3.0 - 2.0 * w));
-                    brut = l.jouee.valeur (phase) + (brut - l.jouee.valeur (phase)) * ws;
-                }
-            }
-            brut = juce::jmin (1.0f, courbes::tilter (brut, tilt) * energieEco * cosmo);
-            const float v = relais ? valeurMain : lo + (hi - lo) * brut;
+            float centre = 0.0f;
+            const float e0 = prevoir (t0, temps, centre, 0);
+            const float v = relais ? valeurMain : relatif::borne (centre + (prevues[static_cast<size_t> (t0)].muette ? 0.0f : e0), 0.0f, 1.0f);
             const juce::Point<float> e { xDe (temps), yDe (v) };
             if (! pointSain (e))
                 continue;
-            if (suite.isEmpty())
+            // juce::Path::isEmpty reste vrai tant qu'il n'y a qu'un depart : s'y fier redemarrait le trait a chaque point (rien de dessine).
+            if (! std::exchange (commence, true))
                 suite.startNewSubPath (e);
             else
                 suite.lineTo (e);
@@ -3606,7 +3807,7 @@ void PluginEditor::resized()
                tMem = tiroirOuvert (Tiroir::memoire);
     {
         std::vector<juce::Component*> forme { &nomLongueur, &ternaire, &longueur, &nomGrille, &grille, &grilleTernaire, &boutonAimant,
-                                              &swing.nom, &swing.slider, &decalage.nom, &decalage.slider, &minimum.nom, &minimum.slider,
+                                              &swing.nom, &swing.slider, &decalage.nom, &decalage.slider, &amount.nom, &amount.slider, &minimum.nom, &minimum.slider,
                                               &maximum.nom, &maximum.slider, &tilt.nom, &tilt.slider, &lissage.nom, &lissage.slider };
         for (auto* c : forme)
             c->setVisible (tForme);
@@ -3682,8 +3883,8 @@ void PluginEditor::resized()
         placer (swing, ligne, false, 0);
         gz.removeFromTop (14);
         ligne = gz.removeFromTop (42);
-        const int w = ligne.getWidth() / 5;
-        for (auto* r : { &decalage, &minimum, &maximum, &tilt, &lissage })
+        const int w = ligne.getWidth() / 6;
+        for (auto* r : { &amount, &minimum, &maximum, &decalage, &tilt, &lissage })
             placer (*r, ligne.removeFromLeft (w).withTrimmedRight (14), false, 0);
     }
     if (tEvo)
@@ -3812,7 +4013,7 @@ void PluginEditor::resized()
         }
         for (auto* c : std::initializer_list<juce::Component*> { &nomDepart, &depart, &ecoute, &sortieCc, &nomCc, &cc, &nomCanal, &canal, &lectureCc, &sortiesAuto, &retirerMapping, &nomCosmogony, &suitCosmogony, &suitOrbiterB, &partageB })
             c->toFront (false);
-        retirerMapping.setEnabled (processor.getCible (onglet).valide());
+        retirerMapping.setEnabled (processor.getCible (onglet).valide() || processor.getLiaison (onglet).valide());
         nomDepart.setBounds (ligne.removeFromLeft (50));
         depart.setBounds (ligne.removeFromLeft (86));
         ligne.removeFromLeft (12);
@@ -3843,7 +4044,7 @@ void PluginEditor::resized()
         const bool unTiroir = tForme || tEvo || tMem;
         infos[infoTiroir].setVisible (unTiroir);
         infos[infoTiroir].setBounds (coin (zoneEvolution, 8, 4));
-        infos[infoTiroir].setTooltip (tForme ? T ("Forme. Les réglages communs à toutes les familles : longueur, grille, plage, tilt, lissage, swing, décalage.")
+        infos[infoTiroir].setTooltip (tForme ? T ("Forme. Les réglages communs à toutes les familles : longueur, grille, amount et plage autour du potard, tilt, lissage, swing, décalage. Clic droit sur un réglage : le faire piloter par une autre courbe.")
                                      : tEvo ? T ("Évolution. À chaque génération, la courbe garde, revient à un souvenir ou varie. Mode : règle tout d'un coup. "
                                                  "Seed : la courbe de départ. Historique : clic pour reprendre une génération. Cadenas : figer.")
                                             : T ("Interactions. Rôle et mémoire. Une courbe peut en écouter une autre (sa référence) : unisson, suiveuse, réponse, "

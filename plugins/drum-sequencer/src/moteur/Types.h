@@ -63,6 +63,8 @@ struct Style
     int toucher[12]; // decalage fixe par piste, en ms
     const Groove* grooves;
     int nbGrooves;
+    int nbDroits;    // a la suite des grooves : ceux a kick sur chaque temps, que seule la Drum Machine tire
+    double partDroits; // part des patterns qui les prennent
     const KickSnare* ks;
     int nbKs;
     Cellules cellules[12];
