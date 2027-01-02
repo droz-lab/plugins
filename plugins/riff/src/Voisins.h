@@ -34,7 +34,7 @@ public:
     void debutDeBloc() noexcept
     {
         for (auto& p : parties)
-            p.frais = 0;
+            p.frais = {};
     }
     void entendre (const droz::boson::Evenement& e, uint64_t moi, uint32_t ms) noexcept
     {
@@ -53,7 +53,7 @@ public:
                     ici = i;
                     break;
                 }
-                if ((uint32_t) (ms - presents[i].vu.load (std::memory_order_relaxed)) > (uint32_t) (ms - presents[vieux].vu.load (std::memory_order_relaxed)))
+                if (age (ms, presents[i].vu) > age (ms, presents[vieux].vu))
                     vieux = i;
             }
             if (ici == presents.size())
@@ -107,9 +107,10 @@ public:
                 continue;
             const auto i = (size_t) (mesurePrec & 1);
             p.masque = p.mes[i] == mesurePrec ? p.m[i] : (uint16_t) 0;
-            if (b == mesurePrec) // une boucle d'une mesure : on repart de ce qui vient d'arriver
-                p.m[i] = p.frais;
         }
+        for (auto& p : parties) // une boucle revient sur une mesure deja entendue : on repart de ce qui vient d'arriver
+            if (const auto i = (size_t) (b & 1); p.mes[i] == b)
+                p.m[i] = p.frais[i];
         mesurePrec = b;
     }
     void arret() noexcept { mesurePrec = aucune; }
@@ -135,12 +136,14 @@ public:
     {
         int n = 0;
         for (const auto& c : presents)
-            if (const auto x = c.qui.load (std::memory_order_relaxed); x != 0 && (uint32_t) (ms - c.vu.load (std::memory_order_relaxed)) < 5000)
+            if (const auto x = c.qui.load (std::memory_order_relaxed); x != 0 && age (ms, c.vu) < 5000)
                 s[(size_t) n++] = { x & masque48, (droz::boson::Source) (x >> 48) };
         return n;
     }
 
 private:
+    /** L'audio a pu noter l'heure juste apres que l'interface a lu la sienne : un age negatif, pas 49 jours. */
+    static int32_t age (uint32_t ms, const std::atomic<uint32_t>& vu) noexcept { return (int32_t) (ms - vu.load (std::memory_order_relaxed)); }
     void noter (int partie, double noires) noexcept
     {
         const auto k = (long long) std::floor (noires * 4 + 0.4); // un swing en retard reste sur son pas
@@ -154,7 +157,7 @@ private:
         }
         const auto bit = (uint16_t) (1u << (k & 15));
         p.m[i] = (uint16_t) (p.m[i] | bit);
-        p.frais = (uint16_t) (p.frais | bit);
+        p.frais[i] = (uint16_t) (p.frais[i] | bit);
     }
     static constexpr long long aucune = std::numeric_limits<long long>::min() / 4;
     static constexpr uint64_t masque48 = 0xffffffffffffull;
@@ -162,7 +165,8 @@ private:
     {
         std::array<long long, 2> mes { aucune, aucune };
         std::array<uint16_t, 2> m {};
-        uint16_t frais = 0, masque = 0;
+        std::array<uint16_t, 2> frais {}; // arrive pendant ce bloc
+        uint16_t masque = 0;
     };
     std::array<Partie, nbParties> parties;
     long long mesurePrec = aucune;

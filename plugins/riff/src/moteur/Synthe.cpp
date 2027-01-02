@@ -361,6 +361,16 @@ void Voix::relacher() noexcept
     }
 }
 
+void Voix::relacher (int note) noexcept
+{
+    for (auto& c : corps)
+        if (c.actif && ! c.ligne && std::lround (c.note) == note)
+        {
+            c.lache = true;
+            c.porte = 0;
+        }
+}
+
 Voix::Corps& Voix::place() noexcept
 {
     size_t k = 0;
@@ -423,6 +433,7 @@ void Voix::jouer (const int* m, int nb, float force, bool glisse, float duree, b
             if (! suite)
             {
                 o.aF = p.attaqueF > 0.002f ? 0 : 1;
+                o.amp *= p.tient + (1 - p.tient) * o.chute; // on repart du niveau entendu, sans saut
                 o.chute = 1;
             }
             o.eF = suite ? std::max (o.eF, acc > 0.5f ? 0.75 : 0.35) : 1;

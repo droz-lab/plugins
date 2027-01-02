@@ -62,7 +62,8 @@ La saturation est suréchantillonnée quatre fois ; sa latence, courte et consta
 ## Questions ouvertes
 
 - SUPPOSE : les projets faits avec la 0.1 repartent sur les réglages de la 0.2, les deux synthèses n'ayant presque rien en commun.
-- SUPPOSE : les projets et mémoires de la 0.2 gardent leur son : la course de chaque courbe est convertie autour du potard.
+- SUPPOSE : les projets et mémoires de la 0.2 gardent leur son : la course de chaque courbe est convertie autour du potard. Exception : avec Mouvement ou la macro 5 loin de leur départ, la courbe revient vers le potard et non plus vers le milieu de sa course.
+- SUPPOSE : Stereo a un quatrième mode, Cross. Une automation de ce choix écrite avec la 0.2 est à refaire ; les projets, eux, gardent leur mode.
 - SUPPOSE : « Joue avec » n'est ni dans les presets ni dans les mémoires, car il dépend du projet ouvert.
 - SUPPOSE : « Réglages seuls » garde la source, le type et les interrupteurs, et ne tire que les potards.
 - SUPPOSE : les mémoires d'un snapshot de Cosmogony rappellent la même case quelle que soit la Galaxy.

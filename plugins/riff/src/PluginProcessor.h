@@ -215,7 +215,7 @@ public:
     juce::String nomAvec (int seq) const;
     /** La piste de l'hote ou nous sommes, pour les menus des autres. */
     void nommerPiste (const juce::String&);
-    void jouerAvec (int seq, riff::Avec avec, const juce::String& piste = {});
+    void jouerAvec (int seq, riff::Avec avec, const juce::String& piste = {}, uint64_t qui = 0);
     std::array<std::atomic<uint32_t>, 2> masqueVu {}; // les coups de l'autre a la mesure d'avant, un bit par pas
 
     /** Hauteur entendue pour une note du motif, avec la tonalite, le mode et l'octave de la sequence. */
@@ -352,11 +352,13 @@ private:
         int avec = 0, relation = 0, adapte = 0;
         juce::String piste; // le nom de la piste du synthe suivi : il survit au projet, pas l'instance
         uint32_t partenaire = 0;
+        droz::boson::Partie part = droz::boson::Partie::tout; // sa sequence, quand c'est un autre Riff ; tout : pas encore dite
         uint8_t numero = 0;
         bool aEnvoyer = false;
     };
     std::array<Lie, 2> lies;
     std::array<juce::String, 2> pisteAvec;
+    std::array<uint32_t, 2> voulu {}; // le synthe choisi dans le menu : deux pistes peuvent porter le meme nom
     int compteurVoisins = 0;
     struct Sonne { std::array<int, riff::maxVoix> m {}; int nb = 0; long long fin = 0; };
     std::array<Sonne, 2> sonne;  // les notes annoncees aux autres plugins, a relacher

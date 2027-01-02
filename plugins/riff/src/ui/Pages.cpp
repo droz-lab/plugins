@@ -227,7 +227,7 @@ PageMotifs::PageMotifs (Partage& c) : Page (c)
 void PageMotifs::menuAvec (int s)
 {
     juce::Component::SafePointer<PageMotifs> moi (this);
-    const auto poser = [moi, s] (Avec a, const juce::String& piste = {}) { return [moi, s, a, piste] { if (moi != nullptr) moi->proc.jouerAvec (s, a, piste); }; };
+    const auto poser = [moi, s] (Avec a, const juce::String& piste = {}, uint64_t qui = 0) { return [moi, s, a, piste, qui] { if (moi != nullptr) moi->proc.jouerAvec (s, a, piste, qui); }; };
     const int ici = juce::roundToInt (proc.valeur (iAvec + s));
     juce::PopupMenu m;
     m.addItem ("Personne", true, ici == 0, poser (Avec::personne));
@@ -237,7 +237,7 @@ void PageMotifs::menuAvec (int s)
     m.addSectionHeader (u ("Autres synthés"));
     const auto l = proc.synthes();
     for (const auto& v : l)
-        m.addItem (v.nom + "  (" + droz::boson::nomSource (v.source) + ")", true, ici == (int) Avec::synthe && proc.nomAvec (s) == v.nom, poser (Avec::synthe, v.nom));
+        m.addItem (v.nom + "  (" + droz::boson::nomSource (v.source) + ")", true, ici == (int) Avec::synthe && proc.nomAvec (s) == v.nom, poser (Avec::synthe, v.nom, v.instance));
     if (l.empty())
         m.addItem (u ("Aucun pour l'instant : pose un Orbiter ou un autre Riff"), false, false, nullptr);
     m.setLookAndFeel (&getLookAndFeel());

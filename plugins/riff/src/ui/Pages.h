@@ -198,7 +198,13 @@ private:
     void menu();
     Partage& ctx;
     const int reglage, nom;
-    droz::ui::Curseur slider;
+    struct Glissiere final : droz::ui::Curseur // le clic droit ouvre un menu, il ne regle rien
+    {
+        void mouseDown (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) Curseur::mouseDown (e); }
+        void mouseDrag (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) Curseur::mouseDrag (e); }
+        void mouseUp (const juce::MouseEvent& e) override { if (! e.mods.isPopupMenu()) Curseur::mouseUp (e); }
+    };
+    Glissiere slider;
     bool vise = false;
 };
 
@@ -290,7 +296,7 @@ public:
     explicit PageCourbes (Partage&);
     void paint (juce::Graphics&) override;
     void suivre (bool) override;
-    void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
     bool hitTest (int x, int y) override { return (x < 250 && y > 200) || Page::hitTest (x, y); }
 

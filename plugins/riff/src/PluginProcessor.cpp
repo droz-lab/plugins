@@ -271,6 +271,8 @@ void PluginProcessor::lireMidi (const juce::MidiMessageMetadata& meta) noexcept
         tenues[(size_t) n] = false;
         if (std::find (tenues.begin(), tenues.end(), true) == tenues.end())
             w.relacher();
+        else
+            w.relacher (n);
     }
 }
 
@@ -563,6 +565,8 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
             if (pr.fin >= 0)
                 w.relacher();
             pr = {};
+            finirNotes (i, noiresPas);
+            reporte[(size_t) i] = -1;
             pasVu[(size_t) i] = -1;
             continue;
         }
@@ -578,6 +582,8 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
         {
             w.relacher();
             pr = {};
+            finirNotes (i, noiresPas);
+            reporte[(size_t) i] = -1;
             continue;
         }
         const int decalage = decalageVu.load() + 12 * juce::roundToInt (v[(size_t) parSon (i, sOctave)]);
@@ -587,6 +593,7 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
             const auto d = derniere[(size_t) i];
             jouerNotes (i, d.m.data(), d.nb, 0.62f, false, (float) (0.7 * secondesParPas), false);
             pr = {};
+            reporte[(size_t) i] = -1;
             continue;
         }
         const auto tirage = [i] (int x) { return (float) (melanger ((uint32_t) (x + 1), (uint32_t) (i + 77)) % 1000) / 1000.0f; };
@@ -598,9 +605,9 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
         const auto avec = (Avec) juce::jlimit (0, 6, juce::roundToInt (v[(size_t) (iAvec + i)]));
         const bool adapte = ! monte && v[(size_t) (iAdapte + i)] < 0.5f;
         const auto masque = voisins.masque (i, avec);
-        masqueVu[(size_t) i].store (masque, std::memory_order_relaxed);
         const auto relation = (Jeu2) juce::jlimit (0, 3, juce::roundToInt (v[(size_t) (iRelation + i)]));
-        const int ici = (int) (k & 15);
+        const int ici = (int) (k & 15), tour = (int) ((k - pas) & 15);
+        masqueVu[(size_t) i].store ((masque >> tour | masque << (16 - tour)) & 0xffffu, std::memory_order_relaxed); // cale sur la boucle dessinee
         const bool coup = (masque >> ici & 1) != 0;
         const int pousse = std::exchange (reporte[(size_t) i], -1);
         if (masque != 0 && adapte)
@@ -614,10 +621,13 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
             }
             if (q >= 0 && ! coup && relation == Jeu2::suit && ! seq.notes[q].n && pas % 4 != 0 && tirage (pas + 300) < 0.4f)
                 continue;
-            if (q < 0 && ! nu)
+            if (q < 0 && coup && fuit) // encore un coup en face : la note poussee attend
+                reporte[(size_t) i] = pousse;
+            // une note poussee passe devant un ornement, et reste meme quand on ne joue que le noyau
+            const bool tard = pousse >= 0 && pousse < seq.notes.n && ! coup && (q < 0 || ! seq.notes[q].n);
+            if (tard || (q < 0 && ! nu))
             {
                 const bool juste = (masque >> ((ici + 15) & 15) & 1) != 0;
-                const bool tard = pousse >= 0 && pousse < seq.notes.n && ! coup;
                 const bool plus = pr.fin <= k && seq.notes.n > 0
                                   && ((relation == Jeu2::suit && coup && tirage (pas + 400) < 0.5f) || (relation == Jeu2::unisson && coup)
                                       || (relation == Jeu2::reponse && ! coup && juste && tirage (pas + 500) < 0.6f));
@@ -729,9 +739,13 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             while (quand (prochain) < debut - 0.02)
                 ++prochain;
             prec = {};
+            reporte = { -1, -1 };
             if (jouait)
-                for (auto& w : voix)
-                    w.relacher();
+                for (int i = 0; i < 2; ++i)
+                {
+                    voix[(size_t) i].relacher();
+                    finirNotes (i, ppq);
+                }
             if (! jouait)
                 premiere = true;
             if (! jouait || prochain < origine)
@@ -1854,8 +1868,9 @@ juce::String PluginProcessor::nomAvec (int seq) const
     const int a = juce::jlimit (0, 6, juce::roundToInt (valeur (iAvec + seq)));
     return a == (int) Avec::synthe && pisteAvec[(size_t) seq].isNotEmpty() ? pisteAvec[(size_t) seq] : table()[(size_t) (iAvec + seq)].choix[a];
 }
-void PluginProcessor::jouerAvec (int seq, Avec a, const juce::String& piste)
+void PluginProcessor::jouerAvec (int seq, Avec a, const juce::String& piste, uint64_t qui)
 {
+    voulu[(size_t) seq] = (uint32_t) (qui & 0xffffffu);
     pisteAvec[(size_t) seq] = a == Avec::synthe ? piste.substring (0, 63) : juce::String();
     poser (iAvec + seq, (float) a);
     compteurVoisins = 0;
@@ -1872,7 +1887,7 @@ void PluginProcessor::envoyerLien (int seq, int avec, int relation, bool lAutre)
     m.dest = l.partenaire;
     m.partSource = seq == 0 ? Partie::voix1 : Partie::voix2;
     static constexpr Partie parts[] = { Partie::tout, Partie::kick, Partie::snare, Partie::hats, Partie::percs, Partie::tout, Partie::tout };
-    m.partDest = parts[juce::jlimit (0, 6, avec)];
+    m.partDest = avec == (int) Avec::synthe ? l.part : parts[juce::jlimit (0, 6, avec)];
     m.relation = relation < 0 ? Relation::ignore : (Relation) (relation + 1);
     m.destAdapte = lAutre;
     m.numero = ++l.numero;
@@ -1893,20 +1908,31 @@ void PluginProcessor::suivreVoisins()
         for (int i = 0; i < n; ++i)
             if (Voisins::batterie (p[(size_t) i].source) && (machine == 0 || p[(size_t) i].source == droz::boson::Source::drumMachine))
                 machine = (uint32_t) (p[(size_t) i].instance & 0xffffffu);
+        const auto present = [&] (uint32_t x) {
+            return x != 0 && std::any_of (p.begin(), p.begin() + n, [x] (const Voisins::Present& q) { return (uint32_t) (q.instance & 0xffffffu) == x; });
+        };
         for (size_t s = 0; s < 2; ++s)
         {
             const int a = juce::roundToInt (valeur (iAvec + (int) s));
+            auto& l = lies[s];
+            const bool pose = l.avec == a && l.piste == pisteAvec[s] && (voulu[s] == 0 || l.partenaire == 0 || voulu[s] == l.partenaire); // sinon : d'abord prevenir l'ancien
             uint32_t qui = 0;
             if (a == (int) Avec::synthe)
+            {
+                // celui qu'on connait, meme si sa piste change de nom ; sinon celui du menu ; sinon le nom, apres avoir rouvert le projet
+                const uint32_t connu = pose && present (l.partenaire) ? l.partenaire : present (voulu[s]) ? voulu[s] : 0;
                 for (const auto& x : la)
-                    if (x.nom == pisteAvec[s] || (pisteAvec[s].isEmpty() && qui == 0))
+                    if (const auto c = (uint32_t) (x.instance & 0xffffffu); connu != 0 ? c == connu : x.nom == pisteAvec[s] || pisteAvec[s].isEmpty())
                     {
-                        qui = (uint32_t) (x.instance & 0xffffffu);
+                        qui = c;
+                        if (pose)
+                            l.piste = pisteAvec[s] = x.nom.substring (0, 63);
                         break;
                     }
+            }
             voisins.cible[s] = qui;
-            if (a != 0 && ! (lies[s].avec != a || lies[s].piste != pisteAvec[s])) // sinon : d'abord prevenir l'ancien
-                lies[s].partenaire = a == (int) Avec::synthe ? qui : machine;
+            if (a != 0 && pose && ! (a != (int) Avec::synthe && present (l.partenaire)))
+                l.partenaire = a == (int) Avec::synthe ? qui : machine;
         }
     }
     Voisins::Recu r;
@@ -1914,9 +1940,20 @@ void PluginProcessor::suivreVoisins()
     {
         if (r.lien.partDest != Partie::tout && r.lien.partDest != Partie::voix1 && r.lien.partDest != Partie::voix2)
             continue;
-        const int s = r.lien.partDest == Partie::voix2 ? 1 : 0;
+        const bool tambour = Voisins::batterie (r.source);
+        static constexpr Avec de[] = { Avec::batterie, Avec::kick, Avec::snare, Avec::hats, Avec::percs, Avec::batterie, Avec::batterie };
+        const auto lie = [&] (int i, bool sur) { // notre sequence i est-elle deja liee a cette partie de l'autre ? sur : il l'a dit
+            const auto& x = lies[(size_t) i];
+            return x.avec != 0 && x.partenaire == r.lien.source
+                   && (tambour ? x.avec == (int) de[(size_t) r.lien.partSource] : x.part == r.lien.partSource || (! sur && (x.part == Partie::tout || r.lien.partSource == Partie::tout)));
+        };
+        int s = r.lien.partDest == Partie::voix2 ? 1 : 0;
+        if (r.lien.partDest == Partie::tout) // il ne sait pas laquelle : celle qui est deja liee a lui, sinon une libre
+            s = lie (0, true) ? 0 : lie (1, true) ? 1 : lie (0, false) ? 0 : lie (1, false) ? 1 : r.lien.relation == Relation::ignore ? -1 : lies[0].avec != 0 && lies[1].avec == 0 && motif().nb > 1 ? 1 : 0;
+        if (s < 0)
+            continue;
         auto& l = lies[(size_t) s];
-        const bool meme = l.partenaire == r.lien.source;
+        const bool meme = l.partenaire == r.lien.source && (l.avec == 0 ? l.part == r.lien.partSource : lie (s, false)); // chaque lien a sa suite de numeros
         if (meme && ! plusRecent (r.lien.numero, l.numero) && ! (r.lien.numero == l.numero && r.lien.source > (uint32_t) (instance & 0xffffffu)))
             continue;
         if (r.lien.relation == Relation::ignore)
@@ -1927,9 +1964,10 @@ void PluginProcessor::suivreVoisins()
         }
         else
         {
-            if (Voisins::batterie (r.source))
+            if (! meme && l.avec != 0 && l.partenaire != 0) // l'ancien ne joue plus avec nous
+                envoyerLien (s, l.avec, -1, false);
+            if (tambour)
             {
-                static constexpr Avec de[] = { Avec::batterie, Avec::kick, Avec::snare, Avec::hats, Avec::percs, Avec::batterie, Avec::batterie };
                 l.avec = (int) de[(size_t) r.lien.partSource];
                 l.piste = {};
             }
@@ -1946,7 +1984,9 @@ void PluginProcessor::suivreVoisins()
         }
         l.numero = r.lien.numero;
         l.partenaire = r.lien.source;
+        l.part = tambour ? Partie::tout : r.lien.partSource;
         l.aEnvoyer = false;
+        voulu[(size_t) s] = 0;
         pisteAvec[(size_t) s] = l.piste;
         poser (iAvec + s, (float) l.avec);
         poser (iRelation + s, (float) l.relation);
@@ -1957,7 +1997,7 @@ void PluginProcessor::suivreVoisins()
     {
         auto& l = lies[(size_t) s];
         const int a = juce::roundToInt (valeur (iAvec + s)), q = juce::roundToInt (valeur (iRelation + s)), d = juce::roundToInt (valeur (iAdapte + s));
-        const bool autre = a != l.avec || l.piste != pisteAvec[(size_t) s];
+        const bool autre = a != l.avec || l.piste != pisteAvec[(size_t) s] || (a == (int) Avec::synthe && voulu[(size_t) s] != 0 && l.partenaire != 0 && voulu[(size_t) s] != l.partenaire);
         if (autre || q != l.relation || d != l.adapte)
         {
             if (autre && l.avec != 0 && l.partenaire != 0) // l'ancien ne joue plus avec nous
@@ -1965,6 +2005,7 @@ void PluginProcessor::suivreVoisins()
             if (autre)
             {
                 l.partenaire = 0;
+                l.part = Partie::tout;
                 compteurVoisins = 0; // on cherche le nouveau au prochain tour
             }
             l.avec = a;
@@ -2083,6 +2124,7 @@ void PluginProcessor::getStateInformation (juce::MemoryBlock& destData)
     {
         state.setProperty (i == 0 ? "piste_avec_1" : "piste_avec_2", pisteAvec[(size_t) i], nullptr);
         state.setProperty (i == 0 ? "lien_numero_1" : "lien_numero_2", (int) lies[(size_t) i].numero, nullptr);
+        state.setProperty (i == 0 ? "lien_part_1" : "lien_part_2", (int) lies[(size_t) i].part, nullptr);
     }
     for (int q = state.getNumChildren() - 1; q >= 0; --q)
         if (state.getChild (q).hasType ("MEMOIRE"))
@@ -2213,9 +2255,12 @@ void PluginProcessor::setStateInformation (const void* data, int size)
     for (int i = 0; i < 2; ++i) // un lien du projet n'est pas un geste : rien a annoncer
     {
         auto& l = lies[(size_t) i];
+        const auto vieux = l;
         l = {};
+        voulu[(size_t) i] = 0;
+        l.part = (droz::boson::Partie) juce::jlimit (0, 6, (int) state.getProperty (i == 0 ? "lien_part_1" : "lien_part_2", 0));
         pisteAvec[(size_t) i] = l.piste = state.getProperty (i == 0 ? "piste_avec_1" : "piste_avec_2").toString().substring (0, 63);
-        l.numero = (uint8_t) (int) state.getProperty (i == 0 ? "lien_numero_1" : "lien_numero_2", 0);
+        l.numero = vieux.numero != 0 ? vieux.numero : (uint8_t) (int) state.getProperty (i == 0 ? "lien_numero_1" : "lien_numero_2", 0); // jamais en arriere
         l.avec = juce::roundToInt (valeur (iAvec + i));
         l.relation = juce::roundToInt (valeur (iRelation + i));
         l.adapte = juce::roundToInt (valeur (iAdapte + i));

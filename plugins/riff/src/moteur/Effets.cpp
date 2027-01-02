@@ -410,6 +410,8 @@ void Effets::vider() noexcept
         x.tl = x.tr = 0;
         x.coupe = {};
         x.avance = 0;
+        x.ia = 0;
+        x.largeur = 1;
         for (auto& q : x.attente)
             std::fill (q.begin(), q.end(), 0.0f);
         x.porte = 1;
@@ -495,8 +497,9 @@ void Effets::matiere (Matiere& x, int son, float* L, float* R, int n, const Regl
                 a[i] = g * (float) (x.tl * bas + (a[i] - x.tl) * haut);
                 b[i] = g * (float) (x.tr * bas + (b[i] - x.tr) * haut);
             }
-            if (r.convBas > 21 || r.convLargeur < 0.999f || std::abs (x.coupe[0]) > 0)
+            if (r.convBas > 21 || std::abs (x.largeur - 1) > 0.001 || std::abs (r.convLargeur - 1) > 0.001f || std::abs (x.coupe[0]) > 0)
             {
+                const double kl = 1 - std::exp (-1 / (0.02 * sr));
                 const double kb = 1 - std::exp (-2 * pi * (r.convBas > 21 ? r.convBas : 1.0f) / sr);
                 for (int i = 0; i < n; ++i)
                 {
@@ -508,7 +511,7 @@ void Effets::matiere (Matiere& x, int son, float* L, float* R, int n, const Regl
                             z += kb * (y[c] - z);
                             y[c] -= z;
                         }
-                    const double mi = 0.5 * (y[0] + y[1]), co = 0.5 * (y[0] - y[1]) * r.convLargeur;
+                    const double mi = 0.5 * (y[0] + y[1]), co = 0.5 * (y[0] - y[1]) * (x.largeur += kl * (r.convLargeur - x.largeur));
                     a[i] = (float) (mi + co);
                     b[i] = (float) (mi - co);
                 }

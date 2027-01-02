@@ -1408,6 +1408,113 @@ static void testAvec()
     a.p.setStateInformation (m.getData(), (int) m.getSize());
     tourner();
     verifier (lu (a, iAvec) == (int) Avec::synthe && a.p.nomAvec (0) == "Piste B", "le projet rend le lien");
+    a.regler (iRelation, (float) Jeu2::evite);
+    tourner();
+    verifier (lu (b, iRelation) == (int) Jeu2::evite, "et les reglages repartent apres un etat recharge");
+
+    // La piste d'en face change de nom : le lien reste
+    b.p.nommerPiste ("Piste C");
+    tourner();
+    verifier (a.p.nomAvec (0) == "Piste C", "le nouveau nom s'affiche");
+    b.regler (iRelation, (float) Jeu2::unisson);
+    tourner();
+    verifier (lu (a, iRelation) == (int) Jeu2::unisson, "le lien survit au changement de nom");
+    a.p.jouerAvec (0, Avec::personne);
+    tourner();
+
+    // La sequence 2 : c'est elle que l'autre regle
+    a.p.jouerAvec (1, Avec::synthe, "Piste C");
+    tourner();
+    b.regler (iRelation, (float) Jeu2::reponse);
+    tourner();
+    verifier (lu (a, iAvec) == 0 && lu (a, iAvec + 1) == (int) Avec::synthe && lu (a, iRelation + 1) == (int) Jeu2::reponse, "la sequence 2 garde son lien " + std::to_string (lu (a, iAvec)) + std::to_string (lu (a, iAvec + 1)) + std::to_string (lu (a, iRelation + 1)) + " " + std::to_string (lu (b, iAvec)) + std::to_string (lu (b, iAvec + 1)) + std::to_string (lu (b, iRelation)));
+
+    // Un troisieme prend la place : l'ancien l'apprend
+    Banc c;
+    c.p.nommerPiste ("Piste D");
+    const auto tous = [&] {
+        for (int i = 0; i < 3; ++i)
+        {
+            c.avancer (2.2);
+            tourner();
+            for (int k = 0; k < 31; ++k)
+                c.p.traiterMaintenant();
+        }
+    };
+    tous();
+    b.p.jouerAvec (0, Avec::synthe, "Piste D");
+    tous();
+    verifier (lu (a, iAvec + 1) == 0 && lu (c, iAvec) == (int) Avec::synthe, "l'ancien partenaire est prevenu");
+    a.p.jouerAvec (0, Avec::synthe, "Piste D");
+    tous();
+    verifier (lu (b, iAvec) == (int) Avec::synthe && lu (c, iAvec + 1) == (int) Avec::synthe, "une seconde demande prend la sequence libre");
+    a.p.jouerAvec (1, Avec::synthe, "Piste D"); // les deux sont prises : la premiere change de partenaire
+    tous();
+    verifier (lu (b, iAvec) == 0 && lu (a, iAvec + 1) == (int) Avec::synthe && c.p.nomAvec (0) == "Piste A", "l'ancien est prevenu aussi quand c'est l'autre qui choisit");
+
+    // Une boucle de deux mesures : un coup deplace ne laisse pas l'ancien derriere lui
+    Voisins w;
+    const auto coup = [] (double noires) {
+        droz::boson::Evenement e;
+        e.type = droz::boson::TypeEvenement::frappe;
+        e.source = droz::boson::Source::drumMachine;
+        e.note = 36;
+        e.valeur = 100;
+        e.positionNoires = noires;
+        return e;
+    };
+    for (int tour = 0; tour < 4; ++tour)
+        for (int b2 = 0; b2 < 2; ++b2)
+        {
+            w.debutDeBloc();
+            if (tour == 0)
+                w.entendre (coup (b2 * 4), 1, 0);
+            w.mesure (b2);
+            w.debutDeBloc();
+            if (tour > 0)
+                w.entendre (coup (b2 * 4 + 2), 1, 0);
+        }
+    verifier (w.masque (0, Avec::kick) == 1 << 8, "le coup deplace remplace l'ancien");
+}
+
+/** Le clavier en accords : une touche relachee s'eteint, les autres tiennent. Et une attaque lente le reste a chaque note. */
+static void testTouches()
+{
+    Voix v;
+    v.preparer (48000, 1);
+    Son s;
+    s.source = Source::analog;
+    s.poly = true;
+    s.tient = 1;
+    s.relache = 0.05f;
+    v.regler (s);
+    std::vector<float> L (512), R (512);
+    const auto rms = [&] (double secondes) {
+        double e = 0;
+        int n = 0;
+        for (; n < secondes * 48000; n += 512)
+        {
+            std::fill (L.begin(), L.end(), 0.0f);
+            std::fill (R.begin(), R.end(), 0.0f);
+            v.rendre (L.data(), R.data(), 512);
+            e = 0;
+            for (const float x : L)
+                e += x * x;
+        }
+        return std::sqrt (e / 512);
+    };
+    const int grave = 48, aigu = 69;
+    v.jouer (&grave, 1, 0.6f, false, 60, false);
+    rms (0.5);
+    v.jouer (&aigu, 1, 0.6f, false, 60, false);
+    rms (0.5);
+    v.relacher (grave);
+    rms (0.6);
+    verifier (rms (0.1) > 1.0e-3, "l'autre touche tient");
+    v.relacher (aigu);
+    rms (0.6);
+    const double reste = rms (0.1);
+    verifier (reste < 1.0e-4, "chaque touche relachee s'eteint " + std::to_string (reste));
 }
 
 /** 0.3 : enveloppe, interrupteurs, reglages en plus des effets, des qui restent dans le type de son. */
@@ -1687,7 +1794,7 @@ int main (int argc, char** argv)
     }
     // Sans mot : tout. Avec un mot : cette partie seulement.
     const std::pair<const char*, void (*)()> parties[] = { { "reference", testReference }, { "regles", testRegles }, { "lecture", testLecture },
-                                                           { "evolution", testEvolution }, { "permis", testPermis }, { "courbes", testCourbes }, { "jeu", testJeu }, { "usine", testUsine }, { "fenetre", testFenetre }, { "ordre", testOrdre }, { "grille", testGrille }, { "drop", testDrop }, { "memoires", testMemoires },
+                                                           { "evolution", testEvolution }, { "permis", testPermis }, { "courbes", testCourbes }, { "jeu", testJeu }, { "usine", testUsine }, { "fenetre", testFenetre }, { "ordre", testOrdre }, { "touches", testTouches }, { "grille", testGrille }, { "drop", testDrop }, { "memoires", testMemoires },
                                                            { "cosmogony", testCosmogony }, { "effets", testEffets }, { "son", testSon }, { "avec", testAvec }, { "extremes", testExtremes }, { "relecture", testRelecture } };
     for (const auto& [nom, f] : parties)
         if (quoi.isEmpty() || quoi == nom)

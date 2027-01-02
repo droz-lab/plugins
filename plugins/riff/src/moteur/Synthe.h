@@ -52,6 +52,7 @@ public:
     void jouer (const int* m, int nb, float force, bool glisse, float duree, bool lie) noexcept;
     /** Fin de la note tenue : declin court, sans clic, quelle que soit la source. */
     void relacher() noexcept;
+    void relacher (int note) noexcept; // une touche d'un accord ; en mono, rien
     /** Ajoute n echantillons a L et R. */
     void rendre (float* L, float* R, int n) noexcept;
     /** Vrai si plus rien ne sonne : le moteur ne calcule alors plus rien. */

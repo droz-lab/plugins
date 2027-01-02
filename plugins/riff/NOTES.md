@@ -27,6 +27,8 @@ Double synthé de riffs : deux séquences pensées ensemble, chacune avec son mo
 - Présence dans Boson : `Source::riff`. Le lien « Joue avec » passe par l'événement `lien` de la pièce commune ; `Voisins` garde la mesure précédente de chaque partie. Un lien venu d'un partenaire inconnu est toujours accepté : les numéros d'instance changent quand on rouvre un projet, on ne compare l'ordre des messages que pour le même partenaire.
 - Sur Analog et Wavetable en mono, un Decay court raccourcit aussi les notes tenues, pour garder le rebond des presets de la 0.2.
 
+- Relecture de la 0.3 par un second agent le 02/01/2027 : 17 points. Corrigés, sauf deux limites écrites dans FICHE.md (Mouvement des projets 0.2, automation du mode Stereo).
+- Chaque lien miroir a sa propre suite de numéros : ne comparer deux numéros que pour le même partenaire et la même partie.
 - Relecture de la 0.2 par un second agent le 02/01/2027 : 11 points, tous corrigés, avec un test pour les projets de la 0.1, les échos longs et Annuler.
 - Relecture par un second agent le 31/12/2026 : 15 points, tous corrigés sauf l'évolution qui ne revient pas au départ à la relance (choix écrit dans FICHE.md). Chaque cas de lecture a son test (`relecture`).
 

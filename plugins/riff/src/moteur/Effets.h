@@ -131,6 +131,7 @@ private:
         std::array<double, 4> coupe {};
         std::array<std::vector<float>, 2> attente; // Pre-delay de la Convolution
         int ia = 0;
+        double largeur = 1;
         double avance = 0;
         int ordre = 0;
         float porte = 1;

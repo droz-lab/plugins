@@ -468,7 +468,8 @@ void FenetreCourbe::fermer()
 void FenetreCourbe::mouseDown (const juce::MouseEvent& e)
 {
     // un clic dans un menu ouvert (autre fenetre du systeme) ne ferme pas
-    if (e.eventComponent != nullptr && e.eventComponent->getTopLevelComponent() == getTopLevelComponent() && e.eventComponent != this && ! isParentOf (e.eventComponent))
+    if (e.eventComponent != nullptr && e.eventComponent->getTopLevelComponent() == getTopLevelComponent() && e.eventComponent != this && ! isParentOf (e.eventComponent)
+        && dynamic_cast<BarreCourbes*> (e.eventComponent) == nullptr) // une courbe de la barre se glisse sur nos reglages
         fermer();
 }
 void FenetreCourbe::suivre (bool neuf)
@@ -727,8 +728,10 @@ void PageCourbes::suivre (bool neuf)
     vue->repaint();
     repaint();
 }
-void PageCourbes::mouseDown (const juce::MouseEvent& e)
+void PageCourbes::mouseUp (const juce::MouseEvent& e) // au lacher : la courbe qu'on glisse ne prend pas la place de celle qu'on vise
 {
+    if (e.mouseWasDraggedSinceMouseDown())
+        return;
     for (int i = 0; i < nbCourbes; ++i)
         if (ligne (i).contains (e.getPosition()))
         {
