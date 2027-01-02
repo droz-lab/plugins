@@ -16,12 +16,18 @@ var pret = false, actif = false, revision = -1, tour = 0;
 var compteurPreset = -1;
 var largeurVue = -1;
 var cases = [];
-for (var k = 0; k < NB; k++) cases.push({ rang: -1, nom: "Reglage " + (k + 1), texte: null, valeur: -1000, geste: -100000 });
+for (var k = 0; k < NB; k++) cases.push({ rang: -1, nom: "Reglage " + (k + 1), texte: null, valeur: -1000, rendu: -1000, geste: -100000 });
+var bascule = 0;
 
 var patch = this.patcher;
 function dire(nom) {
     var o = patch.getnamed(nom);
     if (o) o.message.apply(o, Array.prototype.slice.call(arguments, 1));
+}
+// Un ordre au plugin. JUCE ignore une valeur egale a celle qu'il lit (0) ou a la precedente : jamais 0, et on alterne.
+function ordre(rang, oui) {
+    bascule = 1 - bascule;
+    outlet(0, rang, (oui ? 0.8 : 0.2) + 0.1 * bascule);
 }
 function maintenant() { return new Date().getTime(); }
 
@@ -78,7 +84,7 @@ function uneCase(k, t) {
     if (rang <= 0 || t.length < 4) rang = 0;
     if (rang !== c.rang) {
         c.rang = rang;
-        c.valeur = -1000;
+        c.valeur = c.rendu = -1000;
         c.geste = -100000;
         dire("porte" + (k + 1), "int", 0); // rien ne part pendant le changement
         dire("rang" + (k + 1), "set", rang);
@@ -93,7 +99,11 @@ function uneCase(k, t) {
     }
     if (rang === 0) return;
     var v = parseFloat(t[1]) * 100, texte = t[2] + "\n" + t.slice(3).join("|");
-    if (isFinite(v) && maintenant() - c.geste > TENUE && Math.abs(v - c.valeur) > 0.4) {
+    // Apres un geste ou une automation, ce que le plugin a retenu (un menu a ses crans) n'est pas repris : le potard reste ou
+    // on l'a mis. Il ne suit que ce qui change ensuite dans le plugin.
+    var tenu = maintenant() - c.geste <= TENUE, change = isFinite(v) && Math.abs(v - c.rendu) > 0.4;
+    if (isFinite(v) && (tenu || change)) c.rendu = v;
+    if (!tenu && change && Math.abs(v - c.valeur) > 0.4) {
         c.valeur = v;
         dire("garde" + (k + 1), "float", v); // ce « set » ne repart pas vers le plugin
         dire("Reglage " + (k + 1), "set", v);
@@ -115,13 +125,13 @@ function bouge(k, v) {
 
 function configurer(v) {
     actif = !!v;
-    outlet(0, CONFIGURER, actif ? 1.0 : 0.0);
+    ordre(CONFIGURER, actif);
     if (actif) outlet(0, "open");
     for (var k = 0; k < NB; k++) montrer(k);
 }
 
 function retirer(k) {
-    if (cases[k - 1] && cases[k - 1].rang > 0) outlet(0, CASE1 + k - 1, 1.0);
+    if (cases[k - 1] && cases[k - 1].rang > 0) ordre(CASE1 + k - 1, true);
 }
 
 // Un potard pris se voit, les autres sont caches ; sa croix, seulement pendant Configurer.

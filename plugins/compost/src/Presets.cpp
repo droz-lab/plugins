@@ -363,12 +363,17 @@ bool PluginProcessor::poserEtatPreset (juce::ValueTree etat, juce::String& erreu
 
 void PluginProcessor::annoncerPreset (int tempo)
 {
-    const int gamme = juce::jlimit (0, compost_plugin::nbModes - 1, juce::roundToInt (pGamme->load()));
-    cases->presetPose (tempo, juce::roundToInt (pTonique->load()), compost_plugin::CasesLive::gammeDeLive (compost_plugin::modesDuPlugin[gamme]));
+    // Un preset relu comme un etat : le ton principal s'il est connu (la partie en cours peut en dependre, ses propres reglages
+    // ne sonnent alors pas). Un preset principal vient d'ecrire son ton dans les reglages, la minuterie ne l'a pas encore releve.
+    const int principale = tempo > 0 ? -1 : tonPrincipal();
+    const int tonique = principale >= 0 ? principale / 100 : juce::roundToInt (pTonique->load());
+    const int gamme = juce::jlimit (0, compost_plugin::nbModes - 1, principale >= 0 ? principale % 100 : juce::roundToInt (pGamme->load()));
+    cases->presetPose (tempo, tonique, compost_plugin::CasesLive::gammeDeLive (compost_plugin::modesDuPlugin[gamme]));
 }
 
 bool PluginProcessor::appliquerPreset (const juce::String& texte, juce::String& erreur, int* porteeLue)
 {
+    const compost_plugin::CasesLive::Pause pause (*cases);
     const auto xml = juce::XmlDocument::parse (texte);
     if (xml == nullptr || ! xml->hasTagName (racinePreset))
     {

@@ -179,6 +179,7 @@ bool PluginProcessor::poserPrincipal (int indice, juce::String& erreur)
         erreur = utf8 ("la banque principale se pose sur le chef");
         return false;
     }
+    const compost_plugin::CasesLive::Pause pause (*cases);
     const auto& x = b[static_cast<size_t> (indice)];
     // Etape CD (R4, cadenas) : un role verrouille garde ses reglages (motif, reglages propres, muet). Releves avant tout
     // (la forme peut rappeler une autre partie), remis a la fin.
@@ -297,6 +298,7 @@ bool PluginProcessor::poserPrincipalVoix (int role, int indice, juce::String& er
         erreur = utf8 ("la banque principale se pose sur le chef");
         return false;
     }
+    const compost_plugin::CasesLive::Pause pause (*cases);
     const auto& x = b[static_cast<size_t> (indice)];
     synchroniserEmplacement(); // une partie choisie a l'instant est rappelee avant qu'on ecrive dessus
     // Les reglages de la voix que poserPrincipal pose aussi ; les autres (messages CC, ducking, molette, voix de la

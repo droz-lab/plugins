@@ -49,7 +49,11 @@ CasesLive::CasesLive (juce::AudioProcessor& p) : processor (p)
         x->addListener (this);
 
     auto conf = std::make_unique<ReglageService> ("live_configurer", "Live : configurer");
-    conf->ecrire = [this] (float v) { marche = v >= 0.5f; };
+    conf->ecrire = [this] (float v)
+    {
+        if (v > 0.0f)
+            marche = v > 0.5f;
+    };
     conf->texte = [this] { return juce::String (marche.load() ? 1 : 0) + "|" + juce::String (revision.load()); };
     processor.addParameter (conf.release());
     for (int k = 0; k < nb; ++k)
@@ -164,7 +168,7 @@ juce::String CasesLive::texteCase (int k) const
 void CasesLive::parameterGestureChanged (int index, bool debut)
 {
     // Un geste de la personne dans la fenetre (fil de message), pas une ecriture du plugin ni l'automation de l'hote.
-    if (! debut || ! marche.load() || ! juce::MessageManager::existsAndIsCurrentThread() || (ecritureDuPlugin && ecritureDuPlugin()))
+    if (! debut || ! marche.load() || ! juce::MessageManager::existsAndIsCurrentThread() || pauses > 0 || (ecritureDuPlugin && ecritureDuPlugin()))
         return;
     if (proposable (index) && std::find (touches.begin(), touches.end(), index) == touches.end())
         touches.push_back (index);
@@ -180,7 +184,7 @@ void CasesLive::suivre()
     }
     if (touches.empty())
         return;
-    // Un preset, un de ou une partie ecrivent beaucoup de reglages d'un coup, en gestes eux aussi : rien n'est pris.
+    // Un de ou une partie ecrivent beaucoup de reglages d'un coup, en gestes eux aussi : rien n'est pris.
     if (static_cast<int> (touches.size()) <= rafale)
         for (const int i : touches)
             if (const auto* p = dynamic_cast<juce::AudioProcessorParameterWithID*> (processor.getParameters()[i]))

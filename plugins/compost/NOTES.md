@@ -15,6 +15,9 @@ Responsable : fx
 > - Tempo et gamme : le compteur de `live_preset` monte a chaque preset pose ; le premier releve apres l'ouverture ne fait que le noter.
 > - Ecartes : plus de pages de macros (la macro double le reglage) ; Compost pose en VST direct, avec le vrai Configurer de Live (il
 >   faudrait une piste MIDI de plus par voix, Live ne sort pas le MIDI d'un VST sur sa propre piste).
+> - Relecture par un second agent : le bouton ne pouvait pas fermer le mode (JUCE n'ecrit pas une valeur egale a celle qu'il lit), un
+>   reglage a crans ramenait le potard, la gamme d'un preset sauve sur une partie transposee etait fausse, un petit preset de voix
+>   prenait des places ; corriges. Laisse : une place rendue puis reprise garde l'automation de Live (dit dans la fiche).
 > - Pas encore essaye dans Live. A regarder : largeur du device, nom dans le menu d'automation, noms des gammes, boutons Tempo et Gamme
 >   d'un Set d'avant.
 >

@@ -6637,7 +6637,13 @@ void etapeXM()
             geste (q, "arpege_gate", 0.3f);
             l.suivre();
             const bool ferme = casee ("arpege_gate") < 0; // mode ferme : rien ne se prend
-            ps[service]->setValue (1.0f);                 // le device ouvre le mode
+            ps[service]->setValue (0.9f);                 // le device ouvre le mode
+            const bool ouvre = l.actif();
+            ps[service]->setValue (0.0f);                 // un hote qui remet sa valeur : rien
+            const bool reste = l.actif();
+            ps[service]->setValue (0.2f);
+            const bool ferme2 = ! l.actif();
+            ps[service]->setValue (0.8f);
             geste (q, "arpege_gate", 0.25f);
             l.suivre();
             geste (q, "arpege_gate", 0.5f); // deja la
@@ -6649,7 +6655,7 @@ void etapeXM()
             const int rangGate = l.rang (0);
             const auto texte = texteDe (1);
             auto* gate = q.apvts.getParameter ("arpege_gate");
-            const bool pris = casee ("arpege_gate") == 0 && casee ("tonique") == 1 && l.rang (2) < 0 && l.derniere() == 1
+            const bool pris = ouvre && reste && ferme2 && casee ("arpege_gate") == 0 && casee ("tonique") == 1 && l.rang (2) < 0 && l.derniere() == 1
                               && ps[rangGate] == gate && texte == juce::String (rangGate + 1) + "|0.5000|" + gate->getName (64) + "|" + gate->getText (0.5f, 64)
                               && texteDe (3) == "0";
             // Une rafale (preset, de) ne prend rien ; 1 ecrit dans une case la vide, et la place resert.
@@ -6691,6 +6697,17 @@ void etapeXM()
                           && lr.idDe (0) == "melodie_densite" && lr.idDe (1) == "tonique" && lr.rang (2) < 0,
                       "0.16.0 : un preset pose annonce son tempo et sa gamme (pas un Set rouvert) ; les places sont dans l'etat, un preset n'y touche pas",
                       avant + " / " + apres + " / " + dansR);
+
+            // Un preset d'une voix, meme petit, ne prend pas de place ; le ton annonce est celui du morceau.
+            {
+                const auto voix = q.textePreset ("v", compost_plugin::partieArpege, e);
+                geste (q, "arpege_gate", 0.9f);
+                l.suivre();
+                l.vider (casee ("arpege_gate"));
+                const bool pose = q.appliquerPreset (voix, e);
+                l.suivre();
+                verifier (pose && l.actif() && casee ("arpege_gate") < 0, "0.16.0 : Configurer : un preset d'une voix ne prend pas de place", e);
+            }
 
             // Un preset de l'utilisateur ne porte pas les places ; rappele, il annonce sa gamme sans tempo.
             const auto xml = r.textePreset ("essai", PluginProcessor::presetTous, e);
@@ -10569,7 +10586,7 @@ void etapeAO()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 121 /* etape DB : + 4 */ && idDe (99) == "nappe" // etape BH : + accordage et micro_sortie apres && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
+        const bool rangs = params.size() == 121 + compost_plugin::CasesLive::nb + 2 /* etape DB : + 4 ; 0.16.0 : ceux de service */ && idDe (99) == "nappe" // etape BH : + accordage et micro_sortie apres && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
                            && idDe (106) == "muet_contrechant" && idDe (107) == "contrechant_jeu" && idDe (108) == "contrechant_place"
                            && idDe (109) == "contrechant_contraire";
         bool hors = true;
@@ -14326,7 +14343,7 @@ void etapeCF()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 121 /* etape DB : + 4 */ && idDe (112) == "fx" && idDe (113) == "muet_fx" && idDe (114) == "fx_jeu"
+        const bool rangs = params.size() == 121 + compost_plugin::CasesLive::nb + 2 /* etape DB : + 4 ; 0.16.0 : ceux de service */ && idDe (112) == "fx" && idDe (113) == "muet_fx" && idDe (114) == "fx_jeu"
                            && idDe (115) == "fx_montee" && idDe (116) == "fx_courbe";
         bool hors = true;
         for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)

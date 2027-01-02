@@ -16,13 +16,14 @@
 //
 // Canal vers le device : vst~ ne sait lire d'un plugin que la valeur et le texte de ses reglages ("get n"). D'ou 34 reglages
 // de service, declares apres tous les autres, non automatisables, hors de l'apvts (donc ni dans l'etat ni dans un preset) :
-//   "live_configurer"  ecrit par le device : 1 = ouvrir le mode Configurer. Texte : "<0|1>|<revision>".
+//   "live_configurer"  ecrit par le device : au-dessus de 0,5, ouvre le mode Configurer ; entre 0 et 0,5, le ferme. Texte : "<0|1>|<revision>".
 //   "live_case_1..32"  texte : "<rang vst~ du reglage>|<valeur 0 a 1>|<nom>|<valeur affichee>", "0" si la case est vide.
 //                      Ecrit a plus de 0,5 par le device : vide la case.
 //   "live_preset"      texte : "<compteur>|<tempo>|<tonique 0 a 11>|<nom de la gamme dans Live>" ; le compteur monte quand on
 //                      pose un preset, jamais quand un etat est relu. Tempo 0 : ce preset n'en a pas. Gamme vide : Live ne
 //                      l'a pas.
 // Leur valeur lue est toujours 0 (tout est dans le texte) : un hote qui la garde ou la remet ne change rien.
+// JUCE n'ecrit pas une valeur egale a la valeur lue, ni deux fois la meme : le device n'envoie donc jamais 0 et alterne.
 namespace compost_plugin
 {
 /** Un reglage de service : sa valeur et son texte viennent de fonctions. */
@@ -63,6 +64,15 @@ public:
     /** Vrai pendant une ecriture du plugin lui-meme (macro, emplacement) : pas un geste de la personne. */
     std::function<bool()> ecritureDuPlugin;
 
+    /** Tant qu'il existe, aucun geste ne prend de place (un preset se pose). Fil de message. */
+    struct Pause
+    {
+        explicit Pause (CasesLive& c) noexcept : cases (c) { ++cases.pauses; }
+        ~Pause() { --cases.pauses; }
+        CasesLive& cases;
+        JUCE_DECLARE_NON_COPYABLE (Pause)
+    };
+
     bool actif() const noexcept { return marche.load(); }
     void activer (bool oui) noexcept { marche = oui; }
 
@@ -101,6 +111,7 @@ private:
     bool marcheVue = false;
     std::atomic<int> revision { 1 };
     int derniereCase = -1;
+    int pauses = 0;
     std::vector<int> touches; // fil de message
 
     // Le dernier preset pose, en un mot de 64 bits : lu d'un fil quelconque sans verrou ni melange de deux presets.

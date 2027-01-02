@@ -33,6 +33,7 @@ function device({ tempo = true, gamme = true } = {}) {
   vm.runInContext(boites.get("cases").code, monde);
   // Le faux plugin : ses cases, son mode, son preset.
   const p = { actif: 0, revision: 1, cases: Array(monde.NB).fill("0"), preset: "0|0|0|" };
+  const derniers = new Map();
   const repondre = () => {
     while (versPlugin.length) {
       const [a, b] = versPlugin.shift();
@@ -40,7 +41,8 @@ function device({ tempo = true, gamme = true } = {}) {
         const t = b === monde.CONFIGURER ? `${p.actif}|${p.revision}` : b === monde.PRESET ? p.preset : p.cases[b - monde.CASE1];
         monde.list(b, 0, t);
       } else if (a === "open") p.ouvert = true;
-      else if (a === monde.CONFIGURER) p.actif = b;
+      else if (b === 0 || derniers.get(a) === b) continue; // JUCE (VST3) : valeur egale a la lue, ou a la precedente
+      else if (derniers.set(a, b) && a === monde.CONFIGURER) p.actif = +(b > 0.5);
       else if (a >= monde.CASE1 && a < monde.CASE1 + monde.NB && b > 0.5) { p.cases[a - monde.CASE1] = "0"; p.revision++; }
       else assert.fail(`inattendu : ${a} ${b}`);
     }
@@ -98,6 +100,16 @@ for (const n of ["Configurer", "TempoDuPreset", "GammeDuPreset", "cedevice"]) as
   d.p.cases[2] = "40|0.6000|Densité de mélodie|Noires";
   d.tic(4);
   assert.equal(d.vu("Reglage 3").set, 60);
+  // Le bouton du device ferme et rouvre, autant de fois qu'on veut.
+  for (const v of [0, 1, 0, 1]) { d.monde.configurer(v); d.repondre(); d.tic(); assert.equal(d.p.actif, v); }
+  // Un reglage a crans : le plugin retient autre chose que le potard ; le potard reste, puis suit un vrai changement.
+  d.monde.bouge(3, 30);
+  d.p.cases[2] = "40|0.0000|Densité de mélodie|Blanches";
+  d.tic(8);
+  assert.equal(d.vu("Reglage 3").set, 60);
+  d.p.cases[2] = "40|1.0000|Densité de mélodie|Croches";
+  d.tic(2);
+  assert.equal(d.vu("Reglage 3").set, 100);
   // « Termine » dans la fenetre : le bouton et les croix suivent.
   d.p.actif = 0;
   d.tic();

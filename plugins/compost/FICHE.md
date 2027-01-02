@@ -1078,7 +1078,7 @@ qu'aucun reglage ne bouge : au chargement, le plugin fait foi.
 
 Configurer dans Live (demande de Fx du 02/01/2027, 0.16.0 : « faire apparaitre n'importe quel parametre mappable dans la device
 view »). Le bouton Configurer du device ouvre la fenetre de Compost ; chaque reglage touche prend un potard sur le device, avec son
-nom et sa valeur, dans les deux sens. 32 places par piste. La croix d'un potard (mode ouvert) rend sa place. « Terminé », le bouton
+nom et sa valeur, dans les deux sens. 32 places par piste. La croix d'un potard (mode ouvert) rend sa place (le reglage suivant peut la reprendre, avec le mapping et l'automation que Live y avait). « Terminé », le bouton
 ou la fenetre fermee finissent le mode. Les places sont gardees dans le Set, aucun preset n'y touche. Ne se prennent pas : Mode, Role
 et macros (deja sur le device), et ce qui n'est pas automatisable.
 
