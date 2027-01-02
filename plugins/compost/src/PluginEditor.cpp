@@ -984,8 +984,17 @@ void PluginEditor::construirePreferences()
         panneauPrefs.titre = utf8 ("Préférences · v") + JucePlugin_VersionString;
         ici.addChildComponent (panneauPrefs);
         assignerFini.setButtonText (utf8 ("Terminé"));
-        assignerFini.setTooltip (utf8 ("Fin du mode Assigner."));
-        assignerFini.onClick = [this] { assigner (false); };
+        assignerFini.setTooltip (utf8 ("Fin du mode Assigner ou Configurer."));
+        assignerFini.onClick = [this]
+        {
+            if (modeConfigurer)
+            {
+                processor.casesLive().activer (false);
+                suivreConfigurer();
+            }
+            else
+                assigner (false);
+        };
         ici.addChildComponent (assignerFini);
         fermeur.surClic = [this] (const juce::MouseEvent& e)
         {
@@ -1144,6 +1153,7 @@ void PluginEditor::construirePanneaux()
 PluginEditor::~PluginEditor()
 {
     stopTimer();
+    processor.casesLive().activer (false); // fenetre fermee : plus personne pour toucher un reglage
     contenu.removeMouseListener (&fermeur);
     // Les curseurs de motif des accords et de la batterie parlent a des attaches detruites avant eux : un curseur
     // detruit en plein glisser appelle encore onDragEnd.
@@ -1431,6 +1441,7 @@ void PluginEditor::timerCallback()
     processor.rafraichirTableAffichee(); // etape AA : la seule copie de la table, quand elle a change
     const int courant = processor.emplacementCourant();
     parties.actualiser();
+    suivreConfigurer();
     suivreAssigner(); // etape BA1 : la macro suivante apprend
     if (const int n = nombrePupitres(); n != pupitresVus)
     {

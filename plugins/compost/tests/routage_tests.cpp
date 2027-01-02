@@ -6518,6 +6518,7 @@ void etapeX()
 // pages ; etat (assignations gardees, rien ne s'applique au rechargement, etat d'avant XM) ; de seme et annulable.
 void etapeXM()
 {
+    using compost_plugin::CasesLive;
     using compost_plugin::Macros;
     const auto capture = juce::SystemStats::getEnvironmentVariable ("COMPOST_CAPTURE", {});
     const auto ecrire = [&] (juce::Component& c, const char* nom, float echelleImage)
@@ -6532,7 +6533,7 @@ void etapeXM()
     };
     const auto idDe = [] (PluginProcessor& p, int rang)
     {
-        auto* r = dynamic_cast<juce::RangedAudioParameter*> (p.getParameters()[rang]);
+        auto* r = dynamic_cast<juce::AudioProcessorParameterWithID*> (p.getParameters()[rang]);
         return r != nullptr ? r->getParameterID() : juce::String();
     };
     const auto norme = [] (PluginProcessor& p, const char* id) { return p.apvts.getParameter (id)->getValue(); };
@@ -6606,6 +6607,170 @@ void etapeXM()
                 texte = texte && patch.contains ("pak " + juce::String (58 + k) + " 0.") && patch.contains ("get " + juce::String (58 + k))
                         && patch.contains ("\"Macro " + juce::String (k + 1) + "\"");
             verifier (texte, "0.14.0 : macros, nom du reglage dans le texte ; potards du device Max relies aux reglages 58 a 65");
+        }
+
+        // 0.16.0 : « Configurer » (src/CasesLive.h) : n'importe quel reglage prend une place du device Max, et le preset pose
+        // annonce son tempo et sa gamme. Ce que fait le script du device se teste a part (tests/cases_test.mjs).
+        {
+            PluginProcessor q;
+            auto& l = q.casesLive();
+            const auto patch = juce::File (COMPOST_TESTS).getSiblingFile ("m4l").getChildFile ("Compost.maxpat").loadFileAsString();
+            const auto& ps = q.getParameters();
+            const int service = ps.size() - CasesLive::nb - 2; // rang de live_configurer
+            const auto texteDe = [&ps, service] (int k) { auto* x = ps[service + k]; return x->getText (x->getValue(), 127); };
+            const auto casee = [&l] (const char* id)
+            {
+                for (int k = 0; k < CasesLive::nb; ++k)
+                    if (l.idDe (k) == id)
+                        return k;
+                return -1;
+            };
+            bool rangs = idDe (q, service) == "live_configurer" && idDe (q, service + 1) == "live_case_1"
+                         && idDe (q, service + CasesLive::nb) == "live_case_32" && idDe (q, service + CasesLive::nb + 1) == "live_preset";
+            for (int k = service; k < ps.size(); ++k)
+                rangs = rangs && ! ps[k]->isAutomatable();
+            // vst~ compte a partir de 1.
+            rangs = rangs && patch.contains ("CONFIGURER = " + juce::String (service + 1) + ", CASE1 = " + juce::String (service + 2)
+                                             + ", PRESET = " + juce::String (service + 2 + CasesLive::nb) + ";");
+            verifier (rangs, "0.16.0 : Configurer : reglages de service en fin de liste, aux rangs que lit le device Max", juce::String (service + 1));
+
+            geste (q, "arpege_gate", 0.3f);
+            l.suivre();
+            const bool ferme = casee ("arpege_gate") < 0; // mode ferme : rien ne se prend
+            ps[service]->setValue (0.9f);                 // le device ouvre le mode
+            const bool ouvre = l.actif();
+            ps[service]->setValue (0.0f);                 // un hote qui remet sa valeur : rien
+            const bool reste = l.actif();
+            ps[service]->setValue (0.2f);
+            const bool ferme2 = ! l.actif();
+            ps[service]->setValue (0.8f);
+            geste (q, "arpege_gate", 0.25f);
+            l.suivre();
+            geste (q, "arpege_gate", 0.5f); // deja la
+            geste (q, "tonique", norme (q, "tonique"));
+            geste (q, "macro_1", 0.5f);     // le device l'a deja
+            geste (q, "partie", 0.0f);
+            hote (q, "texture", 0.5f);     // pas un geste
+            l.suivre();
+            const int rangGate = l.rang (0);
+            const auto texte = texteDe (1);
+            auto* gate = q.apvts.getParameter ("arpege_gate");
+            const bool pris = ouvre && reste && ferme2 && casee ("arpege_gate") == 0 && casee ("tonique") == 1 && l.rang (2) < 0 && l.derniere() == 1
+                              && ps[rangGate] == gate && texte == juce::String (rangGate + 1) + "|0.5000|" + gate->getName (64) + "|" + gate->getText (0.5f, 64)
+                              && texteDe (3) == "0";
+            // Une rafale (preset, de) ne prend rien ; 1 ecrit dans une case la vide, et la place resert.
+            for (const char* id : { "melodie_densite", "gamme", "texture", "motif" })
+                geste (q, id, norme (q, id));
+            l.suivre();
+            const bool rafale = l.rang (2) < 0;
+            ps[service + 1]->setValue (0.0f); // un hote qui remet ses valeurs ne vide rien
+            const bool tient = casee ("arpege_gate") == 0;
+            ps[service + 1]->setValue (1.0f);
+            const bool vide = l.rang (0) < 0 && ps[service + 1]->getValue() == 0.0f;
+            geste (q, "melodie_densite", 0.4f);
+            l.suivre();
+            verifier (ferme && pris && rafale && tient && vide && casee ("melodie_densite") == 0,
+                      "0.16.0 : Configurer : un reglage touche prend la premiere place libre ; macros, role, automation et rafales ignores ; une place se rend",
+                      texte + " " + l.idDe (2) + " " + juce::String ((int) ferme) + juce::String ((int) pris) + juce::String ((int) rafale) + juce::String ((int) tient) + juce::String ((int) vide));
+
+            // Le preset pose : compteur, tempo, tonique, gamme ; les places restent, le mode aussi.
+            juce::String e;
+            const auto avant = texteDe (CasesLive::nb + 1);
+            const auto& banque = PluginProcessor::banquePrincipale();
+            bool annonce = avant.startsWith ("0|");
+            for (int i = 0; i < static_cast<int> (banque.size()); ++i)
+            {
+                annonce = annonce && q.poserPrincipal (i, e);
+                l.suivre();
+                const auto mots = juce::StringArray::fromTokens (texteDe (CasesLive::nb + 1), "|", {});
+                annonce = annonce && mots.size() == 4 && mots[0].getIntValue() == i + 1 && mots[1].getIntValue() == banque[static_cast<size_t> (i)].tempo
+                          && mots[2].getIntValue() == juce::roundToInt (q.apvts.getRawParameterValue ("tonique")->load()) && mots[3].isNotEmpty();
+            }
+            const auto apres = texteDe (CasesLive::nb + 1);
+            juce::MemoryBlock etat;
+            q.getStateInformation (etat);
+            PluginProcessor r;
+            r.setStateInformation (etat.getData(), static_cast<int> (etat.getSize()));
+            auto& lr = r.casesLive();
+            const auto dansR = r.getParameters()[service + CasesLive::nb + 1]->getText (0.0f, 127);
+            verifier (annonce && l.actif() && casee ("melodie_densite") == 0 && casee ("tonique") == 1 && l.rang (2) < 0 && dansR.startsWith ("0|") && ! lr.actif()
+                          && lr.idDe (0) == "melodie_densite" && lr.idDe (1) == "tonique" && lr.rang (2) < 0,
+                      "0.16.0 : un preset pose annonce son tempo et sa gamme (pas un Set rouvert) ; les places sont dans l'etat, un preset n'y touche pas",
+                      avant + " / " + apres + " / " + dansR);
+
+            // Un preset d'une voix, meme petit, ne prend pas de place ; le ton annonce est celui du morceau.
+            {
+                const auto voix = q.textePreset ("v", compost_plugin::partieArpege, e);
+                geste (q, "arpege_gate", 0.9f);
+                l.suivre();
+                l.vider (casee ("arpege_gate"));
+                const bool pose = q.appliquerPreset (voix, e);
+                l.suivre();
+                verifier (pose && l.actif() && casee ("arpege_gate") < 0, "0.16.0 : Configurer : un preset d'une voix ne prend pas de place", e);
+            }
+
+            // Un preset de l'utilisateur ne porte pas les places ; rappele, il annonce sa gamme sans tempo.
+            const auto xml = r.textePreset ("essai", PluginProcessor::presetTous, e);
+            PluginProcessor s;
+            s.casesLive().ajouter ("motif");
+            const bool rappele = s.appliquerPreset (xml, e);
+            const auto mots = juce::StringArray::fromTokens (s.getParameters()[service + CasesLive::nb + 1]->getText (0.0f, 127), "|", {});
+            // Un etat d'avant la 0.16.0 : aucune place. Un etat abime : ce qui se lit.
+            juce::ValueTree abime ("CASES_LIVE");
+            for (const auto& c : { std::pair<int, const char*> { 99, "motif" }, { 4, "inconnu" }, { 5, "macro_1" }, { 6, "motif" }, { 7, "motif" } })
+            {
+                juce::ValueTree v ("CASE");
+                v.setProperty ("n", c.first, nullptr);
+                v.setProperty ("id", c.second, nullptr);
+                abime.appendChild (v, nullptr);
+            }
+            lr.lire (abime);
+            bool tolere = lr.idDe (5) == "motif" && lr.rang (6) < 0 && lr.rang (4) < 0 && lr.rang (3) < 0;
+            lr.lire ({});
+            for (int k = 0; k < CasesLive::nb; ++k)
+                tolere = tolere && lr.rang (k) < 0;
+            verifier (rappele && ! xml.contains ("CASES_LIVE") && s.casesLive().idDe (0) == "motif" && mots.size() == 4 && mots[0] == "1" && mots[1] == "0" && tolere,
+                      "0.16.0 : un preset de l'utilisateur laisse les places et n'a pas de tempo ; etat ancien ou abime tolere", e + " " + mots.joinIntoString ("|"));
+
+            // 32 places, toutes prises : la 33e est refusee.
+            int prises = 0;
+            for (int i = 0; i < service && prises < CasesLive::nb; ++i)
+                if (lr.proposable (i) && lr.ajouter (idDe (r, i)) >= 0)
+                    ++prises;
+            bool longueurs = prises == CasesLive::nb && lr.pleine();
+            int refus = 0;
+            for (int i = 0; i < service; ++i)
+                if (lr.proposable (i) && lr.ajouter (idDe (r, i)) < 0)
+                    ++refus;
+            for (int i = 0; i < service; ++i) // tout reglage : son texte tient dans ce que VST3 rend (127 caracteres), en quatre morceaux
+                if (lr.proposable (i))
+                {
+                    lr.lire ({});
+                    lr.ajouter (idDe (r, i));
+                    const auto t = r.getParameters()[service + 1]->getText (0.0f, 1000);
+                    longueurs = longueurs && t.length() <= 120 && juce::StringArray::fromTokens (t, "|", {}).size() == 4;
+                }
+            verifier (longueurs && refus > 0, "0.16.0 : Configurer : 32 places ; le texte de chaque reglage tient dans la limite de VST3", juce::String (refus));
+        }
+
+        // La fenetre : le bandeau suit le mode ouvert par le device, « Terminé » le ferme, la fenetre fermee aussi.
+        {
+            PluginProcessor q;
+            std::unique_ptr<juce::AudioProcessorEditor> ed (q.createEditor());
+            auto* fen = dynamic_cast<PluginEditor*> (ed.get());
+            q.casesLive().activer (true);
+            fen->suivreConfigurer();
+            const bool ouvert = fen->configurerActif() && fen->boutonTermine().isVisible() && ! fen->assignerActif();
+            fen->boutonTermine().onClick();
+            const bool fini = ! fen->configurerActif() && ! q.casesLive().actif() && ! fen->boutonTermine().isVisible();
+            q.casesLive().activer (true);
+            fen->suivreConfigurer();
+            fen->assigner (true);
+            const bool echange = fen->assignerActif() && ! q.casesLive().actif();
+            fen->assigner (false);
+            q.casesLive().activer (true);
+            ed.reset();
+            verifier (ouvert && fini && echange && ! q.casesLive().actif(), "0.16.0 : Configurer : bandeau dans la fenetre, « Terminé » et la fenetre fermee arretent le mode");
         }
 
         // Apprentissage : "Assigner", puis un geste sur un controle : son reglage va a la macro.
@@ -10421,7 +10586,7 @@ void etapeAO()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 121 /* etape DB : + 4 */ && idDe (99) == "nappe" // etape BH : + accordage et micro_sortie apres && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
+        const bool rangs = params.size() == 121 + compost_plugin::CasesLive::nb + 2 /* etape DB : + 4 ; 0.16.0 : ceux de service */ && idDe (99) == "nappe" // etape BH : + accordage et micro_sortie apres && idDe (104) == "nappe_place" && idDe (105) == "contrechant"
                            && idDe (106) == "muet_contrechant" && idDe (107) == "contrechant_jeu" && idDe (108) == "contrechant_place"
                            && idDe (109) == "contrechant_contraire";
         bool hors = true;
@@ -12763,7 +12928,7 @@ void etapeBH()
             sortieInstance = sortieInstance || std::string (PluginProcessor::reglagesInstance[k]) == "micro_sortie";
         }
         // Etape CF : les cinq reglages des FX viennent apres eux.
-        const bool forme = a != nullptr && m != nullptr && params.size() >= 11 && params[params.size() - 11] == a && params[params.size() - 10] == m /* etape DB : quatre reglages apres */
+        const bool forme = a != nullptr && m != nullptr && params.size() >= 112 && params[110] == a && params[111] == m /* rangs fixes : le device Max parle par rang */
                            && a->choices.size() == nbAccordages && m->choices.size() == 2 && a->getIndex() == 0 && m->getIndex() == 0;
         if (a != nullptr && m != nullptr)
         {
@@ -14178,7 +14343,7 @@ void etapeCF()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        const bool rangs = params.size() == 121 /* etape DB : + 4 */ && idDe (112) == "fx" && idDe (113) == "muet_fx" && idDe (114) == "fx_jeu"
+        const bool rangs = params.size() == 121 + compost_plugin::CasesLive::nb + 2 /* etape DB : + 4 ; 0.16.0 : ceux de service */ && idDe (112) == "fx" && idDe (113) == "muet_fx" && idDe (114) == "fx_jeu"
                            && idDe (115) == "fx_montee" && idDe (116) == "fx_courbe";
         bool hors = true;
         for (int k = 0; k < PluginProcessor::nbReglagesEmplacement; ++k)
@@ -14813,7 +14978,7 @@ void etapeDB()
             auto* r = dynamic_cast<juce::RangedAudioParameter*> (params[rang]);
             return r != nullptr ? r->getParameterID() : juce::String();
         };
-        bool rangs = params.size() == 121 && idDe (112) == "fx" && idDe (116) == "fx_courbe";
+        bool rangs = params.size() == 121 + compost_plugin::CasesLive::nb + 2 && idDe (112) == "fx" && idDe (116) == "fx_courbe";
         bool deux = true, hors = true, principaux = true;
         for (int k = 0; k < 4; ++k)
         {

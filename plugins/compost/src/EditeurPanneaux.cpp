@@ -311,6 +311,11 @@ void PluginEditor::assigner (bool actif)
     // elle prend son nom). Le controleur se relie ensuite a la macro dans l'hote (MIDI Map de Live) : regle "assigner"
     // de FICHE.md. Fin : "Termine", ou plus aucune macro libre.
     auto& m = processor.lesMacros();
+    if (actif && processor.casesLive().actif())
+    {
+        processor.casesLive().activer (false); // un seul mode a la fois
+        modeConfigurer = false;
+    }
     modeAssigner = actif;
     derniereAssignee = macroEnAttente = -1;
     if (actif)
@@ -326,6 +331,33 @@ void PluginEditor::assigner (bool actif)
     macros.actualiser();
     placer();
     contenu.repaint();
+}
+
+void PluginEditor::suivreConfigurer()
+{
+    // « Configurer » (0.16.0) : le device Max ouvre le mode ; chaque reglage touche ici prend un potard sur le device.
+    auto& l = processor.casesLive();
+    if (l.actif() != modeConfigurer)
+    {
+        if (l.actif() && modeAssigner)
+            assigner (false); // un seul mode a la fois
+        modeConfigurer = l.actif();
+        consigneVue = {};
+        placer();
+        contenu.repaint();
+    }
+    if (! modeConfigurer)
+        return;
+    juce::String t;
+    if (const int k = l.derniere(); k >= 0 && l.rang (k) >= 0)
+        t << l.nomDe (k) << utf8 (" : ajouté au device. ");
+    t << (l.pleine() ? utf8 ("Les 32 places sont prises : retire un réglage sur le device (x).")
+                     : utf8 ("Touche un réglage : il apparaît sur le device Compost dans Live, prêt à mapper ou à automatiser."));
+    if (t != consigneVue)
+    {
+        consigneVue = t;
+        contenu.repaint();
+    }
 }
 
 void PluginEditor::suivreAssigner()

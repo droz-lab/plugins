@@ -21,7 +21,7 @@ Canopee. Le Droz Software Center (0.8.0) a une carte pour ce Set : elle installe
 - Nouveau morceau : navigateur de Live > Templates > `Compost 8 voix`. Live ouvre un Set sans titre, l'original reste intact.
 - Dans un morceau deja ouvert : glisser `Compost 8 voix` du navigateur vers la zone vide a droite des pistes.
 - Lecture : les huit voix jouent (Psytrance, 145 BPM). Piste Batterie, bouton Ouvrir du device : c'est le chef, tout s'y
-  choisit. Le tempo de Live ne suit pas le preset.
+  choisit. Poser un preset met Live a son tempo et dans sa gamme ; boutons Tempo et Gamme du device pour couper.
 - Retour C, `Queues Canopée` : l'echo et la reverbe du preset Dub de Canopee, sans le son direct. Ferme au depart ; monter le
   depart C d'une piste pour la jeter dedans. Sans Canopee, Live le signale et le reste joue.
 - Un Set modifie se garde sous un autre nom : la version suivante de Compost remplace celui-ci.
@@ -30,9 +30,11 @@ Fabrique hors de Live par `m4l/fabriquer_set.py` (mode d'emploi en tete du fichi
 
 ## Mapper un reglage de Compost
 
-1. Device Compost > Ouvrir. Dans la fenetre : roue > Assigner, puis cliquer les reglages voulus. Chacun va a une macro.
-2. Termine. Sur la face du device, le potard Macro n porte le nom du reglage.
+1. Device Compost > Configurer : la fenetre s'ouvre. Toucher les reglages voulus : chacun prend un potard sur le device (32 au plus).
+2. Terminé. La croix d'un potard, visible pendant Configurer, rend sa place.
 3. Live, Ctrl+M : cliquer ce potard, bouger le controleur. Pour une automation : clic droit > Afficher l'automation.
+
+Un seul potard pour plusieurs reglages : les macros (fenetre > roue > Assigner), potards Macro 1 a 8 du device.
 
 ## Le Set de test
 

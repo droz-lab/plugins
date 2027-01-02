@@ -258,7 +258,9 @@ PluginProcessor::PluginProcessor()
         [this] { return partage().meneur.load() == identifiant; },
         identifiant,
         [this] (const compost_plugin::Choix& vu, const compost_plugin::Choix& nouveau) { return retenirChoix (vu, nouveau); });
+    cases = std::make_unique<compost_plugin::CasesLive> (*this);
     macros = std::make_unique<compost_plugin::Macros> (*this);
+    cases->ecritureDuPlugin = [this] { return macros != nullptr && macros->ecritureEnCours(); };
     // Etape CD (R3) : les echelles des curseurs de motif (du plus simple au plus dense), pour la page Motifs des macros.
     {
         const auto& base = compost_plugin::baseEmbarquee();
@@ -284,7 +286,8 @@ PluginProcessor::PluginProcessor()
 PluginProcessor::~PluginProcessor()
 {
     stopTimer();
-    macros.reset(); // retire ses rappels des parametres
+    cases.reset(); // retirent leurs rappels des parametres
+    macros.reset();
     compositeur.reset(); // arrete le fil du chef avant que les parametres disparaissent
     declarerChef (false);
     partage().instances.fetch_sub (1);

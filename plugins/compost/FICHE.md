@@ -379,6 +379,9 @@ apres la 0.1.56. Ensuite : une nouveaute fait monter le deuxieme chiffre (0.10.0
 | macro_6 | Macro 6 | 0 a 100 % | 0 % | Comme macro_1 (63e) |
 | macro_7 | Macro 7 | 0 a 100 % | 0 % | Comme macro_1 (64e) |
 | macro_8 | Macro 8 | 0 a 100 % | 0 % | Comme macro_1 (65e) |
+| live_configurer | Live : configurer (service, pas dans la fenetre) | Eteint, Allume | Eteint | 0.16.0 : ecrit par le device Max, ouvre le mode Configurer. Non automatisable, hors de l'etat (122e rang) |
+| live_case_1 | Live : case 1 a 32 (service, `live_case_1` a `live_case_32`) | texte | vide | 0.16.0 : dit au device Max quel reglage occupe sa place, sa valeur et son nom ; ecrit a 1, rend la place. Non automatisable (123e a 154e) |
+| live_preset | Live : preset (service) | texte | 0 | 0.16.0 : compteur, tempo, tonique et gamme du dernier preset pose, lus par le device Max (155e) |
 
 Les defauts de l'arpege, de la melodie et de `communes_basse` sont ceux d'une instance neuve depuis la 0.1.12 (retours
 12, 13 et 15 de Fx du 04/12) ; le moteur, la recette et la ligne de commande gardent les leurs (1/16, gate 80 %,
@@ -1072,6 +1075,16 @@ Mapper dans Live (demande de Fx du 31/12/2026, 0.14.0) : Live ne voit pas les re
 La face de `Compost.amxd` porte donc huit potards, Macro 1 a Macro 8, dans les deux sens avec les macros de Compost, chacun avec
 le nom de ce qu'il pilote. Ils se mappent (MIDI Map, Key Map, Macro d'un rack, LFO) et s'automatisent. Un Set d'avant s'ouvre sans
 qu'aucun reglage ne bouge : au chargement, le plugin fait foi.
+
+Configurer dans Live (demande de Fx du 02/01/2027, 0.16.0 : « faire apparaitre n'importe quel parametre mappable dans la device
+view »). Le bouton Configurer du device ouvre la fenetre de Compost ; chaque reglage touche prend un potard sur le device, avec son
+nom et sa valeur, dans les deux sens. 32 places par piste. La croix d'un potard (mode ouvert) rend sa place (le reglage suivant peut la reprendre, avec le mapping et l'automation que Live y avait). « Terminé », le bouton
+ou la fenetre fermee finissent le mode. Les places sont gardees dans le Set, aucun preset n'y touche. Ne se prennent pas : Mode, Role
+et macros (deja sur le device), et ce qui n'est pas automatisable.
+
+Un preset regle le Set (meme demande) : poser un preset dans la fenetre du chef met le tempo et la gamme de Live a ceux du preset.
+Deux boutons sur le device, Tempo et Gamme, allumes par defaut, pour couper. Ouvrir un Set ne change jamais rien. Un preset de
+l'utilisateur ou de style n'a pas de tempo : il ne regle que la gamme. Mineur+ devient Minor dans Live ; une gamme que Live n'a pas le laisse comme il est.
 
 ## Hors perimetre
 
