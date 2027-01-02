@@ -872,6 +872,12 @@ void PluginProcessor::etiqueterTablette()
         mappeur->etiqueter (130 + i, juce::String (cases[(size_t) i]));
 }
 
+/** Les liens « Joue avec » regles ici partent, ceux regles en face arrivent. */
+void PluginProcessor::suivreMiroir()
+{
+    miroir.suivre (*seq, (uint32_t) (instance & 0xffffffu), [this] (const droz::boson::Evenement& e) { boson.envoyer (e); });
+}
+
 void PluginProcessor::timerCallback()
 {
     traiterCommandes();
@@ -879,6 +885,7 @@ void PluginProcessor::timerCallback()
     if (etatNeuf.load() || (sale.load() && tenus.empty() && juce::Time::getMillisecondCounter() - dernierGeste.load() > 250
                             && ! juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()))
         figer();
+    suivreMiroir();
     if (battements++ % 12 != 0)
         return;
     publierKit();
@@ -1101,6 +1108,7 @@ void PluginProcessor::lireBoson (double positionNoires, bool joue) noexcept
     droz::boson::Evenement e;
     for (int n = 0; n < 512 && boson.recevoir (curseur, e); ++n)
     {
+        miroir.entendre (e, (uint32_t) (instance & 0xffffffu));
         if (e.source != droz::boson::Source::drumSequencer || seqActif()) // il a le sien : celui d'un autre plugin ne le concerne pas
             continue;
         vuSequenceur = maintenantMs();
@@ -1644,6 +1652,7 @@ void PluginProcessor::setStateInformation (const void* data, int sizeInBytes)
     }
     const bool avant09 = ! xml->hasAttribute ("live_build");
     const bool avecSequenceur = lireFusion (*xml);
+    miroir.relire();
     // Une valeur illisible (nan, infini) : on retire la ligne, le parametre reprend son defaut.
     for (auto* e = xml->getFirstChildElement(); e != nullptr;)
     {

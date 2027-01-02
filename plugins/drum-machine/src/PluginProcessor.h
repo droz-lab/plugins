@@ -4,6 +4,7 @@
 #include "Chargeur.h"
 #include "Fil.h"
 #include "Live.h"
+#include "Miroir.h"
 #include "Modele.h"
 #include "moteur/Annonces.h"
 #include "moteur/Moteur.h"
@@ -146,6 +147,8 @@ public:
     /** TouchOSC (droz/telecommande.h) : une commande de la tablette, les noms qu'elle affiche. Fil de l'interface. */
     void commanderTablette (int note);
     void etiqueterTablette();
+    uint32_t pourBoson() const noexcept { return (uint32_t) (instance & 0xffffffu); }
+    void suivreMiroir(); // public pour les tests
     void kitVoisin (int sens);
     void sonVoisin (int piste, int sens);
     /** Termine les gestes en cours : a appeler avant de detruire un controle que la main tient peut-etre. */
@@ -342,6 +345,7 @@ private:
     droz::kit::Kits kits;
     std::unique_ptr<droz::boson::Mappeur> mappeur; // le looper de Cosmogony ; vide hors ligne
     uint64_t instance = 0;
+    ddm::Miroir miroir;
     uint32_t tenueTabletteMs = 0; // fill ou roll tenu depuis la tablette (0 : rien)
     uint32_t revisionTablette = 0xffffffffu;
     uint32_t curseur = 0;

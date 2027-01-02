@@ -1708,6 +1708,101 @@ void testYoy()
     verifier (p.modele().extra[(size_t) snare].yoy.isEmpty(), "snare de YoY : un son d'usine prend la suite");
 }
 
+/** Le lien miroir avec Riff : un faux Riff parle et ecoute par Boson. */
+void testMiroir()
+{
+    namespace bo = droz::boson;
+    const auto tas_p = std::make_unique<PluginProcessor>();
+    auto& p = *tas_p;
+    Banc banc (p);
+    bo::Lien zone;
+    bo::Pistes noms;
+    constexpr uint64_t riff = 0x3456789abcdeull;
+    constexpr uint32_t bas = (uint32_t) (riff & 0xffffffu);
+    noms.poser (riff, bo::Source::riff, "Basse acide", (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    auto lecture = zone.teteActuelle();
+    std::vector<bo::LienMiroir> recus;
+    const uint32_t machine = p.pourBoson();
+    bool entendue = false;
+    const auto tourner = [&] {
+        for (int i = 0; i < 2; ++i)
+        {
+            zone.envoyer (bo::presence (bo::Source::riff, riff, 300));
+            banc.avancer (2.2);
+            p.seq->resoudreLiens();
+            p.suivreMiroir();
+        }
+        bo::Evenement e;
+        while (zone.recevoir (lecture, e))
+        {
+            bo::LienMiroir l;
+            if (e.type == bo::TypeEvenement::presence && e.source == bo::Source::drumMachine)
+                entendue = entendue || (uint32_t) ((uint64_t) e.positionNoires & 0xffffffu) == machine;
+            if (bo::lireLien (e, l) && l.dest == bas && l.source == machine)
+                recus.push_back (l);
+        }
+    };
+    uint8_t numero = 0;
+    const auto regler = [&] (bo::Partie voix, bo::Partie part, bo::Relation r, bool nousAdaptons) {
+        zone.envoyer (bo::lienMiroir (bo::Source::riff, { bas, machine, voix, part, r, nousAdaptons, ++numero }));
+        tourner();
+    };
+    const auto st = [&] { return p.seq->structure(); };
+    tourner();
+    verifier (entendue && p.seq->pistesDuLive().contains ("Basse acide"), "miroir : les deux se voient");
+    recus.clear();
+    regler (bo::Partie::voix1, bo::Partie::snare, bo::Relation::evite, false);
+    verifier (st().lien[1] != 0 && juce::String (st().lienNom[1]) == "Basse acide" && st().relation[1] == dds::inter::evite && st().autreAdapte == 2 && st().lien[0] == 0 && dds::inter::relation (st(), 2) == dds::inter::ignore,
+              "miroir : regle dans Riff, le lien se voit sur la snare, et c'est Riff qui s'adapte");
+    verifier (recus.empty(), "miroir : ce qui arrive ne repart pas");
+    p.seq->modifierStructure ([] (dds::Structure& s) { s.relation[1] = dds::inter::reponse; s.autreAdapte = 0; });
+    tourner();
+    verifier (recus.size() == 1 && recus[0].partDest == bo::Partie::voix1 && recus[0].partSource == bo::Partie::snare && recus[0].relation == bo::Relation::reponse && ! recus[0].destAdapte && recus[0].numero == 2 && recus[0].source == machine,
+              "miroir : change ici, Riff l'apprend une fois");
+    numero = 2;
+    zone.envoyer (bo::lienMiroir (bo::Source::riff, { bas, machine, bo::Partie::voix1, bo::Partie::snare, bo::Relation::suit, true, 1 }));
+    tourner();
+    verifier (st().relation[1] == dds::inter::reponse, "miroir : un vieux message ne revient pas en arriere");
+    recus.clear();
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    regler (bo::Partie::voix1, bo::Partie::snare, bo::Relation::ignore, false);
+    verifier (st().lien[1] == 0 && st().relation[1] == 0 && recus.empty(), "miroir : retire dans Riff, retire ici");
+    p.setStateInformation (etat.getData(), (int) etat.getSize());
+    tourner();
+    verifier (st().lien[1] != 0 && recus.empty(), "miroir : un projet rouvert garde son lien et n'envoie rien");
+    numero = 200; // apres une rouverture, son numero est accepte quel qu'il soit
+    regler (bo::Partie::voix1, bo::Partie::snare, bo::Relation::suit, true);
+    verifier (st().relation[1] == dds::inter::suit && st().autreAdapte == 0, "miroir : apres une rouverture, ce qu'il dit compte");
+    p.seq->modifierStructure ([] (dds::Structure& s) { s.lien[1] = 0; s.relation[1] = 0; });
+    tourner();
+    verifier (recus.size() == 1 && recus[0].relation == bo::Relation::ignore && recus[0].partSource == bo::Partie::snare, "miroir : retire ici, Riff l'apprend");
+    recus.clear();
+    // Toute la batterie : quatre roles d'un bloc
+    numero = 10;
+    regler (bo::Partie::voix2, bo::Partie::tout, bo::Relation::suit, true);
+    bool quatre = st().lien[4] == 0;
+    for (int i = 0; i < 4; ++i)
+        quatre = quatre && st().lien[i] != 0 && st().relation[i] == dds::inter::suit;
+    p.seq->modifierStructure ([] (dds::Structure& s) { s.relation[2] = dds::inter::unisson; });
+    tourner();
+    for (int i = 0; i < 4; ++i)
+        quatre = quatre && st().relation[i] == dds::inter::unisson;
+    verifier (quatre && recus.size() == 1 && recus[0].partSource == bo::Partie::tout && recus[0].partDest == bo::Partie::voix2 && recus[0].numero == 12, "miroir : toute la batterie change d'un bloc, en un message");
+    recus.clear();
+    // Un lien pose ici ; la piste change de nom
+    p.seq->modifierStructure ([] (dds::Structure& s) { for (int i = 0; i < 4; ++i) s.lien[i] = 0; });
+    tourner();
+    recus.clear();
+    p.seq->modifierStructure ([] (dds::Structure& s) { s.lien[0] = dds::inter::hashNom ("Basse acide"); s.relation[0] = dds::inter::evite; });
+    tourner();
+    verifier (recus.size() == 1 && recus[0].partSource == bo::Partie::kick && recus[0].partDest == bo::Partie::tout && recus[0].relation == bo::Relation::evite, "miroir : un lien pose ici part vers Riff");
+    noms.poser (riff, bo::Source::riff, "Basse ronde", (uint64_t) juce::Time::getMillisecondCounter() + 1);
+    tourner();
+    verifier (juce::String (st().lienNom[0]) == "Basse ronde" && recus.size() == 1, "miroir : la piste change de nom, le lien reste");
+    noms.quitter (riff);
+}
+
 void testDroits()
 {
     const auto tas_p = std::make_unique<PluginProcessor>();
@@ -2124,7 +2219,7 @@ int testsFusion (const juce::String& seul)
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
-                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
+                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "miroir", testMiroir }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

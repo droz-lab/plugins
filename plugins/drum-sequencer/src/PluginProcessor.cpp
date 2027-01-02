@@ -1380,6 +1380,18 @@ juce::StringArray PluginProcessor::pistesDuLive() const
     return noms;
 }
 
+bool PluginProcessor::nomDuVoisin (uint32_t bas, juce::String& n) const
+{
+    char nom[droz::boson::tailleNomPiste];
+    for (const auto& a : instancesVues)
+        if (const uint64_t inst = a.load (std::memory_order_relaxed); inst != 0 && (uint32_t) (inst & 0xffffffull) == bas && pistesBoson.lire (inst, nom))
+        {
+            n = juce::String::fromUTF8 (nom);
+            return true;
+        }
+    return false;
+}
+
 void PluginProcessor::resoudreLiens()
 {
     char nom[droz::boson::tailleNomPiste];

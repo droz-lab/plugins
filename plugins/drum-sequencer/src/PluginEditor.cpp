@@ -4997,7 +4997,8 @@ PanneauInteractions::PanneauInteractions (PluginProcessor& p) : processor (p)
     for (int i = 0; i < 5; ++i)
     {
         auto& c = avec[(size_t) i];
-        c.setTooltip (fr ("La piste du live avec qui ce rôle joue (un Orbiter, une basse…). Les pistes apparaissent quand leur plugin Droz écoute."));
+        c.setTooltip (fr (parRole() ? "La piste du live avec qui ce rôle joue (un Riff, un Orbiter…). Les pistes apparaissent quand leur plugin Droz écoute. Avec Riff, le lien se règle des deux côtés. À droite : qui s'adapte à l'autre."
+                                : "La piste du live avec qui ce rôle joue (un Orbiter, une basse…). Les pistes apparaissent quand leur plugin Droz écoute."));
         c.onChange = [this, i] {
             const int id = avec[(size_t) i].getSelectedId();
             const auto nom = id > 1 ? avec[(size_t) i].getText() : juce::String();
@@ -5061,6 +5062,12 @@ juce::Rectangle<int> PanneauInteractions::puceRelation (int i, int k) const
     return { x0 + k * 74, ligne (i).getCentreY() - hPuce() / 2, 70, hPuce() };
 }
 
+juce::Rectangle<int> PanneauInteractions::puceAdapte (int i) const
+{
+    const auto a = avec[(size_t) i].getBounds();
+    return a.withX (a.getRight() + 6).withWidth (etroit() ? 62 : 112);
+}
+
 void PanneauInteractions::resized()
 {
     for (int i = 0; i < 5; ++i)
@@ -5071,13 +5078,13 @@ void PanneauInteractions::resized()
             const int wa = (l.getWidth() - 6) * 55 / 100;
             swings[(size_t) i].setBounds (l.getX() + 92, l.getY() + 12, 64, 20);
             places[(size_t) i].setBounds (l.getX() + 206, l.getY() + 12, 64, 20);
-            avec[(size_t) i].setBounds (l.getX(), l.getY() + 34, wa, 26);
+            avec[(size_t) i].setBounds (l.getX(), l.getY() + 34, parRole() ? wa - 68 : wa, 26);
             fins[(size_t) i].setBounds (l.getX() + wa + 6, l.getY() + 34, l.getWidth() - wa - 6, 26);
             continue;
         }
         swings[(size_t) i].setBounds (142, l.getCentreY() - 10, 104, 20);
         places[(size_t) i].setBounds (314, l.getCentreY() - 10, 104, 20);
-        avec[(size_t) i].setBounds (debutAvec(), l.getCentreY() - hPuce() / 2, puceRelation (i, 0).getX() - debutAvec() - 12, hPuce());
+        avec[(size_t) i].setBounds (debutAvec(), l.getCentreY() - hPuce() / 2, puceRelation (i, 0).getX() - debutAvec() - 12 - (parRole() ? 118 : 0), hPuce());
         fins[(size_t) i].setBounds (getWidth() - 16 - 150, l.getCentreY() - hPuce() / 2, 150, hPuce());
     }
 }
@@ -5173,6 +5180,11 @@ void PanneauInteractions::paint (juce::Graphics& g)
             g.setColour (processor.lienEntendu (ro) ? colours::accent : colours::dim.withAlpha (0.5f));
             g.fillEllipse (parRole() && ! etroit() ? (float) debutAvec() - 12.0f : l.getX() + (parRole() ? 0.0f : 110.0f), l.getCentreY() + (parRole() && etroit() ? 10.0f : -3.0f), 6.0f, 6.0f);
         }
+        if (parRole() && s.lien[i] != 0)
+        {
+            const bool autre = (s.autreAdapte >> i & 1) != 0;
+            puce (g, puceAdapte (i).toFloat(), etroit() ? fr (autre ? "l'autre" : "ici") : fr (autre ? "l'autre s'adapte" : "ce rôle s'adapte"), autre, puceAdapte (i).contains (souris));
+        }
         const int rel = s.lien[i] != 0 ? std::min<int> (s.relation[i], dds::inter::nbRelations - 1) : 0;
         for (int k = 0; k < dds::inter::nbRelations; ++k)
             puce (g, puceRelation (i, k).toFloat(), fr (dds::inter::nomRelation (k)), rel == k && (s.lien[i] != 0 || k == 0),
@@ -5184,6 +5196,8 @@ void PanneauInteractions::mouseUp (const juce::MouseEvent& e)
 {
     for (int i = 0; i < 5; ++i)
     {
+        if (parRole() && processor.structure().lien[i] != 0 && puceAdapte (i).contains (e.getPosition()))
+            processor.modifierStructure ([i] (dds::Structure& s) { s.autreAdapte = (uint8_t) (s.autreAdapte ^ (1 << i)); });
         for (int k = 0; k < dds::inter::nbRelations; ++k)
             if (puceRelation (i, k).contains (e.getPosition()))
                 processor.modifierStructure ([i, k] (dds::Structure& s) { s.relation[i] = (uint8_t) k; });
