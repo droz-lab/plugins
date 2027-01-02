@@ -20,7 +20,7 @@ uint32_t melanger (uint32_t a, uint32_t b) noexcept
 
 //======================================================================================================================
 PluginProcessor::PluginProcessor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
+    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true).withOutput ("Son 1", juce::AudioChannelSet::stereo(), false).withOutput ("Son 2", juce::AudioChannelSet::stereo(), false)),
       apvts (*this, nullptr, "ETAT", riff::disposition())
 {
     for (int i = 0; i < riff::nbPar; ++i)
@@ -93,7 +93,16 @@ void PluginProcessor::prepareToPlay (double sampleRate, int)
 bool PluginProcessor::isBusesLayoutSupported (const BusesLayout& l) const
 {
     const auto o = l.getMainOutputChannelSet();
+    for (int i = 1; i < l.outputBuses.size(); ++i)
+        if (const auto& b = l.outputBuses.getReference (i); ! b.isDisabled() && b != juce::AudioChannelSet::stereo())
+            return false;
     return (o == juce::AudioChannelSet::mono() || o == juce::AudioChannelSet::stereo()) && l.getMainInputChannelSet().isDisabled();
+}
+
+bool PluginProcessor::sortieActive (int son) const
+{
+    const auto* b = getBus (false, son + 1);
+    return b != nullptr && b->isEnabled() && b->getNumberOfChannels() == 2;
 }
 
 void PluginProcessor::updateTrackProperties (const TrackProperties& p)
@@ -684,9 +693,10 @@ void PluginProcessor::jouerPas (long long k, double secondesParPas) noexcept
 void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
-    const int n = buffer.getNumSamples(), nc = buffer.getNumChannels();
+    const int n = buffer.getNumSamples(), nc = juce::jmin (buffer.getNumChannels(), getMainBusNumOutputChannels());
     buffer.clear();
     dernierBloc = juce::Time::getMillisecondCounter();
+    const auto depart = juce::Time::getHighResolutionTicks();
     if (n == 0 || nc == 0)
         return;
     {
@@ -785,6 +795,17 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
 
     auto* L = buffer.getWritePointer (0);
     auto* R = nc > 1 ? buffer.getWritePointer (1) : nullptr;
+    std::array<std::array<float*, 2>, 2> sortie {}; // des sons qui sortent a part
+    for (int q = 0; q < 2; ++q)
+    {
+        const bool oui = v[(size_t) (iSortie + q)] > 0.5f && sortieActive (q);
+        if (sortieActive (q)) // remplie aussi bouton eteint : le son en sort en fondu
+        {
+            auto s = getBusBuffer (buffer, false, q + 1);
+            sortie[(size_t) q] = { s.getWritePointer (0), s.getWritePointer (1) };
+        }
+        effets.separer (q, oui);
+    }
     for (int fait = 0; fait < n;)
     {
         const int m = juce::jmin (tranche, n - fait);
@@ -867,6 +888,9 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             else
                 L[fait + i] = 0.5f * (l + r);
+            for (int q = 0; q < 2; ++q)
+                for (int c = 0; sortie[(size_t) q][0] != nullptr && c < 2; ++c)
+                    sortie[(size_t) q][(size_t) c][fait + i] = borner (effets.part (q, c)[i] * g);
         }
         fait += m;
     }
@@ -880,6 +904,11 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     if (! lecture)
         libre = std::fmod (libre + n * parEch, 1024.0 * 16);
     ecraseVu = effets.reduction();
+    { // la charge, lissee sur un tiers de seconde
+        const double duree = n / sr, part = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - depart) / duree;
+        const float precedente = charge.load (std::memory_order_relaxed);
+        charge.store (precedente + ((float) part - precedente) * (float) juce::jmin (1.0, duree / 0.33), std::memory_order_relaxed);
+    }
 
     compteurPresence += n;
     if (compteurPresence >= (int) sr)
@@ -1076,6 +1105,25 @@ void PluginProcessor::varierMotif (Famille f)
         }
         return Compte { Fait::depart, 0, 0 };
     }, true);
+}
+/** La sequence 1 seule, dans la meme famille : la 2 reste note pour note. */
+void PluginProcessor::reecrirePremiere()
+{
+    appliquer ([this] (Riff& r) {
+        const auto pareil = [&r] (const Riff& x) {
+            return x.v[0].len == r.v[0].len && x.v[0].notes.n == r.v[0].notes.n
+                   && std::equal (x.v[0].notes.begin(), x.v[0].notes.end(), r.v[0].notes.begin(), [] (const Note& p, const Note& q) { return p.p == q.p && p.l == q.l && p.memes (q); });
+        };
+        auto x = algos::creer (r.fam, graineNeuve(), consigne());
+        for (int k = 0; k < 20 && pareil (x); ++k) // les familles a peu de notes retombent parfois sur les memes : le clic doit s'entendre
+            x = algos::creer (r.fam, graineNeuve(), consigne());
+        algos::propre (x);
+        r.v[0] = x.v[0];
+        r.dit = x.dit;
+        for (auto& q : r.v[1].notes)
+            q.c = 0;
+        return Compte { Fait::premiere, 0, 1 };
+    });
 }
 void PluginProcessor::unPas()
 {
@@ -1287,22 +1335,97 @@ juce::String PluginProcessor::genererCourbe (int& courbe)
             deja[(size_t) s] += ! estCourbe (l.param) && table()[(size_t) l.param].groupe == (s == 0 ? Groupe::son1 : Groupe::son2);
     const auto joue2 = r.nb > 1 && valeur (parSon (1, sOn)) > 0.5f, joue1 = valeur (parSon (0, sOn)) > 0.5f;
     const int seq = joue2 && (! joue1 || deja[1] < deja[0]) ? 1 : 0;
-    static constexpr int cibles[5][5] = { { sCut, sOnde, sDrive, sRes, sDesaccord }, { sIndice, sCut, sRetour, sDrive, sRes }, { sPosition, sCut, sWarp, sDrive, sRes },
-                                          { sPlace, sCut, sCaisse, sDoigt, sMute }, { sDurete, sClair, sCut, sTube, sAnneau } };
-    const int source = juce::jlimit (0, 4, juce::roundToInt (valeur (parSon (seq, sSource))));
-    int quoi = -1;
-    for (int k : cibles[source])
+    // Par endroits : elle va d'abord la ou rien ne bouge encore, et jamais sur un reglage qui ne s'entend pas
+    struct Cible { int p; float poids, force; }; // force : part de l'amplitude habituelle
+    struct Endroit { float poids; std::vector<Cible> l; };
+    const auto vaut = [this] (int p) { return valeur (p); };
+    const auto du = [seq] (int p) { return parSon (seq, p); };
+    const auto sur = [&] (int inter, int sons) { return vaut (inter) > 0.5f && (juce::roundToInt (vaut (sons)) == (int) Sur::deux || juce::roundToInt (vaut (sons)) == seq); };
+    const auto source = (Source) juce::jlimit (0, 4, juce::roundToInt (vaut (du (sSource))));
+    std::vector<Endroit> ou;
+    switch (source)
     {
-        const bool pris = m.lienDe (parSon (seq, k)) >= 0, inutile = (k == sDesaccord && valeur (parSon (seq, sUnisson)) < 1.5f);
-        if (! pris && ! inutile && (quoi < 0 || h() < 0.3)) // le premier le plus souvent, pas toujours
-        {
-            if (quoi >= 0 && h() < 0.5)
-                continue;
-            quoi = k;
-        }
+        case Source::fm: ou.push_back ({ 3, { { du (sIndice), 3, 1 }, { du (sRetour), 1, 0.7f } } }); break;
+        case Source::wavetable: ou.push_back ({ 3, { { du (sPosition), 3, 1 }, { du (sWarp), 1, 0.8f } } }); break;
+        case Source::string: ou.push_back ({ 3, { { du (sPlace), 2, 1 }, { du (sDoigt), 1, 0.8f }, { du (sCaisse), 1, 0.8f }, { du (sMute), 1, 0.6f } } }); break;
+        case Source::mallet: ou.push_back ({ 3, { { du (sDurete), 2, 1 }, { du (sClair), 2, 1 }, { du (sAnneau), 1, 0.7f }, { du (sTube), 1, 0.8f } } }); break;
+        case Source::analog:
+        case Source::nb:
+            ou.push_back ({ 3, { { du (sOnde), 3, 1 }, { du (sSub), 1, 0.6f } } });
+            if (vaut (du (sUnisson)) > 1.5f)
+                ou.back().l.push_back ({ du (sDesaccord), 2, 0.7f });
+            break;
     }
-    if (quoi < 0)
-        return u ("Les réglages qui comptent le plus dans ce son ont déjà leur courbe.");
+    if (vaut (du (sFiltreOn)) > 0.5f)
+        ou.push_back ({ 3, { { du (sCut), 3, 1 }, { du (sRes), 1, 0.7f }, { du (sEnv), 1.5f, 0.7f }, { du (sDec), 1, 0.7f } } });
+    ou.push_back ({ 2, { { du (sTenue), 2, 0.5f } } });
+    if (source != Source::string && source != Source::mallet && vaut (du (sSustain)) > 0.02f)
+        ou.back().l.push_back ({ du (sSustain), 1, 0.5f });
+    if (vaut (du (sSatOn)) > 0.5f)
+        ou.push_back ({ 1.5f, { { du (sDrive), 2, 0.7f }, { du (sChaud), 1, 0.8f } } });
+    for (const int q : { sEq1, sEq2 })
+        for (const int cloche : { q + 2, q + 4 }) // une cloche a plat ne s'entend pas
+            if (vaut (du (q)) > 0.5f && std::abs (vaut (du (cloche + 1))) > 1)
+                ou.push_back ({ 0.7f, { { du (cloche), 1, 0.5f } } });
+    const auto avecMix = [&] (int mix, float poids, std::initializer_list<Cible> autres) { // Mix a zero : lui seul peut faire entendre l'effet
+        ou.push_back ({ 2, { { mix, poids, 0.6f } } });
+        if (vaut (mix) > 0.02f)
+            ou.back().l.insert (ou.back().l.end(), autres);
+    };
+    if (vaut (fBypass) < 0.5f && vaut (fDosage) > 0.05f)
+    {
+        if (vaut (fReverb) > 0.5f)
+        {
+            ou.push_back ({ 2, { { seq == 0 ? fReverb1 : fReverb2, 3, 0.5f } } });
+            if (vaut (seq == 0 ? fReverb1 : fReverb2) > 0.02f)
+                ou.back().l.insert (ou.back().l.end(), { { fTaille, 1, 0.6f }, { fDuree, 1, 0.5f }, { fAigu, 1, 0.8f } });
+        }
+        if (vaut (fDelay) > 0.5f)
+        {
+            ou.push_back ({ 2, { { seq == 0 ? fDelay1 : fDelay2, 3, 0.5f } } });
+            if (vaut (seq == 0 ? fDelay1 : fDelay2) > 0.02f)
+                ou.back().l.insert (ou.back().l.end(), { { fFeedback, 1, 0.4f }, { fDelayTon, 1, 0.8f } });
+        }
+        if (sur (fConv, fConvSur))
+            avecMix (fConvMix, 2, { { fConvTon, 2, 1 }, { fConvDecay, 1, 0.8f } });
+        if (sur (fLarge, fLargeSur))
+            avecMix (fLargeMix, 1, { { fLargeur, 2, 0.8f } });
+        if (sur (fLofi, fLofiSur))
+            avecMix (fLofiMix, 1, { { fUsure, 2, 0.6f }, { fWow, 1, 0.6f } });
+    }
+    const auto tirerUn = [&h] (const auto& l, const auto& poids) {
+        float somme = 0;
+        for (const auto& x : l)
+            somme += poids (x);
+        float x = (float) h() * somme;
+        int k = -1;
+        for (size_t i = 0; i < l.size(); ++i)
+            if (const float w = poids (l[i]); w > 0 && (k < 0 || x >= 0))
+            {
+                k = (int) i;
+                x -= w;
+                if (x < 0)
+                    break;
+            }
+        return k;
+    };
+    const auto libreLa = [&] (const Cible& c) { return m.lienDe (c.p) >= 0 || c.p == dernierTirage ? 0.0f : c.poids; };
+    const auto choisir = [&] { return tirerUn (ou, [&] (const Endroit& x) {
+        int prises = 0;
+        bool reste = false;
+        for (const auto& c : x.l)
+        {
+            prises += m.lienDe (c.p) >= 0;
+            reste |= libreLa (c) > 0;
+        }
+        return reste ? x.poids / (float) (1 + 5 * prises) : 0.0f;
+    }); };
+    int endroit = choisir();
+    if (endroit < 0 && std::exchange (dernierTirage, -1) >= 0) // il ne restait que le reglage du tirage d'avant
+        endroit = choisir();
+    if (endroit < 0)
+        return u ("Tout ce qui compte dans ce son a déjà sa courbe.");
+    const auto cible = ou[(size_t) endroit].l[(size_t) tirerUn (ou[(size_t) endroit].l, libreLa)];
     struct Facon { int fam, membre, pas; float amount; const char* dit; };
     static constexpr Facon facons[(size_t) Famille::nb] = {
         { 1, 0, 96, 0.5f, "une onde lente sur 6 mesures, plus longue que les deux boucles : elle ne retombe pas au même endroit" },
@@ -1316,7 +1439,8 @@ juce::String PluginProcessor::genererCourbe (int& courbe)
         { 1, 1, 32, 0.3f, "un petit balancement sur 2 mesures, question puis réponse" },
     };
     const auto& f = facons[(size_t) r.fam];
-    const int param = parSon (seq, quoi), c = m.libre();
+    const int param = cible.p, c = m.libre();
+    dernierTirage = param;
     const float ici = partCible (param), sens = h() < 0.25 ? -1.0f : 1.0f;
     const float bas = -juce::jmin (0.5f, ici), haut = juce::jmin (0.5f, 1 - ici); // elle ne bute jamais au bout de la course
     const auto graine = graineNeuve();
@@ -1325,12 +1449,12 @@ juce::String PluginProcessor::genererCourbe (int& courbe)
         naitre (q, f.fam, f.membre, f.pas);
         if (f.fam != 1 || (graine & 1) != 0)
             varier (q, f.fam == 1 ? 0.12f : 0.4f, graine);
-        q.amount = f.amount;
+        q.amount = f.amount * cible.force;
         x.liens.push ({ (int16_t) param, (uint8_t) c, sens > 0 ? bas : haut, sens > 0 ? haut : bas });
     }, true);
     courbe = c;
     const auto& d = table()[(size_t) param];
-    return d.nom.substring (2) + " du son " + juce::String (seq + 1) + " : " + u (f.dit) + ".";
+    return (placeSon (param).seq >= 0 ? d.nom.substring (2) + " du son " + juce::String (seq + 1) : d.nom) + " : " + u (f.dit) + ".";
 }
 
 void PluginProcessor::delier (int param)

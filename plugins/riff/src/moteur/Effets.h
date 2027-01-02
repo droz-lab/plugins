@@ -48,6 +48,7 @@ struct ReglagesEffets
     float ottTemps = 0.35f, ottStyle = 1, ottEntree = 0;
     std::array<float, 3> ottBandes {}; // grave, medium, aigu, en dB
     float dosage = 1;
+    bool bypass = false, delta = false; // delta : ce que les effets changent, sans le son sec
 };
 /** 0 : Convolution, 1 : Stereo, 2 : Lo-fi. */
 constexpr int ordres[6][3] = { { 0, 1, 2 }, { 0, 2, 1 }, { 1, 0, 2 }, { 1, 2, 0 }, { 2, 0, 1 }, { 2, 1, 0 } };
@@ -115,6 +116,9 @@ public:
     void traiter (float* const a[2], float* const b[2], float* L, float* R, int n, const ReglagesEffets& r, double bpm) noexcept;
     /** Gestes : tout part dans le Delay, ou dans la Reverb, tant que c'est vrai. */
     void lancer (bool delai, bool reverbe) noexcept { lanceD = delai; lanceR = reverbe; }
+    /** Ce son ne va plus dans L et R, sauf ses envois : il sort a part, avec ses trois effets a lui. Dry/Wet, Bypass et Delta valent aussi pour lui. */
+    void separer (int son, bool oui) noexcept { apart[(size_t) son] = oui; }
+    const float* part (int son, int canal) const noexcept { return p[(size_t) (2 * son + canal)].data(); }
     float reduction() const noexcept { return red; } // gain du Limiter, 1 = rien
 
 private:
@@ -148,12 +152,17 @@ private:
     ccb::MultibandProcessor ott;
     std::array<float, 2> sD {}, sR {};
     bool lanceD = false, lanceR = false;
-    bool neuf = true;
+    bool neuf = true, dort = false; // dort : contourne, tout est vide
     int calmeD = 1 << 30, calmeR = 1 << 30;
-    float dLim = 0, gLim = 1, gRendu = 1, env = 0, red = 1, dose = 1, dOtt = 0;
+    float dLim = 0, gLim = 1, gRendu = 1, env = 0, red = 1, dose = 1, dDelta = 0, dOtt = 0;
     std::array<double, 4> bandes {};           // les separations de l'OTT
     std::array<float, 3> gBandes { 1, 1, 1 };
     double phaseCroise = 0.25, croise = 1, croiseAvant = 1;
     std::array<std::vector<float>, 8> t;
+    std::array<bool, 2> apart {};
+    std::array<float, 2> dApart {};          // sa part dans la sortie separee, en fondu
+    std::array<std::vector<float>, 2> gApart;
+    bool frais = true;                        // premier bloc apres `preparer` : pas de fondu
+    std::array<std::vector<float>, 4> p; // les sons qui sortent a part
 };
 } // namespace riff
