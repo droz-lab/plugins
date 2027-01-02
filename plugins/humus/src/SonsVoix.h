@@ -463,7 +463,7 @@ inline void ajouterLesVoix (std::vector<SonUsine>& s)
     ajouter (49, C, "Voix découpée", [] (Reglages& r) {
         vocalise (r, 0.25f, 0.46f); r.saturation = 0.25f; r.f1.resonance = 0.3f; r.ondes[0] = { FormeOnde::rampe, true, p8, 1.0f, false }; lier (r, sOnde1, cSouffle, -0.3f);
     });
-    // --- 50. Psy groovy (offbeat)
+    // --- 50. Psy groovy
     ajouter (50, A, "Accord sec", [] (Reglages& r) { accordBref (r, 760.0f, 0.4f, 0.26f); r.saturation = 0.42f; promener (r, p4mes, 0.14f); });
     ajouter (50, R, "Séquence élastique", [] (Reglages& r) {
         pinceSynthe (r, 560.0f, 0.56f, 0.27f); r.saturation = 0.5f; r.accent = 0.75f; promener (r, p4mes, 0.16f);

@@ -1,6 +1,6 @@
 """Ecrit src/Accordage.h : les reglages de basse et de batterie trouves par accorder.js, par preset.
 
-usage : python outils/poser_accords.py <essais.json> [essais.json ...]
+usage : python outils/poser_accords.py [--tout] <essais.json> [essais.json ...]
 Les valeurs sont gardees dans outils/accords.json ; une ligne reposee remplace l'ancienne. Un essai qui ne rapproche pas d'au moins
 0,3 dB des morceaux, ou qui en reste loin (plus de 3,6 dB et de la moitie de l'ecart), est laisse de cote. `python outils/poser_accords.py` seul reecrit le fichier C++ depuis accords.json.
 """
@@ -19,10 +19,11 @@ def nombre(t):
 
 def main():
     tout = json.loads(GARDE.read_text()) if GARDE.exists() else {"basse": {}, "batterie": {}}
-    for f in sys.argv[1:]:
+    force = "--tout" in sys.argv  # le son vient de changer d'octave : toute approche vaut mieux que l'ancien reglage
+    for f in [a for a in sys.argv[1:] if a != "--tout"]:
         for preset, e in json.loads(Path(f).read_text()).items():
             quoi = "basse" if "f1_coupure" in e["texte"] else "batterie"
-            if e["ecart"][0] - e["ecart"][1] < .3 or e["ecart"][1] > max(3.6, e["ecart"][0] / 2):  # rien a gagner, ou un style dont ce son ne s'approche pas : on n'y touche pas
+            if e["ecart"][0] - e["ecart"][1] < .3 or (not force and e["ecart"][1] > max(3.6, e["ecart"][0] / 2)):  # rien a gagner, ou un style dont ce son ne s'approche pas : on n'y touche pas
                 print(f"{preset}, {quoi} : garde ({e['ecart'][0]} -> {e['ecart'][1]})"); continue
             tout[quoi][preset] = {"ecart": e["ecart"], **{k: nombre(v) for k, v in e["texte"].items()}}
     GARDE.write_text(json.dumps(tout, indent=1, sort_keys=True) + "\n")

@@ -24,10 +24,12 @@ TEMPOS = {
     "techno": (10, 140, [125, 160]),  # 3 morceaux de techno et 7 de hard techno, entre 144 et 164 : a mi-chemin de l'usage courant
 }
 DEUX = "basse sur les deux dernieres doubles du temps (la premiere apres le kick reste vide)"
-KBBB = "basse sur les trois doubles apres le kick"
+# Fx, 02/01/2027 : « c'est rare qu'on ait des basses roulantes ou double basses en tekno ». Son oreille passe devant la mesure : la
+# separation range une partie de la basse dans la batterie.
+ENTRE = "basse a contretemps, une note entre deux kicks (oreille de Fx, 02/01/2027)"
 BASSES = {
-    "psy-groovy": ("Deux doubles", DEUX + " : trois morceaux sur cinq"), "acidcore": ("Deux doubles", DEUX),
-    "tribe": ("Deux doubles", DEUX), "mentalcore": ("Deux doubles", DEUX), "techno": ("Psytrance", KBBB),
+    "psy-groovy": ("Deux doubles", DEUX + " : trois morceaux sur cinq"), "acidcore": ("Contretemps", ENTRE),
+    "tribe": ("Contretemps", ENTRE), "mentalcore": ("Contretemps", ENTRE), "techno": ("Contretemps", ENTRE),
 }
 
 PERIMES = [(", une note de basse entre les kicks", ""), (", basse a contretemps", ""),
@@ -59,6 +61,9 @@ def main():
                 if l["source"] != SOURCE:
                     l["quoi"] = l["quoi"].replace(avant, apres)
         lien(par_id[nom], "basse", quoi, "I")  # I : la separation range une partie de la basse dans la batterie
+    groovy = par_id["psy-groovy"]  # le nom disait offbeat, sa basse ne l'est pas ; Fx : groovy n'est pas toujours offbeat
+    groovy["nom"] = "Psy groovy"
+    groovy["liens"] = [l for l in groovy["liens"] if not l["quoi"].startswith("groovy lu comme")]
     # crans par tempo croissant ; a tempo egal, l'ordre d'avant
     r["presets"].sort(key=lambda x: (x["tempo"], FAMILLES.index(x["famille"]), x["nom"]))
     for k, x in enumerate(r["presets"]):

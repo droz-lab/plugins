@@ -3,6 +3,16 @@
 Responsable : fx
 
 
+> 0.15.2 (02/01/2027), retour de Fx : "c'est rare qu'on ait des basses roulantes ou double basses en tekno", "assure toi que tous les presets jouent à la même hauteur".
+> - Tribe, Acidcore, Mentalcore et Techno : basse en Contretemps, une note entre deux kicks. Son oreille passe devant la mesure : la separation range une
+>   partie de la basse dans la batterie. Techno roulante garde Roulante, c'est son nom.
+> - Psy groovy garde Deux doubles (trois morceaux sur cinq) et perd "(offbeat)" dans son nom, qui disait le contraire de sa basse.
+> - Basse : la fondamentale de depart se pose entre 38 et 49 dans les douze tons, les passages descendent a 35 (`rb.registre`, `rb.centre` dans Chef.cpp).
+>   Avant : 35 a 46, et des notes jusqu'a 29, inaudibles avec un son une octave dessous. Si, do et do diese montent d'une octave, et quelques notes de
+>   passage sous 35. Une fondamentale deja jouee revient a la meme hauteur (`ciblesBasse`). Le moteur seul garde son registre (28 a 55).
+> - Un projet enregistre recalcule ses notes de basse avec ces regles. Recliquer le preset pose aussi le nouveau son de Humus.
+> - Relecture par un second agent : avec un plancher a 38 la tonique changeait d'octave dans une meme boucle (Punk hardcore) ; corrige, et teste sur les 61 presets.
+>
 > 0.15.0 (01/01/2027) : d'apres 278 morceaux de Fx, mesures sur son PC (medianes par style seulement, rien d'autre n'en sort).
 > - Tempos : 18 presets prennent la mediane de leur style (au moins quatre morceaux, tempo sans ambiguite) ; Techno (140) est un compromis entre l'usage et dix morceaux plus rapides. Ecrit par
 >   `outils/donnees/repertoire_top200.py`, sources dans `repertoire.json` (`top200-fx`). Les crans du curseur Morceau suivent ; les numeros MIDI ne bougent pas.

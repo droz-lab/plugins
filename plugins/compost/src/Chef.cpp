@@ -1488,6 +1488,10 @@ bool ecrireLignes (const compost::Base& base, const compost::Composition& compos
     else if (r.basseJeu > 0 && r.basseJeu < nbJeuxBasse)
     {
         compost::ReglagesBasse rb;
+        // Une meme hauteur dans tous les presets (Fx, 02/01/2027) : la fondamentale de depart entre re (38) et do diese (49), un
+        // passage jusqu'a si (35). Un son de basse de Humus sonne une octave plus bas que la note, soit 37 a 69 Hz.
+        rb.registre = { 35, 61 }; // une octave au-dessus du do diese tient encore
+        rb.centre = 44;
         rb.jeu = static_cast<compost::JeuBasse> (r.basseJeu); // 1 a 15 : tenue a shuffle (le 0 du moteur, "motif", n'est pas propose)
         if (r.basseApproche > 0 && r.basseApproche < nbApproches)
         {
