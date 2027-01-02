@@ -117,6 +117,26 @@ do
   verifier(n >= 4, "fill : repete tant que le doigt reste (" .. n .. ")")
 end
  verifier(dernier("/droz/dm1/cmd/note") == 231, "fill : lache avec le doigt")
+do -- le pad Rolls : le 4e, jusqu'a le trouver avec sa fleche
+  local rolls, tours = trouver("k=x", "p=/droz/{dm}/{X4}"), 0
+  local depart = val("/droz/dm1/etiquette/157")
+  while val("/droz/dm1/etiquette/157") ~= "16" and tours < 25 do appuyer(trouver("k=b", "a=/droz/{dm}/cmd/note", "v=223")); attendre(0.4); tours = tours + 1 end
+  verifier(trouver("fn=pad", "n=4", "ax=1").vals.text == "Rolls" and trouver("fn=pad", "n=4", "ax=2").vals.text == "Plus vite →", "la fleche montre le pad Rolls")
+  local avant = #envoyes
+  promener(rolls, 1, 1, 1.2); attendre(0.2)
+  local n, autres = 0, 0
+  for i = avant + 1, #envoyes do
+    if envoyes[i][1]:find("/live_") or envoyes[i][1]:find("?", 1, true) then autres = autres + 1 elseif envoyes[i][1] == "/droz/dm1/cmd/note" and envoyes[i][2] == 404 then n = n + 1 end
+  end
+  verifier(n >= 3 and autres == 0, "pad Rolls : en haut a droite = 404, repete tant que le doigt reste (" .. n .. ", autres " .. autres .. ")")
+  verifier(dernier("/droz/dm1/cmd/note") == 233, "pad Rolls : lache avec le doigt")
+  local roll = trouver("k=b", "v=232"); roll.c.values.touch = true; roll.c.values.x = 1; attendre(0.1)
+  promener(rolls, 1, 1); verifier(dernier("/droz/dm1/cmd/note") == 232, "pad Rolls lache, bouton ROLL encore tenu : le roll continue")
+  roll.c.values.x = 0; roll.c.values.touch = false; verifier(dernier("/droz/dm1/cmd/note") == 233, "ROLL lache : il s'arrete")
+  photo(sortie .. "/etat_rolls.tsv")
+  for _ = 1, tours do appuyer(trouver("k=b", "a=/droz/{dm}/cmd/note", "v=219")); attendre(0.15) end; attendre(0.8)
+  verifier(val("/droz/dm1/etiquette/157") == depart, "la fleche de gauche ramene le pad d'avant")
+end
 appuyer(trouver("k=b", "do=choisir", "f=dm", "n=2")); attendre(0.5)
 do
   local avant = #envoyes
