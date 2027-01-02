@@ -29,7 +29,7 @@ void dessinerCourbe (juce::Graphics& g, juce::Rectangle<float> z, const dc::Cour
 }
 
 //======================================================================================================================
-Course::Course (Partage& c) : ctx (c) { setTooltip (u ("Jusqu'où la courbe emmène ce réglage. Glisser un bout, ou le milieu pour déplacer le tout. Les bouts peuvent se croiser : la courbe s'inverse.")); }
+Course::Course (Partage& c) : ctx (c) { setTooltip (u ("Jusqu'où la courbe emmène ce réglage, autour de son potard : le trait du milieu. Glisser un bout, ou le milieu pour déplacer le tout. Les bouts peuvent se croiser : la courbe s'inverse. Double-clic : autant des deux côtés.")); }
 void Course::montrer (int p)
 {
     param = p;
@@ -43,17 +43,24 @@ void Course::paint (juce::Graphics& g)
     const auto& l = ctx.vue.mouv.liens[k];
     const auto z = piste();
     const auto c = couleurCourbe (l.courbe);
-    const float y = z.getCentreY(), a = z.getX() + l.bas * z.getWidth(), b = z.getX() + l.haut * z.getWidth();
+    const float y = z.getCentreY(), a = z.getX() + (l.moins + 1) * 0.5f * z.getWidth(), b = z.getX() + (l.plus + 1) * 0.5f * z.getWidth();
     g.setColour (ui::colours::line);
     g.fillRect (z.getX(), y - 1, z.getWidth(), 2.0f);
+    g.setColour (ui::colours::text.withAlpha (0.7f));
+    g.fillRect (z.getCentreX() - 1, y - 7, 2.0f, 14.0f);
     g.setColour (c);
     g.fillRect (juce::jmin (a, b), y - 1.5f, std::abs (b - a), 3.0f);
     ui::dessinerPoint (g, { a, y }, c, 0.6f, prise == 1, 11);
     ui::dessinerPoint (g, { b, y }, c, 1, prise == 2, 11);
-    const auto& q = ctx.proc.parametre (param);
+    // ce que ca donne vraiment, potard et Amount compris
+    const float ici = ctx.proc.partCible (param), am = ctx.vue.mouv.c[l.courbe].amount;
+    const auto lire = [this] (float p) {
+        p = juce::jlimit (0.0f, 1.0f, p);
+        return estCourbe (param) ? reglageDe (param) == cVitesse ? "x" + juce::String (foisVitesse (p), 2) : juce::String (juce::roundToInt (100 * p)) : ctx.proc.parametre (param).getText (p, 8);
+    };
     g.setColour (ui::colours::text);
     g.setFont (ui::body (12.0f));
-    g.drawText (q.getText (l.bas, 8) + u (" à ") + q.getText (l.haut, 8), getLocalBounds().removeFromRight (116), juce::Justification::centredLeft, true);
+    g.drawText (lire (ici + am * l.moins) + u (" à ") + lire (ici + am * l.plus), getLocalBounds().removeFromRight (126), juce::Justification::centredLeft, true);
 }
 void Course::mouseDown (const juce::MouseEvent& e)
 {
@@ -62,45 +69,137 @@ void Course::mouseDown (const juce::MouseEvent& e)
         return;
     depart = ctx.vue.mouv.liens[k];
     const auto z = piste();
-    de = (e.position.x - z.getX()) / z.getWidth();
-    const float a = std::abs (de - depart.bas), b = std::abs (de - depart.haut), pres = 10 / z.getWidth();
+    de = 2 * (e.position.x - z.getX()) / z.getWidth() - 1;
+    const float a = std::abs (de - depart.moins), b = std::abs (de - depart.plus), pres = 20 / z.getWidth();
     prise = juce::jmin (a, b) <= pres ? (a < b ? 1 : 2) : 3;
     ctx.proc.retenirGeste();
+    if (e.getNumberOfClicks() > 1)
+    {
+        const float m = juce::jmax (0.05f, 0.5f * std::abs (depart.plus - depart.moins));
+        prise = 0;
+        poser (-m, m);
+    }
+}
+void Course::poser (float moins, float plus)
+{
+    ctx.proc.editerCourbes ([this, moins, plus] (Mouvements& m) {
+        if (const int k = m.lienDe (param); k >= 0)
+        {
+            m.liens[k].moins = juce::jlimit (-1.0f, 1.0f, moins);
+            m.liens[k].plus = juce::jlimit (-1.0f, 1.0f, plus);
+        }
+    }, false);
+    ctx.changer();
 }
 void Course::mouseDrag (const juce::MouseEvent& e)
 {
     if (prise == 0)
         return;
     const auto z = piste();
-    const float d = (e.position.x - z.getX()) / z.getWidth() - de;
-    auto l = depart;
-    if (prise != 2)
-        l.bas = juce::jlimit (0.0f, 1.0f, l.bas + d);
-    if (prise != 1)
-        l.haut = juce::jlimit (0.0f, 1.0f, l.haut + d);
-    ctx.proc.editerCourbes ([this, l] (Mouvements& m) {
-        if (const int k = m.lienDe (param); k >= 0)
-        {
-            m.liens[k].bas = l.bas;
-            m.liens[k].haut = l.haut;
-        }
-    }, false);
+    const float d = 2 * (e.position.x - z.getX()) / z.getWidth() - 1 - de;
+    poser (depart.moins + (prise != 2 ? d : 0), depart.plus + (prise != 1 ? d : 0));
+}
+
+//======================================================================================================================
+ReglageDeCourbe::ReglageDeCourbe (Partage& c, int r, int n) : ctx (c), reglage (r), nom (n)
+{
+    slider.setRange (0, 1);
+    if (r == cVitesse)
+        slider.getProperties().set ("drozMilieu", true);
+    slider.setDoubleClickReturnValue (true, r == cAmount ? 1.0 : 0.5);
+    slider.setTooltip (u (r == cAmount    ? "La force de la courbe sur tout ce qu'elle pilote. À 0 %, les potards gardent la main."
+                          : r == cVitesse ? "Plus lente ou plus rapide que sa longueur, de x0,25 à x4. Au centre : x1."
+                                          : "Ce réglage appartient à la famille de la courbe.")
+                       + u (" Clic droit, ou une courbe glissée dessus : une autre courbe le pilote."));
+    slider.onDragStart = [this] { ctx.proc.retenirGeste(); };
+    slider.onValueChange = [this] {
+        ctx.proc.editerCourbes ([this] (Mouvements& m) {
+            auto& q = m.c[(size_t) courbe];
+            if (! q.on)
+                return;
+            q.poser (reglage, (float) slider.getValue());
+            if (reglage >= cFamille)
+                refaire (q);
+        }, false);
+        ctx.changer();
+    };
+    slider.setPopupMenuEnabled (false);
+    slider.addMouseListener (this, false);
+    addAndMakeVisible (slider);
+}
+void ReglageDeCourbe::suivre()
+{
+    if (! slider.isMouseButtonDown())
+        slider.setValue (ctx.vue.mouv.c[(size_t) courbe].lire (reglage), juce::dontSendNotification);
+    repaint();
+}
+void ReglageDeCourbe::paint (juce::Graphics& g)
+{
+    const auto& x = ctx.vue.mouv.c[(size_t) courbe];
+    if (vise)
+    {
+        g.setColour (ui::colours::hauteur.withAlpha (0.25f));
+        g.fillRoundedRectangle (getLocalBounds().toFloat(), ui::metrics::corner);
+    }
+    const auto r = getLocalBounds();
+    g.setColour (ui::colours::dim);
+    g.setFont (ui::body (13.0f));
+    g.drawText (reglage == cAmount ? juce::String ("Amount") : reglage == cVitesse ? juce::String ("Vitesse") : u (dc::infoFamille (x.fam).reglages[reglage - cFamille]),
+                r.withWidth (nom - 4), juce::Justification::centredLeft, true);
+    const float v = x.lire (reglage);
+    g.setColour (ui::colours::text);
+    g.setFont (ui::body (12.0f));
+    g.drawText (reglage == cVitesse ? "x" + juce::String (foisVitesse (v), 2) : juce::String (juce::roundToInt (100 * v)) + " %", r.withTrimmedLeft (r.getWidth() - 58).withTrimmedRight (14), juce::Justification::centredLeft);
+    if (const int k = ctx.vue.mouv.lienDe (cible()); k >= 0)
+    {
+        g.setColour (couleurCourbe (ctx.vue.mouv.liens[k].courbe));
+        g.fillEllipse (juce::Rectangle<float> (9, 9).withCentre ({ (float) getWidth() - 7, (float) getHeight() * 0.5f }));
+    }
+}
+void ReglageDeCourbe::mouseDown (const juce::MouseEvent& e)
+{
+    if (e.mods.isPopupMenu())
+        menu();
+    else if (e.eventComponent == this && e.x > getWidth() - 16 && ctx.vue.mouv.lienDe (cible()) >= 0)
+        ctx.detail (cible(), *this);
+}
+void ReglageDeCourbe::itemDropped (const SourceDetails& d)
+{
+    vise = false;
+    ctx.proc.relier (cible(), (int) d.description);
     ctx.changer();
+}
+void ReglageDeCourbe::menu()
+{
+    const auto& m = ctx.vue.mouv;
+    if (! m.c[(size_t) courbe].on)
+        return;
+    juce::Component::SafePointer<ReglageDeCourbe> moi (this);
+    juce::PopupMenu p;
+    const auto relier = [moi] (int c) { if (moi != nullptr) { moi->ctx.proc.relier (moi->cible(), c); moi->ctx.changer(); } };
+    const int k = m.lienDe (cible());
+    if (k >= 0)
+    {
+        p.addItem (u ("Régler la courbe ") + juce::String (m.liens[k].courbe + 1), [moi] { if (moi != nullptr) moi->ctx.detail (moi->cible(), *moi); });
+        p.addItem ("Retirer la courbe", [moi] { if (moi != nullptr) { moi->ctx.proc.delier (moi->cible()); moi->ctx.changer(); } });
+        p.addSeparator();
+    }
+    p.addItem ("Nouvelle courbe", m.libre() >= 0, false, [relier] { relier (-1); });
+    for (int i = 0; i < nbCourbes; ++i)
+        if (m.c[(size_t) i].on && i != courbe && ! m.boucle (i, courbe))
+            p.addColouredItem (i + 100, "Courbe " + juce::String (i + 1), couleurCourbe (i));
+    p.setLookAndFeel (&getLookAndFeel());
+    p.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (slider), [relier] (int q) { if (q >= 100) relier (q - 100); });
 }
 
 //======================================================================================================================
 VueCourbe::VueCourbe (Partage& c, bool g) : ctx (c), grande (g)
 {
-    if (g)
-        setTooltip (u ("Glisser un point : le déplacer. Glisser la ligne : la courber. Double-clic : ajouter ou enlever un point. En gris, les notes du motif."));
-    else
-        setInterceptsMouseClicks (false, false);
+    setTooltip (u ("Glisser un point : le déplacer. Glisser la ligne : la courber. Double-clic : ajouter ou enlever un point. En gris, les notes du motif."));
 }
 void VueCourbe::suivre()
 {
-    const auto& x = ctx.vue.mouv.c[(size_t) courbe];
-    const double p = ctx.proc.horlogeCourbes.load() / juce::jmax (1, (int) x.pas);
-    if (const float t = (float) (p - std::floor (p)); std::abs (t - tete) > 0.002f)
+    if (const float t = ctx.proc.tetes[(size_t) courbe].load (std::memory_order_relaxed); std::abs (t - tete) > 0.002f)
     {
         tete = t;
         repaint();
@@ -143,14 +242,14 @@ void VueCourbe::paint (juce::Graphics& g)
         for (const auto& l : ctx.vue.mouv.liens)
             if (l.courbe == courbe)
             {
-                seq = l.param >= nbParSon && l.param < 2 * nbParSon ? 1 : 0;
+                seq = juce::jmax (0, placeSon (l.param).seq);
                 break;
             }
         if (seq < ctx.vue.riff.nb)
             dessinerMini (g, z, ctx.vue.riff.v[(size_t) seq], pas, 0.45f, true);
         const auto c = couleurCourbe (courbe).withAlpha (x.muette ? 0.35f : 1.0f);
         dessinerCourbe (g, z, x.c, c, true, grande ? 2.2f : 1.8f);
-        if (grande && x.c.taille() <= 64)
+        if (x.c.taille() <= (grande ? 64 : 24))
             for (int i = 0; i < x.c.taille(); ++i)
             {
                 const auto q = place (x.c.point (i));
@@ -315,11 +414,12 @@ void CommandesCourbe::resized()
 }
 
 //======================================================================================================================
-FenetreCourbe::FenetreCourbe (Partage& c) : ctx (c), vue (c, false), commandes (c), course (c)
+FenetreCourbe::FenetreCourbe (Partage& c) : ctx (c), vue (c, false), commandes (c), amount (c, cAmount, 60), course (c)
 {
     addAndMakeVisible (vue);
     addAndMakeVisible (commandes);
     addAndMakeVisible (course);
+    addAndMakeVisible (amount);
     muette.onClick = [this] {
         const int k = ctx.vue.mouv.lienDe (param);
         if (k >= 0)
@@ -336,13 +436,14 @@ FenetreCourbe::FenetreCourbe (Partage& c) : ctx (c), vue (c, false), commandes (
         b->setWantsKeyboardFocus (false);
         addAndMakeVisible (b);
     }
-    setSize (338, 220);
+    setSize (338, 250);
     vue.setBounds (14, 36, 310, 72);
     commandes.setBounds (14, 116, 310, 26);
-    course.setBounds (14, 148, 310, 26);
-    muette.setBounds (14, 182, 100, 26);
-    retirer.setBounds (119, 182, 100, 26);
-    ouvrirPage.setBounds (224, 182, 100, 26);
+    amount.setBounds (14, 148, 310, 26);
+    course.setBounds (14, 178, 310, 26);
+    muette.setBounds (14, 212, 100, 26);
+    retirer.setBounds (119, 212, 100, 26);
+    ouvrirPage.setBounds (224, 212, 100, 26);
     setVisible (false);
 }
 FenetreCourbe::~FenetreCourbe() { juce::Desktop::getInstance().removeGlobalMouseListener (this); }
@@ -367,7 +468,8 @@ void FenetreCourbe::fermer()
 void FenetreCourbe::mouseDown (const juce::MouseEvent& e)
 {
     // un clic dans un menu ouvert (autre fenetre du systeme) ne ferme pas
-    if (e.eventComponent != nullptr && e.eventComponent->getTopLevelComponent() == getTopLevelComponent() && e.eventComponent != this && ! isParentOf (e.eventComponent))
+    if (e.eventComponent != nullptr && e.eventComponent->getTopLevelComponent() == getTopLevelComponent() && e.eventComponent != this && ! isParentOf (e.eventComponent)
+        && dynamic_cast<BarreCourbes*> (e.eventComponent) == nullptr) // une courbe de la barre se glisse sur nos reglages
         fermer();
 }
 void FenetreCourbe::suivre (bool neuf)
@@ -381,11 +483,12 @@ void FenetreCourbe::suivre (bool neuf)
         return;
     }
     const int c = ctx.vue.mouv.liens[k].courbe;
-    vue.courbe = commandes.courbe = c;
+    vue.courbe = commandes.courbe = amount.courbe = c;
     vue.suivre();
     if (! neuf)
         return;
     commandes.suivre();
+    amount.suivre();
     course.montrer (param);
     muette.setToggleState (ctx.vue.mouv.c[(size_t) c].muette, juce::dontSendNotification);
     repaint();
@@ -408,6 +511,17 @@ void FenetreCourbe::paint (juce::Graphics& g)
 }
 
 //======================================================================================================================
+static void glisserCourbe (juce::Component& de, Partage& ctx, int i)
+{
+    if (auto* d = juce::DragAndDropContainer::findParentDragContainerFor (&de); d != nullptr && ! d->isDragAndDropActive())
+    {
+        juce::Image im (juce::Image::ARGB, 90, 30, true);
+        juce::Graphics g (im);
+        dessinerCourbe (g, { 4, 4, 82, 22 }, ctx.vue.mouv.c[(size_t) i].c, couleurCourbe (i), false, 2);
+        d->startDragging (i, &de, juce::ScaledImage (im), true);
+    }
+}
+
 BarreCourbes::BarreCourbes (Partage& c) : ctx (c)
 {
     setTooltip (u ("Glisser une courbe sur un potard pour qu'elle le fasse bouger. Clic : la régler. Double-clic : la dessiner en grand. Clic sur une case vide : une nouvelle courbe, sur le prochain potard touché."));
@@ -491,13 +605,7 @@ void BarreCourbes::mouseDrag (const juce::MouseEvent& e)
     const int i = a (e.getMouseDownPosition());
     if (i < 0 || ! ctx.vue.mouv.c[(size_t) i].on || e.getDistanceFromDragStart() < 6)
         return;
-    if (auto* d = juce::DragAndDropContainer::findParentDragContainerFor (this); d != nullptr && ! d->isDragAndDropActive())
-    {
-        juce::Image im (juce::Image::ARGB, 90, 30, true);
-        juce::Graphics g (im);
-        dessinerCourbe (g, { 4, 4, 82, 22 }, ctx.vue.mouv.c[(size_t) i].c, couleurCourbe (i), false, 2);
-        d->startDragging (i, this, juce::ScaledImage (im), true);
-    }
+    glisserCourbe (*this, ctx, i);
 }
 void BarreCourbes::mouseUp (const juce::MouseEvent& e)
 {
@@ -520,13 +628,12 @@ void BarreCourbes::mouseUp (const juce::MouseEvent& e)
 //======================================================================================================================
 PageCourbes::PageCourbes (Partage& c) : Page (c)
 {
-    setInterceptsMouseClicks (true, true);
-    icone (Ic::de, "Toutes", "Une autre forme pour chaque courbe, dans la même famille.", { 18, 168, 92, 28 }, [this] {
+    icone (Ic::de, "Toutes", "Une autre forme pour chaque courbe, dans la même famille.", { 18, 168, 84, 28 }, [this] {
         auto& r = juce::Random::getSystemRandom();
         proc.editerCourbes ([&] (Mouvements& m) { for (auto& x : m.c) if (x.on) riff::varier (x, 0.5f, (uint32_t) r.nextInt()); }, true);
         ctx.changer();
     });
-    bouton ("Tout couper", "Coupe toutes les courbes, ou les rallume.", { 114, 168, 130, 28 }, [this] {
+    bouton ("Mute tout", "Coupe toutes les courbes, ou les rallume.", { 106, 168, 78, 28 }, [this] {
         bool une = false;
         for (const auto& x : ctx.vue.mouv.c)
             une |= x.on && ! x.muette;
@@ -552,35 +659,25 @@ PageCourbes::PageCourbes (Partage& c) : Page (c)
     evolue = &outil ("Évolue", "L'onglet Évolution peut la faire changer de forme.", 74, [] (CourbeRiff& q) { q.evolue = ! q.evolue; });
     x += 8;
     bouton ("Supprimer", "Retire la courbe et tous ses liens.", { x, 168, 1262 - x, 28 }, [this] {
-        const int k = ctx.courbe;
-        proc.editerCourbes ([k] (Mouvements& m) {
-            for (int i = m.liens.n; --i >= 0;)
-                if (m.liens[i].courbe == k)
-                    m.liens.retirer (i);
-            m.c[(size_t) k] = {};
-        }, true);
+        proc.editerCourbes ([k = ctx.courbe] (Mouvements& m) { m.retirerCourbe (k); }, true);
         ctx.changer();
     });
-    vue = &garder (new VueCourbe (c, true), { 258, 208, 1004, 340 });
-    for (int i = 0; i < 4; ++i)
+    fixes = pieces.size();
+    icone (Ic::de, u ("Générer").toRawUTF8(), "Ajoute une courbe qui va avec ce son et ce motif : elle choisit quoi piloter, la forme et la longueur.", { 18, 716, 226, 32 }, [this] {
+        int k = -1;
+        dit = proc.genererCourbe (k);
+        if (k >= 0)
+            ctx.courbe = k;
+        ctx.changer();
+    });
+    vue = &garder (new VueCourbe (c, true), { 258, 208, 1004, 312 });
+    for (int i = 0; i < nbLignes; ++i)
     {
-        courses[(size_t) i] = &garder (new Course (c), { 430, 590 + i * 32, 360, 26 });
-        croix[(size_t) i] = &bouton (u ("×").toRawUTF8(), "Ce réglage n'est plus piloté par la courbe.", { 794, 592 + i * 32, 24, 22 }, [this, i] { proc.delier (params[(size_t) i]); ctx.changer(); });
-        auto* s = reglages[(size_t) i] = &garder (new ui::Curseur, { 1000, 590 + i * 32, 240, 24 });
-        s->setRange (0, 1);
-        s->setTooltip (u ("Ce réglage appartient à la famille de la courbe."));
-        s->onDragStart = [this] { proc.retenirGeste(); };
-        s->onValueChange = [this, i, s] {
-            proc.editerCourbes ([&] (Mouvements& m) {
-                if (auto& q = m.c[(size_t) ctx.courbe]; q.on)
-                {
-                    q.reg.v[(size_t) i] = (float) s->getValue();
-                    refaire (q);
-                }
-            }, false);
-            ctx.changer();
-        };
+        courses[(size_t) i] = &garder (new Course (c), { 440, 562 + i * 30, 380, 26 });
+        croix[(size_t) i] = &bouton (u ("×").toRawUTF8(), "Ce réglage n'est plus piloté par la courbe.", { 824, 564 + i * 30, 24, 22 }, [this, i] { proc.delier (params[(size_t) i]); ctx.changer(); });
     }
+    for (int i = 0; i < nbReglagesCourbe; ++i)
+        reglages[(size_t) i] = &garder (new ReglageDeCourbe (c, i, 130), { 872, 562 + i * 30 + (i >= cFamille ? 14 : 0), 378, 26 });
 }
 void PageCourbes::edite (const std::function<void (CourbeRiff&)>& f)
 {
@@ -598,41 +695,61 @@ void PageCourbes::suivre (bool neuf)
                 ctx.courbe = i;
     }
     vue->courbe = commandes->courbe = ctx.courbe;
+    for (auto* q : reglages)
+        q->courbe = ctx.courbe;
     vue->suivre();
     if (! neuf)
         return;
     const auto& x = m.c[(size_t) ctx.courbe];
     vide = ! x.on;
-    for (auto* p : pieces)
-        p->setEnabled (! vide);
+    for (int i = 0; i < pieces.size(); ++i)
+        if (i != fixes) // Generer sert meme sans courbe
+            pieces[i]->setEnabled (! vide);
     commandes->suivre();
     muette->setToggleState (x.muette, juce::dontSendNotification);
     evolue->setToggleState (x.evolue, juce::dontSendNotification);
-    params = { -1, -1, -1, -1 };
+    params.fill (-1);
     size_t n = 0;
+    enPlus = 0;
     for (const auto& l : m.liens)
-        if (l.courbe == ctx.courbe && n < 4 && ! vide)
-            params[n++] = l.param;
-    for (size_t i = 0; i < 4; ++i)
+        if (l.courbe == ctx.courbe && ! vide)
+            n < params.size() ? (void) (params[n++] = l.param) : (void) ++enPlus;
+    for (size_t i = 0; i < params.size(); ++i)
     {
         courses[i]->montrer (params[i]);
         courses[i]->setVisible (params[i] >= 0);
         croix[i]->setVisible (params[i] >= 0);
-        reglages[i]->setVisible (! vide);
-        if (! reglages[i]->isMouseButtonDown())
-            reglages[i]->setValue (x.reg.v[i], juce::dontSendNotification);
+    }
+    for (auto* q : reglages)
+    {
+        q->setVisible (! vide);
+        q->suivre();
     }
     vue->repaint();
     repaint();
 }
-void PageCourbes::mouseDown (const juce::MouseEvent& e)
+void PageCourbes::mouseUp (const juce::MouseEvent& e) // au lacher : la courbe qu'on glisse ne prend pas la place de celle qu'on vise
 {
+    if (e.mouseWasDraggedSinceMouseDown())
+        return;
     for (int i = 0; i < nbCourbes; ++i)
-        if (ligne (i).contains (e.getPosition()) && ctx.vue.mouv.c[(size_t) i].on)
+        if (ligne (i).contains (e.getPosition()))
         {
-            ctx.courbe = i;
+            const bool neuve = ! ctx.vue.mouv.c[(size_t) i].on;
+            const int k = neuve ? proc.nouvelleCourbe() : i;
+            if (k >= 0)
+                ctx.courbe = k;
+            dit = neuve ? u ("Une courbe neuve. Relie-la : dans Son ou Effets, glisse-la sur un potard. Ici, glisse-la sur un réglage d'une autre courbe.") : juce::String();
             ctx.changer();
         }
+}
+void PageCourbes::mouseDrag (const juce::MouseEvent& e)
+{
+    if (e.getDistanceFromDragStart() < 6)
+        return;
+    for (int i = 0; i < nbCourbes; ++i)
+        if (ligne (i).contains (e.getMouseDownPosition()) && ctx.vue.mouv.c[(size_t) i].on)
+            glisserCourbe (*this, ctx, i);
 }
 void PageCourbes::paint (juce::Graphics& g)
 {
@@ -645,7 +762,12 @@ void PageCourbes::paint (juce::Graphics& g)
         g.setColour (ui::colours::panel.withAlpha (c.on ? 1.0f : 0.35f));
         g.fillRoundedRectangle (r, ui::metrics::corner);
         if (! c.on)
+        {
+            g.setColour (ui::colours::dim);
+            g.setFont (ui::body (16.0f));
+            g.drawText ("+", r, juce::Justification::centred);
             continue;
+        }
         g.setColour (k);
         g.fillRect (r.withWidth (3));
         if (i == ctx.courbe)
@@ -656,28 +778,33 @@ void PageCourbes::paint (juce::Graphics& g)
                 t.add (nomReglage (l.param));
         g.setColour (ui::colours::text);
         g.setFont (ui::body (13.0f));
-        g.drawText (t.joinIntoString (", "), r.reduced (12, 5).withHeight (16), juce::Justification::centredLeft, true);
+        g.drawText (juce::String (i + 1) + "  " + (t.isEmpty() ? u ("pas encore reliée") : t.joinIntoString (", ")), r.reduced (12, 5).withHeight (16), juce::Justification::centredLeft, true);
         dessinerCourbe (g, r.reduced (12, 0).withTop (r.getY() + 26).withTrimmedBottom (8), c.c, k, false, 1.5f);
     }
-    ui::drawPanel (g, { 258, 560, 1004, 166 });
+    ui::drawPanel (g, { 258, 530, 1004, 258 });
     if (vide)
     {
         g.setColour (ui::colours::text);
         g.setFont (ui::body (14.0f));
-        g.drawFittedText (u ("Aucune courbe pour l'instant. Dans Son 1, Son 2 ou Effets, fais un clic droit sur un potard, ou clique sur Assigner puis touche un potard."), { 282, 590, 900, 60 }, juce::Justification::topLeft, 2);
+        g.drawFittedText (u ("Aucune courbe pour l'instant. Générer en compose une qui va avec ce son. Ou clique sur un + à gauche, ou fais un clic droit sur un potard dans Son 1, Son 2 ou Effets."), { 282, 560, 900, 60 }, juce::Justification::topLeft, 2);
         return;
     }
-    titre (g, "Ce qu'elle pilote, et jusqu'où", 274, 570);
+    titre (g, "Ce qu'elle pilote, autour du potard", 274, 540);
     const auto& x = m.c[(size_t) ctx.courbe];
-    const auto& f = droz::courbes::infoFamille (x.fam);
-    titre (g, x.dessinee ? "Dessinée à la main : un réglage la redessine" : "La famille", 860, 570, 390);
+    titre (g, x.dessinee ? "Dessinée à la main : un réglage la redessine" : "La courbe, puis sa famille", 872, 540, 380);
     g.setFont (ui::body (13.0f));
-    for (int i = 0; i < 4; ++i)
-    {
-        g.setColour (ui::colours::text);
+    for (int i = 0; i < nbLignes; ++i)
         if (params[(size_t) i] >= 0)
-            g.drawText (nomReglage (params[(size_t) i]), 274, 590 + i * 32, 150, 26, juce::Justification::centredLeft, true);
-        g.setColour (ui::colours::dim);
-        g.drawText (u (f.reglages[i]), 860, 590 + i * 32, 136, 24, juce::Justification::centredLeft, true);
+        {
+            g.setColour (ui::colours::text);
+            g.drawText (nomReglage (params[(size_t) i]), 274, 562 + i * 30, 160, 26, juce::Justification::centredLeft, true);
+        }
+    g.setColour (ui::colours::dim);
+    if (enPlus > 0)
+        g.drawText ("et " + juce::String (enPlus) + " de plus", 640, 538, 200, 18, juce::Justification::centredRight);
+    if (dit.isNotEmpty() && params[2] < 0)
+    {
+        g.setColour (ui::colours::evolution);
+        g.drawFittedText (dit, { 274, 680, 560, 90 }, juce::Justification::bottomLeft, 4);
     }
 }

@@ -65,6 +65,21 @@ bool lire (const juce::String& t, Riff& sortie)
     return true;
 }
 
+namespace
+{
+juce::String idCible (int p)
+{
+    return estCourbe (p) ? "courbe" + juce::String (courbeDe (p) + 1) + "." + juce::String (reglageDe (p)) : table()[(size_t) p].id;
+}
+int cible (const juce::String& id)
+{
+    if (! id.startsWith ("courbe") || ! id.containsChar ('.'))
+        return indice (id);
+    const int c = id.substring (6).getIntValue() - 1, k = id.fromFirstOccurrenceOf (".", false, false).getIntValue();
+    return c >= 0 && c < nbCourbes && k >= 0 && k < nbReglagesCourbe ? cibleCourbe (c, k) : -1;
+}
+} // namespace
+
 juce::String ecrire (const Mouvements& m)
 {
     juce::StringArray l;
@@ -79,6 +94,7 @@ juce::String ecrire (const Mouvements& m)
         t << (int) x.fam << "," << (int) x.pas << "," << (x.muette ? 1 : 0) << "," << (x.evolue ? 1 : 0) << "," << (int) x.reg.graine;
         for (float r : x.reg.v)
             t << "," << juce::String (r, 4);
+        t << "," << juce::String (x.amount, 4) << "," << juce::String (x.vitesse, 4);
         if (x.dessinee)
             for (int i = 0; i < x.c.taille(); ++i)
             {
@@ -90,17 +106,17 @@ juce::String ecrire (const Mouvements& m)
     juce::StringArray q;
     for (const auto& x : m.liens)
         if (x.param >= 0)
-            q.add (table()[(size_t) x.param].id + "," + juce::String ((int) x.courbe) + "," + juce::String (x.bas, 4) + "," + juce::String (x.haut, 4));
+            q.add (idCible (x.param) + "," + juce::String ((int) x.courbe) + "," + juce::String (x.moins, 4) + "," + juce::String (x.plus, 4) + ",r");
     return l.joinIntoString (";") + "#" + q.joinIntoString (";");
 }
 
-void lire (const juce::String& t, Mouvements& sortie)
+void lire (const juce::String& t, const Valeurs& v, Mouvements& sortie)
 {
     Mouvements m;
     const auto courbes = juce::StringArray::fromTokens (t.upToFirstOccurrenceOf ("#", false, false), ";", "");
     const auto borner = [] (const juce::String& s, float a, float b) {
-        const float v = s.getFloatValue();
-        return std::isfinite (v) ? juce::jlimit (a, b, v) : a;
+        const float q = s.getFloatValue();
+        return std::isfinite (q) ? juce::jlimit (a, b, q) : a;
     };
     for (int i = 0; i < juce::jmin (nbCourbes, courbes.size()); ++i)
     {
@@ -117,6 +133,11 @@ void lire (const juce::String& t, Mouvements& sortie)
         x.reg.graine = (uint32_t) juce::jmax (1, c[4].getIntValue());
         for (int k = 0; k < droz::courbes::nombreReglages; ++k)
             x.reg.v[(size_t) k] = borner (c[5 + k], 0, 1);
+        if (c.size() >= 11)
+        {
+            x.amount = borner (c[9], 0, 1);
+            x.vitesse = borner (c[10], 0, 1);
+        }
         refaire (x);
         if (mots.size() > 1)
         {
@@ -134,10 +155,19 @@ void lire (const juce::String& t, Mouvements& sortie)
     for (const auto& mot : juce::StringArray::fromTokens (t.fromFirstOccurrenceOf ("#", false, false), ";", ""))
     {
         const auto c = juce::StringArray::fromTokens (mot, ",", "");
-        const int i = c.size() < 4 ? -1 : indice (c[0]), k = c[1].getIntValue();
-        if (i < 0 || ! table()[(size_t) i].courbable() || k < 0 || k >= nbCourbes || ! m.c[(size_t) k].on || m.lienDe (i) >= 0)
+        const int i = c.size() < 4 ? -1 : cible (c[0]), k = c[1].getIntValue();
+        if (i < 0 || k < 0 || k >= nbCourbes || ! m.c[(size_t) k].on || m.lienDe (i) >= 0)
             continue;
-        m.liens.push ({ (int16_t) i, (uint8_t) k, borner (c[2], 0, 1), borner (c[3], 0, 1) });
+        if (estCourbe (i) ? ! m.c[(size_t) courbeDe (i)].on || m.boucle (k, courbeDe (i)) : ! table()[(size_t) i].courbable())
+            continue;
+        float a = borner (c[2], -1, 1), b = borner (c[3], -1, 1);
+        if (c[4] != "r" && ! estCourbe (i)) // jusqu'a la 0.2 : deux places fixes, et non un ecart autour du potard
+        {
+            const float ici = table()[(size_t) i].versPart (v[(size_t) i]);
+            a -= ici;
+            b -= ici;
+        }
+        m.liens.push ({ (int16_t) i, (uint8_t) k, a, b });
     }
     sortie = m;
 }

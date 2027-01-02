@@ -13,10 +13,11 @@ Un double synthé de riffs pour le live : deux séquences pensées ensemble, cha
 
 ## Signal
 
-- Motif : un générateur écrit une ou deux séquences (2 à 128 pas), en la mineur ; la tonalité et le mode les transposent à la lecture.
-- Chaque son : source (Analog, FM, Wavetable, String, Mallet), un filtre par note (Ladder, Diode, Scream, Vowel), EQ 1, saturation (Tube, Diode, Fuzz, Fold), EQ 2, compression et sidechain, niveau. Une séquence éteinte n'est pas calculée.
-- Effets : Convolution, Stereo et Lo-fi dans l'ordre choisi, sur un son ou les deux ; Delay et Reverb avec un envoi par son ; Limiter. Un effet éteint n'est pas calculé. Volume, puis une sécurité transparente sous -2 dB.
-- Jusqu'à huit courbes ; une courbe peut piloter plusieurs réglages, chacun avec sa course.
+- Motif : un générateur écrit une ou deux séquences (2 à 128 pas), en la mineur ; la tonalité et le mode les transposent à la lecture. Chaque grille s'écrit aussi à la main : flèche, crayon, gomme, force des notes, copier et coller.
+- Joue avec : chaque séquence peut écouter une piste de la Drum Machine ou un autre synthé Droz et la suivre, l'éviter, jouer à l'unisson ou lui répondre. Elle se cale sur ce que l'autre a joué à la mesure d'avant. Le choix se règle des deux côtés : bouger l'un bouge l'autre, dès que l'autre plugin connaît ce lien. Les notes écrites ne changent pas.
+- Chaque son : source (Analog, FM, Wavetable, String, Mallet), une enveloppe de volume (Attack, Decay, Sustain sur Analog et Wavetable, Release), un filtre par note (Ladder, Diode, Scream, Vowel) avec son Env Amount, EQ 1, saturation (Tube, Diode, Fuzz, Fold), EQ 2, compression et sidechain, niveau. Filtre, EQ, saturation et compression s'éteignent chacun. Une séquence éteinte n'est pas calculée.
+- Effets : Convolution, Stereo et Lo-fi dans l'ordre choisi en glissant leur titre, sur un son ou les deux ; en mode Cross, les deux sons se croisent de gauche à droite, de plus en plus lentement jusqu'à rester fixes ; Delay et Reverb avec un envoi par son ; Limiter. Un effet éteint n'est pas calculé. Volume, puis une sécurité transparente sous -2 dB.
+- Jusqu'à huit courbes ; une courbe peut piloter plusieurs réglages, chacun avec sa course. Cette course est relative : elle part de la position du potard et le suit quand on le tourne. Une courbe peut aussi piloter les réglages d'une autre courbe (amplitude, vitesse et les autres), sans boucle.
 - Entrée MIDI : les notes jouent le son 1, le son 2, transposent ou écrivent le noyau ; canal 16 : commandes. Sortie stéréo. Calé au tempo.
 
 ## Reglages en facade
@@ -44,11 +45,11 @@ Ceux qu'on tient pendant le live. Les autres sont dans les onglets Motifs, Son 1
 
 ## Qualite attendue
 
-La saturation est suréchantillonnée quatre fois ; sa latence, courte et constante, est annoncée à l'hôte. Charge mesurée à 48 kHz sur une machine de test (pas encore sur le PC de Zomban) : environ 8 % d'un cœur pour un son, 14 % pour deux, 25 à 30 % avec les six effets. Pousser la saturation, la compression ou la convolution ne fait pas sauter le volume. Pas de position neutre : c'est un instrument.
+La saturation est suréchantillonnée quatre fois ; sa latence, courte et constante, est annoncée à l'hôte. Charge mesurée à 48 kHz sur une machine de test (pas encore sur le PC de Zomban) : environ 8 % d'un cœur pour un son, 14 % pour deux, environ 30 % avec les six effets. Pousser la saturation, la compression ou la convolution ne fait pas sauter le volume. Pas de position neutre : c'est un instrument.
 
 ## Comment on verifie
 
-- `DrozRiff_plugin_tests` : les motifs comparés note à note au banc d'essai que Zomban a joué, le noyau intact pendant l'évolution, les droits de l'évolution, les courbes, les presets, la lecture, le drop, les mémoires, Cosmogony, chaque effet sur chaque source, les extrêmes.
+- `DrozRiff_plugin_tests` : les motifs comparés note à note au banc d'essai que Zomban a joué, le noyau intact pendant l'évolution, les droits de l'évolution, les courbes, les presets, la lecture, le drop, les mémoires, Cosmogony, chaque effet sur chaque source, l'enveloppe et les interrupteurs, le jeu avec les autres plugins, les extrêmes.
 - `DrozRiff_plugin_tests niveaux` : le volume perçu de chaque son et de chaque preset. `mesures` : la charge. `rendus <dossier>` : les 27 presets en WAV.
 - À l'oreille, dans Bitwig avec Cosmogony : « Deux horloges », puis « Acid velours » en bougeant Ouverture et Mordant ; « Pizz imbriqué » pour juger le cello et le violon ; « Lourd et saturé » avec le kick de la Drum Machine ; puis un drop avec chacune des trois arrivées.
 
@@ -61,6 +62,10 @@ La saturation est suréchantillonnée quatre fois ; sa latence, courte et consta
 ## Questions ouvertes
 
 - SUPPOSE : les projets faits avec la 0.1 repartent sur les réglages de la 0.2, les deux synthèses n'ayant presque rien en commun.
+- SUPPOSE : les projets et mémoires de la 0.2 gardent leur son : la course de chaque courbe est convertie autour du potard. Exception : avec Mouvement ou la macro 5 loin de leur départ, la courbe revient vers le potard et non plus vers le milieu de sa course.
+- SUPPOSE : Stereo a un quatrième mode, Cross. Une automation de ce choix écrite avec la 0.2 est à refaire ; les projets, eux, gardent leur mode.
+- SUPPOSE : « Joue avec » n'est ni dans les presets ni dans les mémoires, car il dépend du projet ouvert.
+- SUPPOSE : « Réglages seuls » garde la source, le type et les interrupteurs, et ne tire que les potards.
 - SUPPOSE : les mémoires d'un snapshot de Cosmogony rappellent la même case quelle que soit la Galaxy.
 - SUPPOSE : l'énergie de Cosmogony ouvre les filtres, sans toucher aux notes.
 - SUPPOSE : pendant la montée la boucle se resserre (8, 4 puis 2 pas), avec un court silence de deux pas avant l'arrivée.

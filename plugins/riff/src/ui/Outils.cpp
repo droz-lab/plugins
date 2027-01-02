@@ -10,8 +10,14 @@ juce::Colour couleurCourbe (int i) { return ui::colours::track (i); }
 
 juce::String nomReglage (int p)
 {
+    if (estCourbe (p))
+    {
+        static constexpr const char* n[] = { "Amount", "Vitesse" };
+        const int k = reglageDe (p);
+        return "Courbe " + juce::String (courbeDe (p) + 1) + ", " + (k < cFamille ? juce::String (n[k]) : u ("réglage ") + juce::String (k - cFamille + 1));
+    }
     const auto& d = table()[(size_t) p];
-    return p < 2 * nbParSon ? d.nom.substring (2) + " " + d.nom.substring (0, 1) : d.nom;
+    return placeSon (p).seq >= 0 ? d.nom.substring (2) + " " + d.nom.substring (0, 1) : d.nom;
 }
 
 //======================================================================================================================
@@ -53,7 +59,8 @@ void Pot::suivre()
     const auto& m = ctx.vue.mouv;
     const int k = courbable ? m.lienDe (param) : -1;
     const int c = k >= 0 ? m.liens[k].courbe : -1;
-    const float b = k >= 0 ? m.liens[k].bas : 0, a = k >= 0 ? m.liens[k].haut : 0;
+    const float ici = k >= 0 ? ctx.proc.partCible (param) : 0, am = c >= 0 ? m.c[(size_t) c].amount : 0;
+    const float b = k >= 0 ? juce::jlimit (0.0f, 1.0f, ici + am * m.liens[k].moins) : 0, a = k >= 0 ? juce::jlimit (0.0f, 1.0f, ici + am * m.liens[k].plus) : 0;
     const float v = ctx.proc.entendu[(size_t) param].load (std::memory_order_relaxed);
     const float x = ! courbable || std::abs (v - ctx.proc.valeur (param)) < 1.0e-4f * (table()[(size_t) param].max - table()[(size_t) param].min)
                         ? -1.0f : table()[(size_t) param].versPart (v);
@@ -200,6 +207,37 @@ void GrilleChoix::resized()
             r.add (boutons[k++]);
         ui::placerBoutons (r, { 0, i * (h + 4), getWidth(), h });
     }
+}
+
+DeuxSons::DeuxSons (PluginProcessor& p, int i)
+    : lien (p.parametre (i), [this] (float v) {
+          voulu = juce::roundToInt (v);
+          for (int k = 0; k < 2; ++k)
+              b[(size_t) k].setToggleState (voulu == 2 || voulu == k, juce::dontSendNotification);
+      })
+{
+    for (int k = 0; k < 2; ++k)
+    {
+        auto& x = b[(size_t) k];
+        x.setButtonText ("Son " + juce::String (k + 1));
+        x.setTooltip (u ("L'effet passe sur ce son, ou pas. Il en reste toujours un : pour aucun, éteins l'effet."));
+        x.setWantsKeyboardFocus (false);
+        x.onClick = [this, &p, i, k] {
+            const int neuf = voulu == 2 ? 1 - k : voulu == k ? voulu : 2;
+            if (neuf == voulu)
+                return;
+            p.retenirGeste (i);
+            lien.setValueAsCompleteGesture ((float) neuf);
+        };
+        addAndMakeVisible (x);
+    }
+    lien.sendInitialUpdate();
+}
+void DeuxSons::resized()
+{
+    const int w = (getWidth() - 4) / 2;
+    b[0].setBounds (0, 0, w, getHeight());
+    b[1].setBounds (w + 4, 0, getWidth() - w - 4, getHeight());
 }
 
 Choix::Choix (PluginProcessor& p, int i, const char* n)
