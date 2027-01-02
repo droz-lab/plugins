@@ -164,7 +164,7 @@ private:
     void menuAxes (int pad);
     void accorderPads();
     void accorderGrille();
-    juce::TextButton ecouter { fr ("Écouter") }, reglages { fr ("Réglages de piste") }, importe { "Importer" }, retireSample { "Retirer" }, aligner { "Aligner les phases" };
+    juce::TextButton ecouter { fr ("Écouter") }, reglages { fr ("Piste") }, drozSnare { "Droz Snare" }, importe { "Importer" }, retireSample { "Retirer" }, aligner { "Aligner les phases" };
     juce::ComboBox variante;
     std::array<juce::TextButton, 4> vues;
     juce::TextButton voirCouches { "Couches" }, voirSomme { "Somme" }, voirBasse { "Basse" };

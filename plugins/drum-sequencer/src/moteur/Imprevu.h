@@ -262,9 +262,9 @@ private:
     {
         const int h = q.N / 2, t = h / 2;
         // D'abord a l'interieur de la premiere moitie, pour les pistes qui se repetent deja d'une moitie a l'autre
-        if (x > 0.45 && t % q.bt == 0 && (q.sorte[v] == Sorte::hat || q.sorte[v] == Sorte::percu))
+        if (x > 0.42 && t % q.bt == 0 && (q.sorte[v] == Sorte::hat || q.sorte[v] == Sorte::percu))
             for (int s = t; s < h; ++s)
-                if (peut (v, s) && 0.45 + H (v, s % t, 25) * 0.5 < x)
+                if (peut (v, s) && 0.42 + H (v, s % t, 25) * 0.53 < x)
                     q.piste[v][s] = q.piste[v][s - t];
         for (int s = h; s < q.N; ++s)
             if (peut (v, s) && H (v, s, 14) * H (v, s, 14) * 0.9 < x && ! (q.sorte[v] == Sorte::kick && q.piste[v][s - h].on && snareLa (s)))

@@ -85,6 +85,7 @@ struct Contexte
     std::function<void (int)> choisirSonGroupe;          // la meme, pour toutes les sortes de sons d'un groupe
     std::function<void (int)> sonsProches;               // la meme, rangee du plus proche au plus lointain
     std::function<void (bool)> ouvrirCartes;             // la bibliotheque de patterns, ou celle des kits (vrai)
+    std::function<void()> ouvrirSnareYoy;                // l'ecran de Droz Snare sur la piste choisie
     std::function<void()> selectionChange;
     std::function<void (const juce::String&)> dire;      // message dans le pied
 
@@ -120,7 +121,7 @@ struct Contexte
     void varier (int i)
     {
         if (p.varier ({ i }) == 0)
-            return dire (m.extra[(size_t) i].cadenas ? fr ("Cette piste est au cadenas : le dé n'y touche pas.") : fr ("Pas d'autre sample proche dans les dossiers visibles."));
+            return dire (! m.extra[(size_t) i].cadenas && m.extra[(size_t) i].yoy.isNotEmpty() ? fr ("Cette snare vient de Droz Snare : son dé est dans son écran.") : m.extra[(size_t) i].cadenas ? fr ("Cette piste est au cadenas : le dé n'y touche pas.") : fr ("Pas d'autre sample proche dans les dossiers visibles."));
         p.ecouter (i);
         dire (fr ("Varié : ") + p.modele().nom (i) + fr (". Ctrl + Z revient."));
     }
@@ -217,6 +218,8 @@ inline void sonVoisin (Contexte& c, int piste, int sens)
             }
             return;
         }
+        if (c.m.extra[(size_t) piste].yoy.isNotEmpty())
+            return c.dire (fr ("Cette snare vient de Droz Snare : ses presets sont dans son écran."));
         return c.dire (fr ("Ce sample n'est pas dans tes dossiers : passe par la bibliothèque pour en changer."));
     }
     const auto v = sonsPour (p.machine);

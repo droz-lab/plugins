@@ -1380,6 +1380,25 @@ juce::StringArray PluginProcessor::pistesDuLive() const
     return noms;
 }
 
+bool PluginProcessor::lieARiff (int role) const
+{
+    uint64_t qui[1];
+    const auto s = structure();
+    return s.lien[role] != 0 && pistesBoson.chercher (droz::boson::Source::riff, s.lienNom[role], qui, 1) > 0;
+}
+
+bool PluginProcessor::nomDuVoisin (uint32_t bas, juce::String& n) const
+{
+    char nom[droz::boson::tailleNomPiste];
+    for (const auto& a : instancesVues)
+        if (const uint64_t inst = a.load (std::memory_order_relaxed); inst != 0 && (uint32_t) (inst & 0xffffffull) == bas && pistesBoson.lire (inst, nom))
+        {
+            n = juce::String::fromUTF8 (nom);
+            return true;
+        }
+    return false;
+}
+
 void PluginProcessor::resoudreLiens()
 {
     char nom[droz::boson::tailleNomPiste];

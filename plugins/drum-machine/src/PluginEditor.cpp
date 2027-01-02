@@ -6,7 +6,7 @@ using namespace ddm;
 using ddm::ui::fr;
 
 PluginEditor::PluginEditor (PluginProcessor& p)
-    : AudioProcessorEditor (&p), processor (p), c (p), pageKit (c), pageSon (c), pageMix (c), pageBiblio (c), bandePas (c), pageLive (c), cartes (c)
+    : AudioProcessorEditor (&p), processor (p), c (p), pageKit (c), pageSon (c), pageMix (c), pageBiblio (c), bandePas (c), pageLive (c), cartes (c), ecranSnare (c)
 {
     processor.accorder(); // la grille connait les pistes du kit des la premiere image
     c.m = processor.modele();
@@ -132,6 +132,9 @@ PluginEditor::PluginEditor (PluginProcessor& p)
 
     contenu.addChildComponent (cartes);
     cartes.setBounds (12, 50, largeurBase - 24, 874);
+    contenu.addChildComponent (ecranSnare);
+    ecranSnare.setBounds (0, droz::ui::metrics::header, largeurBase, hauteurBase - droz::ui::metrics::header - 30);
+    c.ouvrirSnareYoy = [this] { ecranSnare.ouvrir (c.piste); };
     seqVue.ouvrirPatterns = [this] (uint32_t roles) { cartes.ouvrir (false, roles); };
     auto& carte = seqVue.laCarte();
     carte.nom = [this] { return cartes.nomEnCours(); };
@@ -176,6 +179,7 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     };
 
     look.curseursPoint = true; // la serie du live
+    look.potardsCorps = true; // 02/01/2027, Zomban : « comme dans ccb rack »
     setWantsKeyboardFocus (true);
     // Apres avoir ajoute les controles : c'est ce qui leur fait reprendre l'habillage (zones de texte comprises).
     setLookAndFeel (&look);
@@ -216,6 +220,7 @@ PluginEditor::~PluginEditor()
     contenu.removeMouseListener (&temoin);
     processor.exporteur().fini = nullptr; // l'export en cours continue sans la fenetre
     stopTimer();
+    ecranSnare.fermer(); // avant de rendre l'habillage
     pageSon.lacherPads();
     pageLive.lacher();
     processor.finirGestes(); // l'hote peut fermer la fenetre pendant un glisser
@@ -231,6 +236,7 @@ void PluginEditor::ouvrir (int laquelle)
 {
     laquelle = juce::jlimit (0, (int) nbPages - 1, laquelle);
     cartes.fermer();
+    ecranSnare.fermer();
     if (laquelle == page)
         return;
     if (page == live)
@@ -446,6 +452,8 @@ bool PluginEditor::keyPressed (const juce::KeyPress& k)
             ouvrir (i);
             return true;
         }
+    if (ecranSnare.isVisible())
+        return ecranSnare.keyPressed (k);
     if (cartes.isVisible())
         return cartes.keyPressed (k);
     if (page == sequences) // elle a deja pris les siennes
@@ -542,6 +550,7 @@ void PluginEditor::battre()
     accorderBulles();
     if (cartes.isVisible())
         cartes.tic();
+    ecranSnare.tic();
     const bool ds = processor.sequenceurVivant.load(), ici = processor.seqActif(), sons = bPages[synthese].allume();
     if (ds != dsVu || ici != seqVu || sons != sonVu || (tempsMessage > 0 && --tempsMessage == 0))
     {
