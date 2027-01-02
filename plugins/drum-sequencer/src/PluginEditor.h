@@ -92,6 +92,9 @@ public:
 
     int mesureVue() const;
     int barVue() const;
+    int longueur (int v) const noexcept { return dds::longueurPiste (vu, v); }
+    /** Ce qui change la carte sans etre dans les reglages du pattern : fills et arc. */
+    int empreinteJeu() const;
     /** Ce que montre une case, et ou elle est (tests). */
     dds::Pas pasMontre (int v, int s) { calculer(); const auto q = vueIci (v, s); return q.calque ? q.x.x : q.dessous; }
     /** Une note se voit-elle, et est-elle pale (muette dans cette mesure) ? */
@@ -131,7 +134,6 @@ private:
     juce::Rectangle<float> rectCase (juce::Rectangle<int> zone, int v, int s) const;
     /** Colonnes affichees : la mesure, ou plus si une piste est plus longue (polymetrie). */
     int colonnes() const noexcept;
-    int longueur (int v) const noexcept { return dds::longueurPiste (vu, v); }
     bool caseSous (juce::Point<int> p, int& v, int& s) const;
     juce::Rectangle<int> boutonMuet (juce::Rectangle<int> zone, int v) const;
     juce::Rectangle<int> boutonSolo (juce::Rectangle<int> zone, int v) const;
@@ -841,6 +843,7 @@ private:
     bool fixe = false, pose = false;
     int attente = 0, vS = -1, sS = -1, yInfluences = 0;
     uint32_t suspendusVus = 0;
+    int jeuVu = 0;
     int mesureVue = -1;
     uint32_t versionVue = 0;
     std::array<Curseur, 5> reglages; // velocite, probabilite, ecart, roll, hauteur

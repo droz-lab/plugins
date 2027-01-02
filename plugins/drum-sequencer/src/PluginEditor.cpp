@@ -214,13 +214,22 @@ void Grille::calculer()
     aCalculer = false;
 }
 
+int Grille::empreinteJeu() const
+{
+    uint32_t h = 17;
+    for (auto* id : { "fills", "type_fill", "longueur_fill", "arc", "arc_forme", "arc_profondeur" })
+        if (const auto* x = processor.apvts.getRawParameterValue (id))
+            h = h * 31u + (uint32_t) juce::roundToInt (x->load() * 8.0f);
+    return (int) (h & 0xffffffu);
+}
+
 /** La carte de ce qui sonne, refaite quand le pattern, le cycle (ou, avec un arc, la mesure) change. */
 void Grille::suivreJouee (int bar)
 {
     if (processor.sons() == nullptr)
         return;
     const auto cq = processor.calques();
-    int h = bar / 4 * 8;
+    int h = bar / 4 * 8 + empreinteJeu();
     for (int i = 0; i < 4; ++i)
         h = h * 2 + (cq.variation[i] ? 1 : 0) + (cq.fill[i] ? 2 : 0);
     if (h == cycleJoue)
@@ -2185,6 +2194,7 @@ void FicheCase::relire()
     suspendusVus = processor.suspendus.load();
     versionVue = processor.versionEditionsUI();
     mesureVue = f.mesure;
+    jeuVu = grille.empreinteJeu();
     const juce::ScopedValueSetter<bool> garde (pose, true);
     const int valeurs[] = { f.pas.vel, f.pas.prob, f.pas.ecart, rangRoll (f.pas.roll), f.pas.pt };
     for (size_t i = 0; i < reglages.size(); ++i)
@@ -2238,7 +2248,12 @@ void FicheCase::ecrire()
     x.ajout = x.deplace = false;
     processor.ecrirePas (f.partie, f.v, f.s, x);
     grille.repaint();
-    relire();
+    if (! isMouseButtonDown (true))
+        return relire();
+    f.pas = x; // tant qu'on tire, la fiche reste sur sa mesure, meme si la lecture passe a la suivante
+    f.dessinee = true;
+    versionVue = processor.versionEditionsUI() - 1;
+    repaint();
 }
 
 void FicheCase::tic()
@@ -2247,9 +2262,9 @@ void FicheCase::tic()
         return fixe || isVisible() ? fermer() : void();
     if (fixe)
     {
-        if (f.v >= grille.nbV)
+        if (f.v >= grille.nbV || f.s >= grille.longueur (f.v))
             return fermer();
-        if (! isMouseButtonDown (true) && (suspendusVus != processor.suspendus.load() || versionVue != processor.versionEditionsUI() || mesureVue != grille.mesureVue()))
+        if (! isMouseButtonDown (true) && (suspendusVus != processor.suspendus.load() || versionVue != processor.versionEditionsUI() || mesureVue != grille.mesureVue() || jeuVu != grille.empreinteJeu()))
             relire();
         return;
     }
@@ -2269,7 +2284,7 @@ void FicheCase::tic()
         return;
     if (++attente == 6)
         montrer (v, s);
-    else if (attente > 6 && isVisible() && (suspendusVus != processor.suspendus.load() || versionVue != processor.versionEditionsUI() || mesureVue != grille.mesureVue()))
+    else if (attente > 6 && isVisible() && (suspendusVus != processor.suspendus.load() || versionVue != processor.versionEditionsUI() || mesureVue != grille.mesureVue() || jeuVu != grille.empreinteJeu()))
         relire();
 }
 
@@ -6847,8 +6862,11 @@ void Contenu::appliquerDisposition()
     arcProfondeurBox.setVisible (pageVisible (1));
     panneauInteractions.setVisible (pageVisible (2));
     if (pageVisible (2))
+    {
         panneauInteractions.maj();
-        jeuGroove.maj();
+        if (integree())
+            jeuGroove.maj();
+    }
     courbesPanneau.setVisible (pageVisible (3));
     infos[5].setVisible (pageVisible (3));
     pads.setVisible (pageVisible (4) || pageVisible (pageLive));
@@ -7051,8 +7069,11 @@ void Contenu::timerCallback()
     if (pageVisible (1) && compteur % 4 == 0)
         panneauStructure.repaint();
     if (pageVisible (2) && compteur % 20 == 0)
+    {
         panneauInteractions.maj();
-        jeuGroove.maj();
+        if (integree())
+            jeuGroove.maj();
+    }
     if (compteur % 10 == 0)
     {
         for (auto* pj : { &padA, &padB, &padC, &padD })

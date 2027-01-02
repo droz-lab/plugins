@@ -854,6 +854,8 @@ int PluginProcessor::Jeu::cycleDe (int bar) const noexcept
     const int cy0 = std::max (0, (bar + sautEvo) / 4);
     if (doses == nullptr)
         return evolution > 0.0 ? std::min (retour > 0 ? cy0 % retour : cy0, E::maxCycles) : 0;
+    if ((sans & eEvolution) != 0)
+        return 0;
     const int cy = cy0 % (retour > 0 ? std::min (retour, E::maxCycles) : E::maxCycles); // elle ne s'arrete jamais : au bout, un nouveau depart
     for (int c = 1; c <= cy; ++c)
         if (E::doseDe (*doses, c, evolution) > 0.0)
@@ -1814,17 +1816,19 @@ void PluginProcessor::dessinerCourbe (int i)
     publierEditions();
 }
 
-void PluginProcessor::garderEvolution()
+bool PluginProcessor::garderEvolution()
 {
     auto J = std::make_unique<Jeu>();
     J->x = instantane();
+    for (int i = 0; integration != nullptr && i < dds::nbValeurs; ++i)
+        J->x.val[i] = valeurJouee (i); // macros, Build et effets suspendus : comme on l'entend
     reglerVie (*J);
     J->calculer();
     const int cy = hostPlaying.load() ? std::max (0, mesureJouee.load() / 4) : 0;
     const bool ici = integration != nullptr;
     const int cyIci = ici ? cycleEvolution() : cy;
     if ((! ici && J->evolution <= 0.0) || cyIci <= 0)
-        return;
+        return false;
     const dds::Motif *A, *B;
     if (ici)
         J->r.variation = reglages().variation;
@@ -1850,6 +1854,7 @@ void PluginProcessor::garderEvolution()
         prm->setValueNotifyingHost (0.0f);
         prm->endChangeGesture();
     }
+    return true;
 }
 
 void PluginProcessor::verrouillerFill()
@@ -3655,6 +3660,8 @@ std::vector<PluginProcessor::NoteExport> PluginProcessor::notesExport (const Opt
 {
     auto J = std::make_unique<Jeu>();
     J->x = instantane();
+    for (int i = 0; integration != nullptr && i < dds::nbValeurs; ++i)
+        J->x.val[i] = valeurJouee (i); // macros, Build et effets suspendus : comme on l'entend
     if (o.piste >= 0) // clip d'une piste : le solo des autres pistes ne la coupe pas
         for (auto& so : J->x.ed.solo)
             so = 0;
@@ -3684,6 +3691,9 @@ uint32_t PluginProcessor::effetsActifs() const
     b |= oui (pVal[dds::vFills]) ? eFills : 0u;
     b |= oui (pVal[dds::vArc]) ? eArc : 0u;
     b |= oui (pVal[dds::vEvolution]) ? eEvolution : 0u;
+    if (hostPlaying.load()) // reglage revenu a zero, mais le pattern garde ce qu'elle a fait
+        for (const auto& d : dosesEvo)
+            b |= d.load (std::memory_order_relaxed) > 0.0f ? eEvolution : 0u;
     for (int i = 0; i < editionsUI.courbes.nb; ++i)
         b |= editionsUI.courbes.c[i].on != 0 ? eCourbes : 0u;
     b |= integration->macrosPoussees().isNotEmpty() ? eMacros : 0u;
@@ -3735,6 +3745,8 @@ std::vector<PluginProcessor::CCExport> PluginProcessor::ccExport (const OptionsE
         return out;
     auto J = std::make_unique<Jeu>();
     J->x = instantane();
+    for (int i = 0; integration != nullptr && i < dds::nbValeurs; ++i)
+        J->x.val[i] = valeurJouee (i); // macros, Build et effets suspendus : comme on l'entend
     reglerVie (*J);
     J->calculer();
     const double f = facteurExport (o);
@@ -4137,16 +4149,16 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
     {
         sautA = ppq0;
         avanceSaut = enAvance;
-        resteNb = enRetardNb;
-        reste = enRetard;
+        for (int i = 0; i < enRetardNb && resteNb < (int) reste.size(); ++i) // un tour plus court que le retard : les precedents attendent encore
+            reste[(size_t) resteNb++] = enRetard[(size_t) i];
     }
     else if (! raccord)
     {
         sautA = -1.0e18;
-        avanceSaut = 0;
+        avanceSaut.fill (0);
         resteNb = 0;
     }
-    enAvance = 0;
+    enAvance.fill (0);
     enRetardNb = 0;
     if (jumped)
     {
@@ -4225,7 +4237,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             else
                 quantifCosmo = 0;
         }
-        // 0.13 : tonalite. Les sons sont supposes en do : en la, kick, snare et percus descendent de 3 bord-tons.
+        // 0.13 : tonalite. Les sons sont supposes en do : en la, kick, snare et percus descendent de 3 demi-tons.
         {
             int d = 0;
             if (entendu && tonaliteCosmogony.load() && integration == nullptr) // avec ses sons, la Drum Machine s'accorde elle-meme
@@ -4333,7 +4345,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
                 if (const int arc = jeu->cq.arc; arc > 0)
                 {
                     // 0.13 (Zomban) : un arc tourne, l'impact tombe sur sa fin (quand il repart), pas a la mesure suivante.
-                    // Montee de la longueur choisie si elle tient, sinon plus courte ; moins d'une bord-montee (ou moins
+                    // Montee de la longueur choisie si elle tient, sinon plus courte ; moins d'une demi-montee (ou moins
                     // d'une mesure) avant la fin : on vise la fin de l'arc suivant.
                     const int64_t A = static_cast<int64_t> (arc) * N;
                     int64_t fin = (v0 / A + 1) * A + dec;
@@ -4462,38 +4474,45 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
             }
             const auto& K = J.kit;
             const float energie = static_cast<float> (J.r.energie);
+            std::array<uint8_t, dds::maxPistes> rang {}; // coups deja vus de ce pas, par piste (un roll en a plusieurs)
             coupsDuPas (J, n, secParPpq, -1, true, true, [&] (int v, double on, double off, int note, int vel, int cc, int ccv, int pt, const ModFill& mf, bool) {
                 // Appartenance au bloc decidee sur l'echantillon arrondi : meme resultat quelle que soit la taille de bloc.
                 auto oOn = offsetOf (on);
-                if (integration != nullptr)
+                auto oOff = offsetOf (off);
+                bool joue = true;
+                if (integration != nullptr && v < dds::maxPistes)
                 {
                     const double place = static_cast<double> (n) * J.p;
                     if (place < sautA - bord)
                         return; // avant le saut : il est deja parti, ou finit avec l'ancienne ligne de temps
+                    const int j = rang[(size_t) v]++;
                     const bool avant = place >= ppq1 - bord;
-                    if (place < sautA + 0.1 && (avanceSaut >> v & 1u) != 0)
-                        return; // en avance sur sa place : l'ancienne ligne de temps l'a joue
-                    if (on < sautA && place < sautA + 0.25)
+                    if (place < sautA + 0.1 && j < avanceSaut[(size_t) v])
+                        joue = false; // en avance sur sa place : l'ancienne ligne de temps l'a joue
+                    else if (on < sautA && place < sautA + 0.25)
                     {
-                        if (! jumped)
-                            return;
-                        oOn = 0;
+                        joue = jumped;
+                        if (jumped)
+                            oOn = 0;
                     }
-                    else if (on >= debutCoups - 1.0e-9 && oOn < 0)
-                        oOn = 0;
-                    else if (offsetOf (on + ppq0 - debutCoups) < 0)
-                        return; // parti au bloc d'avant
-                    if (avant && oOn >= 0 && oOn < numSamples)
-                        enAvance |= 1u << v;
-                    if (! avant && oOn >= numSamples && enRetardNb < (int) enRetard.size() && v < dds::maxPistes)
-                        enRetard[(size_t) enRetardNb++] = { (int) (oOn - numSamples), v, note, vel, K.son[v], energie, cc, ccv, pt, mf };
+                    else if (on < debutCoups - 1.0e-9 && offsetOf (on + ppq0 - debutCoups) < 0)
+                        joue = false; // parti au bloc d'avant
+                    else
+                        oOn = std::max<int64_t> (0, oOn);
+                    if (avant && place < ppq1 + 0.1 && (! joue || oOn < numSamples))
+                        ++enAvance[(size_t) v];
+                    if (joue)
+                        oOff = std::max (oOff, oOn + 1);
+                    if (! avant) // si le DAW saute au bloc suivant, ce coup finit quand meme (et sa note s'arrete)
+                        for (const bool debut : { true, false })
+                            if (const auto o = debut ? oOn : oOff; o >= numSamples && enRetardNb < (int) enRetard.size() && (debut || oOn >= numSamples))
+                                enRetard[(size_t) enRetardNb++] = { (int) (o - numSamples), v, note, debut ? vel : 0, K.son[v], energie, debut ? cc : -1, debut ? ccv : 0, debut ? pt : 0, debut ? mf : ModFill {} };
                 }
-                if (oOn >= 0 && oOn < numSamples && nbEv < maxEv)
+                if (joue && oOn >= 0 && oOn < numSamples && nbEv < maxEv)
                 {
                     evs[(size_t) nbEv++] = { (int) oOn, v, note, vel, K.son[v], energie, cc, ccv, pt, mf };
                     coups[(size_t) v].fetch_add (1, std::memory_order_relaxed);
                 }
-                const auto oOff = offsetOf (off);
                 if (oOff >= 0 && oOff < numSamples && nbEv < maxEv)
                     evs[(size_t) nbEv++] = { (int) oOff, v, note, 0, K.son[v], energie, -1, 0, 0, {} };
             }, &T, decalTonal, integration != nullptr ? 0 : (sortieModsFills.load() <= 1 ? sortieModsFills.load() : -1), tonalEnvoye);
@@ -4506,7 +4525,7 @@ void PluginProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::Midi
         if (e.sample < numSamples && nbEv < maxEv)
         {
             evs[(size_t) nbEv++] = e;
-            coups[(size_t) e.piste].fetch_add (1, std::memory_order_relaxed);
+            coups[(size_t) e.piste].fetch_add (e.vel > 0 ? 1u : 0u, std::memory_order_relaxed);
             e = reste[(size_t) --resteNb];
             continue;
         }

@@ -1286,14 +1286,16 @@ void testBoucle()
     auto& p = *tas_p;
     auto& a = p.seq->apvts;
     const double sr = 44100.0;
-    const int bloc = 512;
-    p.setRateAndBufferSizeDetails (sr, bloc);
-    p.prepareToPlay (sr, bloc);
+    const int blocMax = 512;
+    int bloc = blocMax;
+    p.setRateAndBufferSizeDetails (sr, blocMax);
+    p.prepareToPlay (sr, blocMax);
+    p.sortieMidi = true;
     Tete t;
     p.setPlayHead (&t);
-    juce::AudioBuffer<float> b (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), bloc);
+    juce::AudioBuffer<float> b (std::max (p.getTotalNumInputChannels(), p.getTotalNumOutputChannels()), blocMax);
     juce::MidiBuffer midi;
-    int perdus = 0, doubles = 0, tours = 0;
+    int perdus = 0, doubles = 0, tours = 0, debuts = 0, fins = 0;
     for (int st = 0; st < dds::donnees::nbStyles; st += 3)
     {
         p.seq->choisirGroove (st, 100u + (uint32_t) st, 3);
@@ -1301,8 +1303,22 @@ void testBoucle()
             regler (a, id, 0.0f);
         regler (a, "forme", 4.0f);
         regler (a, "humain", 12.0f);
-        for (int mode = 0; mode < 4; ++mode) // 0, 1 : la boucle tombe dans un bloc ; 2 : l'hote coupe le bloc ; 3 : et arrondit sa position
+        for (int mode = 0; mode < 7; ++mode) // 4 a 6 : petits blocs, coups en avance, un roll sur le premier kick ; 0, 1 : la boucle tombe dans un bloc ; 2 : l'hote coupe le bloc ; 3 : et arrondit sa position
         {
+            static constexpr int blocs[] = { 512, 512, 512, 512, 64, 128, 512 }, avances[] = { 0, 0, 0, 0, -15, -3, -18 };
+            bloc = blocs[mode];
+            for (int ro = 0; ro < 5; ++ro)
+                p.seq->reglerPlaceGroupe (ro, avances[mode], false);
+            if (mode == 4)
+                for (int partie = 0; partie < 2; ++partie)
+                {
+                    dds::Pas x {};
+                    x.on = true;
+                    x.vel = 110;
+                    x.prob = 100;
+                    x.roll = 3;
+                    p.seq->ecrirePas (partie, 0, 0, x);
+                }
             const double debut = mode == 0 ? 0.0 : 4.0 * ((st / 3 * 5 + mode) % 13), tour = 4.0;
             t.bpm = 117.0 + st;
             const double parEch = t.bpm / 60.0 / sr;
@@ -1313,6 +1329,11 @@ void testBoucle()
                 midi.clear();
                 t.ppq = ppq;
                 p.processBlock (b, midi);
+                for (const auto e : midi)
+                {
+                    debuts += e.getMessage().isNoteOn() ? 1 : 0;
+                    fins += e.getMessage().isNoteOff() ? 1 : 0;
+                }
                 p.seq->synchroniser();
                 p.accorder();
             };
@@ -1359,6 +1380,7 @@ void testBoucle()
     }
     p.setPlayHead (nullptr);
     verifier (perdus == 0 && doubles == 0, "boucle du DAW : aucun kick perdu (" + juce::String (perdus) + ") ni double (" + juce::String (doubles) + ") sur " + juce::String (tours) + " tours");
+    verifier (debuts > 500 && fins >= debuts * 9 / 10, "notes vers le DAW : chacune s'arrete (" + juce::String (debuts) + " debuts, " + juce::String (fins) + " fins)");
 }
 
 /** La fiche d'une case, « Tel quel », Build qui baisse le kit, les layouts livres. */
@@ -1551,6 +1573,29 @@ void testEvolution()
             verifier (ecart (*ici, *depart) == 0, "evolution : le retour rend le pattern de depart");
         }
     }
+    // suspendue ou remise a zero en pleine lecture
+    regler (a, "evolution", 0.0f);
+    h.avancer (1.0);
+    const bool dite = p.seq->cycleEvolution() > 0 && (p.seq->effetsActifs() & SeqProcessor::eEvolution) != 0;
+    p.seq->suspendus = SeqProcessor::telQuel;
+    h.avancer (1.0);
+    verifier (dite && p.seq->cycleEvolution() == 0, "evolution : ce qu'elle a fait se dit, et « Tel quel » l'arrete en lecture");
+    regler (a, "fills", 1.0f);
+    const auto avec = p.seq->notesExport ({}).size();
+    regler (a, "fills", 0.0f);
+    const auto sans = p.seq->notesExport ({}).size();
+    verifier (avec == sans && sans > 0, "export MIDI : « Tel quel » laisse les fills dehors");
+    p.seq->suspendus = 0u;
+    // un depart loin dans le morceau ne doit pas figer le son
+    regler (a, "evolution", 50.0f);
+    h.t.joue = false;
+    h.avancer (0.1);
+    h.t.joue = true;
+    h.t.ppq = 16.0 * 100;
+    h.joues = 0;
+    const auto t0 = juce::Time::getMillisecondCounterHiRes();
+    h.avancer (0.02);
+    std::printf ("    depart au cycle 100 : %.1f ms\n", juce::Time::getMillisecondCounterHiRes() - t0);
     const int nb = (styles + 2) / 3;
     verifier (figes == 0, "evolution : chaque cycle change quelque chose, meme en boucle (" + juce::String (figes) + " figes sur " + juce::String (cycles) + ou + "), au plus " + juce::String (pires) + " cases");
     verifier (bouges == 0, "evolution : tourner le reglage ne change pas le cycle qui joue (" + juce::String (bouges) + ")");

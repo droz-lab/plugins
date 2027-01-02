@@ -807,9 +807,9 @@ PageLive::PageLive (Contexte& contexte)
         q->setPopupDisplayEnabled (true, true, this);
     garder.setButtonText ("Garder");
     garder.setTooltip (fr ("Écrit dans la grille ce que l'évolution joue en ce moment."));
-    garder.onClick = [this] { seq.garderEvolution(); c.dire (fr ("Le pattern du moment est gardé.")); };
+    garder.onClick = [this] { c.dire (fr (seq.garderEvolution() ? "Le pattern du moment est gardé." : "Rien à garder : l'évolution n'a encore rien changé.")); };
     revenir.setButtonText (fr ("Départ"));
-    revenir.setTooltip (fr ("Oublie ce que l'évolution a changé : le pattern de départ revient au cycle suivant."));
+    revenir.setTooltip (fr ("Oublie ce que l'évolution a changé : le pattern de départ revient tout de suite."));
     revenir.onClick = [this] { seq.oublierEvolution(); c.dire (fr ("Retour au pattern de départ.")); };
     addChildComponent (bulle);
 

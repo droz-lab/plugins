@@ -472,7 +472,7 @@ public:
     int longueurPiste (int v) const noexcept { return editionsUI.longueur[v]; }
     void reglerLongueur (int v, int pas);
     /** Evolution : ecrit dans le pattern ce que l'evolution a fait jusqu'au cycle qui joue (elle repart de la). */
-    void garderEvolution();
+    bool garderEvolution(); // faux : il n'y avait rien a garder
     /** Courbes CC (0.8) : lues par l'interface, modifiees ici (annulables). */
     const dds::Courbes& courbes() const noexcept { return editionsUI.courbes; }
     void modifierCourbe (int i, const dds::Courbe& c, bool nouvelleAnnulation = true);
@@ -886,7 +886,7 @@ private: // autres plugins Droz entendus (presence), pour « Joue avec »
     // Raccord d'un saut (boucle du DAW) : coups dont la place est passee mais pas le son, et pistes parties en avance
     std::array<Ev, 64> enRetard {}, reste {};
     int enRetardNb = 0, resteNb = 0;
-    uint32_t enAvance = 0, avanceSaut = 0;
+    std::array<uint8_t, dds::maxPistes> enAvance {}, avanceSaut {}; // coups du pas suivant deja partis, par piste
     double sautA = -1.0e18;
     bool ccFillsPoses = false; // 0.16 : decay / Haas d'un fill partis en CC, a remettre au centre apres le fill
     // 0.38 (fil Drum Machine) : annonces Boson des coups de fond, avanceAnnonce noires avant (presnare devant une vraie snare)

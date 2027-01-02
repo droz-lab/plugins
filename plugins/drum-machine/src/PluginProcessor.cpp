@@ -783,7 +783,7 @@ void PluginProcessor::commanderTablette (int note)
         else
         {
             seq->padRollY = 0.75f;
-            seq->padRollX = tenu ? 0.5f : -1.0f;
+            seq->padRollX = tenu ? (float) (nbRolls.load() - 2) * 0.25f : -1.0f;
         }
         if (tenu)
             tenueTabletteMs = juce::Time::getMillisecondCounter() | 1u;
@@ -1109,6 +1109,7 @@ void PluginProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
     basculeA = -1;
     courbesSon = {};
     niveauDrop = niveauFill = 0.0f;
+    baisseBuild = -1.0f; // le premier bloc la pose d'un coup (export, reprise)
     jouait = false;
     dernierPas = -1;
     nbDeparts = 0;

@@ -669,7 +669,10 @@ void PluginProcessor::calculerLive (double ppq, int n, bool joue) noexcept
         // 02/01/2027 (Zomban) : Build baisse un peu le kit ; il remonte a chaque etape, et revient a zero quand tout joue
         const uint32_t sans = seq->suspendus.load (std::memory_order_relaxed);
         const bool build = seq->baseMasque.load (std::memory_order_relaxed) != 0 && (sans & SeqProcessor::eBuild) == 0;
-        suivre (baisseBuild, build ? 1.0f - (float) etapeBuild.load (std::memory_order_relaxed) / (float) (nbEtapes - 1) : 0.0f, 0.25);
+        const float viseBuild = build ? 1.0f - (float) etapeBuild.load (std::memory_order_relaxed) / (float) (nbEtapes - 1) : 0.0f;
+        if (baisseBuild < 0.0f)
+            baisseBuild = viseBuild;
+        suivre (baisseBuild, viseBuild, 0.25);
         if (baisseBuild > 0.0f)
         {
             const auto piece = [&] (live::But b, float x) { effets.piece[(size_t) (b - live::nbJeu)] += x * baisseBuild; };

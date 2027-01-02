@@ -10,6 +10,8 @@
 #include "Ecritures.h"
 #include "Roles.h"
 
+#include <array>
+#include <atomic>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -3076,6 +3078,11 @@ struct Evolution
             bPrec = b;
             edPrec = ed;
             cyclePrec = cycle;
+            if (doses != nullptr && doseDe (*doses, cycle + 1, evo) <= 0.0)
+            {
+                ++cycle; // rien ne bouge a ce cycle : pas de calcul
+                continue;
+            }
             if (doses != nullptr)
                 evoluerLeger (r, doseDe (*doses, cycle + 1, evo), ed, cycle + 1, a, b, nbDepart);
             else
