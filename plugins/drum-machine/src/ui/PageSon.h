@@ -109,6 +109,9 @@ private:
     const Couche couche;
     Onde onde;
     ReglageCouche depart;
+    Defileur matiere; // la couche Matiere choisit parmi les matieres de base
+    void menuMatiere();
+    void voisine (int sens);
     Lettre muette { "M", fr ("Couche muette") };
     juce::Slider niveau { juce::Slider::LinearHorizontal, juce::Slider::NoTextBox };
 };

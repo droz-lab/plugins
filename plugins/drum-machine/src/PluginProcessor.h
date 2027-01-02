@@ -5,6 +5,7 @@
 #include "Fil.h"
 #include "Live.h"
 #include "Miroir.h"
+#include "Matieres.h"
 #include "Modele.h"
 #include "moteur/Annonces.h"
 #include "moteur/Moteur.h"
@@ -84,6 +85,8 @@ public:
     void chargerSon (int piste, const ddm::usine::Son& s);
     void ajouterPiste (int piste, droz::kit::Son son, int groupe, const ddm::usine::Son& s, int laCase = -1); // laCase : ou la montrer sur la page Kit, -1 = au mieux
     void retirerPiste (int piste);
+    /** Une matiere de base sur la couche de sample (Matieres.h), nullptr : rien. Le reste du son ne bouge pas. */
+    bool poserMatiere (int piste, const ddm::matieres::Info* quoi);
     bool chargerSample (int piste, const juce::File& f);
     /** Un sample de la bibliotheque prend la piste, seul. Faux : le fichier a disparu ou ne se lit plus. */
     bool chargerEchantillon (int piste, const ddm::Echantillon& s) { return chargerEchantillon (piste, ddm::preparerSample (ddm::Chargeur::choix (s))); }

@@ -1,4 +1,5 @@
 #include "Modele.h"
+#include "Matieres.h"
 
 #include <map>
 #include <mutex>
@@ -389,6 +390,8 @@ void Modele::pisteDepuisXml (const juce::XmlElement& x, Piste& p, Extra& e, bool
                 e.audio = c.audio;
     if (e.audio == nullptr && e.yoy.isNotEmpty())
         e.audio = CoupsYoy::trouver (e.yoy);
+    if (const auto* matiere = matieres::lire (e.sample))
+        e.audio = matieres::son (*matiere);
     if (e.audio == nullptr && e.sample.isNotEmpty() && juce::File::isAbsolutePath (e.sample))
     {
         e.audio = lireSample (juce::File (e.sample), e.rogne);

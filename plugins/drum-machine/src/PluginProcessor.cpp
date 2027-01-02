@@ -400,6 +400,20 @@ bool PluginProcessor::chargerSample (int piste, const juce::File& f)
     return true;
 }
 
+bool PluginProcessor::poserMatiere (int piste, const matieres::Info* quoi)
+{
+    if (piste < 0 || piste >= nbPistes)
+        return false;
+    modifier ([&] (Modele& k) {
+        auto& e = k.extra[(size_t) piste];
+        e.sample = quoi != nullptr ? matieres::cle (*quoi) : juce::String();
+        e.audio = quoi != nullptr ? matieres::son (*quoi) : nullptr;
+        e.rogne = true;
+        e.yoy = {};
+    });
+    return true;
+}
+
 bool PluginProcessor::chargerEchantillon (int piste, const SamplePret& s)
 {
     if (piste < 0 || piste >= nbPistes || s.audio == nullptr || s.proche == nullptr)
@@ -880,7 +894,7 @@ void PluginProcessor::etiqueterTablette()
         if (e.yoy.isNotEmpty())
             son = m.nom (i);
         else if (e.sample.isNotEmpty())
-            son = juce::File::createFileWithoutCheckingPath (e.sample).getFileNameWithoutExtension();
+            son = matieres::nom (e.sample);
         else
             for (const auto& s : usine::sons())
                 if (e.son == s.id)

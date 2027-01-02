@@ -2585,6 +2585,45 @@ void testGuet()
 }
 } // namespace
 
+/** Les matieres de base : finies, audibles, toujours les memes, et gardees dans l'etat. */
+void testMatieres()
+{
+    int faux = 0;
+    std::map<int, int> parPlace;
+    const auto dossier = juce::File (juce::SystemStats::getEnvironmentVariable ("DROZ_MATIERES", {}));
+    for (const auto& i : matieres::toutes())
+    {
+        const auto s = matieres::son (i);
+        ++parPlace[(int) i.place];
+        const float crete = s == nullptr ? 0.0f : s->audio.getMagnitude (0, s->audio.getNumSamples());
+        const float fin = s == nullptr ? 1.0f : std::abs (s->audio.getSample (0, s->audio.getNumSamples() - 1));
+        const bool bon = crete > 0.69f && crete < 0.71f && fin < 0.01f && std::isfinite (s->audio.getRMSLevel (0, 0, s->audio.getNumSamples())) && matieres::lire (matieres::cle (i)) == &i;
+        faux += bon ? 0 : 1;
+        if (juce::SystemStats::getEnvironmentVariable ("DROZ_MATIERES", {}).isNotEmpty() && s != nullptr)
+        {
+            auto f = dossier.getChildFile (juce::String (i.id) + ".wav");
+            f.deleteFile();
+            std::unique_ptr<juce::AudioFormatWriter> w (juce::WavAudioFormat().createWriterFor (new juce::FileOutputStream (f), s->frequence, 2, 24, {}, 0));
+            if (w != nullptr)
+                w->writeFromAudioSampleBuffer (s->audio, 0, s->audio.getNumSamples());
+        }
+    }
+    verifier (faux == 0 && parPlace.size() == (size_t) matieres::Place::nb, "matieres : " + juce::String (matieres::toutes().size()) + " sons finis et audibles (" + juce::String (faux) + " faux)");
+
+    const auto tas = std::make_unique<PluginProcessor>(), tas2 = std::make_unique<PluginProcessor>();
+    auto &p = *tas, &q = *tas2;
+    const auto& m = matieres::toutes().front();
+    const auto avant = p.modele();
+    p.poserMatiere (0, &m);
+    juce::MemoryBlock etat;
+    p.getStateInformation (etat);
+    q.setStateInformation (etat.getData(), (int) etat.getSize());
+    const auto k = q.modele();
+    verifier (k.extra[0].sample == matieres::cle (m) && k.extra[0].audio == matieres::son (m) && ! k.sampleSeul (0), "matieres : gardee dans l'etat, la synthese du kick joue toujours");
+    p.poserMatiere (0, nullptr);
+    verifier (p.modele().extra[0].sample.isEmpty() && p.modele().r.pistes[0].trimDb == avant.r.pistes[0].trimDb, "matieres : « Aucune » rend le kick d'avant");
+}
+
 int testsFusion (const juce::String& seul)
 {
     if (seul.endsWith (".wav"))
@@ -2592,7 +2631,7 @@ int testsFusion (const juce::String& seul)
     struct T { const char* nom; void (*f)(); };
     static const T tests[] = { { "jeu", testJeu }, { "blocs", testBlocs }, { "etat", testEtatFusion }, { "relais", testRelais }, { "memoires", testMemoires }, { "muets", testMuets }, { "arret", testArret },
                                { "presnare", testPresnare }, { "courbes", testCourbes }, { "live", testLive }, { "tablette", testTablette }, { "pages", testPages }, { "tenir", testTenir }, { "export", testExport }, { "liens", testLiens }, { "pistes", testPistes }, { "charge", testCharge },
-                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "boucle", testBoucle }, { "influences", testInfluences }, { "evolution", testEvolution }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "miroir", testMiroir }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet } };
+                               { "base", testBase }, { "leger", testLeger }, { "grille", testGrille }, { "boucle", testBoucle }, { "influences", testInfluences }, { "evolution", testEvolution }, { "forme", testForme }, { "raccourcis", testRaccourcis }, { "retouches", testRetouches }, { "idees", testIdees }, { "interrupteurs", testInterrupteurs }, { "cartes", testCartes }, { "tirage", testTirage }, { "droits", testDroits }, { "yoy", testYoy }, { "miroir", testMiroir }, { "roles", testRoles }, { "dessin", testDessin }, { "guet", testGuet }, { "matieres", testMatieres } };
     for (const auto& t : tests)
         if (seul.isEmpty() || seul == t.nom)
             t.f();

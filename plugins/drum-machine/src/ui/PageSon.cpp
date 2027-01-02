@@ -652,6 +652,14 @@ CarteCouche::CarteCouche (Contexte& contexte, Couche laCouche) : c (contexte), c
     niveau.setDoubleClickReturnValue (true, 0.0);
     niveau.setTooltip (fr ("Niveau de la couche. Double-clic : 0 dB."));
     niveau.onValueChange = [this] { changer ([this] (ReglageCouche& q) { q.niveauDb = (float) niveau.getValue(); }); };
+    if (couche == Couche::matiere)
+    {
+        addAndMakeVisible (matiere);
+        matiere.cadre = true;
+        matiere.setTooltip (fr ("La matière ajoutée au kick : une peau, du bois, une pièce, du vinyle... Flèches : la suivante. Clic : la liste. Un fichier audio glissé sur la page va aussi ici."));
+        matiere.onPas = [this] (int s) { voisine (s); };
+        matiere.onNom = [this] { menuMatiere(); };
+    }
     setTooltip (fr ("Clic : écouter la couche seule. Glisser : la décaler dans le temps. Alt + glisser : tourner sa phase. Double-clic : remettre à zéro."));
 }
 
@@ -660,8 +668,47 @@ void CarteCouche::changer (const std::function<void (ReglageCouche&)>& f)
     c.p.modifier ([&] (Modele& m) { f (m.r.pistes[(size_t) c.piste].kick.couches[(size_t) couche]); });
 }
 
+static std::vector<const matieres::Info*> matieresDe (matieres::Place place)
+{
+    std::vector<const matieres::Info*> l { nullptr }; // aucune
+    for (const auto& i : matieres::toutes())
+        if (i.place == place)
+            l.push_back (&i);
+    return l;
+}
+
+void CarteCouche::voisine (int sens)
+{
+    const auto l = matieresDe (matieres::Place::kick);
+    const auto it = std::find (l.begin(), l.end(), matieres::lire (c.m.extra[(size_t) c.piste].sample));
+    const int n = (int) l.size(), k = (int) (it - l.begin()) % n;
+    c.p.poserMatiere (c.piste, l[(size_t) (((k + sens) % n + n) % n)]);
+    c.p.ecouter (c.piste);
+}
+
+void CarteCouche::menuMatiere()
+{
+    const auto l = matieresDe (matieres::Place::kick);
+    const auto& ici = c.m.extra[(size_t) c.piste].sample;
+    juce::PopupMenu m;
+    for (size_t i = 0; i < l.size(); ++i)
+        m.addItem ((int) i + 1, l[i] == nullptr ? juce::String ("Aucune") : fr (l[i]->nom), true, l[i] == nullptr ? ici.isEmpty() : l[i] == matieres::lire (ici));
+    m.setLookAndFeel (&getLookAndFeel());
+    m.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (matiere), [this, l, garde = juce::Component::SafePointer<CarteCouche> (this)] (int r) {
+        if (garde == nullptr || r <= 0)
+            return;
+        c.p.poserMatiere (c.piste, l[(size_t) r - 1]);
+        c.p.ecouter (c.piste);
+    });
+}
+
 void CarteCouche::rafraichir()
 {
+    if (couche == Couche::matiere)
+    {
+        const auto& s = c.m.extra[(size_t) c.piste].sample;
+        matiere.setTexte (s.isEmpty() ? juce::String ("Aucune") : matieres::nom (s));
+    }
     const auto& q = c.laPiste().kick.couches[(size_t) couche];
     muette.setToggleState (q.muette != 0, juce::dontSendNotification);
     if (! niveau.isMouseButtonDown())
@@ -690,12 +737,13 @@ void CarteCouche::paint (juce::Graphics& g)
     g.setFont (droz::ui::body (11.0f));
     g.drawText (fr (naturesCouches[(int) couche]), 14 + juce::GlyphArrangement::getStringWidthInt (droz::ui::body (13.0f), nom), 8, 60, 18, juce::Justification::centredLeft);
     const bool absent = couche == Couche::matiere && c.m.extra[(size_t) c.piste].audio == nullptr;
-    const juce::Rectangle<int> z (10, 32, getWidth() - 20, 46);
+    const int haut = couche == Couche::matiere ? 56 : 32; // sous le choix de la matiere
+    const juce::Rectangle<int> z (10, haut, getWidth() - 20, 78 - haut);
     if (absent)
     {
         g.setFont (droz::ui::body (11.0f));
         const auto manque = c.m.extra[(size_t) c.piste].sample;
-        g.drawFittedText (manque.isEmpty() ? fr ("Glisse un sample ici,\nou « Importer »") : fr ("Fichier absent :\n") + juce::File::createFileWithoutCheckingPath (manque).getFileName(), z, juce::Justification::centred, 2);
+        g.drawFittedText (manque.isEmpty() ? fr ("ou glisse un fichier ici") : fr ("Fichier absent :\n") + juce::File::createFileWithoutCheckingPath (manque).getFileName(), z, juce::Justification::centred, 2);
     }
     else
         dessinerOnde (g, z.toFloat(), onde, couleurCouche ((int) couche).withAlpha (q.muette != 0 ? 0.3f : 1.0f));
@@ -712,6 +760,7 @@ void CarteCouche::paint (juce::Graphics& g)
 void CarteCouche::resized()
 {
     muette.setBounds (getWidth() - 26, 7, 18, 20);
+    matiere.setBounds (8, 30, getWidth() - 16, 22);
     niveau.setBounds (6, getHeight() - 30, getWidth() - 12, 20);
 }
 
